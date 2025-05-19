@@ -1,0 +1,66 @@
+import JSZip from "jszip"
+import FileSaver from "file-saver"
+import {genRandomString} from "../gen_optimizer/gen_utils"
+
+async function chooseDestination(mode) {
+    try {
+        if (mode === 'separate') {
+            const directory = await window.showDirectoryPicker({mode: 'readwrite', startIn: 'downloads'})
+            return {directory}
+        }
+        const name = `archive-${genRandomString(5)}-${new Date().Format("MM-dd")}.zip`
+        const file = await window.showSaveFilePicker?.({
+            suggestedName: name,
+            types: [{description: 'ZIP archive', accept: {'application/zip': ['.zip']}}],
+        })
+        return {file, name}
+    } catch (error) {
+        if (error.name === 'AbortError') return null
+        throw error
+    }
+}
+
+async function exists(directory, name) {
+    try {
+        await directory.getFileHandle(name)
+        return true
+    } catch (error) {
+        if (error.name === 'NotFoundError') return false
+        if (error.name === 'TypeMismatchError') return true
+        throw error
+    }
+}
+
+async function writeFile(handle, blob) {
+    const stream = await handle.createWritable()
+    await blob.stream().pipeTo(stream)
+}
+
+export async function exportBatch(mode, count, render, progress) {
+    const destination = await chooseDestination(mode)
+    if (!destination) return false
+
+    const {directory} = destination
+    const zip = directory ? null : new JSZip()
+    const taken = directory ? name => exists(directory, name) : name => zip.file(name)
+    for (let i = 0; i < count; i++) {
+        const {name, blob} = await render(i)
+        let entry = name
+        for (let copy = 2; await taken(entry); copy++) {
+            entry = `${name.slice(0, -4)} (${copy}).png`
+        }
+        if (directory) {
+            const handle = await directory.getFileHandle(entry, {create: true})
+            await writeFile(handle, blob)
+        } else {
+            zip.file(entry, blob)
+        }
+        progress((i + 1) / count * (directory ? 100 : 50))
+    }
+    if (zip) {
+        const archive = await zip.generateAsync({type: 'blob'}, ({percent}) => progress(50 + percent / 2))
+        if (destination.file) await writeFile(destination.file, archive)
+        else FileSaver.saveAs(archive, destination.name)
+    }
+    return true
+}
