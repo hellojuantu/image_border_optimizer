@@ -265,6 +265,13 @@ export const persistedConfig = {
         desc: `Get a key from <a class="gen-table-config-desc" href="https://tinypng.com/developers" target="_blank">TinyPNG API</a>`,
         range: [],
     },
+    EXPORT_MODE: {
+        label: "Export mode",
+        defaultValue: "zip",
+        value: "zip",
+        choices: {zip: "ZIP archive", separate: "Separate PNGs"},
+        desc: "Save all canvases in one ZIP or choose a folder for individual PNGs.",
+    },
     EXPORT_IMAGE_RULE: {
         label: "File names",
         defaultValue: "original",

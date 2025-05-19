@@ -18,7 +18,7 @@ import {
 import GenPoint from "../gen_optimizer/gen_point";
 import GenText from "../gen_optimizer/gen_text";
 import FileSaver from "file-saver"
-import JSZip from "jszip"
+import {exportBatch} from "./export_batch"
 import SettingDialog from "../components/setting_dialog";
 
 export default class PageConfigControls extends GenControls {
@@ -340,28 +340,25 @@ export default class PageConfigControls extends GenControls {
                 const {blob, name} = await this.exportImage(index)
                 FileSaver.saveAs(blob, name)
             } else {
-                const zip = new JSZip()
-                const count = this.panels.length
-                for (let i = 0; i < count; i++) {
-                    const {blob, name} = await this.exportImage(i)
-                    let entry = name
-                    for (let copy = 2; zip.file(entry); copy++) {
-                        entry = `${name.slice(0, -4)} (${copy}).png`
-                    }
-                    zip.file(entry, blob)
-                    progress.style.width = (i + 1) / count * 50 + '%'
+                let mode = persistedConfig.EXPORT_MODE.value
+                if (mode === 'separate' && !window.showDirectoryPicker) {
+                    mode = 'zip'
+                    this.scene.message.warning('Folder access is unavailable. Saving a ZIP instead.')
                 }
-                const archive = await zip.generateAsync({type: 'blob'}, ({percent}) => {
-                    progress.style.width = 50 + percent / 2 + '%'
-                })
-                FileSaver.saveAs(archive, `archive-${genRandomString(5)}-${new Date().Format("MM-dd")}.zip`)
+                const saved = await exportBatch(
+                    mode, this.panels.length, i => this.exportImage(i),
+                    percent => { progress.style.width = percent + '%' }
+                )
+                if (!saved) return
             }
             this.scene.message.success('Export complete')
         } catch (error) {
             this.scene.message.error(error.message || 'Export failed.')
         } finally {
-            this.savePanel()
-            this.switchPanel(current)
+            if (config.index.value !== current) {
+                this.savePanel()
+                this.switchPanel(current)
+            }
             loading.classList.add('hide')
             progress.style.width = '0%'
         }

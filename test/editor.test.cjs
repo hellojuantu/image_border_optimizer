@@ -43,6 +43,7 @@ test('English settings retain a saved export rule', async t => {
 
 test('the picker preserves order and a ZIP keeps both copies of a file', async t => {
     const page = await editor(t)
+    await page.evaluate(() => { window.showSaveFilePicker = undefined })
     const buffer = await readFile('src/public/img/sort_asc.png')
     const file = { name: 'map.png', mimeType: 'image/png', buffer }
     const input = page.locator('#image-upload-input')
@@ -126,6 +127,7 @@ test('a failed compression request restores the selected canvas', async t => {
     })
     await page.reload()
     await page.getByRole('button', {name: 'New canvas'}).click()
+    await page.evaluate(() => { window.showSaveFilePicker = undefined })
     await page.route('**/compressImg', route => route.fulfill({status: 503, headers: {'access-control-allow-origin': '*'}}))
     await page.getByRole('button', {name: 'Export all'}).click()
     await page.getByText('Compression failed.').waitFor()
@@ -174,4 +176,134 @@ test('a canvas drop and a drawn rectangle survive renaming and PNG export', asyn
         return [[40, 40], [140, 60]].map(([x, y]) => Array.from(ctx.getImageData(x, y, 1, 1).data))
     }, (await readFile(await download.path())).toString('base64'))
     assert.deepEqual(pixels, [[0, 136, 255, 255], [255, 0, 0, 255]])
+})
+
+test('the export mode changes only on Save and survives a reload', async t => {
+    const page = await editor(t)
+    const settings = page.getByRole('button', {name: 'Settings'})
+    const mode = page.getByRole('combobox', {name: 'Export mode'})
+    await settings.click()
+    assert.equal(await mode.inputValue(), 'zip')
+    await mode.selectOption('separate')
+    await page.getByRole('button', {name: 'Cancel'}).click()
+    await page.locator('.dialog').waitFor({state: 'detached'})
+    await settings.click()
+    assert.equal(await mode.inputValue(), 'zip')
+    await mode.selectOption('separate')
+    await page.getByRole('button', {name: 'Save'}).click()
+    await page.reload()
+    await settings.click()
+    assert.equal(await mode.inputValue(), 'separate')
+})
+
+test('folder export preserves existing files and writes duplicate PNGs in order', async t => {
+    const page = await editor(t)
+    await page.evaluate(() => localStorage.setItem('EXPORT_MODE', JSON.stringify({value: 'separate'})))
+    await page.reload()
+    await page.evaluate(async () => {
+        const dir = await navigator.storage.getDirectory()
+        const existing = await dir.getFileHandle('map.png', {create: true})
+        const stream = await existing.createWritable()
+        await stream.write('original')
+        await stream.close()
+        window.showDirectoryPicker = async options => {
+            window.pickerMode = options.mode
+            return dir
+        }
+    })
+    const buffer = await readFile('src/public/img/sort_asc.png')
+    const file = {name: 'map.png', mimeType: 'image/png', buffer}
+    await page.locator('#image-upload-input').setInputFiles([file, file])
+    await page.locator('.image-block').nth(2).waitFor()
+    await page.getByRole('button', {name: 'Export all'}).click()
+    await page.getByText('Export complete').waitFor()
+    const saved = await page.evaluate(async () => {
+        const dir = await navigator.storage.getDirectory()
+        const read = async name => (await dir.getFileHandle(name)).getFile()
+        return [
+            window.pickerMode,
+            await (await read('map.png')).text(),
+            await (await read('map (2).png')).slice(1, 4).text(),
+            await (await read('map (3).png')).slice(1, 4).text(),
+        ]
+    })
+    assert.deepEqual(saved, ['readwrite', 'original', 'PNG', 'PNG'])
+    assert.equal(await page.locator('.image-active').getAttribute('data-index'), '2')
+})
+
+test('ZIP export opens the picker before rendering and saves a readable archive', async t => {
+    const page = await editor(t)
+    await page.evaluate(() => {
+        window.showSaveFilePicker = async options => {
+            window.suggestedName = options.suggestedName
+            window.activeAtPicker = document.querySelector('.image-active').dataset.index
+            const dir = await navigator.storage.getDirectory()
+            return dir.getFileHandle('export.zip', {create: true})
+        }
+    })
+    await page.getByRole('button', {name: 'New canvas'}).click()
+    const names = await page.locator('.image-name').allTextContents()
+    await page.getByRole('button', {name: 'Export all'}).click()
+    await page.getByText('Export complete').waitFor()
+    const result = await page.evaluate(async () => {
+        const dir = await navigator.storage.getDirectory()
+        const file = await (await dir.getFileHandle('export.zip')).getFile()
+        return [window.suggestedName, window.activeAtPicker, Array.from(new Uint8Array(await file.arrayBuffer()))]
+    })
+    assert.match(result[0], /\.zip$/)
+    assert.equal(result[1], '1')
+    assert.deepEqual(Object.keys((await JSZip.loadAsync(Buffer.from(result[2]))).files), names)
+})
+
+test('cancelling the picker does not start a download or change the canvas', async t => {
+    const page = await editor(t)
+    const downloads = []
+    page.on('download', file => downloads.push(file.suggestedFilename()))
+    await page.evaluate(() => {
+        window.showSaveFilePicker = async () => {
+            window.pickerOpened = true
+            throw new DOMException('Cancelled', 'AbortError')
+        }
+    })
+    await page.getByRole('button', {name: 'New canvas'}).click()
+    await page.getByRole('button', {name: 'Export all'}).click()
+    await page.locator('#id-loading-area').waitFor({state: 'hidden'})
+    assert.equal(await page.evaluate(() => window.pickerOpened), true)
+    assert.deepEqual(downloads, [])
+    assert.equal(await page.locator('.ui-message-error').count(), 0)
+    assert.equal(await page.getByText('Export complete').count(), 0)
+    assert.equal(await page.locator('.image-active').getAttribute('data-index'), '1')
+})
+
+test('a failed write restores the editor and does not report success', async t => {
+    const page = await editor(t)
+    await page.evaluate(() => {
+        window.showSaveFilePicker = async () => ({
+            createWritable: async () => new WritableStream({
+                close() { throw new Error('Disk full') },
+            }),
+        })
+    })
+    await page.getByRole('button', {name: 'New canvas'}).click()
+    await page.getByRole('button', {name: 'Export all'}).click()
+    await page.getByText(/Disk full/).waitFor()
+    assert.equal(await page.getByText('Export complete').count(), 0)
+    assert.equal(await page.locator('#id-loading-area').isVisible(), false)
+    assert.equal(await page.locator('.image-active').getAttribute('data-index'), '1')
+})
+
+test('browsers without folder access fall back to a ZIP download', async t => {
+    const page = await editor(t)
+    await page.evaluate(() => localStorage.setItem('EXPORT_MODE', JSON.stringify({value: 'separate'})))
+    await page.reload()
+    await page.evaluate(() => {
+        window.showDirectoryPicker = undefined
+        window.showSaveFilePicker = undefined
+    })
+    const [download] = await Promise.all([
+        page.waitForEvent('download'),
+        page.getByRole('button', {name: 'Export all'}).click(),
+    ])
+    assert.match(download.suggestedFilename(), /\.zip$/)
+    await page.getByText(/Folder access is unavailable/).waitFor()
 })

@@ -45,7 +45,19 @@ export default class SettingDialog extends GenComponent {
                     }
                     let td = document.createElement('td')
                     let value = data[key]
-                    if (key === 'value') {
+                    const setting = persistedConfig[data.key]
+                    if (key === 'value' && setting.choices) {
+                        const select = document.createElement('select')
+                        select.setAttribute('aria-label', setting.label)
+                        for (const [id, label] of Object.entries(setting.choices)) {
+                            select.add(new Option(label, id, false, id === value))
+                        }
+                        select.onchange = () => {
+                            data.value = select.value
+                            data.updated = data.value !== data.originValue
+                        }
+                        td.appendChild(select)
+                    } else if (key === 'value') {
                         if (isBlank(value)) {
                             value = '-'
                         }
@@ -62,7 +74,7 @@ export default class SettingDialog extends GenComponent {
                         if (isBlank(value)) {
                             value = '-'
                         }
-                        td.innerHTML = value
+                        td.textContent = setting.choices?.[value] ?? value
                     } else if (key === 'key') {
                         td.textContent = persistedConfig[value].label
                     } else {
