@@ -14,24 +14,6 @@ export default class TextControls extends GenControls {
     setup() {
         this.setupInput()
         this.setupChangeText()
-        this.setupScrollEvent()
-    }
-
-    setupScrollEvent() {
-        this.optimizer.canvasArea.addEventListener('scroll', event => {
-            let selector = "#id-text"
-            let input = e(selector)
-            if (input == null) {
-                return
-            }
-            let x = input.dataset.x
-            let y = input.dataset.y
-            let zoom = config.zoom.value / 100
-            let left = x * zoom + this.canvas.offsetLeft
-            let top = y * zoom + this.canvas.offsetTop
-            input.style.left = left + 'px'
-            input.style.top = top + 'px'
-        })
     }
 
     setupInput() {
@@ -81,53 +63,31 @@ export default class TextControls extends GenControls {
         self.textY = y
     }
 
-    updateFloatTextPosition(zoom) {
-        let self = this
-        let selector = "#" + self.inputId
-        let input = e(selector)
-        if (input == null) {
-            return
-        }
-        let x = input.dataset.x
-        let y = input.dataset.y
-        let pos = self.canvasToPage(x, y)
-        input.style.left = pos.x - 1 + 'px'
-        input.style.top = pos.y - 1 + 'px'
-        input.style.font = self.fixFont(input.dataset.font)
-        input.style.lineHeight = calHeightLine(input.dataset.value, input.dataset.font, zoom) + "px"
+    updateFloatTextPosition(zoom = config.zoom.value / 100) {
+        const input = e('#' + this.inputId)
+        if (!input) return
+        const {x, y, font, value} = input.dataset
+        input.style.left = x * zoom - 1 + 'px'
+        input.style.top = y * zoom - 1 + 'px'
+        input.style.font = this.fixFont(font)
+        input.style.lineHeight = calHeightLine(value, font, zoom) + 'px'
     }
 
     insertInput(text) {
-        let self = this
-        let pos = self.canvasToPage(text.x, text.y)
-        let gx = pos.x
-        let gy = pos.y
-        let font = text.font
-        let color = text.color
-        let value = text.text
-        self.inputOpen = true
-        let selector = "#" + self.inputId
-        if (e(selector) != null) {
-            return
-        }
-        let div = document.createElement('div')
-        div.innerHTML = `<span contenteditable="true" id="${this.inputId}" class="float-input-text"></span>`
-        self.optimizer.canvasWrapper.append(div)
-        let input = e(selector)
-        input.innerText = value
-        input.dataset.value = value
-        input.dataset.x = text.x
-        input.dataset.y = text.y
-        input.dataset.font = font
-        let zoom = config.zoom.value / 100
-        input.style.display = "inline"
-        input.style.left = (gx - 1) + self.canvasArea.scrollLeft + "px"
-        input.style.top = (gy - 1) + self.canvasArea.scrollTop + "px"
-        input.style.font = self.fixFont(font)
-        input.style.color = color
-        input.style.lineHeight = calHeightLine(value, font, zoom) + "px"
+        const selector = '#' + this.inputId
+        if (this.inputOpen) return
+        this.inputOpen = true
+        const input = document.createElement('span')
+        input.contentEditable = 'true'
+        input.id = this.inputId
+        input.className = 'float-input-text'
+        input.innerText = text.text
+        Object.assign(input.dataset, {value: text.text, x: text.x, y: text.y, font: text.font})
+        input.style.color = text.color
+        this.optimizer.canvasWrapper.append(input)
+        this.updateFloatTextPosition()
         input.focus()
-        selectAll(self.inputId)
+        selectAll(this.inputId)
 
         input.addEventListener('keypress', function (event) {
             if (event.keyCode == 13 && event.shiftKey == false) {
@@ -180,7 +140,7 @@ export default class TextControls extends GenControls {
         if (this.editing) this.editing.editing = false
         this.editing = null
         const input = e("#" + this.inputId)
-        input?.closest('div')?.remove()
+        input?.remove()
         return input
     }
 

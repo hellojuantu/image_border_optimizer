@@ -18,7 +18,7 @@ export default class PanelControls extends GenControls {
         const y = (canvas.height / this.ratio - img.height - shadow) / 2
         this.drawShadow(img, x, y)
         this.drawWhiteBg(img, x, y)
-        context.drawImage(img, x * this.ratio, y * this.ratio, img.width * this.ratio, img.height * this.ratio)
+        context.drawImage(img, x, y)
         this.drawBorder(img, x, y)
     }
 
@@ -34,10 +34,10 @@ export default class PanelControls extends GenControls {
         let shadowOffset = config.shadowOffset.value
         this.context.save()
         this.context.globalAlpha = config.shadowColorAlpha.value / 10
-        this.context.shadowOffsetX = shadowOffset
-        this.context.shadowOffsetY = shadowOffset
+        this.context.shadowOffsetX = shadowOffset * this.ratio
+        this.context.shadowOffsetY = shadowOffset * this.ratio
         this.context.shadowColor = config.shadowColor.value
-        this.context.shadowBlur = config.shadowBlur.value
+        this.context.shadowBlur = config.shadowBlur.value * this.ratio
         this.context.fillRect(ox, oy, img.width, img.height)
         this.context.restore()
     }
@@ -46,34 +46,21 @@ export default class PanelControls extends GenControls {
         this.context.save()
         this.context.lineWidth = config.borderLength.value
         this.context.strokeStyle = config.borderColor.value
-        this.context.beginPath()
-        this.context.moveTo(ox, oy)
-        this.context.lineTo(ox, oy + img.height)
-        this.context.lineTo(ox + img.width, oy + img.height)
-        this.context.lineTo(ox + img.width, oy)
-        this.context.lineTo(ox, oy)
-        this.context.closePath()
-        this.context.stroke()
+        if (config.borderLength.value > 0) {
+            this.context.strokeRect(ox, oy, img.width, img.height)
+        }
         this.context.restore()
-    }
-
-    defaultConfigAttribute() {
-        let config = this.configAttribute()
-        Object.values(config).forEach((c) => {
-            c['value'] = c['default']
-        })
-        return config 
     }
 
     configAttribute() {
         return {
-            "config.borderLength": config.borderLength, 
+            "config.imageOffset": config.imageOffset,
+            "config.borderLength": config.borderLength,
             "config.borderColor": config.borderColor,
             "config.shadowOffset": config.shadowOffset,
             "config.shadowColorAlpha": config.shadowColorAlpha,
             "config.shadowColor": config.shadowColor,
             "config.shadowBlur": config.shadowBlur,
-            "config.imageOffset": config.imageOffset,
         }
     }
 }

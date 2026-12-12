@@ -189,6 +189,77 @@ test('a settled editor stops repainting and redraws after a property change', as
     await page.waitForFunction(() => document.getElementById('id-canvas').width === 960)
 })
 
+test('properties align in two columns and Fit keeps the canvas in view', async t => {
+    const page = await editor(t)
+    for (const width of [1440, 1201, 1024, 931, 840, 701]) {
+        await page.setViewportSize({width, height: 760})
+        await page.getByRole('button', {name: 'Fit', exact: true}).click()
+        const rows = await page.locator('.gen-attribute > div').evaluateAll(items => items.map(item => {
+            const label = item.querySelector('label').getBoundingClientRect()
+            const field = item.querySelector('input, select').getBoundingClientRect()
+            return [label.x, field.x, label.y + label.height / 2 - field.y - field.height / 2, field.right]
+        }))
+        assert.equal(rows.length, 7)
+        for (const [x, field, delta, right] of rows) {
+            assert.equal(x, rows[0][0])
+            assert.ok(field > x && right < width)
+            assert.ok(Math.abs(delta) < 1, 'misaligned property at ' + width)
+        }
+        const bounds = await page.locator('#id-canvas-area').boundingBox()
+        const canvas = await page.locator('#id-canvas').boundingBox()
+        assert.ok(canvas.width <= bounds.width && canvas.height <= bounds.height)
+        assert.equal(await page.locator('.toolbar').evaluate(bar => bar.scrollWidth), width)
+    }
+    await page.setViewportSize({width: 390, height: 700})
+    assert.equal(await page.getByRole('button', {name: 'Fit', exact: true}).isVisible(), false)
+    assert.equal(await page.getByRole('link', {name: /GitHub/}).count(), 1)
+})
+
+test('switching tools keeps frame settings and text scales with the canvas', async t => {
+    const page = await editor(t)
+    await page.getByLabel('Padding').fill('42')
+    await page.getByRole('button', {name: 'Text', exact: true}).click()
+    await page.locator('#id-canvas').click({position: {x: 120, y: 80}})
+    await page.locator('#id-text').fill('Zoom')
+    await page.getByLabel('Text font').fill('30px Arial')
+    await page.getByLabel('Zoom percentage').fill('50')
+    const box = await page.locator('#id-canvas').boundingBox()
+    const text = await page.locator('#id-text').boundingBox()
+    assert.ok(Math.abs(text.x - box.x - 59) <= 1)
+    assert.ok(Math.abs(text.y - box.y - 39) <= 1)
+    await page.locator('#id-canvas').click({position: {x: 220, y: 120}})
+    await page.getByRole('button', {name: 'Select', exact: true}).click()
+    assert.equal(await page.getByLabel('Padding').inputValue(), '42')
+    assert.equal(await page.locator('.tools [aria-pressed=true]').count(), 1)
+})
+
+test('HiDPI exports use the display scale exactly once and respect the saved setting', async t => {
+    const page = await browser.newPage({deviceScaleFactor: 2})
+    t.after(() => page.close())
+    await page.goto('file://' + path.resolve('dist/index.html'))
+    for (const scale of [2, 1]) {
+        if (scale === 1) {
+            await page.evaluate(() => localStorage.setItem('HIDPI_CANVAS_ENABLED', JSON.stringify({value: 'false'})))
+            await page.reload()
+        }
+        await page.getByLabel('Canvas width').fill('320')
+        await page.getByLabel('Canvas height').fill('240')
+        await drawShape(page, 'Rectangle', [50, 40], [210, 170])
+        const [download] = await Promise.all([
+            page.waitForEvent('download'),
+            page.getByRole('button', {name: 'Export PNG'}).click(),
+        ])
+        const png = await readFile(await download.path())
+        assert.equal(png.readUInt32BE(16), 320 * scale)
+        assert.equal(png.readUInt32BE(20), 240 * scale)
+        const pixel = await page.locator('#id-canvas').evaluate((canvas, scale) => {
+            const context = canvas.getContext('2d')
+            return Array.from(context.getImageData(80 * scale, 43 * scale, 1, 1).data)
+        }, scale)
+        assert.deepEqual(pixel, [255, 0, 0, 255])
+    }
+})
+
 test('English settings retain a saved export rule', async t => {
     const page = await editor(t)
     await page.evaluate(() => localStorage.setItem('EXPORT_IMAGE_RULE', JSON.stringify({value: 'number'})))

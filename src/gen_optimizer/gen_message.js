@@ -60,6 +60,7 @@ export default class GenMessage {
             options = {}
         }
         const messageDom = document.createElement('div')
+        messageDom.setAttribute('role', options.type === 'error' ? 'alert' : 'status')
         messageDom.classList.add('ui-message')
         messageDom.classList.add('ui-message-leave')
         if (options.center == true) {

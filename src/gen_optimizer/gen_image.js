@@ -21,8 +21,8 @@ export default class GenImage extends GenBox {
     }
 
     draw() {
-        const {x, y, w, h, ratio} = this
-        this.context.drawImage(this.image, x * ratio, y * ratio, w * ratio, h * ratio)
+        const {x, y, w, h} = this
+        this.context.drawImage(this.image, x, y, w, h)
         this.drawBox()
     }
 }

@@ -1,5 +1,6 @@
 import GenComponent from "../gen_optimizer/gen_component"
-import {appendHtml, e, es, log, parseBoolean, toggleClass} from "../gen_optimizer/gen_utils"
+import {e} from "../gen_optimizer/gen_utils"
+import {config} from "../config/config"
 
 export default class Attribute extends GenComponent {
     constructor(control) {
@@ -7,171 +8,78 @@ export default class Attribute extends GenComponent {
         this.control = control
     }
 
-    static new(...args) {
-        return new this(...args)
-    }
-
     setupEvents() {
         super.setupEvents()
-        let control = this.control
-        let self = this
-        let sc = self.scene
-        const edit = change => target => {
-            const shape = control.shapeControl.shapes.find(item => item.isSelected())
-            if (shape) change(shape, self.parseValueWithType(target.value, 'number'))
+        const edits = {
+            textFont: (shape, font) => { shape.font = font },
+            textColor: (shape, color) => { shape.color = color },
+            shapeColor: (shape, color) => { shape.color = color },
+            shapeBorder: (shape, border) => { shape.border = border },
+            shapeFill: (shape, fill) => { shape.fill = fill },
+            shapeWidth: (shape, width) => { shape.w = width },
+            shapeHeight: (shape, height) => { shape.h = height },
+            shapeRadiusX: (shape, radius) => { shape.w = radius * 2 },
+            shapeRadiusY: (shape, radius) => { shape.h = radius * 2 },
+            shapeX: (shape, x) => shape.moveTo(x, shape.y),
+            shapeY: (shape, y) => shape.moveTo(shape.x, y),
         }
-        sc.registerGlobalEvents([
-            {
-                eventName: "input",
-                className: sc.pageClass.attribute,
-                after: function (bindVar, target) {
-                    log("input", bindVar, target)
-                    let v = target.value
-                    control.updateControls(bindVar + '.value', v)
-                },
-                configToEvents: {
-                    "config.textFont": function (target) {
-                        for (let shape of control.shapeControl.shapes.filter(s => s.isText)) {
-                            if (shape.isSelected()) {
-                                shape.font = target.value
-                            }
-                        }
-                        if (control.textControl.inputOpen) {
-                            let sel = "#" + control.textControl.inputId
-                            let input = e(sel)
-                            input.dataset.font = target.value
-                            control.textControl.updateFloatTextPosition(Number(e(".zoom-input").value) / 100)
-                        }
-                    },
-                    "config.textColor": function (target) {
-                        log("control.shapeControl.shapes.filter(s => s.isText)", control.shapeControl.shapes.filter(s => s.isText))
-                        for (let shape of control.shapeControl.shapes.filter(s => s.isText)) {
-                            if (shape.isSelected()) {
-                                shape.color = target.value
-                            }
-                        }
-                        if (control.textControl.inputOpen) {
-                            let sel = "#" + control.textControl.inputId
-                            let input = e(sel)
-                            input.style.color = target.value
-                        }
-                    },
-                    "config.shapeBorder": function (target) {
-                        for (let shape of control.shapeControl.shapes) {
-                            if (shape.isSelected()) {
-                                shape.border = self.parseValueWithType(target.value, 'number')
-                            }
-                        }
-                    },
-                    "config.shapeColor": function (target) {
-                        for (let shape of control.shapeControl.shapes) {
-                            if (shape.isSelected()) {
-                                shape.color = target.value
-                            }
-                        }
-                    },
-                    "config.shapeWidth": edit((shape, width) => { shape.w = width }),
-                    "config.shapeHeight": edit((shape, height) => { shape.h = height }),
-                    "config.shapeRadiusX": edit((shape, radius) => { shape.w = radius * 2 }),
-                    "config.shapeRadiusY": edit((shape, radius) => { shape.h = radius * 2 }),
-                    "config.shapeX": edit((shape, x) => shape.moveTo(x, shape.y)),
-                    "config.shapeY": edit((shape, y) => shape.moveTo(shape.x, y)),
-                }
-            },
-            {
-                eventName: "mousedown",
-                className: sc.pageClass.attribute,
-                configToEvents: {
-                    "config.shapeFill": function (target) {
-                        toggleClass(e('#id-icon-config-shapeFill'), "is-reverse")
-                        toggleClass(e('#id-select-config-shapeFill'), "hide")
-                    },
-                    "read.option.shapeFill": function (target) {
-                        let v = target.innerText
-                        log("read", v)
-                        for (let shape of control.shapeControl.shapes) {
-                            if (shape.isSelected()) {
-                                shape.fill = parseBoolean(v)
-                            }
-                        }
-                        control.updateControls("config.shapeFill.value", v)
-                    }
-                },
-            },
-            {
-                eventName: "focusout",
-                className: sc.pageClass.attribute,
-                configToEvents: {
-                    "config.shapeFill": function (target) {
-                        log('target', target)
-                        toggleClass(e('#id-icon-config-shapeFill'), "is-reverse")
-                        toggleClass(e('#id-select-config-shapeFill'), "hide")
-                    },
-                },
-            },
-        ])
+        e('.gen-attribute').addEventListener('input', ({target}) => {
+            const key = target.name
+            const field = config[key]
+            if (!field) return
+            const value = this.parseValueWithType(target.value, field.valueType)
+            field.value = value
+            const shape = this.control.shapeControl.shapes.find(item => item.isSelected())
+            if (shape) edits[key]?.(shape, value)
+            const input = e('#id-text')
+            if (input && key === 'textFont') {
+                input.dataset.font = value
+                this.control.textControl.updateFloatTextPosition()
+            } else if (input && key === 'textColor') {
+                input.style.color = value
+            }
+            if (target.type === 'color') target.nextElementSibling.textContent = value
+            this.optimizer.requestDraw()
+        })
     }
 
     builder(attributeMap) {
-        log("attributeMap", attributeMap)
-        Array.from(es(".el-form-item")).forEach(element => {
-            element.remove()
-        })
-        let form = e(".gen-attribute")
-        for (let bindVar of Object.keys(attributeMap)) {
-            let attribute = attributeMap[bindVar]
-            if (attribute.default == null && attribute.value == null) {
-                continue
+        const form = e('.gen-attribute')
+        form.replaceChildren()
+        for (const [key, field] of Object.entries(attributeMap)) {
+            if (field.value == null && field.default == null) continue
+            const row = document.createElement('div')
+            row.className = 'property-row'
+            const label = document.createElement('label')
+            label.textContent = field.label
+            const input = document.createElement(field.options ? 'select' : 'input')
+            input.className = 'gen-input'
+            label.htmlFor = input.id = key.replace('.', '-')
+            input.dataset.value = key
+            input.name = key.split('.')[1]
+            input.autocomplete = 'off'
+            if (field.options) {
+                for (const option of field.options) input.add(new Option(option, option))
+            } else {
+                input.type = field.type || field.valueType
+                if (field.min != null) input.min = field.min
+                if (field.max != null) input.max = field.max
             }
-            let html = this.template(bindVar, attribute)
-            appendHtml(form, html)
+            input.value = field.value
+            row.append(label)
+            if (field.type === 'color') {
+                const swatch = document.createElement('label')
+                swatch.className = 'swatch'
+                swatch.htmlFor = input.id
+                const hex = document.createElement('span')
+                hex.setAttribute('aria-hidden', 'true')
+                hex.textContent = input.value
+                swatch.append(input, hex)
+                row.append(swatch)
+            } else {
+                row.append(input)
+            }
+            form.append(row)
         }
-    }
-
-    selectTemplate(bindVar, attribute) {
-        return `
-        <div data-value="read.option.shapeFill" id="id-select-${bindVar.replace(".", "-")}" class="el-select-dropdown el-popper hide" x-placement="bottom-start" style="right: 0px;width: 100%;">
-            <div class="el-scrollbar" style="">
-                <div class="el-select-dropdown__wrap el-scrollbar__wrap el-scrollbar__wrap--hidden-default">
-                    <ul class="el-scrollbar__view el-select-dropdown__list">
-                        ${attribute.options.map(option => {
-                            return `<li data-value="read.option.shapeFill" class="el-select-dropdown__item">${option}</li>`
-                        }).join("\n")}
-                    </ul>
-                </div>
-                <div class="el-scrollbar__bar is-horizontal">
-                    <div class="el-scrollbar__thumb" style="transform: translateX(0%)"></div>
-                </div>
-                <div class="el-scrollbar__bar is-vertical">
-                    <div class="el-scrollbar__thumb" style="transform: translateY(0%)"></div>
-                </div>
-            </div>
-        </div>                 
-        `
-    }
-
-    template(bindVar, attribute) {
-        let minAndMax = `
-            max = ${attribute.max || 1000}
-            min = ${attribute.min || 1}
-        `
-        return `
-        <div class="el-form-item el-form-item--small">
-            <label class="el-form-item__label">${attribute.label}</label>
-            <div class="el-form-item__content ${attribute.options != null ? 'el-select' : ''}">
-                <div class="el-input el-input--small">
-                    <input 
-                    type="${attribute.type}" 
-                    data-value="${bindVar}" 
-                    value="${attribute.value}" 
-                    ${attribute.type == 'number' ? minAndMax : ''}
-                    ${attribute.options != null ? 'readonly' : ''}
-                    autocomplete="off" class="gen-input el-input__inner"/>
-                    ${attribute.options != null ? `<span class="el-input__suffix" data-value="${bindVar}"><span class="el-input__suffix-inner" data-value="${bindVar}"><i id=id-icon-${bindVar.replace(".", "-")} data-value="${bindVar}" class="el-select__caret el-input__icon el-icon-arrow-up"></i></span></span>` : ''}
-                </div>
-                ${attribute.options != null ? this.selectTemplate(bindVar, attribute) : ''}
-            </div>
-        </div>
-        `
     }
 }
