@@ -1,3 +1,4 @@
+import {innerLabelBox} from './shape_label'
 import GenRect from './gen_rect'
 import {config} from '../config/config'
 import {strokeFields} from './stroke'
@@ -17,6 +18,10 @@ export default class GenCircle extends GenRect {
         config.shapeRadiusX.value = this.w / 2
         config.shapeRadiusY.value = this.h / 2
         return super.selected()
+    }
+
+    labelBox() {
+        return innerLabelBox(this, Math.SQRT1_2)
     }
 
     pointInFrame(x, y) {

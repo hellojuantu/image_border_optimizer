@@ -30,7 +30,8 @@ function crosses(segment, radius, area) {
 
 function intersects(shape, area) {
     if (shape.segments) {
-        return shape.segments().some(segment => crosses(segment, shape.border / 2, area))
+        const label = shape.labelBounds?.()
+        return (label && overlaps(label, area)) || shape.segments().some(segment => crosses(segment, shape.border / 2, area))
     }
 
     if (shape.vertices) {
@@ -54,7 +55,13 @@ function intersects(shape, area) {
 
 function layerBounds(shape) {
     if (shape.segments) {
-        return shape.segments().map(segment => strokeBounds(segment, shape.border / 2))
+        const bounds = shape.segments().map(segment => strokeBounds(segment, shape.border / 2))
+        const label = shape.labelBounds?.()
+        if (label) {
+            bounds.push(label)
+        }
+
+        return bounds
     }
 
     if (shape.vertices) {
@@ -138,8 +145,34 @@ export default class Selection {
         }
     }
 
+    get groups() {
+        return Map.groupBy(this.items, groupKey)
+    }
+
     get canGroup() {
-        return new Set(Array.from(this.items, groupKey)).size > 1
+        return this.groups.size > 1
+    }
+
+    arrange(axis, action) {
+        const size = axis === 'x' ? 'w' : 'h'
+        const groups = Array.from(this.groups.values(), members => {
+            const bounds = shapeBounds(members)
+            return {members, start: bounds[axis], size: bounds[size], center: bounds[axis] + bounds[size] / 2}
+        })
+        if (groups.length < (action === 'distribute' ? 3 : 2)) {
+            return
+        }
+
+        const bounds = this.bounds()
+        const targets = action === 'distribute'
+            ? distribute(groups, bounds[axis], bounds[size])
+            : groups.map(group => bounds[axis] + (bounds[size] - group.size) * {start: 0, center: 0.5, end: 1}[action])
+        groups.forEach(({members, start}, index) => {
+            const delta = targets[index] - start
+            for (const shape of members) {
+                shape.moveTo(shape.x + (axis === 'x' ? delta : 0), shape.y + (axis === 'y' ? delta : 0))
+            }
+        })
     }
 
     get canUngroup() {
@@ -186,4 +219,21 @@ export default class Selection {
         shapes.splice(0, shapes.length, ...rest)
         return true
     }
+}
+
+function distribute(groups, start, span) {
+    groups.sort((a, b) => a.center - b.center)
+    const occupied = groups.reduce((sum, group) => sum + group.size, 0)
+    const gap = (span - occupied) / (groups.length - 1)
+    if (gap < 0) {
+        const first = groups[0].center
+        const step = (groups.at(-1).center - first) / (groups.length - 1)
+        return groups.map((group, index) => first + step * index - group.size / 2)
+    }
+
+    return groups.map(group => {
+        const target = start
+        start += group.size + gap
+        return target
+    })
 }

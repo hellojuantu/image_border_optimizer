@@ -38,12 +38,31 @@
     cursor: default;
 }
 
-.selection-bar button:last-child {
+.selection-bar > button:last-child {
     margin-top: 4px;
     color: #b22828;
     border-color: transparent;
 }
 
-.selection-bar button:last-child:enabled:hover {
+.selection-bar > button:last-child:enabled:hover {
     background: #fff0ee;
+}
+
+.arrangement {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+}
+
+.arrangement button {
+    justify-content: center;
+    padding: 0;
+    border: 0;
+    background: var(--control-bg);
+    border-radius: 6px;
+}
+
+.selection-bar .arrangement button:enabled:hover {
+    background: var(--active-bg);
+    color: var(--accent);
 }

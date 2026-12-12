@@ -1,6 +1,11 @@
+import {innerLabelBox} from './shape_label'
 import GenRect from './gen_rect'
 
 export default class GenDiamond extends GenRect {
+    labelBox() {
+        return innerLabelBox(this, 0.5)
+    }
+
     pointInFrame(x, y) {
         const dx = Math.abs((x - this.x) * 2 / this.w - 1)
         const dy = Math.abs((y - this.y) * 2 / this.h - 1)

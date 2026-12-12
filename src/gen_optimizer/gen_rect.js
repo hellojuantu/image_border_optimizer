@@ -1,3 +1,4 @@
+import {drawLabel, innerLabelBox} from './shape_label'
 import GenBox from './gen_box'
 import {config} from '../config/config'
 import {applyStroke, strokeFields} from './stroke'
@@ -26,6 +27,10 @@ export default class GenRect extends GenBox {
         return super.selected()
     }
 
+    labelBox() {
+        return innerLabelBox(this)
+    }
+
     outline(context, inset) {
         context.rect(this.x + inset, this.y + inset, this.w - inset * 2, this.h - inset * 2)
     }
@@ -50,5 +55,6 @@ export default class GenRect extends GenBox {
         }
 
         context.restore()
+        drawLabel(this, context)
     }
 }

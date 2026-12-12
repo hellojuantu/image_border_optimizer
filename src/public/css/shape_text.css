@@ -1,0 +1,8 @@
+.float-input-text.shape-text {
+    box-sizing: content-box;
+    min-width: 0;
+    text-align: center;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    background: linear-gradient(white, white) center / var(--backdrop-width, 0) 100% no-repeat;
+}
