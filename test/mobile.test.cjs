@@ -142,3 +142,18 @@ test('touch users can duplicate, lock and delete a single layer from its actions
     await page.setViewportSize({width: 1024, height: 768})
     assert.ok(await actions.isVisible())
 })
+
+test('Escape from font size returns to visible text on a small phone', async t => {
+    const page = await phone(t)
+    await page.setViewportSize({width: 320, height: 568})
+    await tap(page, 'Text')
+    await page.touchscreen.tap(100, 175)
+    const input = page.locator('#id-text')
+    await input.fill('Example')
+    await tap(page, 'Properties')
+    const size = page.getByLabel('Font size', {exact: true})
+    await size.fill('24')
+    await size.press('Escape')
+    assert.ok(await page.locator('.attr-container').isHidden())
+    assert.ok(await input.evaluate(element => element === document.activeElement))
+})

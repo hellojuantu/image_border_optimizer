@@ -1,8 +1,13 @@
 .selection-bar {
     display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
     font-size: 13px;
     color: var(--muted);
+}
+
+.selection-bar > div, .selection-bar > button:only-of-type {
+    grid-column: 1 / -1;
 }
 
 .selection-bar [role=status] {
@@ -13,7 +18,7 @@
 .selection-bar button {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    justify-content: center;
     gap: 6px;
     height: 32px;
     padding: 0 9px;
@@ -24,9 +29,16 @@
 }
 
 .selection-bar kbd {
+    margin-left: auto;
     color: var(--muted);
     font: 12px system-ui, sans-serif;
     white-space: nowrap;
+}
+
+@media (max-width: 930px) {
+    .selection-bar kbd {
+        display: none;
+    }
 }
 
 .selection-bar button:enabled:hover {
@@ -39,7 +51,6 @@
 }
 
 .selection-bar > button:last-child:not(:only-of-type) {
-    margin-top: 4px;
     color: #b22828;
     border-color: transparent;
 }
@@ -122,4 +133,14 @@
     .layer-menu[role=menu] kbd {
         display: none;
     }
+}
+
+.selection-style {
+    margin-top: 12px;
+    border-top: 1px solid var(--line);
+    padding-top: 12px;
+}
+
+.selection-style > :last-child {
+    margin-bottom: 0;
 }

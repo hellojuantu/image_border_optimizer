@@ -179,3 +179,20 @@
     text-align: right;
     min-width: 36px;
 }
+
+.color-trigger[value=""] {
+    font: 13px system-ui, sans-serif;
+    gap: 6px;
+}
+
+.color-trigger[value=""]::before {
+    width: 18px;
+}
+
+.stroke-pattern [aria-pressed=mixed] {
+    box-shadow: inset 0 -2px var(--accent);
+}
+
+.opacity-slider input[aria-valuetext=Mixed]::-webkit-slider-thumb {
+    opacity: 0;
+}
