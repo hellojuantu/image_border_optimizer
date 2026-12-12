@@ -1,4 +1,3 @@
-import {parseBoolean} from "./gen_utils"
 import {config} from "../config/config"
 
 export default class GenControls {
@@ -33,24 +32,6 @@ export default class GenControls {
         let yIn = y >= this.y && y <= this.y + this.h
         return xIn && yIn
     }
-
-    parseValueWithType(value, type) {
-        if (Number.isNaN(value)) {
-            value = null
-        }
-
-        switch (type) {
-            case 'number':
-                return parseFloat(value || 0)
-            case 'string':
-                return String(value || '')
-            case 'boolean':
-                return parseBoolean(value || false)
-            default:
-                return value || null
-        }
-    }
-
 
     draw() {
     }

@@ -15,7 +15,6 @@ export default class Attribute extends GenComponent {
     }
 
     setupEvents() {
-        super.setupEvents()
         const edits = {
             textFont: (shape, font) => {
                 shape.font = font
@@ -58,14 +57,14 @@ export default class Attribute extends GenComponent {
             shapeY: (shape, y) => shape.moveTo(shape.x, y),
         }
         const form = e('.gen-attribute')
-        form.addEventListener('submit', event => event.preventDefault())
-        form.addEventListener('focusout', ({target}) => {
+        this.listen(form, 'submit', event => event.preventDefault())
+        this.listen(form, 'focusout', ({target}) => {
             const field = this.fields[target.dataset.value]
-            if (field && target.type === 'number') {
+            if (field && (target.type === 'number' || target.name === 'textFont')) {
                 target.value = displayValue(field)
             }
         })
-        form.addEventListener('input', ({target}) => {
+        this.listen(form, 'input', ({target}) => {
             if (this.control.shapeControl.selection.hasLocked) {
                 return
             }
@@ -76,7 +75,11 @@ export default class Attribute extends GenComponent {
                 return
             }
 
-            const value = this.parseValueWithType(target.value, field.valueType)
+            if (key === 'textFont' && !target.value.trim()) {
+                return
+            }
+
+            const value = field.valueType === 'number' ? Number(target.value) : target.value
             field.value = value
             if (target.dataset.value === 'board.color') {
                 this.control.panel.paper.color = value
@@ -108,7 +111,7 @@ export default class Attribute extends GenComponent {
                 input.style.color = value
             }
 
-            this.optimizer.requestDraw()
+            this.control.optimizer.requestDraw()
         })
     }
 
