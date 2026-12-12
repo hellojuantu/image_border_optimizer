@@ -57,6 +57,10 @@ export default class ShapeControls extends GenControls {
         this.scene.getComponent('layers').highlight(this.selection.items)
         if (this.selection.items.size > 1) {
             showSelection(this.selection, {
+                arrange: (axis, action) => {
+                    this.selection.arrange(axis, action)
+                    this.optimizer.requestDraw()
+                },
                 group: () => this.changeGrouping(true),
                 ungroup: () => this.changeGrouping(false),
                 remove: () => this.deleteSelection(),

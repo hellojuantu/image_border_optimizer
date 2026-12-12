@@ -111,7 +111,7 @@ export default class LayerList {
         this.list.replaceChildren()
         shapes.forEach((shape, index) => {
             const symbol = layerId(shape)
-            const name = shape.image?.dataset.name || shape.text || layers[symbol].name
+            const name = shape.image?.dataset.name || shape.label?.text || shape.text || layers[symbol].name
             const row = document.createElement('div')
             row.className = 'layer-row'
             row.innerHTML = `

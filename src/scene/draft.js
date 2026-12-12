@@ -19,18 +19,20 @@ function imageData(image) {
     return source
 }
 
-function layerData(shape) {
+function layerData(shape, textControl) {
     const type = layerId(shape)
     const {x, y, w, h, color, border, fill, text, font, fromX, fromY, toX, toY, pattern, opacity} = shape
     if (type === 'text') {
         return {type, x, y, color, text, font}
     }
 
+    const label = shape === textControl?.container ? textControl.pendingLabel() : shape.label
+    const style = {color, border, pattern, opacity, label: label ? {...label} : undefined}
     if (type === 'line' || type === 'arrow') {
-        return {type, fromX, fromY, toX, toY, color, border, pattern, opacity}
+        return {type, fromX, fromY, toX, toY, ...style}
     }
 
-    const layer = {type, x, y, w, h, color, border, fill, pattern, opacity, vertices: shape.vertices}
+    const layer = {type, x, y, w, h, ...style, fill, vertices: shape.vertices}
     if (shape.image) {
         layer.source = imageData(shape.image)
     }
@@ -38,7 +40,7 @@ function layerData(shape) {
     return layer
 }
 
-function restoreLayer(scene, {type, source, ...data}) {
+function restoreLayer(scene, {type, source, label, ...data}) {
     const Shape = layers[type].type
     let shape
     if (type === 'image') {
@@ -49,6 +51,10 @@ function restoreLayer(scene, {type, source, ...data}) {
         shape = new Shape(scene, data.fromX, data.fromY, data.toX, data.toY)
     } else {
         shape = new Shape(scene, data.x, data.y)
+    }
+
+    if (label) {
+        shape.label = {...label}
     }
 
     Object.assign(shape, data)
@@ -62,6 +68,7 @@ export function cloneLayer(scene, shape) {
 }
 
 function snapshot(scene) {
+    const {textControl} = scene.page
     const panels = scene.panels.map(({image, width, height, frame, shapes, view, paper}) => ({
         source: imageData(image),
         width,
@@ -69,11 +76,10 @@ function snapshot(scene) {
         frame: Object.fromEntries(Object.entries(frame).map(([key, field]) => [key, field.value])),
         view: {...view},
         paper: {...paper},
-        layers: shapes.filter(shape => !shape.isDeleted() && !shape.isCreating()).map(shape => ({...layerData(shape), groupId: shape.groupId})),
+        layers: shapes.filter(shape => !shape.isDeleted() && !shape.isCreating()).map(shape => ({...layerData(shape, textControl), groupId: shape.groupId})),
     }))
     const index = config.index.value
-    const {textControl} = scene.page
-    if (textControl.inputOpen) {
+    if (textControl.inputOpen && !textControl.container) {
         const layers = panels[index].layers
         const input = document.getElementById(textControl.inputId)
         const {x, y, value, font} = input.dataset

@@ -78,7 +78,6 @@ export default class Attribute extends GenComponent {
                 for (const ink of [config.shapeColor, config.textColor, config.penColor]) {
                     ink.default = value
                 }
-
             } else if (['shapeFill', 'pattern', 'opacity', 'textFont'].includes(key)) {
                 field.default = value
             } else if ((key === 'shapeBorder' || key === 'penWeight') && value > 0) {
@@ -86,7 +85,7 @@ export default class Attribute extends GenComponent {
             }
 
             const shape = this.control.shapeControl.single
-            if (shape) {
+            if (shape && !this.control.textControl.container) {
                 edits[key]?.(shape, value)
             }
 
@@ -108,7 +107,7 @@ export default class Attribute extends GenComponent {
     builder(attributeMap) {
         this.fields = attributeMap
         const shape = this.control.shapeControl.single
-        const tool = shape ? layerId(shape) : this.scene.tool
+        const tool = this.control.textControl.container ? 'text' : shape ? layerId(shape) : this.scene.tool
         e('.attr-container .title').textContent = layers[tool]?.name || (this.control.panel.image.file ? 'Frame' : 'Board')
         const form = e('.gen-attribute')
         form.replaceChildren()

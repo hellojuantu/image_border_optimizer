@@ -51,19 +51,21 @@ export default class PanelSelector extends GenComponent {
                         const block = target.closest(sel(sc.pageClass.imageBlock))
                         return control.downloadImages(Number(block.dataset.index))
                     },
-                    "action.copyImage": async function (target) {
-                        let imageBlock = sel(sc.pageClass.imageBlock)
-                        let index = target.closest(imageBlock).dataset.index
-                        control.savePanel()
-                        let v = parseInt(index)
-                        control.switchPanel(v)
-                        await self.control.copyImage()
+                    "action.copyImage": function (target) {
+                        const block = target.closest(sel(sc.pageClass.imageBlock))
+                        return control.copyImage(Number(block.dataset.index))
                     }
                 }
             },
         ])
 
         const list = e(sel(sc.pageClass.images))
+        list.addEventListener('click', event => {
+            const button = event.target.closest('.image-single-action button')
+            if (event.detail && button === document.activeElement) {
+                button.blur()
+            }
+        })
         list.addEventListener('dblclick', ({target}) => {
             if (target.matches('.image-name')) {
                 this.renameCanvas(target)

@@ -44,6 +44,25 @@ test('export leaves the selected shape connected to its inspector', async t => {
     assert.equal(await x.inputValue(), '800')
 })
 
+test('copying an inactive board keeps the current shape selected and copies the requested PNG', async t => {
+    const page = await editor(t)
+    await page.evaluate(() => {
+        navigator.clipboard.write = async ([item]) => {
+            const png = await item.getType('image/png')
+            window.copiedWidth = (await createImageBitmap(png)).width
+        }
+    })
+    await page.keyboard.press('r')
+    await drag(page, [410, 220], [570, 350])
+    await command(page, 'New canvas')
+    await page.keyboard.press('d')
+    await drag(page, [470, 240], [620, 390])
+    await page.getByTitle('Copy image', {exact: true}).first().click()
+    await page.getByText('Image copied').waitFor()
+    assert.equal(await page.evaluate(() => window.copiedWidth), 200)
+    assert.deepEqual(await page.locator('.layer-label[aria-pressed=true]').allInnerTexts(), ['Diamond'])
+})
+
 test('Enter edits the selected text layer but respects focus on the canvas name', async t => {
     const page = await editor(t)
     await addText(page)

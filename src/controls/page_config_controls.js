@@ -350,13 +350,20 @@ export default class PageConfigControls extends GenControls {
         })
     }
 
-    async copyImage() {
+    prepareExport() {
+        if (this.textControl.inputOpen) {
+            this.textControl.submit(true)
+        }
+
+        this.optimizer.updateAndDraw()
+    }
+
+    async copyImage(index) {
         const loading = e('#id-loading-area')
         loading.classList.remove('hide')
         try {
-            this.savePanel()
-            this.optimizer.updateAndDraw()
-            const item = new ClipboardItem({'image/png': this.canvasBlob()})
+            this.prepareExport()
+            const item = new ClipboardItem({'image/png': this.canvasBlob(this.panels[index])})
             await navigator.clipboard.write([item])
             this.scene.message.success('Image copied')
         } catch {
@@ -396,15 +403,11 @@ export default class PageConfigControls extends GenControls {
 
     async downloadImages(index) {
         this.exporting = true
-        if (this.textControl.inputOpen) {
-            this.textControl.submit(true)
-        }
-
-        this.optimizer.updateAndDraw()
         const loading = e('#id-loading-area')
         const progress = e('.progress')
         loading.classList.remove('hide')
         try {
+            this.prepareExport()
             if (index !== undefined) {
                 const {blob, name} = await this.exportImage(index)
                 FileSaver.saveAs(blob, name)
