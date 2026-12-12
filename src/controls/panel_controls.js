@@ -47,19 +47,13 @@ export default class PanelControls extends GenControls {
         let w = config.canvasWidth.value + offset
         let h = config.canvasHeight.value + offset
         self.optimizer.updateCanvasHW(h, w)
-        let c_w = canvas.width / this.ratio
-        let c_h = canvas.height / this.ratio
-        let otherOffset = config.shadowOffset.value
-        let centerOffsetX = (c_w - img.width - otherOffset) / 2
-        let centerOffsetY = (c_h - img.height - otherOffset) / 2
-
-        this.drawShadow(img, centerOffsetX, centerOffsetY)
-
-        this.drawWhiteBg(img, centerOffsetX, centerOffsetY)
-
-        context.drawImage(img, centerOffsetX * this.ratio, centerOffsetY * this.ratio, img.width * this.ratio, img.height * this.ratio)        
-        
-        this.drawBorder(img, centerOffsetX, centerOffsetY)        
+        const shadow = config.shadowOffset.value
+        const x = (canvas.width / this.ratio - img.width - shadow) / 2
+        const y = (canvas.height / this.ratio - img.height - shadow) / 2
+        this.drawShadow(img, x, y)
+        this.drawWhiteBg(img, x, y)
+        context.drawImage(img, x * this.ratio, y * this.ratio, img.width * this.ratio, img.height * this.ratio)
+        this.drawBorder(img, x, y)
     }
 
     drawWhiteBg(img, x, y) {

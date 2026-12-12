@@ -4,7 +4,6 @@ import GenPersistConfigManager from "../gen_optimizer/gen_persisit_config_manage
 import DataTable from "../public/js/datatable.min";
 import SettingPopTips from "./setting_pop_tips";
 import {persistedConfig} from "../config/config";
-import GenI18nUtil from "../gen_optimizer/gen_i18n_util";
 
 export default class SettingDialog extends GenComponent {
     constructor(scene) {
@@ -16,7 +15,7 @@ export default class SettingDialog extends GenComponent {
             "dialogContent": "dialog-content",
         })
 
-        this.popTips = SettingPopTips.new(scene, '修改设置为:')
+        this.popTips = SettingPopTips.new(scene, 'New value')
     }
 
     setupEvents() {
@@ -54,17 +53,18 @@ export default class SettingDialog extends GenComponent {
                         td.innerHTML = `
                             <div class="gen-table-cell">
                                 <span style="display: flex;justify-content: space-between;align-items: center;flex-direction: row;">
-                                    <span style="margin-right: 16px;display: inline-block;width: 60px;">${value}</span>
+                                    <span style="margin-right: 16px;display: inline-block;max-width: 120px; overflow-wrap: anywhere;"></span>
                                     ${data.updated ? `<i data-value="action.restore" data-param="${data.key}" class="gen-table-action-icon el-icon-refresh-left" style="cursor:pointer;"></i>` : `<i data-value="action.showPopTip" data-param="${data.key}" class="gen-table-action-icon el-icon-edit-outline" style="cursor:pointer;"></i>`}                               
                                 </span>
                             </div>`
+                        td.querySelector('span > span').textContent = data.key === 'API_VALUE' && data.value ? '••••••' : value
                     } else if (key === 'defaultValue') {
                         if (isBlank(value)) {
                             value = '-'
                         }
                         td.innerHTML = value
                     } else if (key === 'key') {
-                        td.innerHTML = `${GenI18nUtil.new().getMessage(value)}`
+                        td.textContent = persistedConfig[value].label
                     } else {
                         td.innerHTML = value
                     }
@@ -105,7 +105,7 @@ export default class SettingDialog extends GenComponent {
                         if (self.popTips.show) {
                             return
                         }
-                        sc.message.success('保存成功')
+                        sc.message.success('Settings saved')
                         self.close()
                     },
                     "action.close": function (target) {
@@ -123,7 +123,7 @@ export default class SettingDialog extends GenComponent {
                             updatedVal = updatedVal.trim()
                             let row = settingTable.row(param)
                             if (row.range.length > 0 && !row.range.includes(updatedVal)) {
-                                sc.message.error(`修改的值必须在 ${row.range} 之间`, 4000)
+                                sc.message.error(`Choose one of ${row.range.join(', ')}.`, 4000)
                                 return
                             }
                             if (row.value !== updatedVal) {
@@ -142,7 +142,7 @@ export default class SettingDialog extends GenComponent {
     }
 
     template() {
-        this.title = '设置'
+        this.title = 'Settings'
 
         return `
         <div class="dialog" data-value="dialog.area">
@@ -157,18 +157,18 @@ export default class SettingDialog extends GenComponent {
                     <table id="my-table" class="table table-bordered">
                         <thead>
                             <tr>
-                                <th>设置项</th>
-                                <th>默认值</th>
-                                <th>当前值</th>
-                                <th>可修改范围</th>                               
+                                <th>Setting</th>
+                                <th>Default</th>
+                                <th>Current</th>
+                                <th>Options</th>
                             </tr>
                         </thead>
                         <tbody></tbody>
                     </table>                                        
                 </div>
                 <div class="dialog-footer" data-value="dialog.area">
-                    <button data-value="action.cancel" class="dialog-button el-button el-button--default is-plain el-button--small">取消</button>
-                    <button data-value="action.confirm" class="dialog-button el-button el-button--primary el-button--small">保存</button>
+                    <button data-value="action.cancel" class="dialog-button el-button el-button--default is-plain el-button--small">Cancel</button>
+                    <button data-value="action.confirm" class="dialog-button el-button el-button--primary el-button--small">Save</button>
                 </div>
             </div>
         </div>

@@ -13,12 +13,11 @@ export default class GenShape extends GenControls {
         }
         this.status = this.enumStatus.creating
         this.cursor = 'move'
-        this.isSpecial = false
         this.isText = false
     }
 
     /**
-     * 给 shape 添加拖拽点 (首先需要指定 numberOfDraggers 避免重复添加)
+     * Set numberOfDraggers before adding handles.
      */
     addDragger(dragger) {
         if (this.draggers.length < this.numberOfDraggers) {
@@ -36,14 +35,12 @@ export default class GenShape extends GenControls {
     }
 
     /** 
-     * idle 中初始化所有的 dragger
+     * Initialize handles when the shape enters the idle state.
      */
     setupDraggers() {}
 
     /**
-     * 点击 shape 下的 dragger 触发的事件
-     * 点击的 dragger
-     * 鼠标 x y
+     * Resize using the active handle and pointer coordinates in canvas space.
      */
     movingByDragger(dragger, x, y) {}
 
@@ -62,14 +59,6 @@ export default class GenShape extends GenControls {
             drag.active = false
         }
         this.idle()
-    }
-
-    makeSpecial() {
-        this.isSpecial = true
-    }
-
-    makeNormal() {
-        this.isSpecial = false
     }
 
     isSelected() {
@@ -106,7 +95,7 @@ export default class GenShape extends GenControls {
     }
 
     /**
-     * idle 状态之后, 检查 shape 的状态, 判断是否满足 delete 的条件
+     * Mark invalid shapes for deletion after creation.
      */
     checkStatus() {}
 
@@ -131,7 +120,7 @@ export default class GenShape extends GenControls {
     connectDraggers() {}
 
     /**
-     * draw 之前需要更新的所有数据
+     * Update geometry before drawing.
      */
     update() {}
 

@@ -35,9 +35,8 @@ export default class Attribute extends GenComponent {
                         if (control.textControl.inputOpen) {
                             let sel = "#" + control.textControl.inputId
                             let input = e(sel)
-                            input.style.font = control.textControl.fixFont(target.value)
-                            let zoom = self.parseValueWithType(e(".zoom-input").value, 'number') / 100
-                            input.style.lineHight = zoom * calTextWH(input.value, input.style.font).w + "px"
+                            input.dataset.font = target.value
+                            control.textControl.updateFloatTextPosition(Number(e(".zoom-input").value) / 100)
                         }
                     },
                     "config.textColor": function (target) {
@@ -230,7 +229,7 @@ export default class Attribute extends GenComponent {
         `
         return `
         <div class="el-form-item el-form-item--small">
-            <label class="el-form-item__label">${attribute._comment}</label>
+            <label class="el-form-item__label">${attribute.label}</label>
             <div class="el-form-item__content ${attribute.options != null ? 'el-select' : ''}">
                 <div class="el-input el-input--small">
                     <input 

@@ -37,11 +37,11 @@ export default class NormalPopTips extends GenComponent {
             <div class="el-popconfirm">
                 <p class="el-popconfirm__main" style="margin-bottom: 10px">
                     <i class="el-popconfirm__icon el-icon-question" style="color: rgb(255, 153, 0);"></i>
-                    确认删除？
+                    Delete this canvas?
                 </p>
                 <div class="el-popconfirm__action">
-                    <button data-value="action.cancel" type="button" class="el-button el-button--text el-button--mini">取消</button>
-                    <button data-value="action.confirm" type="button" class="el-button el-button--primary el-button--mini">确定</button>
+                    <button data-value="action.cancel" type="button" class="el-button el-button--text el-button--mini">Cancel</button>
+                    <button data-value="action.confirm" type="button" class="el-button el-button--primary el-button--mini">Delete</button>
                 </div>
                 <div x-arrow="" class="popper__arrow" style="transform: translateY(-50%);"></div>   
             </div>

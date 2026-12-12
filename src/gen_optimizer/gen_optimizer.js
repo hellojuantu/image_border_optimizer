@@ -1,5 +1,5 @@
-import {e, genRandomString, log, scrollToBottom, toggleClass} from "./gen_utils"
-import {config, persistedConfig, uploadConfig} from "../config/config"
+import {e, genRandomString, log} from "./gen_utils"
+import {config, persistedConfig} from "../config/config"
 import GenPersistConfigManager from "./gen_persisit_config_manager";
 import {canvasRenderToHiDpi, htmlCanvasToHiDpi2} from '../public/js/hidpi-canvas.min'
 
@@ -16,12 +16,14 @@ export default class GenOptimizer {
     }
 
     updateCanvasHW(h, w) {
+        const width = Math.floor(w * this.ratio)
+        const height = Math.floor(h * this.ratio)
+        if (this.canvas.width === width && this.canvas.height === height) return
+        this.canvas.width = width
+        this.canvas.height = height
+        this.canvas.style.width = w + 'px'
+        this.canvas.style.height = h + 'px'
         this.setupWrapper()
-        let canvas = this.canvas
-        canvas.height = h * this.ratio
-        canvas.width = w * this.ratio
-        canvas.style.width = w + 'px'
-        canvas.style.height = h + 'px'
     }
 
     getPixelRatio() {
@@ -42,10 +44,6 @@ export default class GenOptimizer {
 
     setCursor(cursor) {
         this.canvas.style.cursor = cursor
-    }
-
-    getCursor() {
-        return this.canvas.style.cursor
     }
 
     setupWrapper() {
@@ -74,9 +72,7 @@ export default class GenOptimizer {
         }
         this.scene = null
         this.panels = []
-        this.panelSnapshots = []
         this.setupBlankPanel()
-        this.bindUploadEvents()
         this.actions = {}
         this.keydowns = {}
         window.addEventListener('keydown', event => {
@@ -105,7 +101,6 @@ export default class GenOptimizer {
     setupBlankPanel() {
         let blankPanel = this.defaultBlankPanel()
         this.panels.push(blankPanel)
-        this.panelSnapshots.push(blankPanel)
     }
 
     setupMouse() {
@@ -218,57 +213,6 @@ export default class GenOptimizer {
 
     __start() {
         this.runCallback(this)
-    }
-
-    bindUploadEvents() {
-        let self = this
-        let dp = e('.image-list')
-
-        dp.addEventListener('dragover', function (e) {
-            e.stopPropagation()
-            e.preventDefault()
-            e.dataTransfer.dropEffect = 'copy'
-        })
-
-        dp.addEventListener("drop", function (event) {
-            event.stopPropagation()
-            event.preventDefault()
-            let files = Object.values(event.dataTransfer.files).filter(
-                f => f.type.includes("image")
-            )
-            if (files.length > 0) {
-                toggleClass(e("#id-loading-area"), "hide")
-            }
-            let tempPanels = []
-            for (let i = 0; i < files.length; i++) {
-                let file = files[i]
-                if (file.size > uploadConfig.max_size) {
-                    toggleClass(e("#id-loading-area"), "hide")
-                    self.scene.message.warning(`图片大小不能超过 ${uploadConfig.max_size_desc}`)
-                    break
-                }
-                let reader = new FileReader()
-                reader.readAsDataURL(file)
-                reader.onload = function (event) {
-                    let img = new Image()
-                    img.src = event.target.result
-                    img.dataset.type = 'user_upload'
-                    img.dataset.name = file.name
-                    img.onload = function () {
-                        tempPanels.push(img)
-                        self.panels.push(img)
-                        log("tempPanels len, file len", self.panels.length, files.length)
-                        if (tempPanels.length == files.length) {
-                            log("__start")
-                            self.scene && self.scene.refreshConfig(tempPanels)
-                            toggleClass(e("#id-loading-area"), "hide")
-                            scrollToBottom(e('.image-list'))
-                            self.scene && self.scene.message.success('导入成功', 1000)
-                        }
-                    }
-                }
-            }
-        })
     }
 
 }
