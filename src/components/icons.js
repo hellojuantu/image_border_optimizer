@@ -1,4 +1,5 @@
 const paths = {
+    help: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M9 9a3 3 0 1 1 4.5 2.6Q12 12.5 12 14m0 3v.1',
     examples: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
     home: 'M3 10l9-7 9 7v11h-7v-7h-4v7H3z',
     external: 'M14 4h6v6m0-6L10 14m0-9H5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-5',

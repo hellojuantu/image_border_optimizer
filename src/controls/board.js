@@ -1,3 +1,4 @@
+import {showShortcuts} from '../components/shortcuts'
 import {applyCanvasTheme} from '../components/theme'
 import {drawingBounds} from '../scene/render'
 import {shapeBounds} from './selection'
@@ -223,6 +224,13 @@ export default class Viewport {
                 })
             }
         }
+        scene.listen(e('[data-shortcuts]'), 'click', showShortcuts)
+        optimizer.registerAction('?', (status, event) => {
+            if (status === 'down' && !event.defaultPrevented && !event.repeat && !event.isComposing
+                && !event.metaKey && !event.altKey && !event.ctrlKey && !optimizer.drawing && !this.pan) {
+                showShortcuts()
+            }
+        })
         optimizer.registerAction(' ', (status, event) => {
             if (event.target.matches('button:focus-visible') && !this.space) {
                 return
