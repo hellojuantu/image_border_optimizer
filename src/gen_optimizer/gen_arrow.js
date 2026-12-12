@@ -157,6 +157,29 @@ export default class GenArrow extends GenLine {
         return {x: (fromX + toX - w) / 2, y: (fromY + toY - h) / 2, w, h}
     }
 
+    positionLabel(layout) {
+        const segments = this.segments()
+        const [leftX, leftY, tipX, tipY] = segments.at(-2)
+        const [, , rightX, rightY] = segments.at(-1)
+        const box = labelBackdrop(layout)
+        const gap = 4 + this.border / 2
+        if (box.x + box.w + gap < Math.min(leftX, tipX, rightX) || box.x - gap > Math.max(leftX, tipX, rightX)
+            || box.y + box.h + gap < Math.min(leftY, tipY, rightY) || box.y - gap > Math.max(leftY, tipY, rightY)) {
+            return layout
+        }
+
+        const xs = segments.flatMap(([x1, , x2]) => [x1, x2])
+        const ys = segments.flatMap(([, y1, , y2]) => [y1, y2])
+        const shifts = [
+            [0, Math.min(...ys) - gap - box.y - box.h],
+            [Math.max(...xs) + gap - box.x, 0],
+            [0, Math.max(...ys) + gap - box.y],
+            [Math.min(...xs) - gap - box.x - box.w, 0],
+        ]
+        const [dx, dy] = shifts.reduce((best, next) => Math.hypot(...next) + 0.5 < Math.hypot(...best) ? next : best)
+        return {...layout, x: layout.x + dx, y: layout.y + dy}
+    }
+
     labelBounds() {
         return this.label && labelBackdrop(labelLayout(this, this.label))
     }

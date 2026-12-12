@@ -81,7 +81,8 @@ export function labelLayout(shape, label, context = shape.context) {
         measurements.set(shape, cached)
     }
 
-    return {...cached.layout, x, y: y + (h - cached.layout.h) / 2, w}
+    const layout = {...cached.layout, x, y: y + (h - cached.layout.h) / 2, w}
+    return shape.positionLabel?.(layout) ?? layout
 }
 
 export function labelBackdrop({x, y, w, h, width}) {
