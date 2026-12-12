@@ -265,15 +265,14 @@ test('English settings retain a saved export rule', async t => {
     await page.evaluate(() => localStorage.setItem('EXPORT_IMAGE_RULE', JSON.stringify({value: 'number'})))
     await page.reload()
     await page.locator('[data-value="action.showCompressApiSetting"]').first().click()
-    const settings = await page.locator('#my-table').innerText()
-    assert.match(settings, /File names\s+original\s+number/)
+    assert.equal(await page.getByRole('combobox', {name: 'File names'}).inputValue(), 'number')
     assert.doesNotMatch(await page.locator('body').innerText(), /\p{Script=Han}/u)
 })
 
 test('the picker preserves order and a ZIP keeps both copies of a file', async t => {
     const page = await editor(t)
     await page.evaluate(() => { window.showSaveFilePicker = undefined })
-    const buffer = await readFile('src/public/img/sort_asc.png')
+    const buffer = await readFile('test/fixtures/tile.png')
     const file = { name: 'map.png', mimeType: 'image/png', buffer }
     const input = page.locator('#image-upload-input')
     await input.setInputFiles([file, {...file, name: 'A & B.png'}])
@@ -440,7 +439,7 @@ test('folder export preserves existing files and writes duplicate PNGs in order'
             return dir
         }
     })
-    const buffer = await readFile('src/public/img/sort_asc.png')
+    const buffer = await readFile('test/fixtures/tile.png')
     const file = {name: 'map.png', mimeType: 'image/png', buffer}
     await page.locator('#image-upload-input').setInputFiles([file, file])
     await page.locator('.image-block').nth(2).waitFor()

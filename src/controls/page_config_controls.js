@@ -19,7 +19,7 @@ import GenPoint from "../gen_optimizer/gen_point"
 import GenText from "../gen_optimizer/gen_text"
 import FileSaver from "file-saver"
 import {exportBatch} from "./export_batch"
-import SettingDialog from "../components/setting_dialog"
+import {showSettings} from "../components/setting_dialog"
 
 export default class PageConfigControls extends GenControls {
     constructor(scene, panelControl, penControl, textControl, shapeControl) {
@@ -58,12 +58,6 @@ export default class PageConfigControls extends GenControls {
         let panelWidth = 188
         let panelHeight = 100
         sc.bindComponent('panelSelector', PanelSelector.new(this, panelWidth, panelHeight))
-        sc.bindComponent('settingDialog', SettingDialog.new(sc))
-
-        bind('#app', 'click', function (event) {
-            sc.getComponent('panelSelector').handleGlobalClickEvent(event)
-        })
-
         bind('[data-value="action.uploadImageButton"]', 'click', function () {
             e("#image-upload-input").click()
         })
@@ -137,7 +131,7 @@ export default class PageConfigControls extends GenControls {
                         await self.handleImageUpload(files)
                     },
                     "action.showCompressApiSetting": function () {
-                        sc.getComponent('settingDialog').buildWith()
+                        showSettings(sc)
                     },
                 },
             },

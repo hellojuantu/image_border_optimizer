@@ -251,41 +251,30 @@ export var uploadConfig = {
 export var ENV = process.env.MODE_ENV
 
 export const persistedConfig = {
-    API_TYPE: {
-        label: "Compression",
-        defaultValue: "default",
-        value: "default",
-        desc: "<div>tinyPng (compress with TinyPNG)</div> <div>default (no compression)</div>",
-        range: ['tinyPng', 'default'],
-    },
-    API_VALUE: {
-        label: "TinyPNG API key",
-        defaultValue: "",
-        value: "",
-        desc: `Get a key from <a class="gen-table-config-desc" href="https://tinypng.com/developers" target="_blank">TinyPNG API</a>`,
-        range: [],
-    },
     EXPORT_MODE: {
-        label: "Export mode",
-        defaultValue: "zip",
-        value: "zip",
-        choices: {zip: "ZIP archive", separate: "Separate PNGs"},
-        desc: "Save all canvases in one ZIP or choose a folder for individual PNGs.",
+        label: 'Export mode',
+        value: 'zip',
+        choices: {zip: 'ZIP archive', separate: 'Separate PNGs'},
     },
     EXPORT_IMAGE_RULE: {
-        label: "File names",
-        defaultValue: "original",
-        value: "original",
-        desc: "<div>original (keep file names)</div> <div>number (1.png, 2.png, ...)</div>",
-        range: ['original', 'number'],
+        label: 'File names',
+        value: 'original',
+        choices: {original: 'Original names', number: 'Numbered (1.png, 2.png)'},
     },
     HIDPI_CANVAS_ENABLED: {
-        label: "HiDPI canvas",
-        defaultValue: "true",
-        value: "true",
-        desc: "<div>true (use display resolution)</div> <div>false (use image resolution)</div>",
-        range: ['true', 'false'],
-    }
+        label: 'Resolution',
+        value: 'true',
+        choices: {true: 'Display resolution', false: 'Image resolution'},
+    },
+    API_TYPE: {
+        label: 'Compression',
+        value: 'default',
+        choices: {default: 'None', tinyPng: 'TinyPNG'},
+    },
+    API_VALUE: {
+        label: 'TinyPNG API key',
+        value: '',
+    },
 }
 
 export var API_SERVER = process.env.API_SERVER
