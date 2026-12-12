@@ -15,8 +15,8 @@ export default class GenOptimizer {
 
     destroy() {
         this.#lifetime.abort()
-        cancelAnimationFrame(this.frame)
         this.scene?.unmount?.()
+        cancelAnimationFrame(this.frame)
         this.scene = null
         this.actions.clear()
         this.mouseActions.length = 0
@@ -70,6 +70,13 @@ export default class GenOptimizer {
     setupMouse() {
         this.mouseActions = []
         let pointerId
+        this.#lifetime.signal.addEventListener('abort', () => {
+            if (pointerId != null && this.canvas.hasPointerCapture(pointerId)) {
+                this.canvas.releasePointerCapture(pointerId)
+            }
+
+            this.drawing = false
+        }, {once: true})
         const dispatch = (event, action) => {
             const point = this.scene?.coordinates?.(event) ?? {x: event.offsetX, y: event.offsetY}
             for (const listener of this.mouseActions) {
