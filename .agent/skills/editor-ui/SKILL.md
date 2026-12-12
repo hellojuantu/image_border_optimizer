@@ -9,14 +9,14 @@ Start with the [verification skill](../verify-image-border-optimizer/SKILL.md). 
 
 ## Getting started
 
-On a fresh board, check that **Open images**, **Open board** and **Try the example** are reachable on desktop and phone. The example should open in the same tab. Select **Pen** and start a stroke over a former welcome button. Verify the entire stroke appears and reload to check the restored drawing has no hints. Run `node --test test/welcome.test.cjs`.
+On an empty board, including a restored blank draft, check that **Open images**, **Open board** and **Try the example** are reachable on desktop and phone. The example should open in the same tab. Select **Pen** and start a stroke over a former welcome button. Verify the entire stroke appears and reload to check the restored drawing has no hints. Run `node --test test/welcome.test.cjs`.
 
 ## Desktop
 
-- Check the workspace at 1440×824 and 701×760. Keep the canvas visible between the controls. Drag a rectangle across the former sidebar boundary and select its far edge below the inspector. Verify that the toolbar and layer list use matching icons.
+- Check the workspace at 1440×824 and 701×760. Measure the menu, toolbar and export controls. They must share a center line and height. Align zoom with the left menu gutter and the center of the GitHub badge. Drag a rectangle across the former sidebar boundary and select its far edge below the inspector. Verify that the toolbar and layer list use matching icons.
 - Check the first property with keyboard focus, including the whole focus ring, aligned labels, long layer names and color values. Drag across the toolbar and sidebars. Labels should stay unselected. Text fields, editable canvas text and error details should allow selection.
 - In the example, change the selected rectangle’s stroke color. Click the board and reselect the rectangle to confirm the value. Cancel a second change with Escape. Move a labeled shape and check its arrows, labels and thumbnail. Zoom and pan before exporting.
-- Marquee several objects, group them and drag the group. Check alignment, layer order and lock state against the selection. Cancel an eraser sweep and a connector drag with Escape. The original drawing should remain intact.
+- Marquee text and a shape, check mixed styles and group them. Drag a corner to scale both. Check that the text size follows the group and that one undo restores it. Check alignment, layer order and lock state against the selection. Cancel an eraser sweep and a connector drag with Escape. The original drawing should remain intact.
 - Use keyboard navigation in **Main menu** and **Settings**. Scroll a short dialog with its list open. Rename a canvas, then request deletion from the bottom of the list. Check wrapping, initial focus on **Cancel**, Escape and focus return.
 
 ## Touch

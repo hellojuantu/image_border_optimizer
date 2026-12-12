@@ -107,12 +107,9 @@
 
 @media (max-width: 930px) {
     .color-trigger {
-        justify-content: center;
-        font-size: 0;
-        gap: 0;
-    }
-    .color-trigger::before {
-        width: 100%;
+        padding-inline: 6px;
+        font-size: 11px;
+        gap: 5px;
     }
 }
 
