@@ -7,7 +7,6 @@ export default class GenPoint extends GenShape {
         this.x = x
         this.y = y
         this.status = status
-        // property
         this.color = config.penColor.value
         this.lineWidth = config.penWeight.value
     }

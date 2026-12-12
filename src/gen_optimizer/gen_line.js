@@ -21,7 +21,6 @@ export default class GenLine extends GenArrow {
         this.distance = v1.distance(v2)
         
         if (this.distance <= 0) {
-            // super.deleted()
             return
         }
      

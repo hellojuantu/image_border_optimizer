@@ -1,8 +1,6 @@
 export default class GenMessage {
     constructor() {
-        // 消息队列
         this.messageQueue = [];
-        // 设置默认值
         this.position = 'top';
         this.message = '';
         this.type = '';
@@ -21,7 +19,7 @@ export default class GenMessage {
         } else if (type == 'error') {
             messageDom.classList.add('ui-message-error');
         } else {
-            messageDom.classList.add('ui-message-info');// 默认值
+            messageDom.classList.add('ui-message-info');
         }
     }
 
@@ -51,7 +49,6 @@ export default class GenMessage {
         const startIndex = this.messageQueue.findIndex(message => message.id == targetId);
         this.messageQueue.splice(startIndex, 1);
         this.updateMessageDom(startIndex);
-        //增加移除动画
         messageDom.classList.add('ui-message-leave');
         setTimeout(() => {
             this.body.removeChild(messageDom);
@@ -78,7 +75,6 @@ export default class GenMessage {
         this.createTextDom(messageDom, options.message);
         this.setCurrentMessageDom();
         this.body.appendChild(messageDom);
-        //增加新增动画
         setTimeout(() => {
             messageDom.classList.remove('ui-message-leave');
         }, 100);
@@ -89,7 +85,6 @@ export default class GenMessage {
             messageDom.appendChild(i);
         }
         const time = isNaN(Number(options.duration)) ? this.duration : Number(options.duration);
-        // 如果duration为0则不需要setTimeout
         let timeId = -1;
         if (time !== 0) {
             timeId = setTimeout(() => {
@@ -118,7 +113,6 @@ export default class GenMessage {
         for (let i = startIndex; i < this.messageQueue.length; i++) {
             const messageDom = this.messageQueue[i].messageDom;
             messageDom.style.zIndex = `${2000 + i}`;
-            // 暂不支持换行功能，换行后获取上一个元素的height和top来更新下一个元素的top
             messageDom.style.top = `${64 * i + 20}px`;
         }
     }

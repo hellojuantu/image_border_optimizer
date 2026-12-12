@@ -65,19 +65,15 @@ export default class GenControls {
     }
 
     pointInHollowFrame(x, y, border) {
-        // 坐标在空心矩阵边框上
         let xIn = x >= this.x && x <= this.x + this.w
         let yIn = y >= this.y && y <= this.y + this.h
         let inFrame = xIn && yIn
-        // 坐标在空心矩阵内部
         let xIn2 = x >= this.x + border && x <= this.x + this.w - border
         let yIn2 = y >= this.y + border && y <= this.y + this.h - border
         let inHollow = xIn2 && yIn2
         return inFrame && !inHollow
     }
     
-    // config.xxx.prop = updateValue
-    // 右边属性变更使用
     updateControls(bindVarStr, updateValue) {
         log("bindVarStr", bindVarStr)
         log("updateValue", updateValue)
@@ -94,9 +90,7 @@ export default class GenControls {
                 log("========", updateValue, config, config[bind]['valueType'])
                 let parsedValue = this.parseValueWithType(updateValue, config[bind]['valueType'])
                 log(bindVar, "parsedValue", parsedValue)
-                // update config
                 config[bind][prop] = parsedValue
-                // update html slide
                 slide[prop] = parsedValue
                 return
             }
@@ -107,7 +101,6 @@ export default class GenControls {
         if (value == NaN) {
             value = null
         }
-        // log("type", type)
         switch (type) {
             case 'number':
                 return parseFloat(value || 0)

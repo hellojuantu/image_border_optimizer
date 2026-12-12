@@ -24,24 +24,18 @@ export default class GenScene {
         return new this(...args)
     }
 
-    // 上传图片需要刷新的配置
     refreshConfig(tempImages) {
 
     }
 
-    // 更新左边的图片快照
     updateActivePanelSnapshot() {
 
     }
 
-    // 页面加载之前
     pageLoading() {
 
     }
 
-    /**
-     * 注册鼠标是否在场景事件
-     */
     setupMouseleave() {
         this.optimizer.resgisterMouse((event, action) => {
             if (action == 'mouseleave') {
@@ -76,11 +70,6 @@ export default class GenScene {
     }
 
     getComponent(name) {
-        // if (!this.inUsedComponentNames.includes(name)) {
-        //     this.inUsedComponentNames.push(name)
-        //     // 初始化组件的事件
-        //     this.components[name].setupEvents()
-        // }
         return this.components[name]
     }
 
@@ -100,12 +89,10 @@ export default class GenScene {
             bindAll(selector, eventName, function (event) {
                 let target = event.target
                 let bindVar = target.dataset.value
-                // log("eventName, events, bindVar: ", eventName, self.events, bindVar)
                 let eventId = self.eventId(className, eventName, bindVar)
                 log("eventId", eventId)
                 let eventFunc = self.events[eventId]
                 before && before(bindVar, target, event)
-                // 某个配置区域独有的事件
                 eventFunc && eventFunc(target, event)
                 after && after(bindVar, target, event)
             }, useCapture)
@@ -113,13 +100,6 @@ export default class GenScene {
     }
 
     bindConfigEvents(className, eventName, configToEvents) {
-        /**
-         eventName -> "input",
-         configToEvents -> {
-         "config.textFont": function(target) {},
-         "config.textColor": function(target) {},
-         }
-         */
         let self = this
         for (let bindVar of Object.keys(configToEvents)) {
             let eventFun = configToEvents[bindVar]
@@ -128,9 +108,6 @@ export default class GenScene {
         }
     }
 
-    /**
-     * className eventName bindVar 三者才能确定一个事件
-     */
     eventId(className, eventName, bindVar) {
         return className + "->" + eventName + "->" + bindVar
     }

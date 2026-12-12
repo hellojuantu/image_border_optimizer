@@ -118,7 +118,6 @@ export const calTextWH = function (text, font) {
 
 export const calCols = function (text) {
     text = text.trim()
-    // 一个中文字符占两个长度
     let length = 0
     for (let i = 0; i < text.length; i++) {
         let c = text[i]
@@ -214,11 +213,8 @@ export const now = function () {
 
 export const scrollToBottom = function (domWrapper) {
     (function smoothscroll() {
-        // 已经被卷掉的高度
         const currentScroll = domWrapper.scrollTop
-        // 容器高度
         const clientHeight = domWrapper.offsetHeight
-        // 内容总高度
         const scrollHeight = domWrapper.scrollHeight
         if (scrollHeight - 10 > currentScroll + clientHeight) {
             window.requestAnimationFrame(smoothscroll)

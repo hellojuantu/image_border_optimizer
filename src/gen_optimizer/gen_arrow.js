@@ -45,17 +45,14 @@ export default class GenArrow extends GenShape {
     }
 
     moving(x, y) {
-        // 移动 箭头
         this.fromX = x + this.ox
         this.fromY = y + this.oy
-        //
         this.toX = x + this.ox2
         this.toY = y + this.oy2
         this.scene.getComponent("attribute").buildWith(this.selected())
     }
 
     pointInShapeFrame(x, y) {
-        // 判断点是否在有角度的矩形框内
         let v1 = Vector.new(this.fromX, this.fromY)
         let v2 = Vector.new(this.toX, this.toY)
         let v3 = Vector.new(x, y)
@@ -68,14 +65,12 @@ export default class GenArrow extends GenShape {
     }
 
     setupDraggers() {
-        // 
         let tailDragger = GenDragger.new(this, 0, 0, 'crosshair', 'tail')
         tailDragger.resetPosition = function() {
             this.x = this.offsetX + this.owner.fromX - this.w / 2
             this.y = this.offsetY + this.owner.fromY - this.h / 2
         }
         this.addDragger(tailDragger)
-        //
         let headDragger = GenDragger.new(this, 0, 0, 'crosshair', 'head')
         headDragger.resetPosition = function() {
             this.x = this.offsetX + this.owner.toX - this.w / 2
@@ -97,7 +92,6 @@ export default class GenArrow extends GenShape {
     idle() {
         this.setupDraggers()
         
-        //
         this.w = this.distance
         this.h = this.border
         this.x = this.fromX - this.border / 2
@@ -141,11 +135,9 @@ export default class GenArrow extends GenShape {
         this.distance = v1.distance(v2)
         
         if (this.distance <= 0) {
-            // super.deleted()
             return
         }
 
-        // 计算各角度和对应的 P2, P3 坐标
         let angle = Math.atan2(fromY - toY, fromX - toX) * 180 / Math.PI,
             angle1 = (angle + theta) * Math.PI / 180,
             angle2 = (angle - theta) * Math.PI / 180,

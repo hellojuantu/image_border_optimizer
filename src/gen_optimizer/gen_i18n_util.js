@@ -2,7 +2,6 @@ import {i18n} from "../config/i18n";
 
 export default class GenI18nUtil {
     constructor() {
-        // this.lang = persistedConfig.LOCALE_LAN.value
         this.lang = 'zh'
     }
 

@@ -21,15 +21,11 @@ export default class PenControls extends GenControls {
 
     draw() {
         let self = this
-        // windowOfPoint size > 3
         let windowOfPoints = []
-        // 遍历数组元素, 画线
         let beginPoint = null
         let points = self.points
-        // log("points", points)
         for (let point of points) {
             windowOfPoints.push(point)
-            // 
             let status = point.status
             if (status == 'down') {
                 beginPoint = point
@@ -66,11 +62,9 @@ export default class PenControls extends GenControls {
         let self = this
         self.points = []
         self.optimizer.resgisterMouse(function(event, action) {
-            // 'true' => true (boolean)
             if (!parseBoolean(config.penEnabled.value)) {
                 return
             }
-            // log("action", action)
             let x = event.offsetX
             let y = event.offsetY
             if (action == 'move' || action == 'down' || action == 'up') {

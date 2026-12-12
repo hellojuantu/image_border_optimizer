@@ -16,7 +16,6 @@ export default class GenImage extends GenShape {
         this.color = config.shapeColor.value    
         this.status = this.enumStatus.creating
         this.numberOfDraggers = 4
-        // 四个定点坐标
         this.position = {
             'leftTop': Vector.new(x, y),
             'leftBottom': Vector.new(x, y),
@@ -129,7 +128,6 @@ export default class GenImage extends GenShape {
     }
 
     leftTopPosition() {
-        // 遍历寻找 x 相加 y 最小的点, 就是 leftTop
         let leftTop = this.position.leftTop
         for (let p of Object.keys(this.position)) {
             let v = this.position[p]
@@ -141,7 +139,6 @@ export default class GenImage extends GenShape {
     }
 
     rightBottomDragger() {
-        // 遍历寻找 x 相加 y 最大的点, 就是右下角的
         let rightBottom = this.draggers[0]
         for (let d of this.draggers) {
             if (d.x + d.y > rightBottom.x + rightBottom.y) {
@@ -159,7 +156,6 @@ export default class GenImage extends GenShape {
     }
 
     connectDraggers() {
-        // 连接四个拖拽点       
         let leftTop = this.position.leftTop
         let rightTop = this.position.rightTop
         let leftBottom = this.position.leftBottom
@@ -173,11 +169,9 @@ export default class GenImage extends GenShape {
     
     draw() {
         this.context.save()
-        // 缩放图片
         this.context.drawImage(this.image, this.x * this.ratio, this.y * this.ratio, this.w * this.ratio, this.h * this.ratio)
         this.drawBorder()
         this.context.restore()
-        // 绘制拖拽点
         super.draw() 
     }
 

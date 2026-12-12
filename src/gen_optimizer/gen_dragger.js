@@ -1,7 +1,6 @@
 import GenShape from "./gen_shape";
 
 export default class GenDragger extends GenShape {
-    // dragger 的坐标是相对于 ownerShape x, y 
     constructor(ownerShape, offsetX, offsetY, cursor='crosshair', name) {
         super(ownerShape.scene)        
         this.owner = ownerShape
@@ -32,12 +31,10 @@ export default class GenDragger extends GenShape {
 
     moving(x, y) {
         if (this.optimizer.getCursor() == 'move') {
-            // TODO 好像没用这个
             this.owner.moving(x, y)
         } else if (this.optimizer.getCursor() == this.cursor) {
             this.owner.movingByDragger(this, x, y)
         }
-        // 
         this.scene.getComponent("attribute").buildWith(this.owner.selected())
     }
 
@@ -48,19 +45,15 @@ export default class GenDragger extends GenShape {
     }
 
     pointInShapeFrame(x, y) {
-        // x, y 在圆中
         let r = this.r
-        // 中心坐标
         let x1 = this.x + this.w / 2
         let y1 = this.y + this.h / 2
-        // 点到中心坐标的距离
         let d = Math.sqrt((x - x1) * (x - x1) + (y - y1) * (y - y1))
         return d < r
     }
 
     draw() {
         this.resetPosition()
-        //
         let ctx = this.context
         let w2 = this.w / 2
         let h2 = this.h / 2
@@ -71,7 +64,6 @@ export default class GenDragger extends GenShape {
         ctx.fillStyle = '#3872c5'
         ctx.lineWidth = 2
         ctx.strokeStyle= 'white'
-        // ctx.closePath()
         ctx.fill()
         ctx.stroke()
         ctx.restore()
