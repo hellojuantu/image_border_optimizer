@@ -16,46 +16,56 @@
 </div>
 <div id="app" class="home">
     <header class="toolbar">
-        <h1>
-            <svg viewBox="0 0 32 32" width="26" height="26" fill="none" aria-hidden="true">
-                <rect width="32" height="32" rx="5" fill="#222429"/>
-                <path d="M8 13V8h5m6 0h5v5m0 6v5h-5m-6 0H8v-5" stroke="white" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
-                <path d="M11 20l4-6 3 4 2-3 2 5z" fill="white"/>
-            </svg>
-            <span>Image Border Optimizer</span>
-        </h1>
-        <div class="commands" role="group" aria-label="Canvases">
-            <button type="button" data-value="action.uploadImageButton" class="gen-auto-button command" aria-label="Open images" title="Open images">
-                <i data-icon="open"></i><span>Open images</span>
-            </button>
-            <button type="button" data-value="action.newBlank" class="gen-auto-button command" aria-label="New canvas" title="New canvas">
-                <i data-icon="plus"></i><span>New canvas</span>
-            </button>
-            <button type="button" data-value="action.loadFromClipboard" class="gen-auto-button command" aria-label="Paste image" title="Paste image">
-                <i data-icon="paste"></i><span>Paste image</span>
-            </button>
-            <button type="button" data-value="config.penClearButton" class="gen-auto-button command" aria-label="Clear" title="Clear">
-                <i data-icon="clear"></i><span>Clear</span>
-            </button>
-            <input type="file" id="image-upload-input" accept="image/*" multiple hidden>
+        <div class="file-actions">
+            <h1>
+                <svg viewBox="0 0 32 32" width="26" height="26" fill="none" aria-hidden="true">
+                    <rect width="32" height="32" rx="5" fill="#222429"/>
+                    <path d="M8 13V8h5m6 0h5v5m0 6v5h-5m-6 0H8v-5" stroke="white" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+                    <path d="M11 20l4-6 3 4 2-3 2 5z" fill="white"/>
+                </svg>
+                <span>Image Border Optimizer</span>
+            </h1>
+            <div class="commands" role="group" aria-label="Canvases">
+                <button type="button" data-value="action.uploadImageButton" class="gen-auto-button command" aria-label="Open images" title="Open images">
+                    <i data-icon="open"></i><span>Open images</span>
+                </button>
+                <button type="button" data-value="action.newBlank" class="gen-auto-button command" aria-label="New canvas" title="New canvas">
+                    <i data-icon="plus"></i><span>New canvas</span>
+                </button>
+                <button type="button" data-value="action.loadFromClipboard" class="gen-auto-button command" aria-label="Paste image" title="Paste image">
+                    <i data-icon="paste"></i><span>Paste image</span>
+                </button>
+                <button type="button" data-value="config.penClearButton" class="gen-auto-button command" aria-label="Clear" title="Clear">
+                    <i data-icon="clear"></i><span>Clear</span>
+                </button>
+                <input type="file" id="image-upload-input" accept="image/*" multiple hidden>
+            </div>
         </div>
         <div class="tools" role="group" aria-label="Drawing tools">
-            <button type="button" title="Select" aria-label="Select"
-                  aria-pressed="true" class="gen-switch-drawer shape-active" data-icon="select"></button>
-            <button type="button" title="Pen" aria-label="Pen"
-                  aria-pressed="false" class="gen-switch-drawer" data-icon="pen"></button>
-            <button type="button" title="Text" aria-label="Text"
-                  aria-pressed="false" class="gen-switch-drawer" data-icon="text"></button>
-            <button type="button" data-shape="rect" title="Rectangle" aria-label="Rectangle"
-                  aria-pressed="false" class="gen-switch-drawer" data-icon="rect"></button>
-            <button type="button" data-shape="arrow" title="Arrow" aria-label="Arrow"
-                  aria-pressed="false" class="gen-switch-drawer" data-icon="arrow"></button>
-            <button type="button" data-shape="circle" title="Ellipse" aria-label="Ellipse"
-                  aria-pressed="false" class="gen-switch-drawer" data-icon="circle"></button>
-            <button type="button" data-shape="line" title="Line" aria-label="Line"
-                  aria-pressed="false" class="gen-switch-drawer" data-icon="line"></button>
+            <button type="button" title="Hand" aria-label="Hand" aria-keyshortcuts="H"
+                    aria-pressed="false" class="gen-switch-drawer" data-icon="hand"></button>
+            <button type="button" title="Select" aria-label="Select" aria-keyshortcuts="V"
+                    aria-pressed="true" class="gen-switch-drawer shape-active" data-icon="select"></button>
+            <span aria-hidden="true"></span>
+            <button type="button" data-shape="rect" title="Rectangle" aria-label="Rectangle" aria-keyshortcuts="R"
+                    aria-pressed="false" class="gen-switch-drawer" data-icon="rect"></button>
+            <button type="button" data-shape="diamond" title="Diamond" aria-label="Diamond" aria-keyshortcuts="D"
+                    aria-pressed="false" class="gen-switch-drawer" data-icon="diamond"></button>
+            <button type="button" data-shape="circle" title="Ellipse" aria-label="Ellipse" aria-keyshortcuts="O"
+                    aria-pressed="false" class="gen-switch-drawer" data-icon="circle"></button>
+            <button type="button" data-shape="arrow" title="Arrow" aria-label="Arrow" aria-keyshortcuts="A"
+                    aria-pressed="false" class="gen-switch-drawer" data-icon="arrow"></button>
+            <button type="button" data-shape="line" title="Line" aria-label="Line" aria-keyshortcuts="L"
+                    aria-pressed="false" class="gen-switch-drawer" data-icon="line"></button>
+            <button type="button" title="Pen" aria-label="Pen" aria-keyshortcuts="P"
+                    aria-pressed="false" class="gen-switch-drawer" data-icon="pen"></button>
+            <button type="button" title="Text" aria-label="Text" aria-keyshortcuts="T"
+                    aria-pressed="false" class="gen-switch-drawer" data-icon="text"></button>
+            <button type="button" title="Eraser" aria-label="Eraser" aria-keyshortcuts="E"
+                    aria-pressed="false" class="gen-switch-drawer" data-icon="eraser"></button>
         </div>
         <div class="commands" role="group" aria-label="Export and settings">
+            <button type="button" data-focus-mode data-icon="focus" class="command" aria-label="Focus mode" title="Focus mode" aria-pressed="false"></button>
             <button type="button" data-value="action.showCompressApiSetting" class="gen-auto-button command" aria-label="Settings" title="Settings">
                 <i data-icon="settings"></i><span>Settings</span>
             </button>
@@ -87,14 +97,25 @@
                 </div>
             </div>
             <footer>
-                <div class="canvas-hw">
-                    Size
-                    <input class="canvas-hw-input" type="number" min="1" aria-label="Canvas width" data-prop="width" data-value="action-canvasHW"> ×
-                    <input class="canvas-hw-input" type="number" min="1" aria-label="Canvas height" data-prop="height" data-value="action-canvasHW"> px
+                <div class="view-controls">
+                    <div class="canvas-zoom" role="group" aria-label="Zoom">
+                        <button type="button" data-zoom="out" data-icon="minus" title="Zoom out" aria-label="Zoom out"></button>
+                        <label><input value="100" min="1" aria-label="Zoom percentage" class="zoom-input" type="number" data-value="action-zoom">%</label>
+                        <button type="button" data-zoom="in" data-icon="plus" title="Zoom in" aria-label="Zoom in"></button>
+                        <button type="button" class="gen-auto-button" data-value="action.fit">Fit</button>
+                    </div>
+                    <div class="history" role="group" aria-label="History">
+                        <button type="button" data-history="undo" data-icon="undo" title="Undo" aria-label="Undo" aria-keyshortcuts="Control+Z Meta+Z" disabled></button>
+                        <button type="button" data-history="redo" data-icon="redo" title="Redo" aria-label="Redo" aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z Control+Y Meta+Y" disabled></button>
+                    </div>
                 </div>
-                <div class="canvas-zoom">
-                    <button type="button" class="gen-auto-button" data-value="action.fit">Fit</button>
-                    <input value="100" min="1" aria-label="Zoom percentage" class="zoom-input" type="number" data-value="action-zoom"> %
+                <div class="canvas-settings">
+                    <div class="canvas-hw">
+                        Size
+                        <input class="canvas-hw-input" type="number" min="1" aria-label="Canvas width" data-prop="width" data-value="action-canvasHW"> ×
+                        <input class="canvas-hw-input" type="number" min="1" aria-label="Canvas height" data-prop="height" data-value="action-canvasHW"> px
+                    </div>
+                    <button type="button" data-board-mode data-icon="infinity" aria-label="Infinite canvas" title="Infinite canvas" aria-pressed="true"></button>
                 </div>
             </footer>
         </section>

@@ -1,5 +1,9 @@
+import {config, inks} from '../config/config'
 import GenComponent from "../gen_optimizer/gen_component"
 import {e} from "../gen_optimizer/gen_utils"
+
+const displayValue = field => field.type === 'number' ? Number(field.value.toFixed(2)) : field.value
+const inkFields = new Set(['shapeColor', 'penColor', 'textColor'])
 
 export default class Attribute extends GenComponent {
     constructor(control) {
@@ -40,22 +44,53 @@ export default class Attribute extends GenComponent {
             shapeX: (shape, x) => shape.moveTo(x, shape.y),
             shapeY: (shape, y) => shape.moveTo(shape.x, y),
         }
-        e('.gen-attribute').addEventListener('input', ({target}) => {
+        const form = e('.gen-attribute')
+        form.addEventListener('submit', event => event.preventDefault())
+        form.addEventListener('focusout', ({target}) => {
+            const field = this.fields[target.dataset.value]
+            if (field && target.type === 'number') {
+                target.value = displayValue(field)
+            }
+        })
+        form.addEventListener('input', ({target}) => {
             const key = target.name
             const field = this.fields[target.dataset.value]
-            if (!field) {
+            if (!field || (target.type === 'number' && (!Number.isFinite(target.valueAsNumber) || !target.validity.valid))) {
                 return
             }
 
             const value = this.parseValueWithType(target.value, field.valueType)
             field.value = value
+            if (target.dataset.value === 'board.color') {
+                this.control.panel.paper.color = value
+                this.control.panel.paper.transparent = false
+            } else if (target.dataset.value === 'board.grid') {
+                this.control.panel.paper.grid = value === 'Dots'
+            } else if (target.dataset.value === 'board.transparent') {
+                this.control.panel.paper.transparent = value === 'Transparent'
+                this.buildWith(this.control.panelControl.configAttribute())
+            } else if (inkFields.has(key)) {
+                for (const ink of [config.shapeColor, config.textColor, config.penColor]) {
+                    ink.default = value
+                }
+
+                this.markInk(value)
+            } else if (key === 'shapeFill' || key === 'textFont') {
+                field.default = value
+            } else if ((key === 'shapeBorder' || key === 'penWeight') && value > 0) {
+                config.shapeBorder.default = config.penWeight.default = value
+            }
+
             const shape = this.control.shapeControl.single
             if (shape) {
                 edits[key]?.(shape, value)
             }
 
             const input = e('#id-text')
-            if (input && key === 'textFont') {
+            if (input && (key === 'shapeX' || key === 'shapeY')) {
+                input.dataset[key === 'shapeX' ? 'x' : 'y'] = value
+                this.control.textControl.updateFloatTextPosition()
+            } else if (input && key === 'textFont') {
                 input.dataset.font = value
                 this.control.textControl.updateFloatTextPosition()
             } else if (input && key === 'textColor') {
@@ -68,6 +103,32 @@ export default class Attribute extends GenComponent {
 
             this.optimizer.requestDraw()
         })
+    }
+
+    markInk(value) {
+        for (const button of document.querySelectorAll('.ink-palette button')) {
+            button.setAttribute('aria-pressed', String(value === button.value))
+        }
+    }
+
+    addPalette(input) {
+        const palette = document.createElement('div')
+        palette.className = 'ink-palette'
+        for (const [label, value] of Object.entries(inks)) {
+            const button = document.createElement('button')
+            button.type = 'button'
+            button.title = label
+            button.value = value
+            button.setAttribute('aria-label', label)
+            button.style.setProperty('--ink', value)
+            button.onclick = () => {
+                input.value = value
+                input.dispatchEvent(new Event('input', {bubbles: true}))
+            }
+            palette.append(button)
+        }
+        e('.gen-attribute').append(palette)
+        this.markInk(input.value)
     }
 
     builder(attributeMap) {
@@ -91,10 +152,15 @@ export default class Attribute extends GenComponent {
             input.autocomplete = 'off'
             if (field.options) {
                 for (const option of field.options) {
-                    input.add(new Option(option, option))
+                    const label = field.valueType === 'boolean' ? (option === 'true' ? 'Solid' : 'None') : option
+                    input.add(new Option(label, option))
                 }
             } else {
                 input.type = field.type || field.valueType
+                if (input.type === 'number') {
+                    input.step = 'any'
+                }
+
                 if (field.min != null) {
                     input.min = field.min
                 }
@@ -104,7 +170,7 @@ export default class Attribute extends GenComponent {
                 }
             }
 
-            input.value = field.value
+            input.value = displayValue(field)
             row.append(label)
             if (field.type === 'color') {
                 const swatch = document.createElement('label')
@@ -120,6 +186,9 @@ export default class Attribute extends GenComponent {
             }
 
             form.append(row)
+            if (inkFields.has(input.name)) {
+                this.addPalette(input)
+            }
         }
     }
 }

@@ -36,8 +36,8 @@ export default class GenCircle extends GenBox {
         return dx * dx + dy * dy <= 1
     }
 
-    draw() {
-        const {context, x, y, w, h, border} = this
+    draw(context = this.context) {
+        const {x, y, w, h, border} = this
         if (w <= 0 || h <= 0) {
             return
         }

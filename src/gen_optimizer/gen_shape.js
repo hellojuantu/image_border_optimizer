@@ -1,3 +1,4 @@
+import {config} from '../config/config'
 import GenControls from "./gen_controls"
 
 export default class GenShape extends GenControls {
@@ -64,8 +65,8 @@ export default class GenShape extends GenControls {
     drawSelection() {
         if (this.w && this.h) {
             this.context.save()
-            this.context.strokeStyle = '#29a1ff'
-            this.context.lineWidth = this.draggerLineWidth
+            this.context.strokeStyle = '#245dd1'
+            this.context.lineWidth = 100 / config.zoom.value
             this.context.strokeRect(this.x, this.y, this.w, this.h)
             this.context.restore()
         }

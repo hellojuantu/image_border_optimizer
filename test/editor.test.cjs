@@ -1,36 +1,13 @@
-const { test, before, after } = require('node:test')
+const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const { readFile } = require('node:fs/promises')
 const path = require('node:path')
-const { chromium } = require('playwright-core')
+const { editor: openEditor, drag: dragOnCanvas, getBrowser } = require('../test-support/editor.cjs')
 const JSZip = require('jszip')
 
-let browser
-before(async () => {
-    browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || 'chrome' })
-})
-after(() => browser?.close())
-
 async function editor(t) {
-    const page = await browser.newPage({ locale: 'zh-CN' })
-    const errors = []
-    page.on('pageerror', error => errors.push(error.message))
-    t.after(async () => {
-        await page.close()
-        assert.deepEqual(errors, [])
-    })
-    page.setDefaultTimeout(5000)
-    await page.route('**/*', route => {
-        const url = new URL(route.request().url())
-        if (url.origin !== 'https://editor.test') {
-            return route.abort()
-        }
-
-        const file = url.pathname === '/' ? 'index.html' : url.pathname
-        return route.fulfill({ path: path.join(__dirname, '../dist', file) })
-    })
-    await page.goto('https://editor.test/')
-    await page.locator('.image-block').waitFor()
+    const page = await openEditor(t)
+    await page.locator('[data-board-mode]').click()
     return page
 }
 
@@ -199,6 +176,10 @@ test('a settled editor stops repainting and redraws after a property change', as
 
 test('properties align in two columns and Fit keeps the canvas in view', async t => {
     const page = await editor(t)
+    await page.locator('#image-upload-input').setInputFiles('test/fixtures/tile.png')
+    await page.locator('.panel-canvas').nth(1).waitFor()
+    await page.getByLabel('Canvas width').fill('1000')
+    await page.getByLabel('Canvas height').fill('800')
     for (const width of [1440, 1201, 1024, 931, 840, 701]) {
         await page.setViewportSize({width, height: 760})
         await page.getByRole('button', {name: 'Fit', exact: true}).click()
@@ -225,6 +206,10 @@ test('properties align in two columns and Fit keeps the canvas in view', async t
 
 test('switching tools keeps frame settings and text scales with the canvas', async t => {
     const page = await editor(t)
+    await page.locator('#image-upload-input').setInputFiles('test/fixtures/tile.png')
+    await page.locator('.panel-canvas').nth(1).waitFor()
+    await page.getByLabel('Canvas width').fill('640')
+    await page.getByLabel('Canvas height').fill('480')
     await page.getByLabel('Padding').fill('42')
     await page.getByRole('button', {name: 'Text', exact: true}).click()
     await page.locator('#id-canvas').click({position: {x: 120, y: 80}})
@@ -242,9 +227,10 @@ test('switching tools keeps frame settings and text scales with the canvas', asy
 })
 
 test('HiDPI exports use the display scale exactly once and respect the saved setting', async t => {
-    const page = await browser.newPage({deviceScaleFactor: 2})
+    const page = await getBrowser().newPage({deviceScaleFactor: 2})
     t.after(() => page.close())
     await page.goto('file://' + path.resolve('dist/index.html'))
+    await page.locator('[data-board-mode]').click()
     for (const scale of [2, 1]) {
         if (scale === 1) {
             await page.evaluate(() => localStorage.setItem('HIDPI_CANVAS_ENABLED', JSON.stringify({value: 'false'})))
@@ -265,9 +251,9 @@ test('HiDPI exports use the display scale exactly once and respect the saved set
         assert.equal(png.readUInt32BE(20), 240 * scale)
         const pixel = await page.locator('#id-canvas').evaluate((canvas, scale) => {
             const context = canvas.getContext('2d')
-            return Array.from(context.getImageData(80 * scale, 43 * scale, 1, 1).data)
+            return Array.from(context.getImageData(80 * scale, 41 * scale, 1, 1).data)
         }, scale)
-        assert.deepEqual(pixel, [255, 0, 0, 255])
+        assert.deepEqual(pixel, [32, 33, 36, 255])
     }
 })
 
@@ -301,7 +287,7 @@ test('the whole sidebar accepts framed backgrounds while Open keeps the original
     assert.equal(await canvas.isVisible(), true)
 })
 
-test('reload restores editable layers, pen strokes and frame settings without prompting', async t => {
+test('reload restores editable layers, pen strokes and canvas fill without prompting', async t => {
     const page = await editor(t)
     const dialogs = []
     page.on('dialog', dialog => {
@@ -309,7 +295,7 @@ test('reload restores editable layers, pen strokes and frame settings without pr
         dialog.accept()
     })
     await page.getByLabel('Canvas width').fill('420')
-    await page.getByLabel('Padding').fill('18')
+    await page.getByLabel('Canvas fill').selectOption('Solid')
     await overlapImages(page)
     await page.locator('.layer-row').last().getByTitle('Move up').click()
     await drawShape(page, 'Rectangle', [260, 80], [345, 150])
@@ -332,8 +318,8 @@ test('reload restores editable layers, pen strokes and frame settings without pr
     assert.equal(await page.locator('.image-block').count(), 2)
     assert.equal(await page.locator('.image-name').last().innerText(), 'background.png')
     assert.equal(await page.getByLabel('Canvas width').inputValue(), '420')
-    assert.equal(await page.getByLabel('Padding').inputValue(), '18')
-    assert.deepEqual(await page.locator('.layer-label').allInnerTexts(), ['Draft', 'Rectangle', 'blue.png', 'green.png'])
+    assert.equal(await page.getByLabel('Canvas fill').inputValue(), 'Solid')
+    assert.deepEqual(await page.locator('.layer-label').allInnerTexts(), ['Draft', 'Pen stroke', 'Rectangle', 'blue.png', 'green.png'])
     assert.deepEqual(await overlapPixel(page), [0, 0, 255, 255])
     const ink = await page.locator('#id-canvas').evaluate(canvas => canvas.getContext('2d').getImageData(212, 185, 1, 1).data[3])
     assert.ok(ink > 0)
@@ -410,14 +396,6 @@ test('a failed settings save rolls back earlier changes and leaves the dialog op
     assert.equal(await mode.inputValue(), 'zip')
 })
 
-
-async function dragOnCanvas(page, from, to, steps = 5) {
-    const box = await page.locator('#id-canvas').boundingBox()
-    await page.mouse.move(box.x + from[0], box.y + from[1])
-    await page.mouse.down()
-    await page.mouse.move(box.x + to[0], box.y + to[1], {steps})
-    await page.mouse.up()
-}
 
 test('releasing a lower layer over another keeps the dragged layer selected', async t => {
     const page = await editor(t)
@@ -510,9 +488,10 @@ test('marquee selection groups layers, moves them together and restores the grou
 })
 
 test('saving resolution updates the current canvas and thumbnails without a reload', async t => {
-    const page = await browser.newPage({deviceScaleFactor: 2})
+    const page = await getBrowser().newPage({deviceScaleFactor: 2})
     t.after(() => page.close())
     await page.goto('file://' + path.resolve('dist/index.html'))
+    await page.locator('[data-board-mode]').click()
     await page.locator('.image-block').waitFor()
     await drawShape(page, 'Rectangle', [60, 50], [170, 125])
     await page.getByLabel('Zoom percentage').fill('80')
@@ -584,9 +563,10 @@ test('a bad drop leaves the editor usable and keeps the valid image', async t =>
 })
 
 test('a high-resolution preview keeps its size across frames', async t => {
-    const page = await browser.newPage({deviceScaleFactor: 2})
+    const page = await getBrowser().newPage({deviceScaleFactor: 2})
     t.after(() => page.close())
     await page.goto('file://' + path.resolve('dist/index.html'))
+    await page.locator('[data-board-mode]').click()
     const size = await page.locator('.panel-canvas').evaluate(async canvas => {
         for (let i = 0; i < 8; i++) {
             await new Promise(requestAnimationFrame)
@@ -682,7 +662,7 @@ test('a canvas drop and a drawn rectangle survive renaming and PNG export', asyn
         ctx.drawImage(image, 0, 0)
         return [[40, 40], [140, 60]].map(([x, y]) => Array.from(ctx.getImageData(x, y, 1, 1).data))
     }, (await readFile(await download.path())).toString('base64'))
-    assert.deepEqual(pixels, [[0, 136, 255, 255], [255, 0, 0, 255]])
+    assert.deepEqual(pixels, [[0, 136, 255, 255], [32, 33, 36, 255]])
 })
 
 test('the export mode changes only on Save and survives a reload', async t => {

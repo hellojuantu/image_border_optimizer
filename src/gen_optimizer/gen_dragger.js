@@ -1,9 +1,14 @@
+import {config} from '../config/config'
+
 export default class GenDragger {
     constructor(position, startDrag, cursor = 'crosshair') {
         this.position = position
         this.startDrag = startDrag
         this.cursor = cursor
-        this.radius = 6
+    }
+
+    get radius() {
+        return 600 / config.zoom.value
     }
 
     contains(x, y) {
@@ -16,8 +21,8 @@ export default class GenDragger {
         context.save()
         context.beginPath()
         context.arc(x, y, this.radius, 0, 2 * Math.PI)
-        context.fillStyle = '#3872c5'
-        context.lineWidth = 2
+        context.fillStyle = '#245dd1'
+        context.lineWidth = 200 / config.zoom.value
         context.strokeStyle = 'white'
         context.fill()
         context.stroke()

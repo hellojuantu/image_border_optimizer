@@ -20,7 +20,7 @@ export default class GenRect extends GenBox {
         }
     }
 
-    draw() {
-        this.drawBox()
+    draw(context = this.context) {
+        this.drawBox(context)
     }
 }

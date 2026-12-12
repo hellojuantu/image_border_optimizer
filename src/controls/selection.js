@@ -33,6 +33,16 @@ function intersects(shape, area) {
         return shape.segments().some(segment => crosses(segment, shape.border / 2, area))
     }
 
+    if (shape.vertices) {
+        if (!overlaps(layerBounds(shape)[0], area)) {
+            return false
+        }
+
+        const radius = shape.border / 2
+        const hit = {x: area.x - radius, y: area.y - radius, w: area.w + shape.border, h: area.h + shape.border}
+        return shape.points().some((point, i, points) => crosses([...(points[i - 1] || point), ...point], 0, hit))
+    }
+
     if (!overlaps(shape, area)) {
         return false
     }
@@ -40,6 +50,33 @@ function intersects(shape, area) {
     const x = Math.max(area.x, Math.min(area.x + area.w, shape.x + shape.w / 2))
     const y = Math.max(area.y, Math.min(area.y + area.h, shape.y + shape.h / 2))
     return shape.pointInFrame(x, y)
+}
+
+function layerBounds(shape) {
+    if (shape.segments) {
+        return shape.segments().map(segment => strokeBounds(segment, shape.border / 2))
+    }
+
+    if (shape.vertices) {
+        const {x, y, w, h, border} = shape
+        return [{x: x - border / 2, y: y - border / 2, w: w + border, h: h + border}]
+    }
+
+    return [shape]
+}
+
+export function shapeBounds(shapes) {
+    let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity
+    for (const shape of shapes) {
+        for (const {x, y, w, h} of layerBounds(shape)) {
+            left = Math.min(left, x)
+            top = Math.min(top, y)
+            right = Math.max(right, x + w)
+            bottom = Math.max(bottom, y + h)
+        }
+    }
+
+    return left === Infinity ? null : rect(left, top, right, bottom)
 }
 
 function groupKey(shape) {
@@ -89,24 +126,7 @@ export default class Selection {
     }
 
     bounds() {
-        if (!this.items.size) {
-            return null
-        }
-
-        let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity
-        for (const shape of this.items) {
-            const boxes = shape.segments
-                ? shape.segments().map(segment => strokeBounds(segment, shape.border / 2))
-                : [shape]
-            for (const {x, y, w, h} of boxes) {
-                left = Math.min(left, x)
-                top = Math.min(top, y)
-                right = Math.max(right, x + w)
-                bottom = Math.max(bottom, y + h)
-            }
-        }
-
-        return rect(left, top, right, bottom)
+        return shapeBounds(this.items)
     }
 
     startMove(x, y) {

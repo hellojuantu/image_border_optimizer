@@ -49,14 +49,14 @@ export default class GenText extends GenShape {
         this.context.restore()
     }
 
-    draw() {
-        this.context.save()
-        this.context.font = this.font
-        this.context.fillStyle = this.color
-        this.context.textBaseline = "bottom"
+    draw(context = this.context) {
+        context.save()
+        context.font = this.font
+        context.fillStyle = this.color
+        context.textBaseline = "bottom"
         this.lines.forEach((line, index) => {
-            this.context.fillText(line, this.x, this.y + (index + 1) * this.lineHeight)
+            context.fillText(line, this.x, this.y + (index + 1) * this.lineHeight)
         })
-        this.context.restore()
+        context.restore()
     }
 }

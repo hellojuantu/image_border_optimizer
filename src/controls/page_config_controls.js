@@ -11,7 +11,8 @@ import {
     es,
     genRandomString,
 } from "../gen_optimizer/gen_utils"
-import GenPoint from "../gen_optimizer/gen_point"
+import Viewport, {createBoard} from './board'
+import {renderPanel} from '../scene/render'
 import {layers} from '../scene/layers'
 import FileSaver from "file-saver"
 import {exportBatch} from "./export_batch"
@@ -24,6 +25,7 @@ export default class PageConfigControls extends GenControls {
         this.textControl = textControl
         this.shapeControl = shapeControl
         this.setup()
+        this.viewport = new Viewport(this)
         this.setupCanvasGestures()
         this.setupUploadImageEvent()
     }
@@ -63,25 +65,19 @@ export default class PageConfigControls extends GenControls {
                 eventName: "click",
                 className: sc.pageClass.button,
                 configToEvents: {
-                    "action.fit": () => {
-                        const {canvasArea, canvas, ratio} = this
-                        const style = getComputedStyle(canvasArea)
-                        const width = canvasArea.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
-                        const height = canvasArea.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom)
-                        this.setZoom(Math.max(1, Math.floor(100 * Math.min(1, width * ratio / canvas.width, height * ratio / canvas.height))))
-                    },
+                    "action.fit": () => this.viewport.fit(),
                     "config.penClearButton": function () {
-                        self.panel.points.length = 0
                         self.textControl.closeInput()
                         self.shapeControl.selection.clear()
                         self.panel.shapes.length = 0
-                        self.shapeControl.showProperties()
+                        self.setTool('select')
                         self.shapeControl.refreshLayers()
                         self.scene.message.success('Canvas cleared')
                     },
                     "action.newBlank": function () {
                         self.shapeControl.selection.clear()
-                        self.addPanels([self.optimizer.createPanel()])
+                        const panel = self.optimizer.createPanel()
+                        self.addPanels([self.panel.view ? createBoard(panel) : panel])
                         self.scene.message.success('Canvas created')
                     },
                     "action.downloadImagesButton": async function () {
@@ -156,8 +152,8 @@ export default class PageConfigControls extends GenControls {
 
         sc.updateActivePanelSnapshot = () => {
             const snapshot = e('.image-active .panel-canvas')
-            if (snapshot && this.canvas.width && this.canvas.height) {
-                sc.getComponent('panelSelector').preview(snapshot.getContext('2d'), this.canvas)
+            if (snapshot && !this.optimizer.drawing && !this.viewport.pan) {
+                renderPanel(this.panel, this.ratio, snapshot)
             }
         }
 
@@ -181,17 +177,27 @@ export default class PageConfigControls extends GenControls {
             button.setAttribute('aria-pressed', String(active))
         }
         this.scene.getComponent('layers').highlight(this.shapeControl.selection.items)
-        const fields = tool === 'select' ? this.panelControl.configAttribute()
-            : tool === 'pen' ? GenPoint.defaultConfigAttribute() : layers[tool].type.defaultConfigAttribute()
-        this.scene.getComponent('attribute').buildWith(fields)
+        if (tool === 'pen') {
+            config.penColor.value = config.penColor.default
+            config.penWeight.value = config.penWeight.default
+        }
+
+        this.viewport.updateCursor()
+        this.scene.getComponent('attribute').buildWith(this.toolFields())
         this.optimizer.requestDraw()
     }
 
+    toolFields() {
+        return layers[this.scene.tool]?.type.defaultConfigAttribute() ?? this.panelControl.configAttribute()
+    }
+
     setZoom(percentage) {
+        percentage = Math.min(1600, Math.max(1, percentage))
         config.zoom.value = percentage
         e('.zoom-input').value = percentage
         this.optimizer.setupWrapper()
         this.textControl.updateFloatTextPosition(percentage / 100)
+        this.optimizer.requestDraw()
     }
 
     addPanels(images) {
@@ -225,6 +231,7 @@ export default class PageConfigControls extends GenControls {
             }
 
             if (position) {
+                this.setTool('select')
                 images.forEach((image, index) => {
                     const offset = index * 20
                     this.shapeControl.handleImageEvent(image, position.x + offset, position.y + offset)
@@ -269,16 +276,17 @@ export default class PageConfigControls extends GenControls {
                 }
 
                 const destination = target === this.canvas
-                    ? {position: {x: event.offsetX, y: event.offsetY}}
+                    ? {position: this.optimizer.coordinates(event)}
                     : {preset: 'framed'}
                 this.handleImageUpload(files, destination)
             }, true)
         }
     }
 
-    canvasBlob() {
+    canvasBlob(panel = this.panel) {
+        const canvas = renderPanel(panel, this.ratio)
         return new Promise((resolve, reject) => {
-            this.canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Could not create a PNG.')))
+            canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Could not create a PNG.')))
         })
     }
 
@@ -286,7 +294,7 @@ export default class PageConfigControls extends GenControls {
         const loading = e('#id-loading-area')
         loading.classList.remove('hide')
         try {
-            this.shapeControl.selection.clear()
+            this.savePanel()
             this.optimizer.updateAndDraw()
             const item = new ClipboardItem({'image/png': this.canvasBlob()})
             await navigator.clipboard.write([item])
@@ -299,13 +307,12 @@ export default class PageConfigControls extends GenControls {
     }
 
     async exportImage(index) {
-        this.savePanel()
-        const image = this.switchPanel(index)
-        this.optimizer.updateAndDraw()
+        const panel = this.panels[index]
+        const {image} = panel
         const name = persistedConfig.EXPORT_IMAGE_RULE.value === 'original'
             ? image.dataset.name.replace(/[\\/]/g, '_')
             : `${index + 1}.png`
-        const blob = await this.canvasBlob()
+        const blob = await this.canvasBlob(panel)
         const apiKey = persistedConfig.API_VALUE.value
         if (persistedConfig.API_TYPE.value !== 'tinyPng' || !apiKey) {
             return {blob, name}
@@ -329,7 +336,8 @@ export default class PageConfigControls extends GenControls {
 
     async downloadImages(index) {
         this.exporting = true
-        const current = config.index.value
+        this.savePanel()
+        this.optimizer.updateAndDraw()
         const loading = e('#id-loading-area')
         const progress = e('.progress')
         loading.classList.remove('hide')
@@ -359,11 +367,6 @@ export default class PageConfigControls extends GenControls {
         } catch (error) {
             this.scene.message.error(error.message || 'Export failed.')
         } finally {
-            if (config.index.value !== current) {
-                this.savePanel()
-                this.switchPanel(current)
-            }
-
             loading.classList.add('hide')
             this.exporting = false
             progress.style.width = '0%'
@@ -372,28 +375,30 @@ export default class PageConfigControls extends GenControls {
 
     setupCanvasGestures() {
         let gesture
-        this.optimizer.resgisterMouse((event, action) => {
-            if (this.scene.tool === 'pen') {
-                this.optimizer.setCursor('crosshair')
+        this.optimizer.resgisterMouse((event, action, {x, y}) => {
+            const tool = this.scene.tool
+            if (tool === 'hand') {
                 return
             }
 
-            const {offsetX: x, offsetY: y} = event
             if (action === 'overmove') {
                 const hit = this.shapeControl.hitTest(x, y)
-                this.optimizer.setCursor(hit?.target.cursor || 'default')
+                const cursor = tool === 'select' ? 'default' : tool === 'text' ? 'text' : 'crosshair'
+                this.optimizer.setCursor(hit?.target.cursor || cursor)
             } else if (action === 'down') {
                 gesture = this.textControl.inputOpen ? null : this.shapeControl.startGesture(x, y, event.shiftKey)
             } else if (action === 'move') {
-                gesture?.move?.(x, y)
+                gesture?.move?.(x, y, event.shiftKey)
             } else if (action === 'up') {
                 if (gesture) {
                     this.shapeControl.finishGesture(gesture)
                     gesture = null
                 } else {
                     this.shapeControl.selection.clear()
-                    this.scene.getComponent('attribute').buildWith(this.panelControl.configAttribute())
                     this.textControl.handleTextEvents(event, x, y)
+                    if (!this.textControl.inputOpen) {
+                        this.setTool('select')
+                    }
                 }
             }
         })
@@ -410,15 +415,13 @@ export default class PageConfigControls extends GenControls {
     switchPanel(index) {
         this.shapeControl.selection.clear()
         config.index.value = index
+        this.viewport.sync()
         this.setTool('select')
         this.shapeControl.refreshLayers()
         for (const block of es('.image-block')) {
             block.classList.toggle('image-active', Number(block.dataset.index) === index)
         }
 
-        for (const input of es('.canvas-hw-input')) {
-            input.value = this.panel[input.dataset.prop]
-        }
         return this.panel.image
     }
 

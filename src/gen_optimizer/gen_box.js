@@ -57,8 +57,8 @@ export default class GenBox extends GenShape {
         }
     }
 
-    drawBox() {
-        const {context, x, y, w, h, border, color} = this
+    drawBox(context = this.context) {
+        const {x, y, w, h, border, color} = this
         context.save()
         if (this.fill || w <= 2 * border || h <= 2 * border) {
             context.fillStyle = color

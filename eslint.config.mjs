@@ -4,7 +4,7 @@ import globals from 'globals'
 export default [
     {ignores: ['dist/**', 'src/public/**']},
     {
-        files: ['src/**/*.js', 'test/**/*.cjs', '*.mjs', 'webpack.*.js'],
+        files: ['src/**/*.js', 'test/**/*.cjs', 'test-support/**/*.cjs', '*.mjs', 'webpack.*.js'],
         plugins: {'@stylistic': stylistic},
         rules: {
             curly: ['error', 'all'],
@@ -39,7 +39,7 @@ export default [
         languageOptions: {globals: {...globals.browser, process: 'readonly'}},
     },
     {
-        files: ['webpack.*.js', 'test/**/*.cjs'],
+        files: ['webpack.*.js', 'test/**/*.cjs', 'test-support/**/*.cjs'],
         languageOptions: {sourceType: 'commonjs', globals: {...globals.node, ...globals.browser}},
     },
 ]

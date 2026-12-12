@@ -9,7 +9,6 @@ export default class GenControls {
         this.context = this.optimizer.context
         this.panels = this.optimizer.panels
         this.scene = scene
-        this.draggerLineWidth = 1
     }
 
     static new(...args) {

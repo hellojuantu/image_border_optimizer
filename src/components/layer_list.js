@@ -1,3 +1,4 @@
+import {showLayerMenu} from './context_menu'
 import {icon} from "./icons"
 import Sortable from "sortablejs"
 import {layerId, layers} from '../scene/layers'
@@ -7,6 +8,27 @@ export default class LayerList {
         this.control = control
         this.list = document.querySelector('.layer-list')
         this.buttons = new Map()
+        const {canvas, optimizer, shapeControl} = control
+        canvas.tabIndex = 0
+        canvas.setAttribute('aria-label', 'Drawing canvas')
+        canvas.setAttribute('aria-haspopup', 'menu')
+        canvas.addEventListener('contextmenu', event => {
+            const {x, y} = optimizer.coordinates(event)
+            const shape = shapeControl.pointInShape(x, y)
+            if (shape) {
+                this.openMenu(event, shape, canvas)
+            }
+        })
+        document.addEventListener('keydown', event => {
+            if (event.target !== canvas && event.target !== document.body) {
+                return
+            }
+
+            const shape = shapeControl.selection.items.values().next().value
+            if (shape) {
+                this.openMenu(event, shape, canvas)
+            }
+        })
         Sortable.create(this.list, {
             handle: '.layer-handle',
             onEnd: ({oldIndex, newIndex}) => {
@@ -14,6 +36,28 @@ export default class LayerList {
                 this.move(shape, newIndex)
             },
         })
+    }
+
+    openMenu(event, shape, trigger) {
+        const keyboard = event.type === 'keydown'
+        if (keyboard && event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10')) {
+            return
+        }
+
+        const {shapeControl, optimizer, exporting} = this.control
+        if (optimizer.drawing || exporting || shape.isDeleted()) {
+            return
+        }
+
+        event.preventDefault()
+        if (!shapeControl.selection.items.has(shape)) {
+            this.select(shape)
+        }
+
+        const rect = trigger.getBoundingClientRect()
+        const x = keyboard ? rect.left + rect.width / 2 : event.clientX
+        const y = keyboard ? rect.top + rect.height / 2 : event.clientY
+        showLayerMenu(shapeControl, trigger, x, y)
     }
 
     select(shape, additive = false) {
@@ -64,6 +108,9 @@ export default class LayerList {
             const [label, up, down] = row.querySelectorAll('button')
             label.querySelector('span').textContent = name
             label.title = name
+            label.setAttribute('aria-haspopup', 'menu')
+            row.oncontextmenu = event => this.openMenu(event, shape, label)
+            row.onkeydown = event => this.openMenu(event, shape, label)
             label.onclick = event => this.select(shape, event.shiftKey)
             let above = index - 1
             let below = index + 1

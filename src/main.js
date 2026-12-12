@@ -9,6 +9,14 @@ function __main() {
     for (const element of document.querySelectorAll('[data-icon]')) {
         element.innerHTML = icon(element.dataset.icon)
     }
+
+    for (const badge of document.querySelectorAll('.github-badge img')) {
+        const fallback = () => badge.replaceWith(document.createTextNode(badge.alt))
+        badge.addEventListener('error', fallback)
+        if (badge.complete && !badge.naturalWidth) {
+            fallback()
+        }
+    }
     GenOptimizer.instance(function (o) {
         let scene = MainScene.new(o)
         o.runWithScene(scene)

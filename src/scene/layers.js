@@ -1,3 +1,5 @@
+import GenDiamond from '../gen_optimizer/gen_diamond'
+import GenStroke from '../gen_optimizer/gen_stroke'
 import GenRect from '../gen_optimizer/gen_rect'
 import GenCircle from '../gen_optimizer/gen_circle'
 import GenText from '../gen_optimizer/gen_text'
@@ -6,6 +8,8 @@ import GenLine from '../gen_optimizer/gen_line'
 import GenArrow from '../gen_optimizer/gen_arrow'
 
 export const layers = {
+    diamond: {name: 'Diamond', type: GenDiamond},
+    pen: {name: 'Pen stroke', type: GenStroke},
     rect: {name: 'Rectangle', type: GenRect},
     circle: {name: 'Ellipse', type: GenCircle},
     text: {name: 'Text', type: GenText},

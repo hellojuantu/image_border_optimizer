@@ -5,13 +5,14 @@ export default class GenImage extends GenBox {
     constructor(scene, x, y, image) {
         super(scene, x, y)
         this.image = image
+        this.border = 0
         this.w = image.width
         this.h = image.height
     }
 
     static configAttribute() {
         return {
-            "config.shapeBorder": config.shapeBorder,
+            "config.shapeBorder": {...config.shapeBorder, min: 0},
             "config.shapeColor": config.shapeColor,
             "config.shapeWidth": config.shapeWidth,
             "config.shapeHeight": config.shapeHeight,
@@ -20,9 +21,9 @@ export default class GenImage extends GenBox {
         }
     }
 
-    draw() {
+    draw(context = this.context) {
         const {x, y, w, h} = this
-        this.context.drawImage(this.image, x, y, w, h)
-        this.drawBox()
+        context.drawImage(this.image, x, y, w, h)
+        this.drawBox(context)
     }
 }

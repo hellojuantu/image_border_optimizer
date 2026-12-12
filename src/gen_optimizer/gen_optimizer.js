@@ -1,4 +1,5 @@
-import {e, genRandomString} from "./gen_utils"
+import {createBoard} from '../controls/board'
+import {e} from "./gen_utils"
 import {config, createFrame, persistedConfig} from "../config/config"
 import {loadSettings} from "../config/settings"
 
@@ -49,7 +50,7 @@ export default class GenOptimizer {
 
     setupWrapper() {
         let self = this
-        let zoom = config.zoom.value / 100
+        const zoom = this.panels[config.index.value]?.view ? 1 : config.zoom.value / 100
         this.canvas.style.transform = `scale(${zoom})`
         let wrapper = this.canvasWrapper
         wrapper.style.height = (self.canvas.height * zoom) / self.ratio + "px"
@@ -65,7 +66,9 @@ export default class GenOptimizer {
         this.applyResolution()
         window.addEventListener('resize', () => this.applyResolution())
         this.scene = null
-        this.panels = [this.createPanel()]
+        const board = createBoard(this.createPanel())
+        board.image.dataset.name = 'Whiteboard.png'
+        this.panels = [board]
         this.actions = new Map()
         for (const type of ['keydown', 'keyup']) {
             window.addEventListener(type, event => {
@@ -88,16 +91,27 @@ export default class GenOptimizer {
         if (!image) {
             image = new Image(config.canvasWidth.default, config.canvasHeight.default)
             image.dataset.type = 'default_blank'
-            image.dataset.name = `default_blank_${genRandomString(5)}.png`
+            image.dataset.name = `Canvas ${(this.panels?.length || 0) + 1}.png`
         }
 
-        return {image, width: image.width, height: image.height, frame: createFrame(preset), points: [], shapes: []}
+        return {image, width: image.width, height: image.height, frame: createFrame(preset), shapes: []}
+    }
+
+    coordinates(event) {
+        const view = this.panels[config.index.value].view
+        if (!view) {
+            return {x: event.offsetX, y: event.offsetY}
+        }
+
+        const zoom = config.zoom.value / 100
+        return {x: view.x + event.offsetX / zoom, y: view.y + event.offsetY / zoom}
     }
 
     setupMouse() {
         const dispatch = (event, action) => {
+            const point = this.coordinates(event)
             for (const listener of this.mouseActions) {
-                listener(event, action)
+                listener(event, action, point)
             }
 
             if (action !== 'overmove') {
@@ -109,6 +123,7 @@ export default class GenOptimizer {
                 return
             }
 
+            document.activeElement?.blur()
             this.canvas.setPointerCapture(event.pointerId)
             this.drawing = true
             dispatch(event, 'down')
@@ -152,6 +167,7 @@ export default class GenOptimizer {
 
     draw() {
         this.scene.draw()
+        this.context.setTransform(this.ratio, 0, 0, this.ratio, 0, 0)
         this.scene.updateActivePanelSnapshot()
     }
 
@@ -173,7 +189,7 @@ export default class GenOptimizer {
 
     updateAndDraw() {
         this.update()
-        this.context.clearRect(0, 0, this.canvas.width, this.canvas.height)
+        this.context.clearRect(0, 0, this.canvas.width / this.ratio, this.canvas.height / this.ratio)
         this.draw()
     }
 
