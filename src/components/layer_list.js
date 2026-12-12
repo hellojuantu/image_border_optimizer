@@ -30,12 +30,12 @@ export default class LayerList {
         })
     }
 
-    select(shape) {
+    select(shape, additive = false) {
         const {textControl, shapeControl} = this.control
         if (textControl.inputOpen) textControl.closeInputAndAddText()
-        document.querySelector('[data-value="config.defaultPointerEnable"]').click()
-        shapeControl.select(shape)
-        this.highlight(shape)
+        const pointer = document.querySelector('[data-value="config.defaultPointerEnable"]')
+        if (pointer.getAttribute('aria-pressed') !== 'true') pointer.click()
+        shapeControl.select(shape, additive)
     }
 
     move(shape, index) {
@@ -44,19 +44,18 @@ export default class LayerList {
         this.buttons.get(shape)?.focus()
     }
 
-    highlight(shape) {
-        if (this.highlighted === shape) return
-        this.buttons.get(this.highlighted)?.setAttribute('aria-pressed', 'false')
-        this.highlighted = shape
-        const button = this.buttons.get(shape)
-        button?.setAttribute('aria-pressed', 'true')
-        button?.scrollIntoView({block: 'nearest'})
+    highlight(items) {
+        for (const [shape, button] of this.buttons) {
+            button.setAttribute('aria-pressed', String(items.has(shape)))
+        }
+        if (items.size === 1) {
+            this.buttons.get(items.values().next().value)?.scrollIntoView({block: 'nearest'})
+        }
     }
 
     render(shapes) {
         this.list.parentElement.hidden = !shapes.length
         this.buttons.clear()
-        this.highlighted = undefined
         this.list.replaceChildren()
         shapes.forEach((shape, index) => {
             const [type, symbol] = layerTypes.get(shape.constructor)
@@ -73,14 +72,21 @@ export default class LayerList {
             const [label, up, down] = row.querySelectorAll('button')
             label.querySelector('span').textContent = name
             label.title = name
-            label.onclick = () => this.select(shape)
-            up.disabled = index === 0
-            down.disabled = index === shapes.length - 1
-            up.onclick = () => this.move(shape, index - 1)
-            down.onclick = () => this.move(shape, index + 1)
+            label.onclick = event => this.select(shape, event.shiftKey)
+            let above = index - 1
+            let below = index + 1
+            if (shape.groupId) {
+                row.classList.add('grouped')
+                while (shapes[above]?.groupId === shape.groupId) above--
+                while (shapes[below]?.groupId === shape.groupId) below++
+            }
+            up.disabled = above < 0
+            down.disabled = below >= shapes.length
+            up.onclick = () => this.move(shape, above)
+            down.onclick = () => this.move(shape, below)
             this.buttons.set(shape, label)
             this.list.appendChild(row)
         })
-        this.highlight(shapes.find(shape => shape.isSelected()))
+        this.highlight(this.control.shapeControl.selection.items)
     }
 }

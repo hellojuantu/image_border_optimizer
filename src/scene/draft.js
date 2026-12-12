@@ -56,7 +56,7 @@ function snapshot(scene) {
         height,
         frame: Object.fromEntries(Object.entries(frame).map(([key, field]) => [key, field.value])),
         points: points.map(({x, y, status, color, lineWidth}) => ({x, y, status, color, lineWidth})),
-        layers: shapes.filter(shape => !shape.isDeleted() && !shape.isCreating()).map(layerData),
+        layers: shapes.filter(shape => !shape.isDeleted() && !shape.isCreating()).map(shape => ({...layerData(shape), groupId: shape.groupId})),
     }))
     const index = config.index.value
     const {textControl} = scene.page
@@ -64,7 +64,7 @@ function snapshot(scene) {
         const layers = panels[index].layers
         const input = document.getElementById(textControl.inputId)
         const {x, y, value, font} = input.dataset
-        const layer = {type: 'text', text: value, x: Number(x), y: Number(y), font, color: config.textColor.value}
+        const layer = {type: 'text', groupId: textControl.editing?.groupId, text: value, x: Number(x), y: Number(y), font, color: config.textColor.value}
         const position = scene.panels[index].shapes.indexOf(textControl.editing)
         if (position >= 0) layers.splice(position, 1)
         if (value.trim()) layers.splice(Math.max(0, position), 0, layer)

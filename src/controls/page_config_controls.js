@@ -98,12 +98,14 @@ export default class PageConfigControls extends GenControls {
                     "config.penClearButton": function () {
                         self.panel.points.length = 0
                         self.textControl.closeInput()
+                        self.shapeControl.selection.clear()
                         self.panel.shapes.length = 0
+                        self.shapeControl.showProperties()
                         self.shapeControl.refreshLayers()
                         self.scene.message.success('Canvas cleared')
                     },
                     "action.newBlank": function () {
-                        self.shapeControl.removeDraggers()
+                        self.shapeControl.selection.clear()
                         self.addPanels([self.optimizer.createPanel()])
                         self.scene.message.success('Canvas created')
                     },
@@ -138,7 +140,7 @@ export default class PageConfigControls extends GenControls {
                 eventName: "click",
                 className: sc.pageClass.drawer,
                 before: function (bindVar, target) {
-                    log("drawer", bindVar, target)
+                    if (self.textControl.inputOpen) self.textControl.closeInputAndAddText()
                     let shapeActive = sc.pageClass.shapeActive
                     removeClassAllWithCallback(shapeActive, (e) => {
                         e.setAttribute('aria-pressed', 'false')
@@ -148,7 +150,8 @@ export default class PageConfigControls extends GenControls {
                     target.classList.add(shapeActive)
                     target.setAttribute('aria-pressed', 'true')
                     config[bindVar.split('.')[1]].value = parseBoolean(target.classList.contains(shapeActive))
-                    self.shapeControl.removeDraggers()
+                    self.shapeControl.selection.clear()
+                    sc.getComponent("layers").highlight(self.shapeControl.selection.items)
                 },
                 configToEvents: {
                     "config.penEnabled": function (target) {
@@ -297,7 +300,7 @@ export default class PageConfigControls extends GenControls {
         const loading = e('#id-loading-area')
         loading.classList.remove('hide')
         try {
-            this.shapeControl.removeDraggers()
+            this.shapeControl.selection.clear()
             this.optimizer.updateAndDraw()
             const item = new ClipboardItem({'image/png': this.canvasBlob()})
             await navigator.clipboard.write([item])
@@ -310,7 +313,7 @@ export default class PageConfigControls extends GenControls {
     }
 
     async exportImage(index) {
-        this.shapeControl.removeDraggers()
+        this.shapeControl.selection.clear()
         this.savePanel()
         const image = this.switchPanel(index)
         this.optimizer.updateAndDraw()
@@ -380,15 +383,15 @@ export default class PageConfigControls extends GenControls {
                 const hit = this.shapeControl.hitTest(x, y)
                 this.optimizer.setCursor(hit?.target.cursor || 'default')
             } else if (action === 'down') {
-                gesture = this.textControl.inputOpen ? null : this.shapeControl.startGesture(x, y)
+                gesture = this.textControl.inputOpen ? null : this.shapeControl.startGesture(x, y, event.shiftKey)
             } else if (action === 'move') {
-                gesture?.move(x, y)
+                gesture?.move?.(x, y)
             } else if (action === 'up') {
                 if (gesture) {
-                    this.shapeControl.finishGesture(gesture.shape)
+                    this.shapeControl.finishGesture(gesture)
                     gesture = null
                 } else {
-                    this.shapeControl.removeDraggers()
+                    this.shapeControl.selection.clear()
                     this.scene.getComponent('attribute').buildWith(this.panelControl.configAttribute())
                     this.textControl.handleTextEvents(event, x, y)
                 }
@@ -398,10 +401,11 @@ export default class PageConfigControls extends GenControls {
 
     savePanel() {
         if (this.textControl.inputOpen) this.textControl.closeInputAndAddText()
-        this.shapeControl.removeDraggers()
+        this.shapeControl.selection.clear()
     }
 
     switchPanel(index) {
+        this.shapeControl.selection.clear()
         config.index.value = index
         this.scene.getComponent('attribute').buildWith(this.panelControl.configAttribute())
         this.shapeControl.refreshLayers()

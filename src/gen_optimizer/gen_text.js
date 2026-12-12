@@ -22,7 +22,6 @@ export default class GenText extends GenShape {
     }
 
     selected() {
-        super.selected()
         config.textFont.value = this.font
         config.textColor.value = this.color
         config.shapeX.value = this.x

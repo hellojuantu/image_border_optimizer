@@ -11,14 +11,6 @@ export default class GenShape extends GenControls {
 
     setupDraggers() {}
 
-    isSelected() {
-        return this.status === 'selected'
-    }
-
-    selected() {
-        this.status = 'selected'
-    }
-
     isCreating() {
         return this.status === 'creating'
     }

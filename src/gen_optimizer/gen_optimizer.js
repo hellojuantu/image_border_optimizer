@@ -63,9 +63,9 @@ export default class GenOptimizer {
         this.actions = new Map()
         for (const type of ['keydown', 'keyup']) {
             window.addEventListener(type, event => {
-                const action = this.actions.get(event.key)
+                const action = this.actions.get(event.key) || this.actions.get(event.key.toLowerCase())
                 if (!action || event.target.closest('input, textarea, select, dialog, [contenteditable]')) return
-                action(type === 'keydown' ? 'down' : 'up')
+                action(type === 'keydown' ? 'down' : 'up', event)
                 this.requestDraw()
             })
         }

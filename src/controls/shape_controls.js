@@ -1,3 +1,5 @@
+import Selection from './selection'
+import {showSelection} from '../components/selection_bar'
 import GenControls from "../gen_optimizer/gen_controls"
 import GenRect from "../gen_optimizer/gen_rect"
 import GenArrow from "../gen_optimizer/gen_arrow"
@@ -10,6 +12,7 @@ import GenImage from "../gen_optimizer/gen_image"
 export default class ShapeControls extends GenControls {
     constructor(scene) {
         super(scene)
+        this.selection = new Selection(() => this.shapes)
         this.setupKey()
         this.shapeTypes = {
             'rect': GenRect,
@@ -26,67 +29,117 @@ export default class ShapeControls extends GenControls {
         this.select(shape)
     }
 
-    select(shape) {
-        this.removeDraggers()
-        this.scene.getComponent('attribute').buildWith(shape.selected())
+    get single() {
+        return this.selection.items.size === 1 ? this.selection.items.values().next().value : null
+    }
+
+    select(shape, additive = false) {
+        this.selection.select(shape, additive)
+        this.showProperties()
+    }
+
+    showProperties() {
+        this.scene.getComponent('layers').highlight(this.selection.items)
+        if (this.selection.items.size > 1) {
+            showSelection(this.selection, {
+                group: () => this.changeGrouping(true),
+                ungroup: () => this.changeGrouping(false),
+                remove: () => this.deleteSelection(),
+            })
+        } else {
+            const fields = this.single?.selected() ?? this.scene.page.panelControl.configAttribute()
+            this.scene.getComponent('attribute').buildWith(fields)
+        }
+        this.optimizer.requestDraw()
+    }
+
+    changeGrouping(group) {
+        if (group) {
+            this.selection.group()
+        } else {
+            this.selection.ungroup()
+        }
+        this.refreshLayers()
+        this.showProperties()
     }
 
     hitTest(x, y) {
-        const selected = this.shapes.find(shape => shape.isSelected())
-        const handle = selected?.draggers.find(dragger => dragger.contains(x, y))
-        if (handle) {
-            return {shape: selected, target: handle}
-        }
-
+        const handle = this.single?.draggers.find(dragger => dragger.contains(x, y))
+        if (handle) return {shape: this.single, target: handle}
         const shape = this.pointInShape(x, y)
         return shape && {shape, target: shape}
     }
 
-    startGesture(x, y) {
+    startGesture(x, y, additive) {
         const hit = this.hitTest(x, y)
         if (hit) {
-            this.select(hit.shape)
+            if (additive) {
+                this.select(hit.shape, true)
+                return {}
+            }
+            if (!this.selection.items.has(hit.shape)) this.select(hit.shape)
+            if (!this.single) return {move: this.selection.startMove(x, y)}
             return {shape: hit.shape, move: hit.target.startDrag(x, y)}
         }
 
-        this.removeDraggers()
+        if (parseBoolean(config.textInputEnabled.value)) return null
         if (!parseBoolean(config.shapeEnabled.value)) {
-            return null
+            if (!additive) this.selection.clear()
+            return {
+                move: (nx, ny) => { this.marquee = {x, y, w: nx - x, h: ny - y} },
+                finish: () => {
+                    if (this.marquee) {
+                        this.selection.marquee(x, y, x + this.marquee.w, y + this.marquee.h, additive)
+                        this.marquee = null
+                    }
+                    this.showProperties()
+                },
+            }
         }
 
+        this.selection.clear()
         const Shape = this.shapeTypes[config.shapeSelect.value]
         const shape = Shape.new(this.scene, x, y)
         this.addLayer(shape)
         return {shape, move: (x, y) => shape.creating(x, y)}
     }
 
-    finishGesture(shape) {
+    finishGesture({shape, finish}) {
+        finish?.()
+        if (!shape) return
         shape.checkStatus()
-        if (!shape.isDeleted()) {
-            shape.update()
-            shape.idle()
-            this.select(shape)
+        if (shape.isDeleted()) {
+            this.selection.clear()
+            this.showProperties()
+            return
         }
+        shape.update()
+        shape.idle()
+        this.select(shape)
     }
 
-    removeDraggers() {
-        for (let shape of this.shapes) {
-            if (shape.isSelected()) {
-                shape.idle()
-            }
-        }
+    deleteSelection() {
+        for (const shape of this.selection.items) shape.deleted()
+        this.selection.clear()
+        this.showProperties()
     }
 
     setupKey() {
-        const removeSelection = status => {
-            if (status !== 'down') return
-            if (!this.scene.pointInScene && !document.activeElement.closest('.layers')) return
-            for (const shape of this.shapes) {
-                if (shape.isSelected()) shape.deleted()
-            }
+        const remove = status => {
+            if (status === 'down' && this.selection.items.size) this.deleteSelection()
         }
-        this.optimizer.registerAction('Backspace', removeSelection)
-        this.optimizer.registerAction('Delete', removeSelection)
+        this.optimizer.registerAction('Backspace', remove)
+        this.optimizer.registerAction('Delete', remove)
+        this.optimizer.registerAction('Escape', status => {
+            if (status !== 'down') return
+            this.selection.clear()
+            this.showProperties()
+        })
+        this.optimizer.registerAction('g', (status, event) => {
+            if (status !== 'down' || !(event.ctrlKey || event.metaKey) || !this.selection.items.size) return
+            event.preventDefault()
+            this.changeGrouping(!event.shiftKey)
+        })
     }
 
     pointInShape(x, y) {
@@ -104,10 +157,7 @@ export default class ShapeControls extends GenControls {
     }
 
     moveLayer(shape, target) {
-        const index = this.shapes.indexOf(shape)
-        if (index < 0 || index === target || target < 0 || target >= this.shapes.length) return
-        this.shapes.splice(index, 1)
-        this.shapes.splice(target, 0, shape)
+        this.selection.moveLayer(shape, target)
         this.refreshLayers()
     }
 
@@ -126,6 +176,7 @@ export default class ShapeControls extends GenControls {
             const shape = this.shapes[i]
             if (shape.isIdle()) shape.checkStatus()
             if (shape.isDeleted()) {
+                this.selection.items.delete(shape)
                 this.shapes.splice(i, 1)
                 changed = true
             } else {
@@ -136,14 +187,29 @@ export default class ShapeControls extends GenControls {
     }
 
     draw() {
-        let selected
         for (let i = this.shapes.length - 1; i >= 0; i--) {
             const shape = this.shapes[i]
-            if (shape.editing) continue
-            shape.draw()
-            if (shape.isSelected()) selected = shape
+            if (!shape.editing) shape.draw()
         }
-        selected?.drawSelection()
-        this.scene.getComponent('layers').highlight(selected)
+        if (this.single) {
+            this.single.drawSelection()
+        } else if (this.selection.items.size) {
+            this.drawBounds(this.selection.bounds())
+        }
+        if (this.marquee) this.drawBounds(this.marquee, true)
+    }
+
+    drawBounds({x, y, w, h}, shade = false) {
+        const {context} = this
+        context.save()
+        context.strokeStyle = '#245dd1'
+        context.lineWidth = 1 / (config.zoom.value / 100)
+        if (shade) {
+            context.fillStyle = '#245dd11a'
+            context.fillRect(x, y, w, h)
+            context.setLineDash([4, 3])
+        }
+        context.strokeRect(x, y, w, h)
+        context.restore()
     }
 }
