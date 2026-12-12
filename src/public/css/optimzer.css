@@ -664,13 +664,15 @@ body {
     overflow: hidden;
 }
 
-.github-icons {
-    padding: 20px;
-    padding-top: 0;
+.github-badge {
     display: flex;
-    flex-direction: row;
-    justify-content: space-evenly;
-    cursor: pointer;
+    align-items: center;
+    justify-content: center;
+    width: fit-content;
+    min-height: 44px;
+    margin: 0 auto 8px;
+    color: #303133;
+    font-size: 13px;
 }
 
 .visual-loading-panels-container {
