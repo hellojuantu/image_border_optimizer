@@ -24,4 +24,4 @@ Preconditions: Start each editor test on an empty desktop board at 100% zoom.
 
 ## Gotchas
 
-Scope Rectangle to the Layers region to avoid the drawing tool. Compare element identity within one page lifetime and saved order across reloads. The drag test in `test/keyed_layers.test.cjs` moves both a layer handle and a canvas thumbnail. Check both lists after reload.
+Scope Rectangle to the Layers region to avoid the drawing tool. Compare element identity within one page lifetime and saved order across reloads. The drag test in `test/keyed_layers.test.cjs` drags the layer and canvas handles. Check the active canvas after reordering and both lists after reload.
