@@ -1,5 +1,6 @@
 import {config, createFrame} from '../config/config'
 import {renderPanel} from './render'
+import Welcome from '../components/welcome'
 import FileMenu from '../components/file_menu'
 import MobilePanels from '../components/mobile'
 import GenScene from "../gen_optimizer/gen_scene"
@@ -53,6 +54,15 @@ export default class MainScene extends GenScene {
 
     onResolutionChange() {
         this.getComponent('panelSelector').resizePreviews()
+    }
+
+    syncWelcome() {
+        const empty = !this.panel.image.file && !this.panel.shapes.length
+        if (empty && !this.getComponent('welcome') && this.tool === 'select' && !this.page.textControl.inputOpen) {
+            this.bindComponent('welcome', new Welcome(this)).buildWith()
+        } else if (!empty) {
+            this.unbindComponent('welcome')
+        }
     }
 
     afterDraw() {

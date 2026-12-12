@@ -7,6 +7,10 @@ description: Review whiteboard controls, canvas interactions, responsive panels 
 
 Start with the [verification skill](../verify-image-border-optimizer/SKILL.md). Use a fresh browser profile and the production build. Compare a blank board, the editable example at `?demo=release` and a real imported image.
 
+## Getting started
+
+On a fresh board, check that **Open images**, **Open board** and **Try the example** are reachable on desktop and phone. The example should open in the same tab. Select **Pen** and start a stroke over a former welcome button. Verify the entire stroke appears and reload to check the restored drawing has no hints. Run `node --test test/welcome.test.cjs`.
+
 ## Desktop
 
 - Check the workspace at 1440×824 and 701×760. Keep the canvas visible between the controls. Drag a rectangle across the former sidebar boundary and select its far edge below the inspector. Verify that the toolbar and layer list use matching icons.

@@ -192,6 +192,7 @@ export default class PageConfigControls extends GenControls {
     }
 
     setTool(tool) {
+        this.scene.unbindComponent('welcome')
         this.savePanel()
         this.shapeControl.previewConnection()
         this.scene.tool = tool

@@ -388,6 +388,7 @@ export default class ShapeControls extends GenControls {
     }
 
     refreshLayers() {
+        this.scene.syncWelcome()
         this.scene.getComponent('layers').buildWith(this.shapes)
         this.optimizer.requestDraw()
     }
