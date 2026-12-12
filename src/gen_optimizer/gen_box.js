@@ -20,7 +20,10 @@ export default class GenBox extends GenShape {
         config.shapeY.value = this.y
         config.shapeWidth.value = this.w
         config.shapeHeight.value = this.h
-        if (this.fill !== undefined) config.shapeFill.value = this.fill
+        if (this.fill !== undefined) {
+            config.shapeFill.value = this.fill
+        }
+
         return this.constructor.configAttribute()
     }
 
@@ -49,7 +52,9 @@ export default class GenBox extends GenShape {
     }
 
     checkStatus() {
-        if (this.w <= 0 || this.h <= 0) this.deleted()
+        if (this.w <= 0 || this.h <= 0) {
+            this.deleted()
+        }
     }
 
     drawBox() {
@@ -63,6 +68,7 @@ export default class GenBox extends GenShape {
             context.lineWidth = border
             context.strokeRect(x + border / 2, y + border / 2, w - border, h - border)
         }
+
         context.restore()
     }
 }

@@ -22,7 +22,10 @@ async function editor(t) {
     page.setDefaultTimeout(5000)
     await page.route('**/*', route => {
         const url = new URL(route.request().url())
-        if (url.origin !== 'https://editor.test') return route.abort()
+        if (url.origin !== 'https://editor.test') {
+            return route.abort()
+        }
+
         const file = url.pathname === '/' ? 'index.html' : url.pathname
         return route.fulfill({ path: path.join(__dirname, '../dist', file) })
     })
@@ -174,14 +177,19 @@ test('a settled editor stops repainting and redraws after a property change', as
         const clear = CanvasRenderingContext2D.prototype.clearRect
         window.clears = 0
         CanvasRenderingContext2D.prototype.clearRect = function (...args) {
-            if (this.canvas.id === 'id-canvas') window.clears++
+            if (this.canvas.id === 'id-canvas') {
+                window.clears++
+            }
+
             return clear.apply(this, args)
         }
     })
     const paints = await page.evaluate(async () => {
         await new Promise(requestAnimationFrame)
         window.clears = 0
-        for (let i = 0; i < 10; i++) await new Promise(requestAnimationFrame)
+        for (let i = 0; i < 10; i++) {
+            await new Promise(requestAnimationFrame)
+        }
         return window.clears
     })
     assert.equal(paints, 0)
@@ -244,6 +252,7 @@ test('HiDPI exports use the display scale exactly once and respect the saved set
             await page.locator('.image-block').waitFor()
             await page.getByRole('button', {name: 'Clear', exact: true}).click()
         }
+
         await page.getByLabel('Canvas width').fill('320')
         await page.getByLabel('Canvas height').fill('240')
         await drawShape(page, 'Rectangle', [50, 40], [210, 170])
@@ -533,7 +542,9 @@ test('English settings retain a saved export rule', async t => {
 
 test('the picker preserves order and a ZIP keeps both copies of a file', async t => {
     const page = await editor(t)
-    await page.evaluate(() => { window.showSaveFilePicker = undefined })
+    await page.evaluate(() => {
+        window.showSaveFilePicker = undefined
+    })
     const buffer = await readFile('test/fixtures/tile.png')
     const file = { name: 'map.png', mimeType: 'image/png', buffer }
     const input = page.locator('#image-upload-input')
@@ -577,7 +588,9 @@ test('a high-resolution preview keeps its size across frames', async t => {
     t.after(() => page.close())
     await page.goto('file://' + path.resolve('dist/index.html'))
     const size = await page.locator('.panel-canvas').evaluate(async canvas => {
-        for (let i = 0; i < 8; i++) await new Promise(requestAnimationFrame)
+        for (let i = 0; i < 8; i++) {
+            await new Promise(requestAnimationFrame)
+        }
         return [canvas.width, canvas.height]
     })
     assert.deepEqual(size, [376, 200])
@@ -600,7 +613,9 @@ test('clipboard import accepts an image followed by a text item', async t => {
 test('copy reports a rejected clipboard write and releases the editor', async t => {
     const page = await editor(t)
     await page.evaluate(() => {
-        navigator.clipboard.write = async () => { throw new Error('Access denied') }
+        navigator.clipboard.write = async () => {
+            throw new Error('Access denied')
+        }
     })
     await page.locator('.image-block').hover()
     await page.locator('i[data-value="action.copyImage"]').click()
@@ -617,7 +632,9 @@ test('a failed compression request restores the selected canvas', async t => {
     })
     await page.reload()
     await page.getByRole('button', {name: 'New canvas'}).click()
-    await page.evaluate(() => { window.showSaveFilePicker = undefined })
+    await page.evaluate(() => {
+        window.showSaveFilePicker = undefined
+    })
     await page.route('**/compressImg', route => route.fulfill({status: 503, headers: {'access-control-allow-origin': '*'}}))
     await page.getByRole('button', {name: 'Export all'}).click()
     await page.getByText('Compression failed.').waitFor()
@@ -770,7 +787,9 @@ test('a failed write restores the editor and does not report success', async t =
     await page.evaluate(() => {
         window.showSaveFilePicker = async () => ({
             createWritable: async () => new WritableStream({
-                close() { throw new Error('Disk full') },
+                close() {
+                    throw new Error('Disk full')
+                },
             }),
         })
     })

@@ -16,10 +16,19 @@ function imageData(image) {
 function layerData(shape) {
     const type = layerId(shape)
     const {x, y, w, h, color, border, fill, text, font, fromX, fromY, toX, toY} = shape
-    if (type === 'text') return {type, x, y, color, text, font}
-    if (type === 'line' || type === 'arrow') return {type, fromX, fromY, toX, toY, color, border}
+    if (type === 'text') {
+        return {type, x, y, color, text, font}
+    }
+
+    if (type === 'line' || type === 'arrow') {
+        return {type, fromX, fromY, toX, toY, color, border}
+    }
+
     const layer = {type, x, y, w, h, color, border, fill}
-    if (shape.image) layer.source = imageData(shape.image)
+    if (shape.image) {
+        layer.source = imageData(shape.image)
+    }
+
     return layer
 }
 
@@ -35,6 +44,7 @@ async function restoreLayer(scene, {type, source, ...data}) {
     } else {
         shape = new Shape(scene, data.x, data.y)
     }
+
     Object.assign(shape, data)
     shape.idle()
     shape.update()
@@ -58,9 +68,15 @@ function snapshot(scene) {
         const {x, y, value, font} = input.dataset
         const layer = {type: 'text', groupId: textControl.editing?.groupId, text: value, x: Number(x), y: Number(y), font, color: config.textColor.value}
         const position = scene.panels[index].shapes.indexOf(textControl.editing)
-        if (position >= 0) layers.splice(position, 1)
-        if (value.trim()) layers.splice(Math.max(0, position), 0, layer)
+        if (position >= 0) {
+            layers.splice(position, 1)
+        }
+
+        if (value.trim()) {
+            layers.splice(Math.max(0, position), 0, layer)
+        }
     }
+
     return {panels, index, zoom: config.zoom.value}
 }
 
@@ -72,7 +88,9 @@ async function restorePanel(scene, {source, width, height, frame, points, layers
     panel.height = height
     panel.points = points
     for (const [key, value] of Object.entries(frame)) {
-        if (panel.frame[key]) panel.frame[key].value = value
+        if (panel.frame[key]) {
+            panel.frame[key].value = value
+        }
     }
     panel.shapes = await Promise.all(layers.map(layer => restoreLayer(scene, layer)))
     return panel
@@ -92,12 +110,21 @@ export async function restoreDraft(scene) {
 
     let last = draft && JSON.stringify(draft)
     const save = () => {
-        if (scene.page.exporting || scene.optimizer.drawing) return
+        if (scene.page.exporting || scene.optimizer.drawing) {
+            return
+        }
+
         const data = snapshot(scene)
         const signature = JSON.stringify(data)
-        if (signature === last) return
+        if (signature === last) {
+            return
+        }
+
         const failed = () => {
-            if (last === null) return
+            if (last === null) {
+                return
+            }
+
             last = null
             scene.message.error('Could not save this draft in the browser. Export your images before leaving.')
         }
