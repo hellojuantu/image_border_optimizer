@@ -43,7 +43,7 @@ footer [hidden] {
     display: flex;
     justify-content: space-between;
     gap: 2px;
-    margin: 6px 0 16px;
+    margin: 6px 0 10px;
 }
 
 .ink-palette button {
