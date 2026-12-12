@@ -1,16 +1,16 @@
 # Image Border Optimizer
 
-Add a border, shadow, or annotation to screenshots in your browser. [Open the editor](https://genoptimizer.cn/).
+[Draw on an infinite whiteboard](https://genoptimizer.cn/) or [edit the example](https://genoptimizer.cn/?demo=release). Drop an image on the board to move it as a layer. Drop it on **Canvases** to add a frame.
 
-![A rectangle and arrow highlight the search field on a framed screenshot](src/public/img/demo.png)
+![Editable release flow diagram with the rectangle inspector open](src/public/img/demo.png)
 
-Copy a PNG, download a ZIP, or save separate PNGs to a folder in supported browsers.
+Hold Space to pan. Press Q to keep drawing with the same tool. The browser saves drafts locally in IndexedDB.
 
 Images stay in your browser unless you enable [TinyPNG](https://tinypng.com/developers) compression. The compression server receives the exported image and your API key.
 
 ## Run locally
 
-Requires Node.js 20 or later.
+Requires Node.js 22.13+ and Google Chrome for tests.
 
 ```sh
 npm ci
@@ -19,6 +19,6 @@ npm run dev
 
 Open [localhost:3000](http://localhost:3000). The development build uses `http://localhost:8222` for optional compression.
 
-Run `npm test` to build and test the editor in Google Chrome. Use `npm run build` to produce the static site in `dist/`.
+Run `npm test` to lint, build and test the editor. Use `npm run build` to produce the static site in `dist/`.
 
 See [GenOptimizer](doc/gen_optimizer.md) for the canvas and event APIs. Thanks to [@lzy2005](https://github.com/lzy2005) for the [file picker](https://github.com/hellojuantu/image-border-optimizer/pull/10).

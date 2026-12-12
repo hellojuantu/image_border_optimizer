@@ -12,7 +12,7 @@ GenOptimizer.instance(optimizer => {
 })
 ```
 
-[MainScene](../src/scene/main_scene.js) adds the background, pen, shape, and text controllers in drawing order. The page controller connects those objects to the toolbar and side panels.
+[MainScene](../src/scene/main_scene.js) adds the background, shape and text controllers in drawing order. The page controller connects those objects to the toolbar and side panels.
 
 ## Handle a toolbar action
 
@@ -40,14 +40,16 @@ The optional `before` and `after` hooks receive the binding name, target, and ev
 Register pointer and keyboard callbacks on the optimizer. The spelling of `resgisterMouse` matches the existing API.
 
 ```js
-optimizer.resgisterMouse((event, action) => {
-    if (action === 'down') startStroke(event.offsetX, event.offsetY)
+optimizer.resgisterMouse((event, action, {x, y}) => {
+    if (action === 'down') startStroke(x, y)
 })
 
 optimizer.registerAction('Backspace', status => {
     if (status === 'up') deleteSelection()
 })
 ```
+
+Coordinates are in board units. The viewport applies pan, zoom and pixel density. The first shape in a panel is the top layer. Selection leaves that order intact. PNG export uses the drawing bounds or the imported image frame, independently of the visible area.
 
 ## Render a component
 
