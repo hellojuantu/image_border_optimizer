@@ -69,12 +69,15 @@ input[type=number]::-webkit-outer-spin-button {
 
 .toolbar {
     display: grid;
+    --tool-size: 36px;
+    --tool-padding: 4px;
+    --action-size: calc(var(--tool-size) + 2 * var(--tool-padding));
     grid-template-columns: 1fr auto 1fr;
-    align-items: start;
+    align-items: center;
     gap: 10px;
     flex: none;
     height: 72px;
-    padding: 16px;
+    padding: 0 16px;
     white-space: nowrap;
 }
 
@@ -105,6 +108,11 @@ input[type=number]::-webkit-outer-spin-button {
     font-weight: 500;
 }
 
+.menu-trigger, .commands button {
+    width: var(--action-size);
+    height: var(--action-size);
+}
+
 .menu-trigger, .commands [data-focus-mode] {
     background: var(--utility-bg);
     box-shadow: var(--utility-shadow);
@@ -132,8 +140,8 @@ input[type=number]::-webkit-outer-spin-button {
 }
 
 .toolbar .icon {
-    width: 16px;
-    height: 16px;
+    width: 17px;
+    height: 17px;
     stroke-width: 1.65;
 }
 
@@ -156,7 +164,7 @@ input[type=number]::-webkit-outer-spin-button {
 }
 
 .tools {
-    padding: 4px;
+    padding: var(--tool-padding);
     gap: 4px;
     border-radius: 8px;
     box-shadow: var(--panel-shadow);
@@ -171,6 +179,8 @@ input[type=number]::-webkit-outer-spin-button {
 }
 
 .tools button {
+    width: var(--tool-size);
+    height: var(--tool-size);
     position: relative;
 }
 
@@ -429,12 +439,18 @@ footer .zoom-input {
     }
 
     .commands .primary {
-        width: 36px;
+        width: var(--action-size);
         padding: 0;
     }
 }
 
-@media (max-width: 740px) {
+@media (max-width: 720px) {
+    .toolbar {
+        --tool-size: 34px;
+    }
+}
+
+@media (max-width: 760px) {
     .tools {
         gap: 2px;
     }

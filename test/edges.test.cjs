@@ -54,3 +54,20 @@ test('zoom and history share the menu gutter below the canvas list', async t => 
         assert.ok(history.x > zoom.x + zoom.width)
     }
 })
+
+test('header actions and drawing tools share a center line on both sides of breakpoints', async t => {
+    const page = await editor(t)
+    for (const width of [701, 720, 721, 760, 761, 880, 881, 930, 931, 1040, 1041, 1440]) {
+        await page.setViewportSize({width, height: 760})
+        const [menu, tools, commands] = await Promise.all(
+            ['.menu-trigger', '.tools', '.commands'].map(selector => page.locator(selector).boundingBox())
+        )
+        const middle = box => box.y + box.height / 2
+        assert.equal(menu.height, tools.height)
+        assert.equal(commands.height, tools.height)
+        assert.equal(middle(menu), middle(tools), String(width))
+        assert.equal(middle(commands), middle(tools), String(width))
+        assert.ok(Math.abs(tools.x + tools.width / 2 - width / 2) < 1, String(width))
+        assert.ok(tools.x + tools.width + 10 <= commands.x, String(width))
+    }
+})
