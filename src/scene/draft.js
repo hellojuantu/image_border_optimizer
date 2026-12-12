@@ -1,14 +1,6 @@
 import {config} from '../config/config'
 import {decodeImage} from './images'
-import GenRect from '../gen_optimizer/gen_rect'
-import GenCircle from '../gen_optimizer/gen_circle'
-import GenText from '../gen_optimizer/gen_text'
-import GenImage from '../gen_optimizer/gen_image'
-import GenLine from '../gen_optimizer/gen_line'
-import GenArrow from '../gen_optimizer/gen_arrow'
-
-const types = {rect: GenRect, circle: GenCircle, text: GenText, image: GenImage, line: GenLine, arrow: GenArrow}
-const keys = new Map(Object.entries(types).map(([key, type]) => [type, key]))
+import {layerId, layers} from './layers'
 
 function read(request) {
     return new Promise((resolve, reject) => {
@@ -22,7 +14,7 @@ function imageData(image) {
 }
 
 function layerData(shape) {
-    const type = keys.get(shape.constructor)
+    const type = layerId(shape)
     const {x, y, w, h, color, border, fill, text, font, fromX, fromY, toX, toY} = shape
     if (type === 'text') return {type, x, y, color, text, font}
     if (type === 'line' || type === 'arrow') return {type, fromX, fromY, toX, toY, color, border}
@@ -32,12 +24,12 @@ function layerData(shape) {
 }
 
 async function restoreLayer(scene, {type, source, ...data}) {
-    const Shape = types[type]
+    const Shape = layers[type].type
     let shape
     if (type === 'image') {
-        shape = new GenImage(scene, data.x, data.y, await decodeImage(source.file, source.name))
+        shape = new Shape(scene, data.x, data.y, await decodeImage(source.file, source.name))
     } else if (type === 'text') {
-        shape = new GenText(scene, data.text, data.x, data.y)
+        shape = new Shape(scene, data.text, data.x, data.y)
     } else if (type === 'line' || type === 'arrow') {
         shape = new Shape(scene, data.fromX, data.fromY, data.toX, data.toY)
     } else {
@@ -98,13 +90,14 @@ export async function restoreDraft(scene) {
         scene.page.setZoom(draft.zoom)
     }
 
-    let last
+    let last = draft && JSON.stringify(draft)
     const save = () => {
         if (scene.page.exporting || scene.optimizer.drawing) return
         const data = snapshot(scene)
         const signature = JSON.stringify(data)
         if (signature === last) return
         const failed = () => {
+            if (last === null) return
             last = null
             scene.message.error('Could not save this draft in the browser. Export your images before leaving.')
         }

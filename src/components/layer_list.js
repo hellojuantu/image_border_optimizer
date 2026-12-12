@@ -1,20 +1,6 @@
 import {icon} from "./icons"
 import Sortable from "sortablejs"
-import GenRect from "../gen_optimizer/gen_rect"
-import GenCircle from "../gen_optimizer/gen_circle"
-import GenArrow from "../gen_optimizer/gen_arrow"
-import GenLine from "../gen_optimizer/gen_line"
-import GenText from "../gen_optimizer/gen_text"
-import GenImage from "../gen_optimizer/gen_image"
-
-const layerTypes = new Map([
-    [GenRect, ['Rectangle', 'rect']],
-    [GenCircle, ['Ellipse', 'circle']],
-    [GenArrow, ['Arrow', 'arrow']],
-    [GenLine, ['Line', 'line']],
-    [GenText, ['Text', 'text']],
-    [GenImage, ['Image', 'image']],
-])
+import {layerId, layers} from '../scene/layers'
 
 export default class LayerList {
     constructor(control) {
@@ -33,8 +19,7 @@ export default class LayerList {
     select(shape, additive = false) {
         const {textControl, shapeControl} = this.control
         if (textControl.inputOpen) textControl.closeInputAndAddText()
-        const pointer = document.querySelector('[data-value="config.defaultPointerEnable"]')
-        if (pointer.getAttribute('aria-pressed') !== 'true') pointer.click()
+        if (this.control.scene.tool !== 'select') this.control.setTool('select')
         shapeControl.select(shape, additive)
     }
 
@@ -58,8 +43,8 @@ export default class LayerList {
         this.buttons.clear()
         this.list.replaceChildren()
         shapes.forEach((shape, index) => {
-            const [type, symbol] = layerTypes.get(shape.constructor)
-            const name = shape.image?.dataset.name || shape.text || type
+            const symbol = layerId(shape)
+            const name = shape.image?.dataset.name || shape.text || layers[symbol].name
             const row = document.createElement('div')
             row.className = 'layer-row'
             row.innerHTML = `

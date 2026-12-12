@@ -10,23 +10,17 @@ import {
     e,
     es,
     genRandomString,
-    log,
-    parseBoolean,
-    removeClassAllWithCallback,
-    scrollToBottom,
-    sel
 } from "../gen_optimizer/gen_utils"
 import GenPoint from "../gen_optimizer/gen_point"
-import GenText from "../gen_optimizer/gen_text"
+import {layers} from '../scene/layers'
 import FileSaver from "file-saver"
 import {exportBatch} from "./export_batch"
 import {showSettings} from "../components/setting_dialog"
 
 export default class PageConfigControls extends GenControls {
-    constructor(scene, panelControl, penControl, textControl, shapeControl) {
+    constructor(scene, panelControl, textControl, shapeControl) {
         super(scene)
         this.panelControl = panelControl
-        this.penControl = penControl
         this.textControl = textControl
         this.shapeControl = shapeControl
         this.setup()
@@ -40,14 +34,8 @@ export default class PageConfigControls extends GenControls {
 
         sc.registerPageClass({
             "button": 'gen-auto-button',
-            "canvas": 'content',
-            "drawer": 'gen-switch-drawer',
-            "home": "home",
-            'attribute': "gen-attribute",
-            'input': 'gen-input',
             'images': 'image-list',
             'imageBlock': 'image-block',
-            'shapeActive': 'shape-active',
             'zoom': 'canvas-zoom',
             'canvasHW': 'canvas-hw',
         })
@@ -80,20 +68,6 @@ export default class PageConfigControls extends GenControls {
                         const width = canvasArea.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
                         const height = canvasArea.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom)
                         this.setZoom(Math.max(1, Math.floor(100 * Math.min(1, width * ratio / canvas.width, height * ratio / canvas.height))))
-                    },
-                    "config.preButton": function () {
-                        if (config.index.value > 0) {
-                            self.savePanel()
-                            let v = config.index.value - 1
-                            self.switchPanel(v)
-                        }
-                    },
-                    "config.nextButton": function () {
-                        if (config.index.value < self.panels.length - 1) {
-                            self.savePanel()
-                            let v = config.index.value + 1
-                            self.switchPanel(v)
-                        }
                     },
                     "config.penClearButton": function () {
                         self.panel.points.length = 0
@@ -137,40 +111,6 @@ export default class PageConfigControls extends GenControls {
                 },
             },
             {
-                eventName: "click",
-                className: sc.pageClass.drawer,
-                before: function (bindVar, target) {
-                    if (self.textControl.inputOpen) self.textControl.closeInputAndAddText()
-                    let shapeActive = sc.pageClass.shapeActive
-                    removeClassAllWithCallback(shapeActive, (e) => {
-                        e.setAttribute('aria-pressed', 'false')
-                        let bindVar = e.dataset.value
-                        config[bindVar.split('.')[1]].value = false
-                    })
-                    target.classList.add(shapeActive)
-                    target.setAttribute('aria-pressed', 'true')
-                    config[bindVar.split('.')[1]].value = parseBoolean(target.classList.contains(shapeActive))
-                    self.shapeControl.selection.clear()
-                    sc.getComponent("layers").highlight(self.shapeControl.selection.items)
-                },
-                configToEvents: {
-                    "config.penEnabled": function (target) {
-                        sc.getComponent('attribute').buildWith(GenPoint.defaultConfigAttribute())
-                    },
-                    "config.textInputEnabled": function (target) {
-                        sc.getComponent('attribute').buildWith(GenText.defaultConfigAttribute())
-                    },
-                    "config.shapeEnabled": function (target) {
-                        let shape = config.shapeSelect.value = target.dataset.shape
-                        let att = self.shapeControl.shapeTypes[shape].defaultConfigAttribute()
-                        sc.getComponent('attribute').buildWith(att)
-                    },
-                    "config.defaultPointerEnable": function (target) {
-                        sc.getComponent('attribute').buildWith(self.panelControl.configAttribute())
-                    }
-                }
-            },
-            {
                 eventName: 'input',
                 className: sc.pageClass.zoom,
                 configToEvents: {
@@ -190,6 +130,11 @@ export default class PageConfigControls extends GenControls {
             }
         ])
 
+        sc.tool = 'select'
+        for (const button of es('.tools button')) {
+            button.addEventListener('click', () => this.setTool(button.dataset.icon))
+        }
+
         bind('.zoom-input', 'change', event => {
             event.target.value = config.zoom.value
         })
@@ -207,7 +152,6 @@ export default class PageConfigControls extends GenControls {
         }
 
         sc.refreshConfig = function (tempPanels, active) {
-            log("refreshConfig")
             sc.getComponent('panelSelector').buildWith(tempPanels)
             let max = self.panels.length - 1
             config.index.max = max
@@ -216,6 +160,21 @@ export default class PageConfigControls extends GenControls {
         }
 
         sc.getComponent('attribute').buildWith(self.panelControl.configAttribute())
+    }
+
+    setTool(tool) {
+        this.savePanel()
+        this.scene.tool = tool
+        for (const button of es('.tools button')) {
+            const active = button.dataset.icon === tool
+            button.classList.toggle('shape-active', active)
+            button.setAttribute('aria-pressed', String(active))
+        }
+        this.scene.getComponent('layers').highlight(this.shapeControl.selection.items)
+        const fields = tool === 'select' ? this.panelControl.configAttribute()
+            : tool === 'pen' ? GenPoint.defaultConfigAttribute() : layers[tool].type.defaultConfigAttribute()
+        this.scene.getComponent('attribute').buildWith(fields)
+        this.optimizer.requestDraw()
     }
 
     setZoom(percentage) {
@@ -228,7 +187,7 @@ export default class PageConfigControls extends GenControls {
     addPanels(images) {
         this.panels.push(...images)
         this.scene.refreshConfig(images)
-        scrollToBottom(e(sel(this.scene.pageClass.images)))
+        e('.image-active')?.scrollIntoView({block: 'nearest'})
     }
 
     async readImage(file) {
@@ -259,6 +218,7 @@ export default class PageConfigControls extends GenControls {
             } else {
                 this.addPanels(images.map(image => this.optimizer.createPanel(image, preset)))
             }
+            this.scene.saveDraft?.()
             this.scene.message.success(images.length === 1 ? 'Image imported' : `${images.length} images imported`)
         } finally {
             loading.classList.add('hide')
@@ -313,7 +273,6 @@ export default class PageConfigControls extends GenControls {
     }
 
     async exportImage(index) {
-        this.shapeControl.selection.clear()
         this.savePanel()
         const image = this.switchPanel(index)
         this.optimizer.updateAndDraw()
@@ -373,7 +332,7 @@ export default class PageConfigControls extends GenControls {
     setupCanvasGestures() {
         let gesture
         this.optimizer.resgisterMouse((event, action) => {
-            if (parseBoolean(config.penEnabled.value)) {
+            if (this.scene.tool === 'pen') {
                 this.optimizer.setCursor('crosshair')
                 return
             }
@@ -407,7 +366,7 @@ export default class PageConfigControls extends GenControls {
     switchPanel(index) {
         this.shapeControl.selection.clear()
         config.index.value = index
-        this.scene.getComponent('attribute').buildWith(this.panelControl.configAttribute())
+        this.setTool('select')
         this.shapeControl.refreshLayers()
         for (const block of es('.image-block')) {
             block.classList.toggle('image-active', Number(block.dataset.index) === index)

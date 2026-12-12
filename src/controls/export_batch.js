@@ -8,7 +8,9 @@ async function chooseDestination(mode) {
             const directory = await window.showDirectoryPicker({mode: 'readwrite', startIn: 'downloads'})
             return {directory}
         }
-        const name = `archive-${genRandomString(5)}-${new Date().Format("MM-dd")}.zip`
+        const today = new Date()
+        const date = [today.getMonth() + 1, today.getDate()].map(value => String(value).padStart(2, '0')).join('-')
+        const name = `archive-${genRandomString(5)}-${date}.zip`
         const file = await window.showSaveFilePicker?.({
             suggestedName: name,
             types: [{description: 'ZIP archive', accept: {'application/zip': ['.zip']}}],
