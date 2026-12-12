@@ -1,61 +1,84 @@
 # GenOptimizer
 
-![Controls, components, and events in a scene](../src/public/img/structure.jpeg)
+[GenOptimizer](../src/gen_optimizer/gen_optimizer.js) handles canvas input, pixel density and drawing. [MainScene](../src/scene/main_scene.js) owns the editor's boards, view transforms, thumbnails and draft recovery. [GenComponent](../src/gen_optimizer/gen_component.js) and [GenList](../src/gen_optimizer/gen_list.js) can run without a canvas.
+
+```mermaid
+flowchart LR
+    Runtime[GenOptimizer] -->|input and frames| Scene[MainScene]
+    Scene --> Controls[Drawing controls]
+    Scene --> UI[GenComponent]
+    Scene --> Draft[Draft and board files]
+    UI -->|layers and thumbnails| List[GenList]
+```
 
 ## Start a scene
 
-The entry point in [main.js](../src/main.js) creates one optimizer. A scene registers its controllers before the first update and draw.
-
 ```js
-GenOptimizer.instance(optimizer => {
-    optimizer.runWithScene(MainScene.new(optimizer))
-})
+import GenOptimizer from './gen_optimizer/gen_optimizer'
+import GenScene from './gen_optimizer/gen_scene'
+
+const optimizer = new GenOptimizer(document.querySelector('canvas'))
+const scene = new GenScene(optimizer)
+await optimizer.runWithScene(scene)
 ```
 
-[MainScene](../src/scene/main_scene.js) adds the background, shape and text controllers in drawing order. The page controller connects those objects to the toolbar and side panels.
+The editor supplies its own canvas wrapper, area and pixel ratio in [main.js](../src/main.js). A scene can restore data before the initial update and draw. Repeated `requestDraw()` calls share one animation frame.
 
-## Handle a toolbar action
-
-Register the class of the element that receives the event. The target's `data-value` selects the handler.
-
-```html
-<button class="tools" data-value="action.copy">Copy</button>
-```
+## Mount a component
 
 ```js
-scene.registerPageClass({ tools: 'tools' })
-scene.registerGlobalEvents([{
-    eventName: 'click',
-    className: scene.pageClass.tools,
-    configToEvents: {
-        'action.copy': () => pageControls.copyImage()
+class Counter extends GenComponent {
+    state = {count: 0}
+    button = document.querySelector('#counter')
+
+    builder(label) {
+        this.button.textContent = label + ' ' + this.state.count
     }
-}])
+
+    setupEvents() {
+        this.listen(this.button, 'click', () => {
+            this.setState({count: this.state.count + 1})
+        })
+    }
+}
+
+scene.bindComponent('counter', new Counter(scene)).buildWith('Clicks')
 ```
 
-The optional `before` and `after` hooks receive the binding name, target, and event. The handler receives the target and event. Dispatch calls the hooks synchronously.
+`buildWith(...props)` renders immediately. The first render also calls `setupEvents()`. `setState(patch)` merges changed fields immediately and batches renders in a microtask. An explicit render consumes the pending update. See [FileMenu](../src/components/file_menu.js) and [MobilePanels](../src/components/mobile.js).
 
-## Handle canvas and keyboard input
+Use `this.listen` for DOM events and `this.onCleanup` for resources such as Sortable. Pass `this.signal` to `scene.registerGlobalEvents` for delegated handlers. `scene.unbindComponent('counter')` cancels pending renders, removes listeners and releases the name. `optimizer.destroy()` releases the runtime and unmounts the scene's registered components.
 
-Register pointer and keyboard callbacks on the optimizer. The spelling of `resgisterMouse` matches the existing API.
+## Keep list items stable
 
 ```js
-optimizer.resgisterMouse((event, action, {x, y}) => {
-    if (action === 'down') startStroke(x, y)
+const list = new GenList(document.querySelector('ul'), {
+    key: item => item.id,
+    create: () => document.createElement('li'),
+    update: (row, item) => {
+        row.textContent = item.name
+    },
+})
+list.render([{id: 1, name: 'Draft'}])
+list.render([{id: 1, name: 'Published'}])
+```
+
+Each key must be unique among siblings. The default key is the item itself. [LayerList](../src/components/layer_list.js) keeps a row per shape and recalculates its move targets after sorting. [PanelSelector](../src/components/panel_selector.js) keeps a thumbnail per canvas. Only a new canvas needs a new preview element.
+
+## Handle input
+
+```js
+optimizer.registerPointer((event, action, {x, y}) => {
+    if (action === 'down') {
+        startStroke(x, y)
+    }
 })
 
 optimizer.registerAction('Backspace', status => {
-    if (status === 'up') deleteSelection()
+    if (status === 'up') {
+        deleteSelection()
+    }
 })
 ```
 
-Coordinates are in board units. The viewport applies pan, zoom and pixel density. The first shape in a panel is the top layer. Selection leaves that order intact. PNG export uses the drawing bounds or the imported image frame, independently of the visible area.
-
-## Render a component
-
-Bind a component once per scene. The default `buildWith` calls `builder` on every render and `setupEvents` on the first render.
-
-```js
-scene.bindComponent('attribute', Attribute.new(pageControls))
-scene.getComponent('attribute').buildWith(panelControls.configAttribute())
-```
+Pointer coordinates default to canvas offsets. MainScene converts them to board units using pan and zoom. Export uses the drawing bounds or image frame independently of the viewport.

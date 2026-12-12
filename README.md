@@ -4,7 +4,9 @@
 
 ![Editable release flow diagram with the rectangle inspector open](src/public/img/demo.png)
 
-Hold Space to pan. Press Q to keep drawing with the same tool. The browser saves drafts locally in IndexedDB.
+Hold Space to pan or pinch to zoom. Press Q to keep drawing with the same tool.
+
+Drafts are saved in this browser. Choose **Save board** to take all canvases and images with you. Use **Open board** to edit the `.board` file on another device.
 
 Images stay in your browser unless you enable [TinyPNG](https://tinypng.com/developers) compression. The compression server receives the exported image and your API key.
 
