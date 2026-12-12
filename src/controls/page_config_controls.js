@@ -1,3 +1,4 @@
+import {icon} from '../components/icons'
 import {decodeImage} from "../scene/images"
 import GenControls from "../gen_optimizer/gen_controls"
 import Attribute from "../components/attribute"
@@ -137,8 +138,32 @@ export default class PageConfigControls extends GenControls {
         ])
 
         sc.tool = 'select'
-        for (const button of es('.tools button')) {
-            button.addEventListener('click', () => this.setTool(button.dataset.icon))
+        for (const button of es('.gen-switch-drawer')) {
+            button.addEventListener('click', () => {
+                const tool = button.dataset.icon
+                const toggle = tool === 'hand' || tool === 'eraser'
+                this.setTool(toggle && tool === sc.tool ? 'select' : tool)
+            })
+        }
+        this.toolLocked = false
+        const lock = e('[data-lock]')
+        lock.onclick = () => {
+            this.toolLocked = !this.toolLocked
+            lock.setAttribute('aria-pressed', String(this.toolLocked))
+            lock.dataset.icon = this.toolLocked ? 'lock' : 'unlock'
+            lock.innerHTML = icon(lock.dataset.icon)
+            if (!this.toolLocked) {
+                this.setTool('select')
+            }
+        }
+        const picker = e('#layer-upload')
+        e('[data-insert]').onclick = () => picker.click()
+        picker.onchange = () => {
+            if (picker.files.length) {
+                this.handleImageUpload(picker.files, {center: true})
+            }
+
+            picker.value = ''
         }
 
         bind('.zoom-input', 'change', event => {
@@ -171,7 +196,8 @@ export default class PageConfigControls extends GenControls {
     setTool(tool) {
         this.savePanel()
         this.scene.tool = tool
-        for (const button of es('.tools button')) {
+        this.optimizer.setCursor(tool === 'select' ? 'default' : tool === 'text' ? 'text' : 'crosshair')
+        for (const button of es('.gen-switch-drawer')) {
             const active = button.dataset.icon === tool
             button.classList.toggle('shape-active', active)
             button.setAttribute('aria-pressed', String(active))
@@ -220,7 +246,7 @@ export default class PageConfigControls extends GenControls {
         }
     }
 
-    async handleImageUpload(files, {position, preset} = {}) {
+    async handleImageUpload(files, {position, preset, center} = {}) {
         const loading = e('#id-loading-area')
         loading.classList.remove('hide')
         try {
@@ -230,11 +256,12 @@ export default class PageConfigControls extends GenControls {
                 return
             }
 
-            if (position) {
+            if (center || position) {
                 this.setTool('select')
                 images.forEach((image, index) => {
                     const offset = index * 20
-                    this.shapeControl.handleImageEvent(image, position.x + offset, position.y + offset)
+                    const {x, y} = position || this.viewport.centerImage(image)
+                    this.shapeControl.handleImageEvent(image, x + offset, y + offset)
                 })
             } else {
                 this.addPanels(images.map(image => this.optimizer.createPanel(image, preset)))
@@ -248,6 +275,17 @@ export default class PageConfigControls extends GenControls {
     }
 
     setupUploadImageEvent() {
+        document.addEventListener('paste', event => {
+            if (event.defaultPrevented || event.target.closest('input, select, textarea, dialog, [contenteditable]')) {
+                return
+            }
+
+            const images = Array.from(event.clipboardData.files).filter(file => file.type.startsWith('image/'))
+            if (images.length) {
+                event.preventDefault()
+                this.handleImageUpload(images, {center: true})
+            }
+        })
         for (const target of [e('.left'), this.canvas]) {
             target.addEventListener('dragover', event => {
                 if (!event.dataTransfer.types.includes('Files')) {
@@ -391,13 +429,12 @@ export default class PageConfigControls extends GenControls {
                 gesture?.move?.(x, y, event.shiftKey)
             } else if (action === 'up') {
                 if (gesture) {
-                    this.shapeControl.finishGesture(gesture)
+                    this.shapeControl.finishGesture(gesture, event.type)
                     gesture = null
                 } else {
                     this.shapeControl.selection.clear()
-                    this.textControl.handleTextEvents(event, x, y)
-                    if (!this.textControl.inputOpen) {
-                        this.setTool('select')
+                    if (event.type === 'pointerup') {
+                        this.textControl.handleTextEvents(event, x, y)
                     }
                 }
             }

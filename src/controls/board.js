@@ -172,14 +172,31 @@ export default class Viewport {
         }
     }
 
+    centerImage(image) {
+        const {panel, canvas} = this.page
+        const zoom = scale()
+        const area = this.area.getBoundingClientRect()
+        const rect = canvas.getBoundingClientRect()
+        const x = ((Math.max(area.left, rect.left) + Math.min(area.right, rect.right)) / 2 - rect.left) / zoom
+        const y = ((Math.max(area.top, rect.top) + Math.min(area.bottom, rect.bottom)) / 2 - rect.top) / zoom
+        return {
+            x: Math.round(x - image.width / 2 + (panel.view?.x || 0)),
+            y: Math.round(y - image.height / 2 + (panel.view?.y || 0)),
+        }
+    }
+
     bindKeys() {
         const {optimizer} = this.page
         for (const button of document.querySelectorAll('.tools [aria-keyshortcuts]')) {
-            optimizer.registerAction(button.getAttribute('aria-keyshortcuts').toLowerCase(), (status, event) => {
-                if (status === 'down' && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey && !optimizer.drawing) {
-                    this.page.setTool(button.dataset.icon)
-                }
-            })
+            const keys = button.getAttribute('aria-keyshortcuts').toLowerCase().split(' ')
+            for (const key of keys) {
+                optimizer.registerAction(key, (status, event) => {
+                    if (status === 'down' && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey
+                        && !event.shiftKey && !event.isComposing && !optimizer.drawing) {
+                        button.click()
+                    }
+                })
+            }
         }
         optimizer.registerAction(' ', (status, event) => {
             if (event.target.matches('button:focus-visible') && !this.space) {

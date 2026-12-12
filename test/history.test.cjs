@@ -1,6 +1,6 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
-const {editor, drag} = require('../test-support/editor.cjs')
+const {editor, drag, command} = require('../test-support/editor.cjs')
 
 async function rectangle(page) {
     await page.getByTitle('Rectangle', {exact: true}).click()
@@ -27,7 +27,7 @@ test('one gesture is one edit, zoom stays put and branching discards redo', asyn
     assert.equal(await layers.count(), 0)
     await page.keyboard.press('Control+Shift+z')
     assert.deepEqual(await layers.allInnerTexts(), ['Rectangle'])
-    await page.getByTitle('Clear', {exact: true}).click()
+    await command(page, 'Clear')
     await page.keyboard.press('Meta+z')
     assert.deepEqual(await layers.allInnerTexts(), ['Rectangle'])
     await page.getByTitle('Ellipse', {exact: true}).click()

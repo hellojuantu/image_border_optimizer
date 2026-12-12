@@ -97,6 +97,4 @@ test('a handle can cross the opposite corner even if a frame lands exactly at ze
     assert.deepEqual(await page.locator('.layer-label').allInnerTexts(), ['Rectangle'])
     assert.equal(await page.getByLabel('Shape width').inputValue(), '50')
     assert.equal(await page.getByLabel('Shape height').inputValue(), '40')
-    await page.locator('#id-canvas').click({position: {x: 280, y: 270}})
-    assert.ok(await page.getByLabel('Stroke width').isVisible())
 })

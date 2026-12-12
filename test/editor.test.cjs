@@ -2,7 +2,7 @@ const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const { readFile } = require('node:fs/promises')
 const path = require('node:path')
-const { editor: openEditor, drag: dragOnCanvas, getBrowser } = require('../test-support/editor.cjs')
+const { editor: openEditor, command, drag: dragOnCanvas, getBrowser } = require('../test-support/editor.cjs')
 const JSZip = require('jszip')
 
 async function editor(t) {
@@ -60,7 +60,7 @@ test('layer controls change the exported order and keep it on its own canvas', a
     await page.locator('.layer-row').last().getByTitle('Move up').click()
     assert.deepEqual(await layers.allInnerTexts(), ['blue.png', 'green.png'])
     assert.equal(await page.locator('.layer-row').first().getByTitle('Move up').isDisabled(), true)
-    await page.getByRole('button', {name: 'New canvas'}).click()
+    await command(page, 'New canvas')
     assert.equal(await layers.count(), 0)
     await page.locator('.panel-canvas').first().click()
     assert.deepEqual(await layers.allInnerTexts(), ['blue.png', 'green.png'])
@@ -79,7 +79,7 @@ test('layer controls change the exported order and keep it on its own canvas', a
     assert.deepEqual(pixel, [0, 0, 255, 255])
     await page.locator('.layer-row').first().getByTitle('Move down').click()
     assert.deepEqual(await layers.allInnerTexts(), ['green.png', 'blue.png'])
-    await page.getByRole('button', {name: 'Clear'}).click()
+    await command(page, 'Clear')
     assert.equal(await page.locator('.layers').isVisible(), false)
 })
 
@@ -129,7 +129,7 @@ test('reverse drags and property edits agree for rectangles and ellipses', async
         await page.locator('.layer-label').first().click()
         assert.equal(await field('X').inputValue(), '50')
         assert.equal(await field(dimension).inputValue(), '40')
-        await page.getByRole('button', {name: 'Clear'}).click()
+        await command(page, 'Clear')
     }
 })
 
@@ -138,7 +138,7 @@ test('a resized canvas and its layers survive switching and deletion of a neighb
     await page.getByLabel('Canvas width').fill('360')
     await page.getByLabel('Canvas height').fill('240')
     await drawShape(page, 'Rectangle', [80, 60], [190, 110])
-    await page.getByRole('button', {name: 'New canvas'}).click()
+    await command(page, 'New canvas')
     await page.locator('.panel-canvas').first().click()
     assert.equal(await page.getByLabel('Canvas width').inputValue(), '360')
     assert.equal(await page.getByLabel('Canvas height').inputValue(), '240')
@@ -236,7 +236,7 @@ test('HiDPI exports use the display scale exactly once and respect the saved set
             await page.evaluate(() => localStorage.setItem('HIDPI_CANVAS_ENABLED', JSON.stringify({value: 'false'})))
             await page.reload()
             await page.locator('.image-block').waitFor()
-            await page.getByRole('button', {name: 'Clear', exact: true}).click()
+            await command(page, 'Clear')
         }
 
         await page.getByLabel('Canvas width').fill('320')
@@ -325,7 +325,7 @@ test('reload restores editable layers, pen strokes and canvas fill without promp
     assert.ok(ink > 0)
     await page.getByRole('button', {name: 'Rectangle', exact: true}).last().click()
     assert.equal(await page.getByLabel('Shape width').inputValue(), '85')
-    await page.getByRole('button', {name: 'Clear', exact: true}).click()
+    await command(page, 'Clear')
     await page.reload()
     await page.locator('.image-block').first().waitFor()
     assert.equal(await page.locator('.layer-label').count(), 0)
@@ -334,7 +334,7 @@ test('reload restores editable layers, pen strokes and canvas fill without promp
 test('renaming preserves the extension and deletion starts on Cancel', async t => {
     const page = await editor(t)
     const name = page.locator('.image-name').last()
-    await page.getByRole('button', {name: 'New canvas'}).click()
+    await command(page, 'New canvas')
     await name.press('F2')
     const field = page.getByRole('textbox', {name: 'File name'})
     assert.equal(await field.evaluate(input => input.value.slice(input.selectionEnd)), '.png')
@@ -353,8 +353,7 @@ test('renaming preserves the extension and deletion starts on Cancel', async t =
 
 test('settings keep actions visible and ignore a hidden draft compression key', async t => {
     const page = await editor(t)
-    const settings = page.getByRole('button', {name: 'Settings', exact: true})
-    await settings.click()
+    await command(page, 'Settings')
     const dialog = page.getByRole('dialog', {name: 'Settings'})
     const compression = dialog.getByRole('combobox', {name: 'Compression'})
     await compression.selectOption('tinyPng')
@@ -374,7 +373,7 @@ test('settings keep actions visible and ignore a hidden draft compression key', 
 
 test('a failed settings save rolls back earlier changes and leaves the dialog open', async t => {
     const page = await editor(t)
-    await page.getByRole('button', {name: 'Settings'}).click()
+    await command(page, 'Settings')
     const mode = page.getByRole('combobox', {name: 'Export mode'})
     await mode.selectOption('separate')
     await page.getByRole('combobox', {name: 'File names'}).selectOption('number')
@@ -392,7 +391,7 @@ test('a failed settings save rolls back earlier changes and leaves the dialog op
     await page.getByRole('alert').waitFor()
     assert.equal(await page.evaluate(() => localStorage.getItem('EXPORT_MODE')), null)
     await page.getByRole('button', {name: 'Close'}).click()
-    await page.getByRole('button', {name: 'Settings'}).click()
+    await command(page, 'Settings')
     assert.equal(await mode.inputValue(), 'zip')
 })
 
@@ -446,7 +445,7 @@ test('long strokes have precise hit targets and independent endpoints', async t 
         assert.equal(await page.locator('.layer-label[aria-pressed=true]').count(), 0)
         await canvas.click({position: {x: 260, y: 150}})
         await page.getByRole('button', {name: tool, exact: true, pressed: true}).waitFor()
-        await page.getByRole('button', {name: 'Clear', exact: true}).click()
+        await command(page, 'Clear')
     }
 })
 
@@ -498,7 +497,7 @@ test('saving resolution updates the current canvas and thumbnails without a relo
     let navigations = 0
     page.on('framenavigated', () => navigations++)
     for (const [value, scale] of [['false', 1], ['true', 2]]) {
-        await page.getByRole('button', {name: 'Settings', exact: true}).click()
+        await command(page, 'Settings')
         await page.getByLabel('Resolution').selectOption(value)
         assert.doesNotMatch(await page.getByRole('dialog').innerText(), /reload/i)
         await page.getByRole('button', {name: 'Save', exact: true}).click()
@@ -514,7 +513,7 @@ test('English settings retain a saved export rule', async t => {
     const page = await editor(t)
     await page.evaluate(() => localStorage.setItem('EXPORT_IMAGE_RULE', JSON.stringify({value: 'number'})))
     await page.reload()
-    await page.locator('[data-value="action.showCompressApiSetting"]').first().click()
+    await command(page, 'Settings')
     assert.equal(await page.getByRole('combobox', {name: 'File names'}).inputValue(), 'number')
     assert.doesNotMatch(await page.locator('body').innerText(), /\p{Script=Han}/u)
 })
@@ -584,7 +583,7 @@ test('clipboard import accepts an image followed by a text item', async t => {
             {types: ['text/plain']},
         ]
     })
-    await page.getByRole('button', {name: 'Paste image'}).click()
+    await command(page, 'Paste image')
     await page.locator('.image-block').nth(1).waitFor()
     assert.match(await page.locator('.image-name').last().innerText(), /^clipboard_.+\.png$/)
     assert.equal(await page.locator('#id-loading-area').isVisible(), false)
@@ -611,7 +610,7 @@ test('a failed compression request restores the selected canvas', async t => {
         localStorage.setItem('API_VALUE', JSON.stringify({value: 'test-only'}))
     })
     await page.reload()
-    await page.getByRole('button', {name: 'New canvas'}).click()
+    await command(page, 'New canvas')
     await page.evaluate(() => {
         window.showSaveFilePicker = undefined
     })
@@ -667,19 +666,18 @@ test('a canvas drop and a drawn rectangle survive renaming and PNG export', asyn
 
 test('the export mode changes only on Save and survives a reload', async t => {
     const page = await editor(t)
-    const settings = page.getByRole('button', {name: 'Settings'})
     const mode = page.getByRole('combobox', {name: 'Export mode'})
-    await settings.click()
+    await command(page, 'Settings')
     assert.equal(await mode.inputValue(), 'zip')
     await mode.selectOption('separate')
     await page.getByRole('button', {name: 'Cancel'}).click()
     await page.locator('.dialog').waitFor({state: 'detached'})
-    await settings.click()
+    await command(page, 'Settings')
     assert.equal(await mode.inputValue(), 'zip')
     await mode.selectOption('separate')
     await page.getByRole('button', {name: 'Save'}).click()
     await page.reload()
-    await settings.click()
+    await command(page, 'Settings')
     assert.equal(await mode.inputValue(), 'separate')
 })
 
@@ -728,7 +726,7 @@ test('ZIP export opens the picker before rendering and saves a readable archive'
             return dir.getFileHandle('export.zip', {create: true})
         }
     })
-    await page.getByRole('button', {name: 'New canvas'}).click()
+    await command(page, 'New canvas')
     const names = await page.locator('.image-name').allTextContents()
     await page.getByRole('button', {name: 'Export all'}).click()
     await page.getByText('Export complete').waitFor()
@@ -752,7 +750,7 @@ test('cancelling the picker does not start a download or change the canvas', asy
             throw new DOMException('Cancelled', 'AbortError')
         }
     })
-    await page.getByRole('button', {name: 'New canvas'}).click()
+    await command(page, 'New canvas')
     await page.getByRole('button', {name: 'Export all'}).click()
     await page.locator('#id-loading-area').waitFor({state: 'hidden'})
     assert.equal(await page.evaluate(() => window.pickerOpened), true)
@@ -773,7 +771,7 @@ test('a failed write restores the editor and does not report success', async t =
             }),
         })
     })
-    await page.getByRole('button', {name: 'New canvas'}).click()
+    await command(page, 'New canvas')
     await page.getByRole('button', {name: 'Export all'}).click()
     await page.getByText(/Disk full/).waitFor()
     assert.equal(await page.getByText('Export complete').count(), 0)
