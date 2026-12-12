@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "npm run build && node --test",
+    "test": "npm run build && node --test --test-concurrency=3",
     "dev": "webpack-dev-server --config ./webpack.dev.js --env API_SERVER=http://localhost:8222 --static src",
     "build": "webpack --config ./webpack.prod.js --env API_SERVER=https://api.juantu.cn",
     "lint": "eslint . --max-warnings 0",

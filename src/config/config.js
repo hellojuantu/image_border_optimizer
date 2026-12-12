@@ -48,6 +48,7 @@ export var config = {
         type: "number",
     },
     shapeFill: {label: 'Fill', type: 'color', value: 'none', default: 'none'},
+    route: {label: 'Route', options: ['Straight', 'Elbow', 'Loopback'], value: 'Straight', default: 'Straight'},
     pattern: {label: 'Stroke style', type: 'pattern', value: 'Solid', default: 'Solid'},
     opacity: {label: 'Opacity', type: 'range', min: 1, max: 100, valueType: 'number', value: 100, default: 100},
     shapeWidth: {
