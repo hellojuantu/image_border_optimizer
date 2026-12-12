@@ -6,8 +6,16 @@ import {config} from '../config/config'
 import GenComponent from "../gen_optimizer/gen_component"
 import {e} from "../gen_optimizer/gen_utils"
 
-const displayValue = field => field.type === 'number' ? Number(Number(field.value).toFixed(2)) : field.value
+const styleProperties = {shapeColor: 'color', shapeFill: 'fill', shapeBorder: 'border', pattern: 'pattern', opacity: 'opacity'}
 const inkFields = new Set(['shapeColor', 'penColor', 'textColor'])
+
+function displayValue(field) {
+    if (field.type !== 'number') {
+        return field.value
+    }
+
+    return field.mixed ? '' : Number(Number(field.value).toFixed(2))
+}
 
 export default class Attribute extends GenComponent {
     constructor(control) {
@@ -20,24 +28,9 @@ export default class Attribute extends GenComponent {
             textColor: (shape, color) => {
                 shape.color = color
             },
-            shapeColor: (shape, color) => {
-                shape.color = color
-            },
-            shapeBorder: (shape, border) => {
-                shape.border = border
-            },
-            shapeFill: (shape, fill) => {
-                shape.fill = fill
-            },
             route: (shape, value) => {
                 shape.route = value
                 shape.update()
-            },
-            pattern: (shape, value) => {
-                shape.pattern = value
-            },
-            opacity: (shape, value) => {
-                shape.opacity = value
             },
             shapeWidth: (shape, width) => {
                 shape.w = width
@@ -60,6 +53,7 @@ export default class Attribute extends GenComponent {
             if (event.key === 'Escape' && !event.isComposing && this.control.textControl.inputOpen) {
                 event.preventDefault()
                 event.stopPropagation()
+                this.scene.getComponent('mobile').setState({open: null})
                 this.control.textControl.focusInput()
             }
         })
@@ -82,6 +76,11 @@ export default class Attribute extends GenComponent {
 
             const value = field.valueType === 'number' ? Number(target.value) : target.value
             field.value = value
+            if (field.mixed) {
+                field.mixed = false
+                target.removeAttribute('placeholder')
+            }
+
             if (target.dataset.value === 'board.color') {
                 this.control.panel.paper.color = value
             } else if (target.dataset.value === 'board.grid') {
@@ -91,14 +90,19 @@ export default class Attribute extends GenComponent {
                     ink.default = value
                 }
             } else if (['shapeFill', 'pattern', 'opacity', 'route'].includes(key)) {
-                field.default = value
+                config[key].default = value
             } else if ((key === 'shapeBorder' || key === 'penWeight') && value > 0) {
                 config.shapeBorder.default = config.penWeight.default = value
             }
 
-            const shape = this.control.shapeControl.single
-            if (shape && !this.control.textControl.container) {
-                edits[key]?.(shape, value)
+            const {single, selection} = this.control.shapeControl
+            const property = styleProperties[key]
+            if (property) {
+                for (const shape of field.targets ?? selection.items) {
+                    shape[property] = value
+                }
+            } else if (single && !this.control.textControl.container) {
+                edits[key]?.(single, value)
             }
 
             const input = e('#id-text')
@@ -138,13 +142,50 @@ export default class Attribute extends GenComponent {
     }
 
     builder(attributeMap) {
-        this.fields = attributeMap
         const shape = this.control.shapeControl.single
         const {editing, container} = this.control.textControl
         const tool = editing || container ? 'text' : shape ? layerId(shape) : this.scene.tool
         e('.attr-container .title').textContent = layers[tool]?.name || (this.control.panel.image.file ? 'Frame' : 'Board')
         const form = e('.gen-attribute')
         form.replaceChildren()
+        this.appendFields(form, attributeMap)
+    }
+
+    appendSelectionStyles(form, selection) {
+        this.fields = {}
+        if (selection.hasLocked) {
+            return
+        }
+
+        const shapes = [...selection.items]
+        const fields = {}
+        for (const [name, property] of Object.entries(styleProperties)) {
+            const targets = shapes.filter(shape => shape[property] != null)
+            if (!targets.length) {
+                continue
+            }
+
+            const value = targets[0][property]
+            const values = new Set(targets.map(shape => shape[property]))
+            const key = 'config.' + name
+            const field = {...config[name], value, mixed: values.size > 1, values, targets}
+            if (name === 'shapeBorder') {
+                field.min = Math.max(...targets.map(shape => shape.constructor.configAttribute()[key].min))
+            } else if (name === 'shapeColor' && targets.every(shape => shape.isText)) {
+                field.label = config.textColor.label
+            }
+
+            fields[key] = field
+        }
+
+        const section = document.createElement('section')
+        section.className = 'selection-style'
+        form.append(section)
+        this.appendFields(section, fields)
+    }
+
+    appendFields(form, attributeMap) {
+        this.fields = attributeMap
         for (const [key, field] of Object.entries(attributeMap)) {
             if (field.value == null && field.default == null) {
                 continue
@@ -186,6 +227,9 @@ export default class Attribute extends GenComponent {
                 input.type = field.type || field.valueType
                 if (input.type === 'number') {
                     input.step = 'any'
+                    if (field.mixed) {
+                        input.placeholder = 'Mixed'
+                    }
                 }
 
                 input.min = field.min ?? ''
@@ -195,12 +239,13 @@ export default class Attribute extends GenComponent {
                     const slider = document.createElement('div')
                     slider.className = 'opacity-slider'
                     const percent = document.createElement('span')
-                    input.oninput = () => {
-                        percent.textContent = input.value + '%'
+                    const update = mixed => {
+                        percent.textContent = mixed ? 'Mixed' : input.value + '%'
                         input.setAttribute('aria-valuetext', percent.textContent)
-                        input.style.setProperty('--progress', percent.textContent)
+                        input.style.setProperty('--progress', mixed ? '0%' : percent.textContent)
                     }
-                    input.oninput()
+                    input.oninput = () => update(false)
+                    update(field.mixed)
                     slider.append(input, percent)
                     row.append(slider)
                 } else {
@@ -216,6 +261,10 @@ function strokePattern(key, field, id) {
     group.className = 'stroke-pattern'
     group.setAttribute('role', 'group')
     group.setAttribute('aria-label', field.label)
+    if (field.mixed) {
+        group.setAttribute('aria-description', 'Mixed')
+    }
+
     for (const value of ['Solid', 'Dashed', 'Dotted']) {
         const button = document.createElement('button')
         button.type = 'button'
@@ -223,8 +272,9 @@ function strokePattern(key, field, id) {
         button.title = button.value = value
         button.dataset.value = key
         button.setAttribute('aria-label', value)
-        button.setAttribute('aria-pressed', String(field.value === value))
+        button.setAttribute('aria-pressed', field.mixed && field.values.has(value) ? 'mixed' : String(field.value === value))
         button.onclick = () => {
+            group.removeAttribute('aria-description')
             for (const item of group.children) {
                 item.setAttribute('aria-pressed', String(item === button))
             }

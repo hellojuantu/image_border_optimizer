@@ -27,7 +27,7 @@ function arrangementRow(axis, count, arrange) {
     return row
 }
 
-export function showSelection(selection, actions) {
+export function showSelection(selection, attribute, actions) {
     document.querySelector('.attr-container .title').textContent = 'Selection'
     const form = document.querySelector('.gen-attribute')
     const bar = document.createElement('div')
@@ -54,15 +54,20 @@ export function showSelection(selection, actions) {
         const button = document.createElement('button')
         button.type = 'button'
         button.textContent = label
+        button.title = label + ' (' + shortcut + ')'
         button.disabled = !enabled
         button.onclick = run
-        const key = document.createElement('kbd')
-        key.setAttribute('aria-hidden', 'true')
-        key.textContent = shortcut
-        button.append(key)
+        if (mac) {
+            const key = document.createElement('kbd')
+            key.setAttribute('aria-hidden', 'true')
+            key.textContent = shortcut
+            button.append(key)
+        }
+
         bar.append(button)
     }
 
     form.replaceChildren(bar)
+    attribute.appendSelectionStyles(form, selection)
     appendSelectionTypography(form, selection, actions.requestDraw)
 }

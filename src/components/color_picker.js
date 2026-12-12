@@ -26,7 +26,7 @@ function hex({h, s, v}) {
     return '#' + channel(5) + channel(3) + channel(1)
 }
 
-function picker(trigger, set) {
+function picker(trigger, set, initial) {
     const popup = document.createElement('div')
     popup.className = 'color-picker'
     popup.popover = 'auto'
@@ -38,7 +38,7 @@ function picker(trigger, set) {
         <label>HEX<input type="text" aria-label="Hex color" autocomplete="off" spellcheck="false" maxlength="7"></label>`
     const field = popup.querySelector('.color-field')
     const [hue, code] = popup.querySelectorAll('input')
-    let value = trigger.value === 'none' ? '#ffffff' : trigger.value
+    let value = initial === 'none' ? '#ffffff' : initial
     let state = hsv(value)
     let cancelled = false
     let dirty = false
@@ -172,6 +172,7 @@ export function colorControl(key, field, row, form, id) {
     palette.className = 'ink-palette'
     function set(value, emit = true) {
         trigger.value = value
+        trigger.removeAttribute('aria-description')
         trigger.style.setProperty('--chosen', value === 'none' ? 'transparent' : value)
         trigger.textContent = value === 'none' ? 'None' : value.toUpperCase()
         for (const button of palette.children) {
@@ -190,7 +191,7 @@ export function colorControl(key, field, row, form, id) {
     }
     trigger.onclick = event => {
         if (!closing || !event.detail) {
-            picker(trigger, set)
+            picker(trigger, set, trigger.value || field.value)
         }
 
         closing = false
@@ -210,5 +211,13 @@ export function colorControl(key, field, row, form, id) {
         form.append(palette)
     }
 
-    set(field.value, false)
+    if (field.mixed) {
+        set('', false)
+        const [first, second] = [...field.values].map(color => color === 'none' ? 'white' : color)
+        trigger.style.setProperty('--chosen', `linear-gradient(135deg, ${first} 50%, ${second} 50%)`)
+        trigger.textContent = 'Mixed'
+        trigger.setAttribute('aria-description', 'Mixed')
+    } else {
+        set(field.value, false)
+    }
 }
