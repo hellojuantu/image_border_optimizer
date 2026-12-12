@@ -17,6 +17,10 @@ export default class GenControls {
         return new this(...args)
     }
 
+    get panel() {
+        return this.panels[config.index.value]
+    }
+
     addElement() {
         this.scene.elements.push(this)
         return this

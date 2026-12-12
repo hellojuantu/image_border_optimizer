@@ -97,14 +97,15 @@ export default class PageConfigControls extends GenControls {
                         }
                     },
                     "config.penClearButton": function () {
-                        self.penControl.resetAndUpdate([])
+                        self.panel.points.length = 0
                         self.textControl.closeInput()
-                        self.shapeControl.resetAndUpdate([])
+                        self.panel.shapes.length = 0
+                        self.shapeControl.refreshLayers()
                         self.scene.message.success('Canvas cleared')
                     },
                     "action.newBlank": function () {
                         self.shapeControl.removeDraggers()
-                        self.addPanels([self.optimizer.defaultBlankPanel()])
+                        self.addPanels([self.optimizer.createPanel()])
                         self.scene.message.success('Canvas created')
                     },
                     "action.downloadImagesButton": async function () {
@@ -185,13 +186,7 @@ export default class PageConfigControls extends GenControls {
                 className: sc.pageClass.canvasHW,
                 configToEvents: {
                     "action-canvasHW": function (target) {
-                        log("target", target, target.dataset.prop, target.value)
-                        let prop = target.dataset.prop
-                        if (prop == 'height') {
-                            config.canvasHeight.value = self.parseValueWithType(target.value, 'number')
-                        } else {
-                            config.canvasWidth.value = self.parseValueWithType(target.value, 'number')
-                        }
+                        if (target.valueAsNumber > 0) self.panel[target.dataset.prop] = target.valueAsNumber
                     },
                 }
             }
@@ -199,7 +194,7 @@ export default class PageConfigControls extends GenControls {
 
         let snapshotContext
         sc.updateActivePanelSnapshot = function () {
-            if (this.panels[config.index.value].dataset.type == 'default_blank' && this.canvas.width > 0 && this.canvas.height > 0) {
+            if (this.panels[config.index.value].image.dataset.type == 'default_blank' && this.canvas.width > 0 && this.canvas.height > 0) {
                 let ps = sc.getComponent('panelSelector')
                 let snapshot = e(`[data-index="${config.index.value}"] > div > canvas`)
                 if (snapshotContext?.canvas !== snapshot) {
@@ -264,7 +259,7 @@ export default class PageConfigControls extends GenControls {
                     this.shapeControl.handleImageEvent(image, position.x + offset, position.y + offset)
                 })
             } else {
-                this.addPanels(images)
+                this.addPanels(images.map(image => this.optimizer.createPanel(image)))
             }
             this.scene.message.success(images.length === 1 ? 'Image imported' : `${images.length} images imported`)
         } finally {
@@ -453,58 +448,25 @@ export default class PageConfigControls extends GenControls {
     }
 
     savePanel() {
-        let points = this.penControl.points
         if (this.textControl.inputOpen) this.textControl.closeInputAndAddText()
-        let shapes = this.shapeControl.shapes
-        this.panelControl.save(points, shapes)
+        this.shapeControl.removeDraggers()
     }
 
-    switchPanel(imageIndex) {
-        let self = this
-        let v = imageIndex
-        config.index.value = v
-        self.penControl.resetAndUpdate(self.panelControl.getChanges(v).points)
-        self.shapeControl.resetAndUpdate(self.panelControl.getChanges(v).shapes)
-        removeClassAll('image-active')
-        for (let block of es('.image-block')) {
-            if (block.dataset.index == v) {
-                block.classList.add('image-active')
-            }
+    switchPanel(index) {
+        config.index.value = index
+        this.shapeControl.refreshLayers()
+        for (const block of es('.image-block')) {
+            block.classList.toggle('image-active', Number(block.dataset.index) === index)
         }
-
-        let img = self.panels[v]
-        let ratio = self.ratio
-        if (img.dataset.type == "user_upload") {
-            ratio = 1
+        for (const input of es('.canvas-hw-input')) {
+            input.value = this.panel[input.dataset.prop]
         }
-
-        for (let input of es('.canvas-hw-input')) {
-            let prop = input.dataset.prop
-            if (prop == 'width') {
-                input.value = img.width / ratio
-                config.canvasWidth.value = img.width / ratio
-            } else if (prop == 'height') {
-                input.value = img.height / ratio
-                config.canvasHeight.value = img.height / ratio
-            }
-        }
-
-        return img
+        return this.panel.image
     }
 
     movePanel(from, to) {
-        if (from === to) {
-            return
-        }
-
-        let self = this
-        let temp = self.optimizer.panels[from];
-        self.optimizer.panels.splice(from, 1)
-        self.optimizer.panels.splice(to, 0, temp)
-
-        let tempImageChanges = self.panelControl.imageChanges[from]
-        self.panelControl.imageChanges.splice(from, 1)
-        self.panelControl.imageChanges.splice(to, 0, tempImageChanges)
+        const [panel] = this.panels.splice(from, 1)
+        this.panels.splice(to, 0, panel)
     }
 
     pointInDraggers(x, y) {

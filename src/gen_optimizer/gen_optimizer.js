@@ -1,4 +1,4 @@
-import {e, genRandomString, log} from "./gen_utils"
+import {e, genRandomString} from "./gen_utils"
 import {config, persistedConfig} from "../config/config"
 import GenPersistConfigManager from "./gen_persisit_config_manager";
 import {canvasRenderToHiDpi, htmlCanvasToHiDpi2} from '../public/js/hidpi-canvas.min'
@@ -6,7 +6,6 @@ import {canvasRenderToHiDpi, htmlCanvasToHiDpi2} from '../public/js/hidpi-canvas
 export default class GenOptimizer {
     constructor(runCallback) {
         this.runCallback = runCallback
-        window.fps = 90
         this.setup()
     }
 
@@ -65,104 +64,57 @@ export default class GenOptimizer {
         this.canvas = e("#id-canvas")
         this.context = this.canvas.getContext('2d')
         this.ratio = this.getPixelRatio()
-        this.blankPanel = {
-            src: this.canvas.toDataURL("image/png"),
-            w: this.canvas.width,
-            h: this.canvas.height,
-        }
         this.scene = null
-        this.panels = []
-        this.setupBlankPanel()
-        this.actions = {}
-        this.keydowns = {}
-        window.addEventListener('keydown', event => {
-            log("keydown", event.key)
-            this.keydowns[event.key] = 'down'
-        })
-        window.addEventListener('keyup', event => {
-            this.keydowns[event.key] = 'up'
-        })
+        this.panels = [this.createPanel()]
+        this.actions = new Map()
+        for (const type of ['keydown', 'keyup']) {
+            window.addEventListener(type, event => {
+                const action = this.actions.get(event.key)
+                if (!action || event.target.closest('input, textarea, select, [contenteditable]')) return
+                action(type === 'keydown' ? 'down' : 'up')
+                this.requestDraw()
+            })
+        }
         this.mouseActions = []
         this.setupMouse()
         this.setupWrapper()
         this.__start()
     }
 
-    defaultBlankPanel() {
-        let image = new Image()
-        image.src = this.blankPanel.src
-        image.width = this.blankPanel.w
-        image.height = this.blankPanel.h
-        image.dataset.type = 'default_blank'
-        image.dataset.name = `default_blank_${genRandomString(5)}.png`
-        return image
-    }
-
-    setupBlankPanel() {
-        let blankPanel = this.defaultBlankPanel()
-        this.panels.push(blankPanel)
+    createPanel(image) {
+        if (!image) {
+            image = new Image(config.canvasWidth.default, config.canvasHeight.default)
+            image.dataset.type = 'default_blank'
+            image.dataset.name = `default_blank_${genRandomString(5)}.png`
+        }
+        return {image, width: image.width, height: image.height, points: [], shapes: []}
     }
 
     setupMouse() {
-        let self = this
         let moving = false
-        this.canvas.addEventListener('mousedown', event => {
-            moving = true
-            for (const a of self.mouseActions) {
-                a(event, 'down')
-            }
-        })
-        this.canvas.addEventListener('mousemove', event => {
-            if (moving) {
-                for (const a of self.mouseActions) {
-                    a(event, 'move')
+        const dispatch = (event, action) => {
+            for (const listener of this.mouseActions) listener(event, action)
+            if (action !== 'overmove') this.requestDraw()
+        }
+        for (const type of ['mousedown', 'mousemove', 'mouseup', 'dblclick', 'mouseleave', 'mouseenter']) {
+            this.canvas.addEventListener(type, event => {
+                if (type === 'mousemove') {
+                    dispatch(event, moving ? 'move' : 'overmove')
+                    return
                 }
-            } else {
-                for (const a of self.mouseActions) {
-                    a(event, 'overmove')
-                }
-            }
-        })
-        this.canvas.addEventListener('mouseup', event => {
-            moving = false
-            for (const a of self.mouseActions) {
-                a(event, 'up')
-            }
-        })
-        this.canvas.addEventListener('dblclick', event => {
-            moving = false
-            for (const a of self.mouseActions) {
-                a(event, 'dblclick')
-            }
-        })
-        this.canvas.addEventListener('mouseleave', event => {
-            moving = false
-            for (const a of self.mouseActions) {
-                a(event, 'mouseleave')
-            }
-        })
-        this.canvas.addEventListener('mouseenter', event => {
-            moving = false
-            for (const a of self.mouseActions) {
-                a(event, 'mouseenter')
-            }
-        })
+                moving = type === 'mousedown'
+                const action = type === 'mousedown' ? 'down' : type === 'mouseup' ? 'up' : type
+                dispatch(event, action)
+            })
+        }
         window.addEventListener('click', event => {
             moving = false
-            if (event.target == this.canvas) {
-                for (const a of self.mouseActions) {
-                    a(event, 'clickinscene')
-                }
-            } else {
-                for (const a of self.mouseActions) {
-                    a(event, 'clickoutscene')
-                }
-            }
+            dispatch(event, event.target === this.canvas ? 'clickinscene' : 'clickoutscene')
         })
     }
 
     registerAction(key, callback) {
-        this.actions[key] = callback
+        this.actions.set(key, callback)
     }
 
     resgisterMouse(callback) {
@@ -170,10 +122,9 @@ export default class GenOptimizer {
     }
 
     runWithScene(scene) {
-        let self = this
         this.scene = scene
         this.scene.refreshConfig(this.panels)
-        self.runloop()
+        this.requestDraw()
     }
 
     draw() {
@@ -185,30 +136,18 @@ export default class GenOptimizer {
         this.scene.update()
     }
 
-    updateAndDraw() {
-        let g = this
-        g.update()
-        g.context.clearRect(0, 0, g.canvas.width, g.canvas.height)
-        g.draw()
+    requestDraw() {
+        if (this.frame != null) return
+        this.frame = requestAnimationFrame(() => {
+            this.frame = null
+            this.updateAndDraw()
+        })
     }
 
-    runloop() {
-        let g = this
-        let actions = Object.keys(g.actions)
-        for (let i = 0; i < actions.length; i++) {
-            let key = actions[i]
-            let status = g.keydowns[key]
-            if (status == 'down') {
-                g.actions[key]('down')
-            } else if (status == 'up') {
-                g.actions[key]('up')
-                g.keydowns[key] = null
-            }
-        }
-        g.updateAndDraw()
-        setTimeout(function () {
-            g.runloop()
-        }, 1000 / window.fps)
+    updateAndDraw() {
+        this.update()
+        this.context.clearRect(0, 0, this.canvas.width, this.canvas.height)
+        this.draw()
     }
 
     __start() {

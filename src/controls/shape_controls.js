@@ -11,7 +11,6 @@ export default class ShapeControls extends GenControls {
     constructor(scene) {
         super(scene)
         this.setup()
-        this.shapes = []
         this.shapeTypes = {
             'rect': GenRect,
             'arrow': GenArrow,
@@ -110,29 +109,15 @@ export default class ShapeControls extends GenControls {
     }
 
     setupKey() {
-        this.optimizer.registerAction("Backspace", status => {
-            if (!this.scene.pointInScene) {
-                return
+        const removeSelection = status => {
+            if (status !== 'down') return
+            if (!this.scene.pointInScene && !document.activeElement.closest('.layers')) return
+            for (const shape of this.shapes) {
+                if (shape.isSelected()) shape.deleted()
             }
-            log("Backspace", status)
-            for (let shape of this.shapes) {
-                if (shape.isSelected()) {
-                    shape.deleted()
-                }
-            }
-        })
-
-        this.optimizer.registerAction("Delete", status => {
-            if (!this.scene.pointInScene) {
-                return
-            }
-            log("Backspace", status)
-            for (let shape of this.shapes) {
-                if (shape.isSelected()) {
-                    shape.deleted()
-                }
-            }
-        })
+        }
+        this.optimizer.registerAction('Backspace', removeSelection)
+        this.optimizer.registerAction('Delete', removeSelection)
     }
 
     pointInShape(x, y) {
@@ -157,13 +142,13 @@ export default class ShapeControls extends GenControls {
         this.refreshLayers()
     }
 
-    resetAndUpdate(shapes) {
-        this.shapes = shapes
-        this.refreshLayers()
+    get shapes() {
+        return this.panel.shapes
     }
 
     refreshLayers() {
         this.scene.getComponent('layers').render(this.shapes)
+        this.optimizer.requestDraw()
     }
 
     update() {

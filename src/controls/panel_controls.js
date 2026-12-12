@@ -2,49 +2,17 @@ import GenControls from "../gen_optimizer/gen_controls";
 import {config} from "../config/config";
 
 export default class PanelControls extends GenControls {
-    constructor(scene) {
-        super(scene)
-        this.imageChanges = []
-    }
-
     delete(index) {
         this.panels.splice(index, 1)
-        this.imageChanges.splice(index, 1)
-    }
-
-    getChanges(index) { 
-        return this.imageChanges[index] || {
-            points: [],
-            shapes: [],
-        }
-    }
-
-    save(points, shapes) {
-        this.imageChanges[config.index.value] = {
-            points: points,
-            shapes: shapes,
-        }
     }
 
     draw() {
-        let self = this
-        let canvas = self.canvas
-        let context = self.context
-        let img = self.panels[config.index.value]
-        if (img == null) {
-            return
-        }
-        if (img.dataset.type == 'default_blank') {
-            let w = config.canvasWidth.value
-            let h = config.canvasHeight.value
-            self.optimizer.updateCanvasHW(h, w)
-            context.drawImage(img, 0, 0)
-            return
-        }
-        let offset = config.imageOffset.value
-        let w = config.canvasWidth.value + offset
-        let h = config.canvasHeight.value + offset
-        self.optimizer.updateCanvasHW(h, w)
+        const {image: img, width, height} = this.panel
+        const {canvas, context} = this
+        const blank = img.dataset.type === 'default_blank'
+        const offset = blank ? 0 : config.imageOffset.value
+        this.optimizer.updateCanvasHW(Math.max(1, height + offset), Math.max(1, width + offset))
+        if (blank) return
         const shadow = config.shadowOffset.value
         const x = (canvas.width / this.ratio - img.width - shadow) / 2
         const y = (canvas.height / this.ratio - img.height - shadow) / 2
