@@ -45,11 +45,12 @@ test('zoom and history share the menu gutter below the canvas list', async t => 
     const page = await editor(t)
     for (const [width, height] of [[1470, 830], [701, 450], [1024, 660]]) {
         await page.setViewportSize({width, height})
-        const [menu, zoom, history, panel] = await Promise.all(
-            ['.menu-trigger', '.canvas-zoom', '.history', '.canvas-panel'].map(selector => page.locator(selector).boundingBox())
+        const [menu, zoom, history, panel, badge] = await Promise.all(
+            ['.menu-trigger', '.canvas-zoom', '.history', '.canvas-panel', '.right .github-badge'].map(selector => page.locator(selector).boundingBox())
         )
         assert.equal(zoom.x, menu.x)
         assert.equal(zoom.y, history.y)
+        assert.equal(zoom.y + zoom.height / 2, badge.y + badge.height / 2)
         assert.ok(panel.y + panel.height < zoom.y)
         assert.ok(history.x > zoom.x + zoom.width)
     }

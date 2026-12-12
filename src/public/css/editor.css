@@ -225,6 +225,7 @@ input[type=number]::-webkit-outer-spin-button {
 
 .home main {
     display: grid;
+    --footer-control: 36px;
     grid-template-rows: minmax(0, 1fr) auto;
     grid-template-columns: 216px minmax(0, 1fr) 268px;
     flex: 1;
@@ -377,6 +378,11 @@ footer {
     background: #e3e5eb;
 }
 
+footer button {
+    width: var(--footer-control);
+    height: var(--footer-control);
+}
+
 footer button:disabled {
     cursor: default;
     opacity: .4;
@@ -413,9 +419,8 @@ footer .zoom-input {
         padding: 8px 16px 16px;
     }
 
-    footer button {
-        width: 30px;
-        height: 30px;
+    .home main {
+        --footer-control: 30px;
     }
 }
 
@@ -651,15 +656,14 @@ footer .zoom-input {
 
 .right .github-badge {
     flex: none;
-    margin: auto 0 12px auto;
+    margin: auto 0 16px auto;
+    min-height: var(--footer-control);
 }
 
 .right .github-badge:not(:has(img)) {
     background: white;
     padding: 0 10px;
     border-radius: 8px;
-    min-height: 36px;
-    margin-bottom: 16px;
 }
 
 .visual-loading-container {
