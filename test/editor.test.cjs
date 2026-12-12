@@ -200,8 +200,10 @@ test('properties align in two columns and Fit keeps the canvas in view', async t
         assert.ok(await page.locator('.toolbar').evaluate(bar => bar.scrollWidth <= innerWidth))
     }
     await page.setViewportSize({width: 390, height: 700})
-    assert.equal(await page.getByRole('button', {name: 'Fit', exact: true}).isVisible(), false)
-    assert.equal(await page.getByRole('link', {name: /GitHub/}).count(), 1)
+    await page.getByRole('button', {name: 'Fit', exact: true}).click()
+    assert.ok(await page.getByRole('button', {name: 'Properties'}).isVisible())
+    await page.getByRole('button', {name: 'Main menu'}).click()
+    assert.ok(await page.getByRole('link', {name: /GitHub/}).isVisible())
 })
 
 test('switching tools keeps frame settings and text scales with the canvas', async t => {

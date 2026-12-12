@@ -152,7 +152,11 @@ function picker(trigger, set) {
     popup.showPopover()
     trigger.setAttribute('aria-expanded', 'true')
     place()
-    code.select()
+    if (matchMedia('(pointer: coarse)').matches) {
+        field.focus({preventScroll: true})
+    } else {
+        code.select()
+    }
 }
 
 export function colorControl(key, field, row, form, id) {

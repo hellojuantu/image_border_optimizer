@@ -1,0 +1,115 @@
+const {test} = require('node:test')
+const assert = require('node:assert/strict')
+const path = require('node:path')
+const {getBrowser, drag} = require('../test-support/editor.cjs')
+
+async function phone(t) {
+    const page = await getBrowser().newPage({isMobile: true, hasTouch: true, viewport: {width: 390, height: 844}})
+    const errors = []
+    page.on('pageerror', error => errors.push(error.message))
+    t.after(async () => {
+        await page.close()
+        assert.deepEqual(errors, [])
+    })
+    page.setDefaultTimeout(5000)
+    await page.route('https://**/*', route => route.abort())
+    await page.goto('file://' + path.resolve(__dirname, '../dist/index.html'))
+    await page.locator('#id-loading-area.hide').waitFor({state: 'attached'})
+    return page
+}
+
+const tap = (page, name) => page.getByRole('button', {name, exact: true}).tap()
+
+test('phone and landscape layouts leave the entire workspace drawable between the controls', async t => {
+    const page = await phone(t)
+    for (const [width, height] of [[390, 844], [320, 568], [568, 320], [844, 390]]) {
+        await page.setViewportSize({width, height})
+        await page.waitForFunction(() => document.getElementById('id-canvas').clientWidth === innerWidth)
+        const layout = await page.evaluate(() => {
+            const controls = document.querySelectorAll('.toolbar button, .view-controls button')
+            const blocked = Array.from(controls).filter(button => {
+                const {x, y, width, height} = button.getBoundingClientRect()
+                return width && !button.contains(document.elementFromPoint(x + width / 2, y + height / 2))
+            })
+            return {
+                center: document.querySelector('.center').clientWidth,
+                canvas: document.elementFromPoint(innerWidth / 2, innerHeight / 2).id,
+                blocked: blocked.map(button => button.title),
+            }
+        })
+        assert.deepEqual(layout, {center: width, canvas: 'id-canvas', blocked: []})
+        await tap(page, 'Main menu')
+        const badge = page.getByRole('link', {name: /GitHub/})
+        await badge.scrollIntoViewIfNeeded()
+        const box = await badge.boundingBox()
+        assert.ok(box.y >= 0 && box.y + box.height <= height)
+        await tap(page, 'Main menu')
+    }
+})
+
+test('the compact toolbar draws, edits and navigates layers without using the keyboard', async t => {
+    const page = await phone(t)
+    await tap(page, 'More tools')
+    await tap(page, 'Ellipse')
+    await drag(page, [60, 240], [240, 340])
+    await tap(page, 'Properties')
+    await tap(page, 'Red')
+    await tap(page, 'Canvases and layers')
+    assert.ok(await page.locator('.attr-container').isHidden())
+    assert.equal(await page.locator('.layer-label').innerText(), 'Ellipse')
+    await page.locator('.layer-label').tap()
+    await tap(page, 'Properties')
+    assert.equal(await page.getByLabel('Stroke color').getAttribute('value'), '#d73739')
+    await tap(page, 'Undo')
+    assert.ok(await page.locator('.attr-container').isHidden())
+    await tap(page, 'Undo')
+    assert.equal(await page.locator('.layer-label').count(), 0)
+    await tap(page, 'Redo')
+    assert.equal(await page.locator('.layer-label').count(), 1)
+    await tap(page, 'Zoom in')
+    assert.equal(await page.getByLabel('Zoom percentage').inputValue(), '125')
+    await tap(page, 'Fit')
+    assert.equal(await page.getByLabel('Zoom percentage').inputValue(), '100')
+    await tap(page, 'Focus mode')
+    assert.ok(await page.locator('.mobile-panels').isHidden())
+    await tap(page, 'Focus mode')
+    assert.ok(await page.locator('.mobile-panels').isVisible())
+})
+
+test('image dimensions move with the properties panel and stay editable after rotation', async t => {
+    const page = await phone(t)
+    await page.locator('#image-upload-input').setInputFiles('test/fixtures/tile.png')
+    await page.locator('.image-block').nth(1).waitFor({state: 'attached'})
+    await tap(page, 'Properties')
+    const width = page.getByLabel('Canvas width')
+    await width.fill('256')
+    await tap(page, 'Properties')
+    await page.setViewportSize({width: 844, height: 390})
+    await tap(page, 'Properties')
+    assert.equal(await width.inputValue(), '256')
+    await page.getByLabel('Padding').fill('12')
+    await page.setViewportSize({width: 1024, height: 768})
+    await page.locator('footer .canvas-hw').waitFor()
+    assert.equal(await width.inputValue(), '256')
+    assert.equal(await page.getByLabel('Padding').inputValue(), '12')
+})
+
+test('tapping the canvas dismisses mobile panels before drawing or editing text', async t => {
+    const page = await phone(t)
+    await tap(page, 'Pen')
+    for (const name of ['Properties', 'Canvases and layers', 'More tools', 'Main menu']) {
+        await tap(page, name)
+        await page.touchscreen.tap(40, 510)
+        const button = page.getByRole('button', {name, exact: true})
+        assert.equal(await button.getAttribute('aria-expanded'), 'false')
+        assert.equal(await page.locator('.layer-label').count(), 0)
+    }
+    await page.touchscreen.tap(90, 470)
+    assert.equal(await page.locator('.layer-label').count(), 1)
+    await tap(page, 'Text')
+    await tap(page, 'Properties')
+    await page.touchscreen.tap(40, 370)
+    assert.equal(await page.locator('#id-text').count(), 0)
+    await page.touchscreen.tap(120, 400)
+    assert.ok(await page.locator('#id-text').isVisible())
+})

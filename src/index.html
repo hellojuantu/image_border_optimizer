@@ -3,7 +3,7 @@
 <head>
     <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
-    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
     <title>Image Border Optimizer</title>
 </head>
 <body>
@@ -17,14 +17,6 @@
 <div id="app" class="home">
     <header class="toolbar">
         <div class="file-actions">
-            <h1>
-                <svg viewBox="0 0 32 32" width="26" height="26" fill="none" aria-hidden="true">
-                    <rect width="32" height="32" rx="5" fill="#222429"/>
-                    <path d="M8 13V8h5m6 0h5v5m0 6v5h-5m-6 0H8v-5" stroke="white" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
-                    <path d="M11 20l4-6 3 4 2-3 2 5z" fill="white"/>
-                </svg>
-                <span>Image Border Optimizer</span>
-            </h1>
             <button type="button" class="menu-trigger" data-icon="menu" aria-label="Main menu" title="Main menu" aria-controls="file-menu" aria-expanded="false"></button>
             <div class="file-menu" id="file-menu" role="group" aria-labelledby="file-menu-heading" hidden>
                 <div class="menu-heading" id="file-menu-heading">Image Border Optimizer</div>
@@ -44,11 +36,20 @@
                 <button type="button" data-value="config.penClearButton" class="gen-auto-button command" aria-label="Clear" title="Clear">
                     <i data-icon="clear"></i><span>Clear</span>
                 </button>
+                #include("./github-badge.html");
                 <input type="file" id="image-upload-input" accept="image/*" multiple hidden>
             </div>
         </div>
+        <div class="mobile-panels" role="group" aria-label="Panels">
+            <button type="button" data-panel="canvases" aria-controls="canvases" aria-expanded="false" aria-label="Canvases and layers" title="Canvases and layers">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/>
+                </svg>
+            </button>
+            <button type="button" data-panel="properties" data-icon="settings" aria-controls="properties" aria-expanded="false" aria-label="Properties" title="Properties"></button>
+        </div>
         <div class="tools" role="group" aria-label="Drawing tools">
-            <button type="button" data-lock data-icon="unlock" aria-label="Lock tool" title="Keep tool active (Q)" aria-keyshortcuts="Q" aria-pressed="false"></button>
+            <button type="button" data-extra data-lock data-icon="unlock" aria-label="Lock tool" title="Keep tool active (Q)" aria-keyshortcuts="Q" aria-pressed="false"></button>
             <span aria-hidden="true"></span>
             <button type="button" title="Hand" aria-label="Hand" aria-keyshortcuts="H"
                     aria-pressed="false" class="gen-switch-drawer" data-icon="hand"></button>
@@ -56,22 +57,27 @@
                     aria-pressed="true" class="gen-switch-drawer shape-active" data-icon="select"></button>
             <button type="button" data-shape="rect" title="Rectangle" aria-label="Rectangle" data-key="R" aria-keyshortcuts="R 2"
                     aria-pressed="false" class="gen-switch-drawer" data-icon="rect"></button>
-            <button type="button" data-shape="diamond" title="Diamond" aria-label="Diamond" data-key="D" aria-keyshortcuts="D 3"
+            <button type="button" data-extra data-shape="diamond" title="Diamond" aria-label="Diamond" data-key="D" aria-keyshortcuts="D 3"
                     aria-pressed="false" class="gen-switch-drawer" data-icon="diamond"></button>
-            <button type="button" data-shape="circle" title="Ellipse" aria-label="Ellipse" data-key="O" aria-keyshortcuts="O 4"
+            <button type="button" data-extra data-shape="circle" title="Ellipse" aria-label="Ellipse" data-key="O" aria-keyshortcuts="O 4"
                     aria-pressed="false" class="gen-switch-drawer" data-icon="circle"></button>
             <button type="button" data-shape="arrow" title="Arrow" aria-label="Arrow" data-key="A" aria-keyshortcuts="A 5"
                     aria-pressed="false" class="gen-switch-drawer" data-icon="arrow"></button>
-            <button type="button" data-shape="line" title="Line" aria-label="Line" data-key="L" aria-keyshortcuts="L 6"
+            <button type="button" data-extra data-shape="line" title="Line" aria-label="Line" data-key="L" aria-keyshortcuts="L 6"
                     aria-pressed="false" class="gen-switch-drawer" data-icon="line"></button>
             <button type="button" title="Pen" aria-label="Pen" data-key="P" aria-keyshortcuts="P X 7"
                     aria-pressed="false" class="gen-switch-drawer" data-icon="pen"></button>
             <button type="button" title="Text" aria-label="Text" data-key="T" aria-keyshortcuts="T 8"
                     aria-pressed="false" class="gen-switch-drawer" data-icon="text"></button>
-            <button type="button" data-insert data-icon="insert" aria-label="Insert image" title="Insert image" data-key="I" aria-keyshortcuts="I 9"></button>
+            <button type="button" data-extra data-insert data-icon="insert" aria-label="Insert image" title="Insert image" data-key="I" aria-keyshortcuts="I 9"></button>
             <input id="layer-upload" type="file" accept="image/*" hidden>
             <button type="button" title="Eraser" aria-label="Eraser" data-key="E" aria-keyshortcuts="E 0"
                     aria-pressed="false" class="gen-switch-drawer" data-icon="eraser"></button>
+            <button type="button" data-panel="more" aria-expanded="false" aria-label="More tools" title="More tools">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M5 12h.1M12 12h.1M19 12h.1" style="stroke-width: 3.5"/>
+                </svg>
+            </button>
         </div>
         <div class="commands" role="group" aria-label="Workspace">
             <button type="button" data-value="action.downloadImagesButton" class="gen-auto-button primary" aria-label="Export all" title="Export all">
@@ -81,7 +87,7 @@
         </div>
     </header>
     <main>
-        <section class="left">
+        <section class="left" id="canvases">
             <div class="canvas-panel">
                 <h2 class="title">Canvases</h2>
                 <div class="image-list"></div>
@@ -92,13 +98,6 @@
             </div>
         </section>
         <section class="center">
-            <div class="center-star-area">
-                <div class="notice">
-                    <img alt="A release flow diagram on the whiteboard" src="./public/img/demo.png" class="demo-img">
-                </div>
-                <div class="notice">Use a desktop to edit.</div>
-                #include("./github-badge.html");
-            </div>
             <div class="content" id="id-canvas-area">
                 <div id="id-canvas-wrapper">
                     <canvas class="editor edit canvas-area" id="id-canvas" width="1000" height="800"></canvas>
@@ -124,7 +123,7 @@
                 </div>
             </footer>
         </section>
-        <section class="right">
+        <section class="right" id="properties">
             <div class="attr-container">
                 <h2 class="title">Properties</h2>
                 <div class="gen-attribute-list">
