@@ -1,5 +1,5 @@
-import GenComponent from "../gen_optimizer/gen_component";
-import {appendHtml, e} from "../gen_optimizer/gen_utils";
+import GenComponent from "../gen_optimizer/gen_component"
+import {appendHtml, e} from "../gen_optimizer/gen_utils"
 
 export default class NormalPopTips extends GenComponent {
     constructor(scene) {

@@ -1,4 +1,4 @@
-import {persistedConfig} from "../config/config";
+import {persistedConfig} from "../config/config"
 
 export default class GenPersistConfigManager {
     constructor() {
@@ -10,7 +10,7 @@ export default class GenPersistConfigManager {
 
     loadPersistConfig() {
         for (let key in persistedConfig) {
-            let item = localStorage.getItem(key);
+            let item = localStorage.getItem(key)
             if (item == null) {
                 delete localStorage[key]
             } else {
@@ -28,66 +28,66 @@ export default class GenPersistConfigManager {
     }
 
     __save(key, value, config) {
-        const parts = key.split(".");
-        const currentKey = parts[0];
+        const parts = key.split(".")
+        const currentKey = parts[0]
 
         if (parts.length === 1) {
-            config[currentKey] = value;
+            config[currentKey] = value
             return
         } else {
             if (!config.hasOwnProperty(currentKey)) {
-                config[currentKey] = {};
+                config[currentKey] = {}
             }
-            const remainingKey = parts.slice(1).join(".");
-            this.__save(remainingKey, value, config[currentKey]);
+            const remainingKey = parts.slice(1).join(".")
+            this.__save(remainingKey, value, config[currentKey])
         }
 
-        localStorage.setItem(currentKey, JSON.stringify(persistedConfig[currentKey]));
+        localStorage.setItem(currentKey, JSON.stringify(persistedConfig[currentKey]))
     }
 
     getPersistConfig(key) {
-        const parts = key.split(".");
-        let config = persistedConfig;
+        const parts = key.split(".")
+        let config = persistedConfig
 
         for (let p of parts) {
             if (!config.hasOwnProperty(p)) {
-                return null;
+                return null
             }
-            config = config[p];
+            config = config[p]
         }
 
-        return config;
+        return config
     }
 
     clearPersistConfig(key) {
-        const parts = key.split(".");
-        const firstKey = parts[0];
+        const parts = key.split(".")
+        const firstKey = parts[0]
 
         if (persistedConfig.hasOwnProperty(firstKey)) {
-            const config = persistedConfig[firstKey];
+            const config = persistedConfig[firstKey]
 
             if (parts.length === 1) {
-                delete persistedConfig[firstKey];
+                delete persistedConfig[firstKey]
                 return
             } else {
-                const remainingKey = parts.slice(1).join(".");
-                this.__clearNestedConfig(remainingKey, config);
+                const remainingKey = parts.slice(1).join(".")
+                this.__clearNestedConfig(remainingKey, config)
             }
 
-            localStorage.removeItem(firstKey);
+            localStorage.removeItem(firstKey)
         }
     }
 
     __clearNestedConfig(key, config) {
-        const parts = key.split(".");
-        const currentKey = parts[0];
+        const parts = key.split(".")
+        const currentKey = parts[0]
 
         if (parts.length === 1) {
-            delete config[currentKey];
+            delete config[currentKey]
         } else {
-            const remainingKey = parts.slice(1).join(".");
+            const remainingKey = parts.slice(1).join(".")
             if (config.hasOwnProperty(currentKey)) {
-                this.__clearNestedConfig(remainingKey, config[currentKey]);
+                this.__clearNestedConfig(remainingKey, config[currentKey])
             }
         }
     }

@@ -6,7 +6,10 @@
   "scripts": {
     "test": "npm run build && node --test",
     "dev": "webpack-dev-server --config ./webpack.dev.js --env API_SERVER=http://localhost:8222 --static src",
-    "build": "webpack --config ./webpack.prod.js --env API_SERVER=https://api.juantu.cn"
+    "build": "webpack --config ./webpack.prod.js --env API_SERVER=https://api.juantu.cn",
+    "lint": "eslint . --max-warnings 0",
+    "lint:fix": "eslint . --fix",
+    "pretest": "npm run lint"
   },
   "keywords": [],
   "author": "",
@@ -31,6 +34,9 @@
     "webpack-dev-server": "^4.15.1"
   },
   "devDependencies": {
+    "@stylistic/eslint-plugin": "6.1.0",
+    "eslint": "10.17.0",
+    "globals": "17.15.0",
     "playwright-core": "1.66.0"
   }
 }

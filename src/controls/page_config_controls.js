@@ -1,8 +1,8 @@
-import GenControls from "../gen_optimizer/gen_controls";
-import Attribute from "../components/attribute";
-import LayerList from "../components/layer_list";
-import PanelSelector from "../components/panel_selector";
-import {API_SERVER, config, persistedConfig, uploadConfig} from "../config/config";
+import GenControls from "../gen_optimizer/gen_controls"
+import Attribute from "../components/attribute"
+import LayerList from "../components/layer_list"
+import PanelSelector from "../components/panel_selector"
+import {API_SERVER, config, persistedConfig, uploadConfig} from "../config/config"
 import {
     base64ToBlob,
     bind,
@@ -11,16 +11,15 @@ import {
     genRandomString,
     log,
     parseBoolean,
-    removeClassAll,
     removeClassAllWithCallback,
     scrollToBottom,
     sel
-} from "../gen_optimizer/gen_utils";
-import GenPoint from "../gen_optimizer/gen_point";
-import GenText from "../gen_optimizer/gen_text";
+} from "../gen_optimizer/gen_utils"
+import GenPoint from "../gen_optimizer/gen_point"
+import GenText from "../gen_optimizer/gen_text"
 import FileSaver from "file-saver"
 import {exportBatch} from "./export_batch"
-import SettingDialog from "../components/setting_dialog";
+import SettingDialog from "../components/setting_dialog"
 
 export default class PageConfigControls extends GenControls {
     constructor(scene, panelControl, penControl, textControl, shapeControl) {
@@ -66,16 +65,16 @@ export default class PageConfigControls extends GenControls {
         })
 
         bind('[data-value="action.uploadImageButton"]', 'click', function () {
-            e("#image-upload-input").click();
-        });
+            e("#image-upload-input").click()
+        })
 
         bind('#image-upload-input', 'change', function (event) {
-            let files = event.target.files;
+            let files = event.target.files
             if (files.length > 0) {
-                self.handleImageUpload(files);
+                self.handleImageUpload(files)
             }
-            event.target.value = ''; // Reset input value to allow re-uploading the same file
-        });
+            event.target.value = '' // Reset input value to allow re-uploading the same file
+        })
 
         sc.registerGlobalEvents([
             {

@@ -1,7 +1,7 @@
-import GenControls from "../gen_optimizer/gen_controls";
-import {bind, calHeightLine, e, log, parseBoolean, selectAll} from "../gen_optimizer/gen_utils";
-import {config} from "../config/config";
-import GenText from "../gen_optimizer/gen_text";
+import GenControls from "../gen_optimizer/gen_controls"
+import {bind, calHeightLine, e, log, parseBoolean, selectAll} from "../gen_optimizer/gen_utils"
+import {config} from "../config/config"
+import GenText from "../gen_optimizer/gen_text"
 
 export default class TextControls extends GenControls {
     constructor(scene, shapeControl) {
@@ -110,7 +110,7 @@ export default class TextControls extends GenControls {
         if (e(selector) != null) {
             return
         }
-        let div = document.createElement('div');
+        let div = document.createElement('div')
         div.innerHTML = `<span contenteditable="true" id="${this.inputId}" class="float-input-text"></span>`
         self.optimizer.canvasWrapper.append(div)
         let input = e(selector)
