@@ -16,6 +16,10 @@ export default class Attribute extends GenComponent {
         let control = this.control
         let self = this
         let sc = self.scene
+        const edit = change => target => {
+            const shape = control.shapeControl.shapes.find(item => item.isSelected())
+            if (shape) change(shape, self.parseValueWithType(target.value, 'number'))
+        }
         sc.registerGlobalEvents([
             {
                 eventName: "input",
@@ -66,88 +70,12 @@ export default class Attribute extends GenComponent {
                             }
                         }
                     },
-                    "config.shapeWidth": function (target) {
-                        for (let shape of control.shapeControl.shapes) {
-                            if (shape.isSelected()) {
-                                let w = self.parseValueWithType(target.value, 'number')
-                                let offset = w - shape.w
-                                let d = shape.rightBottomDragger()
-                                let x = d.w / 2 + d.x + offset
-                                let y = d.h / 2 + d.y
-                                shape.movingByDragger(d, x, y)
-                            }
-                        }
-                    },
-                    "config.shapeHeight": function (target) {
-                        for (let shape of control.shapeControl.shapes) {
-                            if (shape.isSelected()) {
-                                let h = self.parseValueWithType(target.value, 'number')
-                                let offset = h - shape.h
-                                let d = shape.rightBottomDragger()
-                                let x = d.w / 2 + d.x
-                                let y = d.h / 2 + d.y + offset
-                                shape.movingByDragger(d, x, y)
-                            }
-                        }
-                    },
-                    "config.shapeX": function (target) {
-                        for (let shape of control.shapeControl.shapes) {
-                            if (shape.isSelected()) {
-                                let x = self.parseValueWithType(target.value, 'number')
-                                if (shape.isText) {
-                                    shape.x = x
-                                    continue
-                                }
-                                let offset = x - shape.x
-                                for (let d of shape.draggers) {
-                                    let dx = d.w / 2 + d.x + offset
-                                    let dy = d.h / 2 + d.y
-                                    shape.movingByDragger(d, dx, dy)
-                                }
-                            }
-                        }
-                    },
-                    "config.shapeY": function (target) {
-                        for (let shape of control.shapeControl.shapes) {
-                            if (shape.isSelected()) {
-                                let y = self.parseValueWithType(target.value, 'number')
-                                if (shape.isText) {
-                                    shape.y = y
-                                    continue
-                                }
-                                let offset = y - shape.y
-                                for (let d of shape.draggers) {
-                                    let dx = d.w / 2 + d.x
-                                    let dy = d.h / 2 + d.y + offset
-                                    shape.movingByDragger(d, dx, dy)
-                                }
-                            }
-                        }
-                    },
-                    "config.shapeRadiusX": function (target) {
-                        for (let shape of control.shapeControl.shapes) {
-                            if (shape.isSelected()) {
-                                let w = self.parseValueWithType(target.value, 'number') * 2
-                                let offset = w - shape.w
-                                let d = shape.rightBottomDragger()
-                                let x = d.w / 2 + d.x + offset
-                                let y = d.h / 2 + d.y
-                                shape.movingByDragger(d, x, y)
-                            }
-                        }
-                    },
-                    "config.shapeRadiusY": function (target) {
-                        for (let shape of control.shapeControl.shapes) {
-                            if (shape.isSelected()) {
-                                let h = self.parseValueWithType(target.value, 'number') * 2
-                                let offset = h - shape.h
-                                let d = shape.rightBottomDragger()
-                                let x = d.w / 2 + d.x
-                                let y = d.h / 2 + d.y + offset
-                                shape.movingByDragger(d, x, y)
-                            }
-                        }
-                    },
+                    "config.shapeWidth": edit((shape, width) => { shape.w = width }),
+                    "config.shapeHeight": edit((shape, height) => { shape.h = height }),
+                    "config.shapeRadiusX": edit((shape, radius) => { shape.w = radius * 2 }),
+                    "config.shapeRadiusY": edit((shape, radius) => { shape.h = radius * 2 }),
+                    "config.shapeX": edit((shape, x) => shape.moveTo(x, shape.y)),
+                    "config.shapeY": edit((shape, y) => shape.moveTo(shape.x, y)),
                 }
             },
             {

@@ -24,13 +24,6 @@ export default class GenText extends GenShape {
         }
     }
 
-    moving(x, y) {
-        super.moving(x, y)
-        config.shapeX.value = this.x
-        config.shapeY.value = this.y
-        this.scene.getComponent("attribute").buildWith(this.selected())
-    }
-
     selected() {
         super.selected()
         this.updateControls("config.textFont.value", this.font)

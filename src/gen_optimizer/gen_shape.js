@@ -83,7 +83,7 @@ export default class GenShape extends GenControls {
     }
 
     idle() {     
-        this.setupDraggers()           
+        if (!this.draggers.length) this.setupDraggers()
         this.status = this.enumStatus.idle
     }
 
@@ -100,23 +100,22 @@ export default class GenShape extends GenControls {
      */
     checkStatus() {}
 
-    calcalateOffset(x, y) {
+    calculateOffset(x, y) {
         this.ox = this.x - x
         this.oy = this.y - y 
     }
 
+    moveTo(x, y) {
+        this.x = x
+        this.y = y
+    }
+
     moving(x, y) {
-        this.x = x + this.ox
-        this.y = y + this.oy
+        this.moveTo(x + this.ox, y + this.oy)
+        this.scene.getComponent("attribute").buildWith(this.selected())
     }
 
     pointInShapeFrame(x, y) {}
-
-    center() {
-        let x = this.x + this.w / 2
-        let y = this.y + this.h / 2
-        return Vector.new(x, y)
-    }
 
     connectDraggers() {}
 
