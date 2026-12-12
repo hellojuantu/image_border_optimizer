@@ -1,0 +1,21 @@
+#id-text {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 6;
+    width: max-content;
+    min-width: 1ch;
+    min-height: 1lh;
+    outline: 0;
+    cursor: text;
+    white-space: pre;
+    transform-origin: top left;
+}
+
+#id-text.shape-text {
+    min-width: 0;
+    text-align: center;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    background: linear-gradient(white, white) center / var(--backdrop-width, 0) 100% no-repeat;
+}

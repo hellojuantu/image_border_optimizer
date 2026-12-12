@@ -437,19 +437,6 @@ footer .zoom-input {
     }
 }
 
-.float-input-text {
-    float: left;
-    position: absolute;
-    white-space: pre;
-    min-width: 1ch;
-    background-color: transparent;
-    resize: none;
-    z-index: 6;
-    border: 1px var(--accent) solid;
-    outline-style: none;
-    text-align: left;
-}
-
 .layers {
     border-top: 1px solid var(--line);
     max-height: calc(45dvh - 54px);

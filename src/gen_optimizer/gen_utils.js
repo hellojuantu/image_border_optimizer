@@ -16,13 +16,6 @@ export function selectAll(id) {
     selection.addRange(range)
 }
 
-export function calHeightLine(value, font, zoom) {
-    const context = document.createElement('canvas').getContext('2d')
-    context.font = font
-    const metrics = context.measureText(value)
-    return (metrics.fontBoundingBoxAscent + metrics.fontBoundingBoxDescent) * zoom
-}
-
 export const genRandomString = function (n) {
     let result = ''
     let characters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'

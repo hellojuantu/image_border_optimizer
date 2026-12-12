@@ -1,9 +1,9 @@
 import GenControls from "../gen_optimizer/gen_controls"
-import {calHeightLine, e, selectAll} from "../gen_optimizer/gen_utils"
+import {e, selectAll} from "../gen_optimizer/gen_utils"
 import {config} from "../config/config"
-import GenText from "../gen_optimizer/gen_text"
+import GenText, {fontMetrics} from "../gen_optimizer/gen_text"
 import {labelBackdrop, labelLayout} from '../gen_optimizer/shape_label'
-import '../public/css/shape_text.css'
+import '../public/css/text_edit.css'
 
 export default class TextControls extends GenControls {
     constructor(scene, shapeControl) {
@@ -19,7 +19,7 @@ export default class TextControls extends GenControls {
         if (this.inputOpen) {
             this.submit(false)
         } else if (this.scene.tool === 'text') {
-            this.addFloatInput(x, y)
+            this.editAt(event, x, y)
         }
     }
 
@@ -35,7 +35,8 @@ export default class TextControls extends GenControls {
     setupChangeText() {
         this.optimizer.registerAction('Enter', (status, event) => {
             const shape = this.shapeControl.single
-            if (status !== 'down' || event.defaultPrevented || this.inputOpen || this.optimizer.drawing
+            if (status !== 'down' || event.defaultPrevented || event.isComposing || event.keyCode === 229
+                || this.inputOpen || this.optimizer.drawing
                 || shape?.locked || !(shape?.isText || shape?.labelBox)) {
                 return
             }
@@ -50,22 +51,32 @@ export default class TextControls extends GenControls {
                 return
             }
 
-            const shape = this.shapeControl.pointInShape(x, y)
-            if (shape?.locked) {
-                return
+            this.editAt(event, x, y)
+        })
+    }
+
+    editAt(event, x, y) {
+        const free = event.ctrlKey || event.metaKey || event.altKey
+        const shape = free ? null : this.shapeControl.pointInShape(x, y)
+        if (shape?.locked) {
+            return
+        }
+
+        if (shape?.isText || shape?.labelBox) {
+            this.edit(shape)
+        } else if (this.scene.tool === 'text' || !shape) {
+            if (this.scene.tool !== 'text') {
+                this.scene.page.setTool('text')
             }
 
-            if (!shape || event.ctrlKey || event.metaKey || event.altKey) {
-                this.scene.page.setTool('text')
-                this.addFloatInput(x, y)
-            } else if (shape.isText || shape.labelBox) {
-                this.edit(shape)
-            }
-        })
+            this.insertInput(GenText.new(this.scene, '', x, y))
+        }
     }
 
     edit(shape) {
         this.optimizer.setCursor('default')
+        this.shapeControl.selection.clear()
+        this.scene.getComponent('layers').highlight(this.shapeControl.selection.items)
         const attribute = this.scene.getComponent('attribute')
         if (shape.labelBox) {
             this.container = shape
@@ -85,8 +96,18 @@ export default class TextControls extends GenControls {
         this.optimizer.requestDraw()
     }
 
-    addFloatInput(x, y) {
-        this.insertInput(GenText.new(this.scene, '', x, y))
+    focusInput() {
+        const input = e('#' + this.inputId)
+        if (!input || document.activeElement === input) {
+            return
+        }
+
+        input.focus({preventScroll: true})
+        if (this.range) {
+            const selection = window.getSelection()
+            selection.removeAllRanges()
+            selection.addRange(this.range)
+        }
     }
 
     updateFloatTextPosition(zoom = config.zoom.value / 100) {
@@ -99,31 +120,27 @@ export default class TextControls extends GenControls {
         const layout = this.container && labelLayout(this.container, {text: value, font}, this.context)
         const {x, y} = layout || input.dataset
         const {view} = this.panel
-        input.style.left = (x - view.x) * zoom - 1 + 'px'
-        input.style.top = (y - view.y) * zoom - 1 + 'px'
-        input.style.font = (layout?.font || font).replace(/[\d.]+px/, size => parseFloat(size) * zoom + 'px')
+        const metrics = layout || fontMetrics(this.context, font)
+        input.style.transform = `translate(${(x - view.x) * zoom}px, ${(y - view.y) * zoom}px) scale(${zoom})`
+        input.style.font = metrics.font
+        input.style.lineHeight = metrics.lineHeight + 'px'
         if (layout) {
-            input.style.width = layout.w * zoom + 'px'
-            input.style.lineHeight = layout.lineHeight * zoom + 'px'
+            input.style.width = layout.w + 'px'
             if (this.container.labelBounds) {
-                input.style.setProperty('--backdrop-width', labelBackdrop(layout).w * zoom + 'px')
+                input.style.setProperty('--backdrop-width', labelBackdrop(layout).w + 'px')
             }
-        } else {
-            input.style.lineHeight = calHeightLine(value, font, zoom) + 'px'
         }
     }
 
     insertInput(text) {
-        if (this.inputOpen) {
-            return
-        }
-
+        const input = document.createElement('div')
         this.inputOpen = true
-        const input = document.createElement('span')
-        input.contentEditable = 'true'
         input.id = this.inputId
-        input.className = 'float-input-text'
+        input.contentEditable = 'plaintext-only'
+        input.setAttribute('role', 'textbox')
+        input.setAttribute('aria-multiline', 'true')
         input.setAttribute('aria-label', this.container ? 'Shape label' : 'Text')
+        input.spellcheck = false
         if (this.container) {
             input.classList.add('shape-text')
         } else {
@@ -131,45 +148,34 @@ export default class TextControls extends GenControls {
             input.dataset.y = text.y
         }
 
-        input.innerText = text.text
+        input.textContent = text.text.replace(/\n$/, '\n\n')
         Object.assign(input.dataset, {value: text.text, font: text.font})
         input.style.color = text.color
         this.optimizer.canvasWrapper.append(input)
         this.updateFloatTextPosition()
-        input.focus({preventScroll: true})
+        this.focusInput()
         selectAll(this.inputId)
-
+        input.addEventListener('blur', () => {
+            const selection = window.getSelection()
+            if (selection.rangeCount && input.contains(selection.anchorNode)) {
+                this.range = selection.getRangeAt(0).cloneRange()
+            }
+        })
         input.addEventListener('keydown', event => {
+            if (event.isComposing || event.keyCode === 229) {
+                return
+            }
+
             if (event.key === 'Escape' || (event.key === 'Enter' && (event.metaKey || event.ctrlKey))) {
                 event.preventDefault()
                 event.stopPropagation()
                 this.submit(true)
             }
         })
-        input.addEventListener('keypress', function (event) {
-            if (event.keyCode == 13 && event.shiftKey == false) {
-                event.preventDefault()
-                document.execCommand("insertLineBreak")
-            }
-        })
-
         input.addEventListener('input', () => {
-            input.dataset.value = input.innerText
+            input.dataset.value = input.innerText.replace(/\n$/, '')
             if (this.container) {
                 this.updateFloatTextPosition()
-            }
-        })
-
-        input.addEventListener('paste', function (event) {
-            event.preventDefault()
-            let text = (event.originalEvent || event).clipboardData.getData('text/plain')
-            const lines = text.split('\n')
-            const len = lines.length
-            for (let i = 0; i < len; i++) {
-                document.execCommand('insertText', false, lines[i])
-                if (i < len - 1) {
-                    document.execCommand("insertLineBreak")
-                }
             }
         })
     }
@@ -208,6 +214,7 @@ export default class TextControls extends GenControls {
         }
 
         const text = editing || GenText.new(this.scene, value, Number(x), Number(y))
+        text.moveTo(Number(x), Number(y))
         text.text = value
         text.font = font
         text.color = config.textColor.value
@@ -236,6 +243,7 @@ export default class TextControls extends GenControls {
         this.editing = null
         const input = e("#" + this.inputId)
         input?.remove()
+        this.range = null
         return input
     }
 

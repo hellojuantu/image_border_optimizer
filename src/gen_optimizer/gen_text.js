@@ -1,6 +1,17 @@
 import GenShape from "./gen_shape"
 import {config} from "../config/config"
 
+export function fontMetrics(context, font) {
+    context.save()
+    context.font = '20px system-ui'
+    context.font = font
+    context.textBaseline = 'alphabetic'
+    const {fontBoundingBoxAscent: ascent, fontBoundingBoxDescent: descent} = context.measureText('Mg')
+    const metrics = {font: context.font, ascent, lineHeight: ascent + descent}
+    context.restore()
+    return metrics
+}
+
 export default class GenText extends GenShape {
     constructor(scene, text, x, y) {
         super(scene)
@@ -37,10 +48,11 @@ export default class GenText extends GenShape {
         this.measuredText = this.text
         this.measuredFont = this.font
         this.lines = this.text.split('\n')
+        const metrics = fontMetrics(this.context, this.font)
         this.context.save()
-        this.context.font = this.font
-        const metrics = this.context.measureText(this.text)
-        this.lineHeight = metrics.fontBoundingBoxAscent + metrics.fontBoundingBoxDescent
+        this.context.font = metrics.font
+        this.lineHeight = metrics.lineHeight
+        this.ascent = metrics.ascent
         this.h = this.lines.length * this.lineHeight
         this.w = 0
         for (const line of this.lines) {
@@ -53,9 +65,9 @@ export default class GenText extends GenShape {
         context.save()
         context.font = this.font
         context.fillStyle = this.color
-        context.textBaseline = "bottom"
+        context.textBaseline = 'alphabetic'
         this.lines.forEach((line, index) => {
-            context.fillText(line, this.x, this.y + (index + 1) * this.lineHeight)
+            context.fillText(line, this.x, this.y + this.ascent + index * this.lineHeight)
         })
         context.restore()
     }
