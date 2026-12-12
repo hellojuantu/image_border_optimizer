@@ -168,28 +168,51 @@ export function shapeBounds(shapes) {
     return left === Infinity ? null : rect(left, top, right, bottom)
 }
 
-function groupKey(shape) {
-    return shape.groupId || shape
-}
-
 export default class Selection {
     constructor(getShapes) {
         this.getShapes = getShapes
+        this.editingGroup = null
         this.items = new Set()
     }
 
     clear() {
+        this.editingGroup = null
         this.items.clear()
     }
 
+    contains(shape) {
+        return !this.editingGroup || shape.groupIds.includes(this.editingGroup)
+    }
+
+    groupDepth(shape) {
+        const depth = shape.groupIds.indexOf(this.editingGroup)
+        return depth < 0 ? shape.groupIds.length : depth
+    }
+
+    groupKey(shape) {
+        return shape.groupIds[this.groupDepth(shape) - 1] ?? shape
+    }
+
+    enterGroup(shape) {
+        if (!this.items.has(shape) || this.hasLocked || this.groupKey(shape) === shape) {
+            return false
+        }
+
+        this.editingGroup = this.groupKey(shape)
+        this.select(shape)
+        return true
+    }
+
     select(shape, additive = false) {
-        if (!additive) {
+        if (!this.contains(shape)) {
             this.clear()
+        } else if (!additive) {
+            this.items.clear()
         }
 
         const remove = this.items.has(shape)
         for (const member of this.getShapes()) {
-            if (groupKey(member) === groupKey(shape)) {
+            if (this.groupKey(member) === this.groupKey(shape)) {
                 if (remove) {
                     this.items.delete(member)
                 } else {
@@ -205,10 +228,10 @@ export default class Selection {
         }
 
         const area = rect(x1, y1, x2, y2)
-        const shapes = this.getShapes()
-        const hits = new Set(shapes.filter(shape => !shape.locked && intersects(shape, area)).map(groupKey))
+        const shapes = this.getShapes().filter(shape => this.contains(shape))
+        const hits = new Set(shapes.filter(shape => !shape.locked && intersects(shape, area)).map(shape => this.groupKey(shape)))
         for (const shape of shapes) {
-            if (hits.has(groupKey(shape))) {
+            if (hits.has(this.groupKey(shape))) {
                 this.items.add(shape)
             }
         }
@@ -237,6 +260,12 @@ export default class Selection {
     }
 
     toggleLock() {
+        if (this.editingGroup && this.items.size) {
+            const member = this.items.values().next().value
+            this.clear()
+            this.select(member)
+        }
+
         const locked = !this.hasLocked
         for (const shape of this.items) {
             shape.locked = locked
@@ -244,11 +273,12 @@ export default class Selection {
     }
 
     get groups() {
-        return Map.groupBy(this.items, groupKey)
+        return Map.groupBy(this.items, shape => this.groupKey(shape))
     }
 
     get canGroup() {
         return !this.hasLocked && this.groups.size > 1
+            && (!this.editingGroup || this.getShapes().some(shape => this.contains(shape) && !this.items.has(shape)))
     }
 
     arrange(axis, action) {
@@ -274,7 +304,7 @@ export default class Selection {
     }
 
     get canUngroup() {
-        return !this.hasLocked && Array.from(this.items).some(shape => shape.groupId)
+        return !this.hasLocked && Array.from(this.items).some(shape => this.groupDepth(shape))
     }
 
     group() {
@@ -287,7 +317,7 @@ export default class Selection {
         const rest = shapes.filter(shape => !this.items.has(shape))
         const id = newId()
         for (const member of members) {
-            member.groupIds = [...member.groupIds, id]
+            member.groupIds = member.groupIds.toSpliced(this.groupDepth(member), 0, id)
         }
 
         rest.splice(shapes.indexOf(members[0]), 0, ...members)
@@ -297,21 +327,39 @@ export default class Selection {
 
     ungroup() {
         for (const shape of this.items) {
-            shape.groupIds = shape.groupIds.slice(0, -1)
+            const depth = this.groupDepth(shape)
+            if (depth) {
+                shape.groupIds = shape.groupIds.toSpliced(depth - 1, 1)
+            }
         }
+    }
+
+    insert(items) {
+        const shapes = this.getShapes()
+        const index = shapes.findIndex(shape => this.contains(shape))
+        if (this.editingGroup && index >= 0) {
+            const member = shapes[index]
+            const parents = member.groupIds.slice(this.groupDepth(member))
+            for (const shape of items) {
+                shape.groupIds = [...shape.groupIds, ...parents]
+            }
+        }
+
+        shapes.splice(Math.max(0, index), 0, ...items)
+        this.items = items
     }
 
     moveLayer(shape, to) {
         const shapes = this.getShapes()
         const from = shapes.indexOf(shape)
         const target = shapes[to]
-        if (shape.locked || from < 0 || !target || groupKey(target) === groupKey(shape)) {
+        if (shape.locked || from < 0 || !target || !this.contains(target) || this.groupKey(target) === this.groupKey(shape)) {
             return false
         }
 
-        const members = shapes.filter(item => groupKey(item) === groupKey(shape))
-        const rest = shapes.filter(item => groupKey(item) !== groupKey(shape))
-        const inTarget = item => groupKey(item) === groupKey(target)
+        const members = shapes.filter(item => this.groupKey(item) === this.groupKey(shape))
+        const rest = shapes.filter(item => this.groupKey(item) !== this.groupKey(shape))
+        const inTarget = item => this.groupKey(item) === this.groupKey(target)
         const index = from < to ? rest.findLastIndex(inTarget) + 1 : rest.findIndex(inTarget)
         rest.splice(index, 0, ...members)
         shapes.splice(0, shapes.length, ...rest)

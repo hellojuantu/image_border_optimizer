@@ -44,7 +44,10 @@ export function bindTouch(viewport) {
                 return
             }
 
-            selection = new Set(shapeControl.selection.items)
+            selection = {
+                items: new Set(shapeControl.selection.items),
+                editingGroup: shapeControl.selection.editingGroup,
+            }
             remember(event)
             return
         }
@@ -58,7 +61,7 @@ export function bindTouch(viewport) {
             page.cancelGesture()
             optimizer.drawing = false
             if (!page.textControl.inputOpen) {
-                shapeControl.selection.items = selection
+                Object.assign(shapeControl.selection, selection)
                 shapeControl.showProperties()
             }
         }

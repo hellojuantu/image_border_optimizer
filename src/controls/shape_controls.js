@@ -2,8 +2,9 @@ import RotationHandle from './rotation_handle'
 import {localPoint, withRotation} from '../gen_optimizer/rotation'
 import {startErasing} from './eraser'
 import {drawTarget, findTarget} from '../gen_optimizer/connector'
+import {pruneGroups} from '../scene/groups'
 import {cloneLayers} from '../scene/draft'
-import Selection from './selection'
+import Selection, {shapeBounds} from './selection'
 import {resizeHandles, startTransform} from './selection_transform'
 import {showSelection} from '../components/selection_bar'
 import GenControls from "../gen_optimizer/gen_controls"
@@ -177,7 +178,7 @@ export default class ShapeControls extends GenControls {
                     }
 
                     transform.finish('pointercancel')
-                    copies = cloneLayers(this.scene, this.selectedLayers())
+                    copies = this.copySelection()
                     this.insertLayers(copies, 0, 0)
                     move = this.selection.startMove(x, y)
                 }
@@ -321,6 +322,7 @@ export default class ShapeControls extends GenControls {
             shape.deleted()
         }
         this.selection.clear()
+        this.update()
         this.showProperties()
     }
 
@@ -328,8 +330,17 @@ export default class ShapeControls extends GenControls {
         return this.shapes.filter(shape => this.selection.items.has(shape))
     }
 
+    copySelection() {
+        const originals = this.selectedLayers()
+        const copies = cloneLayers(this.scene, originals)
+        copies.forEach((copy, index) => {
+            copy.groupIds = copy.groupIds.slice(0, this.selection.groupDepth(originals[index]))
+        })
+        return copies
+    }
+
     duplicateSelection() {
-        this.insertLayers(cloneLayers(this.scene, this.selectedLayers()), 16, 16)
+        this.insertLayers(this.copySelection(), 16, 16)
     }
 
     insertLayers(shapes, dx, dy) {
@@ -337,8 +348,8 @@ export default class ShapeControls extends GenControls {
         for (const shape of shapes) {
             shape.moveTo(shape.x + dx, shape.y + dy, moving)
         }
-        this.shapes.unshift(...shapes)
-        this.selection.items = moving
+
+        this.selection.insert(moving)
         this.refreshLayers()
         this.showProperties()
     }
@@ -427,7 +438,7 @@ export default class ShapeControls extends GenControls {
     canMoveSelection(step) {
         const {items} = this.selection
         return this.shapes.some((shape, index, shapes) =>
-            items.has(shape) && shapes[index + step] && !items.has(shapes[index + step]))
+            items.has(shape) && shapes[index + step] && this.selection.contains(shapes[index + step]) && !items.has(shapes[index + step]))
     }
 
     moveSelection(step) {
@@ -462,7 +473,7 @@ export default class ShapeControls extends GenControls {
     }
 
     update() {
-        let changed = false
+        const removed = []
         for (let i = this.shapes.length - 1; i >= 0; i--) {
             const shape = this.shapes[i]
             if (shape.isIdle() && !this.optimizer.drawing) {
@@ -472,13 +483,18 @@ export default class ShapeControls extends GenControls {
             if (shape.isDeleted()) {
                 this.selection.items.delete(shape)
                 this.shapes.splice(i, 1)
-                changed = true
+                removed.push(shape)
             } else {
                 shape.update()
             }
         }
 
-        if (changed) {
+        if (removed.length) {
+            pruneGroups(this.shapes, removed)
+            if (this.selection.editingGroup && !this.shapes.some(shape => this.selection.contains(shape))) {
+                this.selection.clear()
+            }
+
             this.refreshLayers()
         }
     }
@@ -495,6 +511,17 @@ export default class ShapeControls extends GenControls {
         this.eraser?.drawTrail()
         if (this.scene.tool === 'arrow') {
             drawTarget(this.context, this.hoverTarget)
+        }
+
+        if (this.selection.editingGroup) {
+            const bounds = shapeBounds(this.shapes.filter(shape => this.selection.contains(shape)))
+            if (bounds) {
+                const gap = 600 / config.zoom.value
+                this.context.save()
+                this.context.setLineDash([gap, gap])
+                this.drawBounds({x: bounds.x - gap, y: bounds.y - gap, w: bounds.w + gap * 2, h: bounds.h + gap * 2})
+                this.context.restore()
+            }
         }
 
         if (this.single && !this.single.locked) {

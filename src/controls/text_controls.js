@@ -26,10 +26,12 @@ export default class TextControls extends GenControls {
     }
 
     submit(selectText) {
+        const {editingGroup} = this.shapeControl.selection
         const text = this.closeInputAndAddText()
         const {page} = this.scene
         page.setTool(page.toolLocked ? this.scene.tool : 'select')
         if (selectText && text && this.scene.tool === 'select') {
+            this.shapeControl.selection.editingGroup = editingGroup
             this.shapeControl.select(text)
         }
     }
@@ -64,7 +66,9 @@ export default class TextControls extends GenControls {
             return
         }
 
-        if (shape?.isText || shape?.labelBox) {
+        if (shape && this.scene.tool === 'select' && this.shapeControl.selection.enterGroup(shape)) {
+            this.shapeControl.showProperties()
+        } else if (shape?.isText || shape?.labelBox) {
             this.edit(shape)
         } else if (this.scene.tool === 'text' || !shape) {
             if (this.scene.tool !== 'text') {
@@ -77,7 +81,7 @@ export default class TextControls extends GenControls {
 
     edit(shape) {
         this.optimizer.setCursor('default')
-        this.shapeControl.selection.clear()
+        this.shapeControl.selection.items.clear()
         this.scene.getComponent('layers').highlight(this.shapeControl.selection.items)
         const attribute = this.scene.getComponent('attribute')
         if (shape.labelBox) {
@@ -229,7 +233,11 @@ export default class TextControls extends GenControls {
         const {textAlign} = this.alignment
         const {value, font, x, y} = this.closeInput().dataset
         if (!value.trim()) {
-            editing?.deleted()
+            if (editing) {
+                editing.deleted()
+                this.shapeControl.update()
+            }
+
             return
         }
 

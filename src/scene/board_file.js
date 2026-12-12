@@ -150,6 +150,15 @@ function readPanel(panel, source) {
         frame[key] = field.type === 'color' ? color(value) : number(value, field.min, field.max)
     }
     const layers = panel.layers.map(layer => readLayer(layer, source))
+    const groupLocks = new Map()
+    for (const layer of layers) {
+        const group = layer.groupIds.at(-1)
+        if (group) {
+            check(!groupLocks.has(group) || groupLocks.get(group) === !!layer.locked)
+            groupLocks.set(group, !!layer.locked)
+        }
+    }
+
     const ids = layers.filter(layer => layer.nodeId).map(layer => layer.nodeId)
     const nodes = new Set(ids)
     check(nodes.size === ids.length && layers.every(({fromId, toId}) => (!fromId || nodes.has(fromId)) && (!toId || nodes.has(toId))))

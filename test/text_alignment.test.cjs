@@ -94,3 +94,17 @@ test('mixed selection changes text alignment without moving shapes or aligning f
     assert.equal(restored[1].textAlign, 'right')
     assert.deepEqual(restored.map(({x, y}) => [x, y]), layers.map(({x, y}) => [x, y]))
 })
+
+test('opening and closing an unchanged example label preserves undo and redo', async t => {
+    const page = await editor(t)
+    await page.goto('https://editor.test/?demo=release')
+    await page.getByLabel('Shape width').waitFor()
+    await page.getByRole('button', {name: 'Red', exact: true}).click()
+    await page.locator('#id-canvas').focus()
+    await page.keyboard.press('Enter')
+    await page.locator('#id-text').press('Escape')
+    await page.keyboard.press('Control+z')
+    const {layers} = await saved(page)
+    assert.equal(layers.find(shape => shape.nodeId === 'prototype').color, '#245dd1')
+    assert.ok(await page.getByRole('button', {name: 'Redo'}).isEnabled())
+})

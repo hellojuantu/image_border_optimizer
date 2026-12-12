@@ -115,6 +115,11 @@ export default class LayerList extends GenComponent {
     }
 
     highlight(items) {
+        if (this.editingGroup !== this.control.shapeControl.selection.editingGroup) {
+            this.buildWith()
+            return
+        }
+
         for (const [shape, button] of this.buttons) {
             button.setAttribute('aria-pressed', String(items.has(shape)))
         }
@@ -130,6 +135,7 @@ export default class LayerList extends GenComponent {
     }
 
     builder(shapes = this.control.shapeControl.shapes) {
+        this.editingGroup = this.control.shapeControl.selection.editingGroup
         this.list.parentElement.hidden = !shapes.length
         this.buttons.clear()
         this.rows.render(shapes)
@@ -190,18 +196,20 @@ export default class LayerList extends GenComponent {
         row.classList.toggle('grouped', !!shape.groupId)
         let above = index - 1
         let below = index + 1
-        if (shape.groupId) {
-            while (shapes[above]?.groupId === shape.groupId) {
+        const {selection} = this.control.shapeControl
+        const key = selection.groupKey(shape)
+        if (key !== shape) {
+            while (above >= 0 && selection.groupKey(shapes[above]) === key) {
                 above--
             }
 
-            while (shapes[below]?.groupId === shape.groupId) {
+            while (below < shapes.length && selection.groupKey(shapes[below]) === key) {
                 below++
             }
         }
 
-        up.disabled = shape.locked || above < 0
-        down.disabled = shape.locked || below >= shapes.length
+        up.disabled = shape.locked || above < 0 || (selection.contains(shape) && !selection.contains(shapes[above]))
+        down.disabled = shape.locked || below >= shapes.length || (selection.contains(shape) && !selection.contains(shapes[below]))
         up.onclick = () => this.move(shape, above)
         down.onclick = () => this.move(shape, below)
         this.buttons.set(shape, label)
