@@ -37,19 +37,26 @@ export function showLayerMenu(control, trigger, x, y) {
         return button
     }
 
-    item('Duplicate', () => control.duplicateSelection(), mac ? '⌘D' : 'Ctrl+D')
-    if (selection.canGroup) {
-        item('Group', () => control.changeGrouping(true), mac ? '⌘G' : 'Ctrl+G')
-    }
+    const lockKey = mac ? '⇧⌘L' : 'Ctrl+Shift+L'
+    let remove
+    if (selection.hasLocked) {
+        item('Unlock', () => control.toggleLock(), lockKey)
+    } else {
+        item('Duplicate', () => control.duplicateSelection(), mac ? '⌘D' : 'Ctrl+D')
+        if (selection.canGroup) {
+            item('Group', () => control.changeGrouping(true), mac ? '⌘G' : 'Ctrl+G')
+        }
 
-    if (selection.canUngroup) {
-        item('Ungroup', () => control.changeGrouping(false), mac ? '⇧⌘G' : 'Ctrl+Shift+G')
-    }
+        if (selection.canUngroup) {
+            item('Ungroup', () => control.changeGrouping(false), mac ? '⇧⌘G' : 'Ctrl+Shift+G')
+        }
 
-    item('Move up', () => control.moveSelection(-1), null, !control.canMoveSelection(-1))
-    item('Move down', () => control.moveSelection(1), null, !control.canMoveSelection(1))
-    menu.append(document.createElement('hr'))
-    const remove = item('Delete', () => control.deleteSelection(), mac ? '⌫' : 'Del')
+        item('Lock', () => control.toggleLock(), lockKey)
+        item('Move up', () => control.moveSelection(-1), null, !control.canMoveSelection(-1))
+        item('Move down', () => control.moveSelection(1), null, !control.canMoveSelection(1))
+        menu.append(document.createElement('hr'))
+        remove = item('Delete', () => control.deleteSelection(), mac ? '⌫' : 'Del')
+    }
 
     document.body.append(menu)
     menu.style.left = Math.max(6, Math.min(x, innerWidth - menu.offsetWidth - 6)) + 'px'
@@ -58,7 +65,7 @@ export function showLayerMenu(control, trigger, x, y) {
     buttons[0].focus({preventScroll: true})
     menu.oncontextmenu = event => event.preventDefault()
     menu.onkeydown = event => {
-        if ((event.metaKey || event.ctrlKey) && ['a', 'd', 'g', 'z', 'y'].includes(event.key.toLowerCase())) {
+        if ((event.metaKey || event.ctrlKey) && ['a', 'd', 'g', 'l', 'z', 'y'].includes(event.key.toLowerCase())) {
             close()
             return
         }
@@ -77,7 +84,7 @@ export function showLayerMenu(control, trigger, x, y) {
             }
         } else if (event.key === 'Delete' || event.key === 'Backspace') {
             event.preventDefault()
-            remove.click()
+            remove?.click()
         }
     }
     const outside = event => {

@@ -57,12 +57,13 @@ export default class ShapeControls extends GenControls {
 
     showProperties() {
         this.scene.getComponent('layers').highlight(this.selection.items)
-        if (this.selection.items.size > 1) {
+        if (this.selection.items.size > 1 || this.selection.hasLocked) {
             showSelection(this.selection, {
                 arrange: (axis, action) => {
                     this.selection.arrange(axis, action)
                     this.optimizer.requestDraw()
                 },
+                toggleLock: () => this.toggleLock(),
                 group: () => this.changeGrouping(true),
                 ungroup: () => this.changeGrouping(false),
                 remove: () => this.deleteSelection(),
@@ -75,7 +76,17 @@ export default class ShapeControls extends GenControls {
         this.optimizer.requestDraw()
     }
 
+    toggleLock() {
+        this.selection.toggleLock()
+        this.refreshLayers()
+        this.showProperties()
+    }
+
     changeGrouping(group) {
+        if (this.selection.hasLocked) {
+            return
+        }
+
         if (group) {
             this.selection.group()
         } else {
@@ -86,9 +97,9 @@ export default class ShapeControls extends GenControls {
         this.showProperties()
     }
 
-    selectionTarget(x, y) {
-        const shape = this.pointInShape(x, y)
-        if (shape || this.selection.items.size < 2) {
+    selectionTarget(x, y, {includeLocked = true} = {}) {
+        const shape = this.pointInShape(x, y, {includeLocked})
+        if (shape || this.selection.items.size < 2 || (!includeLocked && this.selection.hasLocked)) {
             return shape
         }
 
@@ -99,7 +110,7 @@ export default class ShapeControls extends GenControls {
     }
 
     hitTest(x, y, additive = false) {
-        const handle = this.single?.draggers.find(dragger => dragger.contains(x, y))
+        const handle = !this.single?.locked && this.single?.draggers.find(dragger => dragger.contains(x, y))
         if (handle) {
             return {shape: this.single, target: handle}
         }
@@ -108,7 +119,8 @@ export default class ShapeControls extends GenControls {
             return null
         }
 
-        const shape = additive ? this.pointInShape(x, y) : this.selectionTarget(x, y)
+        const shape = additive ? this.pointInShape(x, y, {includeLocked: false})
+            : this.selectionTarget(x, y, {includeLocked: false})
         return shape && {shape, target: shape}
     }
 
@@ -138,7 +150,7 @@ export default class ShapeControls extends GenControls {
                 return {}
             }
 
-            if (!this.selection.items.has(hit.shape)) {
+            if (this.selection.hasLocked || !this.selection.items.has(hit.shape)) {
                 this.select(hit.shape)
             }
 
@@ -238,6 +250,10 @@ export default class ShapeControls extends GenControls {
     }
 
     deleteSelection() {
+        if (this.selection.hasLocked) {
+            return
+        }
+
         for (const shape of this.selection.items) {
             shape.deleted()
         }
@@ -277,13 +293,20 @@ export default class ShapeControls extends GenControls {
                 if (key === 'a' && this.shapes.length) {
                     event.preventDefault()
                     this.scene.page.setTool('select')
-                    this.selection.items = new Set(this.shapes)
+                    this.selection.items = new Set(this.shapes.filter(shape => !shape.locked))
                     this.showProperties()
+                } else if (key === 'l' && event.shiftKey && this.selection.items.size) {
+                    event.preventDefault()
+                    if (!event.repeat) {
+                        this.toggleLock()
+                    }
                 } else if (key === 'd' && this.selection.items.size) {
                     event.preventDefault()
-                    this.duplicateSelection()
+                    if (!this.selection.hasLocked) {
+                        this.duplicateSelection()
+                    }
                 }
-            } else if (directions[event.key] && this.selection.items.size) {
+            } else if (directions[event.key] && this.selection.items.size && !this.selection.hasLocked) {
                 event.preventDefault()
                 const [dx, dy] = directions[event.key]
                 const step = event.shiftKey ? 10 : 1
@@ -319,9 +342,9 @@ export default class ShapeControls extends GenControls {
         })
     }
 
-    pointInShape(x, y) {
-        for (let shape of this.shapes) {
-            if (!shape.isDeleted() && !shape.editing && shape.pointInShapeFrame(x, y)) {
+    pointInShape(x, y, {includeLocked = true} = {}) {
+        for (const shape of this.shapes) {
+            if ((includeLocked || !shape.locked) && !shape.isDeleted() && !shape.editing && shape.pointInShapeFrame(x, y)) {
                 return shape
             }
         }
@@ -405,7 +428,7 @@ export default class ShapeControls extends GenControls {
             drawTarget(this.context, this.hoverTarget)
         }
 
-        if (this.single) {
+        if (this.single && !this.single.locked) {
             this.single.drawSelection()
         } else if (this.selection.items.size) {
             this.drawBounds(this.selection.bounds())
@@ -421,6 +444,11 @@ export default class ShapeControls extends GenControls {
         context.save()
         context.strokeStyle = '#245dd1'
         context.lineWidth = 1 / (config.zoom.value / 100)
+        if (!shade && this.selection.hasLocked) {
+            context.strokeStyle = '#767b88'
+            context.setLineDash([4, 3])
+        }
+
         if (shade) {
             context.fillStyle = '#245dd11a'
             context.fillRect(x, y, w, h)

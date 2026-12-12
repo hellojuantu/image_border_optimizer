@@ -66,6 +66,10 @@ export default class Attribute extends GenComponent {
             }
         })
         form.addEventListener('input', ({target}) => {
+            if (this.control.shapeControl.selection.hasLocked) {
+                return
+            }
+
             const key = target.name
             const field = this.fields[target.dataset.value]
             if (!field || (target.type === 'number' && (!Number.isFinite(target.valueAsNumber) || !target.validity.valid))) {

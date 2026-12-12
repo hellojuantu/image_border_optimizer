@@ -37,15 +37,17 @@ export function showSelection(selection, actions) {
     bar.append(count)
 
     const groups = selection.groups.size
-    if (groups > 1) {
+    if (groups > 1 && !selection.hasLocked) {
         bar.append(arrangementRow('x', groups, actions.arrange), arrangementRow('y', groups, actions.arrange))
     }
 
     const mac = /Mac|iPad|iPhone/.test(navigator.platform)
-    const buttons = [
-        ['Group', mac ? '⌘G' : 'Ctrl+G', selection.canGroup, () => actions.group()],
-        ['Ungroup', mac ? '⇧⌘G' : 'Ctrl+Shift+G', selection.canUngroup, () => actions.ungroup()],
-        ['Delete', mac ? '⌫' : 'Del', selection.items.size > 0, () => actions.remove()],
+    const lockKey = mac ? '⇧⌘L' : 'Ctrl+Shift+L'
+    const buttons = selection.hasLocked ? [['Unlock', lockKey, true, actions.toggleLock]] : [
+        ['Group', mac ? '⌘G' : 'Ctrl+G', selection.canGroup, actions.group],
+        ['Ungroup', mac ? '⇧⌘G' : 'Ctrl+Shift+G', selection.canUngroup, actions.ungroup],
+        ['Lock', lockKey, true, actions.toggleLock],
+        ['Delete', mac ? '⌫' : 'Del', true, actions.remove],
     ]
     for (const [label, shortcut, enabled, run] of buttons) {
         const button = document.createElement('button')

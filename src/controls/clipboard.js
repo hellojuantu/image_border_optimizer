@@ -23,7 +23,7 @@ export function bindClipboard(page) {
         event.clipboardData.setData(layerFormat, copied.id)
         event.clipboardData.setData('text/plain', text.join('\n'))
         event.preventDefault()
-        if (event.type === 'cut') {
+        if (event.type === 'cut' && !shapeControl.selection.hasLocked) {
             shapeControl.deleteSelection()
         }
     }
