@@ -1,6 +1,5 @@
 import GenComponent from "../gen_optimizer/gen_component"
 import {e} from "../gen_optimizer/gen_utils"
-import {config} from "../config/config"
 
 export default class Attribute extends GenComponent {
     constructor(control) {
@@ -25,7 +24,7 @@ export default class Attribute extends GenComponent {
         }
         e('.gen-attribute').addEventListener('input', ({target}) => {
             const key = target.name
-            const field = config[key]
+            const field = this.fields[target.dataset.value]
             if (!field) return
             const value = this.parseValueWithType(target.value, field.valueType)
             field.value = value
@@ -44,6 +43,7 @@ export default class Attribute extends GenComponent {
     }
 
     builder(attributeMap) {
+        this.fields = attributeMap
         const form = e('.gen-attribute')
         form.replaceChildren()
         for (const [key, field] of Object.entries(attributeMap)) {

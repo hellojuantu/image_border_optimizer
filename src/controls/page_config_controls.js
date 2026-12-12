@@ -250,7 +250,7 @@ export default class PageConfigControls extends GenControls {
         }
     }
 
-    async handleImageUpload(files, position) {
+    async handleImageUpload(files, {position, preset} = {}) {
         const loading = e('#id-loading-area')
         loading.classList.remove('hide')
         try {
@@ -263,7 +263,7 @@ export default class PageConfigControls extends GenControls {
                     this.shapeControl.handleImageEvent(image, position.x + offset, position.y + offset)
                 })
             } else {
-                this.addPanels(images.map(image => this.optimizer.createPanel(image)))
+                this.addPanels(images.map(image => this.optimizer.createPanel(image, preset)))
             }
             this.scene.message.success(images.length === 1 ? 'Image imported' : `${images.length} images imported`)
         } finally {
@@ -272,18 +272,27 @@ export default class PageConfigControls extends GenControls {
     }
 
     setupUploadImageEvent() {
-        for (const target of [e('.image-list'), this.canvas]) {
+        for (const target of [e('.left'), this.canvas]) {
             target.addEventListener('dragover', event => {
+                if (!event.dataTransfer.types.includes('Files')) return
                 event.preventDefault()
                 event.dataTransfer.dropEffect = 'copy'
+                target.classList.add('file-drop')
+            }, true)
+            target.addEventListener('dragleave', event => {
+                if (!target.contains(event.relatedTarget)) target.classList.remove('file-drop')
             })
             target.addEventListener('drop', event => {
+                target.classList.remove('file-drop')
+                if (!event.dataTransfer.types.includes('Files')) return
                 event.preventDefault()
                 const files = Array.from(event.dataTransfer.files).filter(file => file.type.startsWith('image/'))
                 if (!files.length) return
-                const position = target === this.canvas ? {x: event.offsetX, y: event.offsetY} : null
-                this.handleImageUpload(files, position)
-            })
+                const destination = target === this.canvas
+                    ? {position: {x: event.offsetX, y: event.offsetY}}
+                    : {preset: 'framed'}
+                this.handleImageUpload(files, destination)
+            }, true)
         }
     }
 
@@ -458,6 +467,7 @@ export default class PageConfigControls extends GenControls {
 
     switchPanel(index) {
         config.index.value = index
+        this.scene.getComponent('attribute').buildWith(this.panelControl.configAttribute())
         this.shapeControl.refreshLayers()
         for (const block of es('.image-block')) {
             block.classList.toggle('image-active', Number(block.dataset.index) === index)

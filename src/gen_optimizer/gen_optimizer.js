@@ -1,5 +1,5 @@
 import {e, genRandomString} from "./gen_utils"
-import {config, persistedConfig} from "../config/config"
+import {config, createFrame, persistedConfig} from "../config/config"
 import {loadSettings} from "../config/settings"
 
 export default class GenOptimizer {
@@ -64,13 +64,13 @@ export default class GenOptimizer {
         this.__start()
     }
 
-    createPanel(image) {
+    createPanel(image, preset) {
         if (!image) {
             image = new Image(config.canvasWidth.default, config.canvasHeight.default)
             image.dataset.type = 'default_blank'
             image.dataset.name = `default_blank_${genRandomString(5)}.png`
         }
-        return {image, width: image.width, height: image.height, points: [], shapes: []}
+        return {image, width: image.width, height: image.height, frame: createFrame(preset), points: [], shapes: []}
     }
 
     setupMouse() {
