@@ -1,0 +1,129 @@
+const {test} = require('node:test')
+const assert = require('node:assert/strict')
+const path = require('node:path')
+const {readFile} = require('node:fs/promises')
+const {editor, command, drag, getBrowser} = require('../test-support/editor.cjs')
+
+const welcome = page => page.locator('[aria-label="Getting started"]')
+
+async function starter(t) {
+    const page = await editor(t)
+    await page.locator('#id-loading-area.hide').waitFor({state: 'attached'})
+    assert.ok(await welcome(page).isVisible())
+    return page
+}
+
+async function openFromWelcome(page, name, accept) {
+    const button = welcome(page).getByRole('button', {name, exact: true})
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), button.click()])
+    assert.equal(await chooser.element().getAttribute('accept'), accept)
+    return chooser
+}
+
+test('Getting started opens images and editable boards through their own file choosers', async t => {
+    const source = await starter(t)
+    const images = await openFromWelcome(source, 'Open images', 'image/*')
+    assert.ok(images.isMultiple())
+    await images.setFiles('test/fixtures/tile.png')
+    await source.locator('.image-active').getByText('tile.png', {exact: true}).waitFor()
+    assert.ok(await welcome(source).isHidden())
+    const [download] = await Promise.all([source.waitForEvent('download'), source.keyboard.press('Control+s')])
+    const page = await starter(t)
+    const board = await openFromWelcome(page, 'Open board', '.board')
+    assert.equal(board.isMultiple(), false)
+    await board.setFiles({
+        name: download.suggestedFilename(), mimeType: 'application/octet-stream', buffer: await readFile(await download.path()),
+    })
+    await page.locator('.image-block').nth(1).waitFor()
+    assert.deepEqual(await page.locator('.image-name').allInnerTexts(), ['Whiteboard.png', 'tile.png'])
+    assert.ok(await welcome(page).isHidden())
+})
+
+test('Try the example opens the editable demo in the same tab without welcome hints', async t => {
+    const page = await starter(t)
+    const link = welcome(page).getByRole('link', {name: 'Try the example', exact: true})
+    assert.equal(await link.getAttribute('href'), '?demo=release')
+    await link.click()
+    await page.waitForURL('https://editor.test/?demo=release')
+    await page.getByLabel('Shape width').waitFor()
+    assert.ok(await welcome(page).isHidden())
+    assert.equal(page.context().pages().length, 1)
+})
+
+test('selecting a drawing tool clears hints before the first stroke and restored work stays clear', async t => {
+    const page = await starter(t)
+    const box = await welcome(page).getByRole('button', {name: 'Open images'}).boundingBox()
+    const start = [box.x + box.width / 2, box.y + box.height / 2]
+    await page.keyboard.press('p')
+    assert.ok(await welcome(page).isHidden())
+    await drag(page, start, [start[0] + 90, start[1] + 60])
+    const layers = page.locator('.layer-label')
+    assert.deepEqual(await layers.allInnerTexts(), ['Pen stroke'])
+    await page.reload()
+    await layers.first().waitFor()
+    assert.deepEqual(await layers.allInnerTexts(), ['Pen stroke'])
+    assert.ok(await welcome(page).isHidden())
+})
+
+test('a blank pointerdown or Escape dismisses hints without changing the canvas', async t => {
+    const page = await starter(t)
+    await page.mouse.move(320, 480)
+    await page.mouse.down()
+    assert.ok(await welcome(page).isHidden())
+    await page.mouse.up()
+    assert.ok(await page.getByRole('button', {name: 'Undo'}).isDisabled())
+
+    const second = await starter(t)
+    await second.keyboard.press('Escape')
+    assert.ok(await welcome(second).isHidden())
+    assert.ok(await second.getByRole('button', {name: 'Undo'}).isDisabled())
+})
+
+test('empty drafts, new canvases and removing the last layer bring back the guide', async t => {
+    const page = await starter(t)
+    await page.keyboard.press('Escape')
+    await page.reload()
+    await welcome(page).waitFor()
+    await page.keyboard.press('r')
+    await drag(page, [370, 140], [500, 280])
+    await page.keyboard.press('Delete')
+    await welcome(page).waitFor()
+    await page.keyboard.press('Control+z')
+    await page.locator('.layer-label').waitFor()
+    assert.ok(await welcome(page).isHidden())
+    await command(page, 'New canvas')
+    await welcome(page).waitFor()
+    await page.locator('.image-block').first().click()
+    await page.locator('.layer-label').waitFor()
+    assert.ok(await welcome(page).isHidden())
+})
+
+test('inserted images and pasted text leave the starter state', async t => {
+    const insert = await starter(t)
+    await insert.locator('#layer-upload').setInputFiles('test/fixtures/tile.png')
+    await insert.locator('.layer-label').waitFor()
+    assert.ok(await welcome(insert).isHidden())
+
+    const paste = await starter(t)
+    await paste.evaluate(() => {
+        const clipboardData = new DataTransfer()
+        clipboardData.setData('text/plain', 'Notes')
+        document.body.dispatchEvent(new ClipboardEvent('paste', {bubbles: true, cancelable: true, clipboardData}))
+    })
+    await paste.locator('.layer-label').waitFor()
+    assert.ok(await welcome(paste).isHidden())
+})
+
+test('phone hints leave room to tap the canvas and draw the first dot', async t => {
+    const page = await getBrowser().newPage({isMobile: true, hasTouch: true, viewport: {width: 390, height: 844}})
+    t.after(() => page.close())
+    page.setDefaultTimeout(5000)
+    await page.route('https://**/*', route => route.abort())
+    await page.goto('file://' + path.resolve(__dirname, '../dist/index.html'))
+    await welcome(page).waitFor()
+    await page.touchscreen.tap(40, 630)
+    assert.ok(await welcome(page).isHidden())
+    await page.getByRole('button', {name: 'Pen', exact: true}).tap()
+    await page.touchscreen.tap(195, 422)
+    assert.deepEqual(await page.locator('.layer-label span').allTextContents(), ['Pen stroke'])
+})

@@ -21,7 +21,10 @@
 }
 
 .file-menu .menu-heading {
-    padding: 9px 10px 11px;
+    padding: 7px 8px 9px;
+    display: flex;
+    gap: 8px;
+    align-items: center;
     font-size: 13px;
     font-weight: 650;
     letter-spacing: -.2px;

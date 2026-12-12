@@ -1,0 +1,44 @@
+import GenComponent from '../gen_optimizer/gen_component'
+import {icon} from './icons'
+import mark from '../public/img/juanto.png'
+import '../public/css/welcome.css'
+
+export default class Welcome extends GenComponent {
+    setupEvents() {
+        const root = document.createElement('aside')
+        root.className = 'welcome'
+        root.setAttribute('aria-label', 'Getting started')
+        const modifier = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl+'
+        root.innerHTML = `
+            <div class="welcome-tools" aria-hidden="true">
+                <svg viewBox="0 0 66 54"><path d="M4 51Q64 51 55 5M47 14L55 4L63 15"/></svg>
+                Pick a tool and draw
+            </div>
+            <div class="welcome-menu" aria-hidden="true">
+                <svg viewBox="0 0 56 26"><path d="M54 21Q15 25 3 4M3 16L3 3L15 6"/></svg>
+                Files and settings
+            </div>
+            <div class="welcome-content">
+                <h1><img src="${mark}" alt="" width="48" height="48">Image Border Optimizer</h1>
+                <p class="welcome-desktop">Drop an image here or start drawing.</p>
+                <p class="welcome-touch">Pick a tool below and draw with your finger.</p>
+                <div class="welcome-actions">
+                    <button type="button">${icon('image')}Open images</button>
+                    <button type="button">${icon('open')}Open board<kbd aria-hidden="true">${modifier}O</kbd></button>
+                    <a href="?demo=release">${icon('arrow')}Try the example</a>
+                </div>
+            </div>`
+        document.querySelector('.center').append(root)
+        this.onCleanup(() => root.remove())
+        const dismiss = () => this.scene.unbindComponent('welcome')
+        const [images, board] = root.querySelectorAll('button')
+        this.listen(images, 'click', () => document.getElementById('image-upload-input').click())
+        this.listen(board, 'click', () => document.getElementById('board-upload').click())
+        this.listen(this.scene.canvas, 'pointerdown', dismiss, true)
+        this.listen(document, 'keydown', event => {
+            if (event.key === 'Escape' && !event.defaultPrevented && !event.target.closest('dialog, [role=listbox]')) {
+                dismiss()
+            }
+        })
+    }
+}

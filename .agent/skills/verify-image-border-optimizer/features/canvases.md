@@ -4,6 +4,7 @@ Each canvas has an independent view. Blank boards expand around the drawing. Imp
 
 ## Sub-features
 
+- `welcome` offers image import, board recovery and the editable example on an empty board.
 - `manage` creates, switches, reorders, renames and deletes canvases.
 - `view` pans, zooms and fits the drawing.
 - `touch` exposes tools, panels and gestures on phones.
@@ -11,6 +12,8 @@ Each canvas has an independent view. Blank boards expand around the drawing. Imp
 - `board` transfers editable workspaces between profiles.
 
 ## How to get to it (user POV)
+
+On a fresh board, choose **Open images** for image files or **Open board** for a saved `.board` file. **Try the example** opens `?demo=release` in the same tab. Press Escape, touch the blank canvas or choose a drawing tool to dismiss the hints.
 
 Choose **Main menu → New canvas**. Click a thumbnail to switch or drag its preview to reorder it. Double-click the name or focus it and press F2 or Enter to rename it. **Delete canvas** keeps at least one canvas open.
 
@@ -20,6 +23,7 @@ Choose **Main menu → Save board** (Ctrl+S) to download all canvases in one `.b
 
 ## Driving it with Playwright
 
+- **Getting started.** Run `node --test test/welcome.test.cjs`. Scope the two file buttons to `[aria-label="Getting started"]` and check the file choosers accept images and boards respectively. Verify that the first stroke lands where the hints were, and that inserting an image or pasting text clears them. Reload an empty draft, create a blank canvas and delete the last layer. Each should show the guide again. Check a restored drawing and the example for stray hints.
 - **Manage.** Run `node --test --test-name-pattern='a resized canvas|survive renaming|renaming preserves|properties align|switching tools|reload restores' test/editor.test.cjs`. Resize an imported background, switch canvases and delete a neighbor. Check the dimensions and layers survive. F2 selects the base name. Delete opens on Cancel and Escape preserves the canvas.
 - **View and drafts.** Run `node --test test/board.test.cjs test/edges.test.cjs test/viewport.test.cjs`. Draw past the inspector and select the exposed part. Check hits and PNG bounds after pan, zoom, focus mode and reload. Verify the example at `?demo=release` saves separately. Upgrading the legacy workspace clears old drafts once and preserves new edits on subsequent reloads.
 - **Touch.** Run `node --test test/mobile.test.cjs test/touch.test.cjs`. At 390 × 844 draw an ellipse, change its color and find its layer. The first tap outside a panel closes it without drawing. Pinch during a drag to cancel the move. Rotate and check the drawing stays centered. A touch during stylus input should leave the stroke intact.

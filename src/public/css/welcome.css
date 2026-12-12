@@ -1,0 +1,178 @@
+.center:has(.welcome) {
+    position: relative;
+}
+
+.welcome {
+    pointer-events: none;
+    position: absolute;
+    inset: 0 8px 64px;
+    display: grid;
+    place-items: center;
+    text-align: center;
+    color: #686e79;
+}
+
+.home:has(.toolbar [aria-expanded=true]) .welcome,
+.focus-mode .welcome, .welcome-touch {
+    display: none;
+}
+
+.welcome-content {
+    width: 100%;
+    transform: translateY(12px);
+}
+
+.welcome h1 {
+    display: flex;
+    gap: 14px;
+    justify-content: center;
+    align-items: center;
+    margin: 0;
+    color: #27282c;
+    letter-spacing: -.04em;
+    font-weight: 680;
+    font-size: clamp(20px, 2.2vw, 31px);
+}
+
+.welcome p {
+    font-size: 15px;
+    margin: 16px 0 0;
+}
+
+.welcome-actions {
+    max-width: 236px;
+    margin: 36px auto 0;
+    display: grid;
+    gap: 3px;
+}
+
+.welcome-actions :is(button, a) {
+    display: flex;
+    align-items: center;
+    padding: 0 13px;
+    gap: 12px;
+    border-radius: 8px;
+    cursor: pointer;
+    height: 40px;
+    color: #535964;
+    text-decoration: none;
+    background: transparent;
+    border: 0;
+    font-weight: 500;
+    pointer-events: auto;
+}
+
+.welcome-actions :is(button, a):hover {
+    background: var(--control-bg);
+    color: #202124;
+}
+
+.welcome kbd {
+    margin-left: auto;
+    font: 12px system-ui, sans-serif;
+    color: #757986;
+}
+
+.welcome-tools, .welcome-menu {
+    position: fixed;
+    color: #797f8a;
+    font: 17px/1.3 'Bradley Hand', 'Segoe Print', cursive;
+    transform: rotate(-3deg);
+}
+
+.welcome-tools {
+    left: calc(50% - 96px);
+    top: 114px;
+}
+
+.welcome-menu {
+    top: 34px;
+    left: 110px;
+}
+
+.welcome-tools svg, .welcome-menu svg {
+    position: absolute;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    opacity: .8;
+}
+
+.welcome-tools svg {
+    width: 60px;
+    left: calc(100% + 6px);
+    bottom: 6px;
+}
+
+.welcome-menu svg {
+    width: 51px;
+    right: calc(100% + 5px);
+    bottom: 7px;
+}
+
+@media (max-width: 1010px), (max-height: 590px) {
+    .welcome-menu, .welcome-tools {
+        display: none;
+    }
+}
+
+@media (max-width: 875px) {
+    .welcome h1 {
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    .welcome p {
+        font-size: 13px;
+        margin: 10px 0 0;
+    }
+}
+
+@media (max-width: 700px), (pointer: coarse) and (max-height: 500px) and (max-width: 960px) {
+    .welcome {
+        bottom: 110px;
+    }
+
+    .welcome-desktop, .welcome kbd {
+        display: none;
+    }
+
+    .welcome-touch {
+        display: block;
+    }
+
+    .welcome-content {
+        transform: translateY(34px);
+    }
+
+    .welcome-actions {
+        margin-top: 46px;
+        max-width: 200px;
+    }
+
+    .welcome-actions :is(button, a) {
+        height: 44px;
+    }
+}
+
+@media (max-height: 460px) {
+    .welcome-content {
+        transform: none;
+    }
+
+    .welcome h1 {
+        flex-direction: row;
+        font-size: 18px;
+    }
+
+    .welcome h1 img {
+        width: 32px;
+        height: 32px;
+    }
+
+    .welcome-actions {
+        display: none;
+    }
+}
