@@ -22,6 +22,7 @@ export function bindTheme(scene) {
         const theme = dark ? 'dark' : 'light'
         if (root.dataset.theme !== theme) {
             root.dataset.theme = theme
+            root.style.setProperty('--preview-filter', dark ? darkFilter : 'none')
             scene.optimizer.requestDraw()
         }
     }

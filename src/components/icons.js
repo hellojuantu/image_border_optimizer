@@ -1,4 +1,6 @@
 const paths = {
+    examples: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+    home: 'M3 10l9-7 9 7v11h-7v-7h-4v7H3z',
     external: 'M14 4h6v6m0-6L10 14m0-9H5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-5',
     map: 'M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15m6-12v15',
     menu: 'M4 6h16M4 12h16M4 18h16',

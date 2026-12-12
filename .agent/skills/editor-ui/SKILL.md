@@ -9,7 +9,7 @@ Start with the [verification skill](../verify-image-border-optimizer/SKILL.md). 
 
 ## Getting started
 
-On an empty board, including a restored blank draft, check that **Open images**, **Open board** and **Try the example** are reachable on desktop and phone. The example should open in the same tab.
+On an empty board, including a restored blank draft, check that **Open images**, **Open board** and **Browse examples** are reachable on desktop and phone. The example should open in the same tab.
 
 - Check a single blank desktop canvas. Both panels start hidden. **Show panels** or Escape reveals the compact canvas list and restores **Focus mode**. The right inspector stays hidden until there are properties to edit. With multiple canvases the left list stays visible. Switch by name and reorder by dragging the grip. Check for a single overview in **Minimap**.
 - Select **Pen** and start a stroke where a welcome button used to be. Verify the entire stroke appears and reload to check that the drawing returns without hints. Check the guide clears the tools, zoom controls and canvas list in short windows. Run `node --test test/welcome.test.cjs test/welcome_layout.test.cjs`.

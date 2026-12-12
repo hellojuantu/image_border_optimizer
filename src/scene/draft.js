@@ -1,6 +1,5 @@
 import {newId} from '../gen_optimizer/gen_utils'
 import {config} from '../config/config'
-import {releaseFlow} from './release_flow'
 import {setupHistory} from './history'
 import {decodeImage} from './images'
 import {layerId, layers} from './layers'
@@ -82,7 +81,7 @@ function restoreLayer(scene, {type, source, label, fromId, toId, ...data}) {
     return shape
 }
 
-function restoreLayers(scene, records) {
+export function restoreLayers(scene, records) {
     const shapes = records.map(record => restoreLayer(scene, record))
     const nodes = new Map(shapes.filter(shape => shape.nodeId).map(shape => [shape.nodeId, shape]))
     records.forEach(({fromId, toId}, index) => {
@@ -195,7 +194,7 @@ export async function decodePanels(scene, panels) {
     return panels.map(panel => restorePanel(scene, panel))
 }
 
-async function openDraft(scene) {
+async function openDraft(scene, key) {
     const request = indexedDB.open('image-border-optimizer', 4)
     request.onupgradeneeded = () => {
         const db = request.result
@@ -214,8 +213,6 @@ async function openDraft(scene) {
 
     scene.lifetime.signal.addEventListener('abort', () => db.close(), {once: true})
     db.onversionchange = () => db.close()
-    const example = new URLSearchParams(location.search).get('demo') === 'release'
-    const key = example ? 'example-flow' : 'current'
     const workspace = db.transaction('workspace').objectStore('workspace')
     const [draft, initialRevision] = await Promise.all([read(workspace.get(key)), read(workspace.index('revisionOf').getKey(key))])
     let revision = initialRevision ?? [key, 0]
@@ -223,12 +220,6 @@ async function openDraft(scene) {
         const panels = await decodePanels(scene, draft.panels)
         scene.panels.splice(0, scene.panels.length, ...panels)
         config.index.value = draft.index
-    } else if (example) {
-        const panel = scene.panels[0]
-        panel.shapes = restoreLayers(scene, releaseFlow)
-        panel.paper.grid = true
-        panel.view.zoom = null
-        scene.initialSelection = panel.shapes.at(-1)
     }
 
     let failed = false
@@ -239,7 +230,7 @@ async function openDraft(scene) {
         }
     }
     const unavailable = 'Autosave paused. Browser storage is unavailable.'
-    return (data, edited) => {
+    const persist = (data, edited) => {
         if (failed) {
             return
         }
@@ -271,12 +262,13 @@ async function openDraft(scene) {
             fail(unavailable)
         }
     }
+    return {persist, draft}
 }
 
-export async function restoreDraft(scene) {
-    let persist
+export async function restoreDraft(scene, example) {
+    let storage
     try {
-        persist = await openDraft(scene)
+        storage = await openDraft(scene, example ? 'demo/' + example.slug : 'current')
     } catch {
         scene.autosavePaused('Autosave paused. Browser storage is unavailable.')
     }
@@ -285,6 +277,17 @@ export async function restoreDraft(scene) {
         return
     }
 
-    setupHistory(scene, () => snapshot(scene), data => restoreHistory(scene, data), persist)
+    if (example && !storage?.draft) {
+        const panel = scene.panels[0]
+        panel.shapes = restoreLayers(scene, example.layers)
+        panel.image.dataset.name = example.title + '.png'
+        panel.paper.grid = !!example.grid
+        panel.view.zoom = null
+        if (example.select) {
+            scene.initialSelection = panel.shapes.find(shape => shape.nodeId === example.select)
+        }
+    }
+
+    setupHistory(scene, () => snapshot(scene), data => restoreHistory(scene, data), storage?.persist)
     return config.index.value
 }

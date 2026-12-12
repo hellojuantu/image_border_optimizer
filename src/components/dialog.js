@@ -1,6 +1,6 @@
-export function openDialog(title, action, onSubmit, {compact = false, destructive = false} = {}) {
+export function createDialog(title, className) {
     const dialog = document.createElement('dialog')
-    dialog.className = compact ? 'gen-pop-tips' : 'dialog'
+    dialog.className = className
     dialog.setAttribute('aria-labelledby', 'dialog-title')
     dialog.innerHTML = `
         <form>
@@ -12,38 +12,46 @@ export function openDialog(title, action, onSubmit, {compact = false, destructiv
                     </svg>
                 </button>
             </header>
-            <div class="fields"></div>
-            <div class="actions">
-                <button type="button" data-value="action.cancel">Cancel</button>
-                <button type="submit" data-value="action.confirm"></button>
-            </div>
         </form>`
 
     const form = dialog.querySelector('form')
     const heading = form.querySelector('h2')
-    const [close, cancel, submit] = form.querySelectorAll('button')
     heading.textContent = title
-    submit.textContent = action
-    submit.className = destructive ? 'danger' : 'primary'
-    if (!compact) {
-        heading.autofocus = true
-    } else if (destructive) {
-        cancel.autofocus = true
-    }
-
-    close.onclick = cancel.onclick = () => dialog.close()
-    form.onsubmit = event => {
-        event.preventDefault()
-        if (onSubmit(form) !== false) {
-            dialog.close()
-        }
-    }
+    form.querySelector('button').onclick = () => dialog.close()
     dialog.addEventListener('close', () => dialog.remove(), {once: true})
     dialog.addEventListener('click', event => {
         if (event.target === dialog) {
             dialog.close()
         }
     })
+    return dialog
+}
+
+export function openDialog(title, action, onSubmit, {compact = false, destructive = false} = {}) {
+    const dialog = createDialog(title, compact ? 'gen-pop-tips' : 'dialog')
+    const form = dialog.querySelector('form')
+    form.insertAdjacentHTML('beforeend', `
+            <div class="fields"></div>
+            <div class="actions">
+                <button type="button" data-value="action.cancel">Cancel</button>
+                <button type="submit" data-value="action.confirm"></button>
+            </div>`)
+    const [cancel, submit] = form.querySelectorAll('.actions button')
+    submit.textContent = action
+    submit.className = destructive ? 'danger' : 'primary'
+    if (!compact) {
+        form.querySelector('h2').autofocus = true
+    } else if (destructive) {
+        cancel.autofocus = true
+    }
+
+    cancel.onclick = () => dialog.close()
+    form.onsubmit = event => {
+        event.preventDefault()
+        if (onSubmit(form) !== false) {
+            dialog.close()
+        }
+    }
     return {
         fields: form.querySelector('.fields'),
         submit,

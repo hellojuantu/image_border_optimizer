@@ -1,6 +1,6 @@
 # Image Border Optimizer
 
-[Draw on an infinite whiteboard](https://genoptimizer.cn/) or [edit the example](https://genoptimizer.cn/?demo=release). Drop an image on the board to move it as a layer. Drop it on **Canvases** to add a frame.
+[Draw on an infinite whiteboard](https://genoptimizer.cn/) or [browse 33 editable examples](https://genoptimizer.cn/?examples). Drop an image on the board to move it as a layer. Drop it on **Canvases** to add a frame.
 
 ![Editable release flow diagram with the rectangle inspector open](src/public/img/demo.png)
 

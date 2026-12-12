@@ -36,7 +36,7 @@
     margin: 5px 8px;
 }
 
-.file-menu .command {
+.file-menu .command:not([hidden]) {
     text-decoration: none;
     display: flex;
     align-items: center;

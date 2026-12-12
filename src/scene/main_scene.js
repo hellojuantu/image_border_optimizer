@@ -1,4 +1,5 @@
 import {config, createFrame} from '../config/config'
+import {bindExamples} from '../components/examples'
 import Welcome from '../components/welcome'
 import CommandMenu from '../components/command_menu'
 import Minimap from '../components/minimap'
@@ -93,7 +94,8 @@ export default class MainScene extends GenScene {
     }
 
     async restore() {
-        const index = await restoreDraft(this)
+        const example = await bindExamples(this)
+        const index = await restoreDraft(this, example)
         if (this.lifetime.signal.aborted) {
             return
         }
