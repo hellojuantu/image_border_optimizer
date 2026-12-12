@@ -158,3 +158,45 @@ dialog button:disabled {
         margin-top: 8px;
     }
 }
+
+dialog.shortcuts {
+    width: min(600px, 100vw - 24px);
+}
+
+.shortcuts .fields {
+    grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr));
+    gap: 20px 32px;
+    padding-bottom: 20px;
+}
+
+.shortcuts h3 {
+    font-size: 13px;
+    margin: 0 0 8px;
+    color: var(--muted);
+}
+
+.shortcuts section div {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 32px;
+    font-size: 13px;
+}
+
+.shortcuts span {
+    margin-inline-end: auto;
+}
+
+.file-menu [data-shortcuts] kbd {
+    margin-inline-start: auto;
+}
+
+.shortcuts kbd, .file-menu [data-shortcuts] kbd {
+    background: var(--control-bg);
+    border-radius: 4px;
+    font: 500 12px/22px system-ui;
+    color: var(--muted);
+    min-width: 22px;
+    padding-inline: 5px;
+    text-align: center;
+}

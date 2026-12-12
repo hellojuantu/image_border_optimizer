@@ -69,3 +69,30 @@ test('file actions remain readable on narrow screens and outside clicks dismiss 
     await trigger.click()
     assert.ok(await menu.isHidden())
 })
+
+test('shortcut help follows the toolbar, leaves text input alone and fits a phone', async t => {
+    const page = await editor(t)
+    const help = page.getByRole('dialog', {name: 'Keyboard shortcuts'})
+    await page.keyboard.press('Shift+Slash')
+    await help.waitFor()
+    const tools = await page.locator('.tools [aria-keyshortcuts]').evaluateAll(nodes =>
+        nodes.map(node => [node.getAttribute('aria-label'), node.getAttribute('aria-keyshortcuts')]))
+    for (const [name, keys] of tools) {
+        const row = help.getByText(name, {exact: true}).locator('..')
+        assert.deepEqual(await row.locator('kbd').allTextContents(), keys.split(' '))
+    }
+    await page.keyboard.press('Escape')
+    await help.waitFor({state: 'hidden'})
+    assert.ok(await page.locator('.welcome').isVisible())
+    await page.keyboard.press('t')
+    await page.mouse.click(440, 180)
+    await page.keyboard.press('Shift+Slash')
+    assert.equal(await page.locator('#id-text').innerText(), '?')
+    await page.keyboard.press('Escape')
+    await page.setViewportSize({width: 320, height: 480})
+    await command(page, 'Keyboard shortcuts')
+    await help.getByText('Paste style').scrollIntoViewIfNeeded()
+    assert.ok(await help.evaluate(dialog => [...dialog.querySelectorAll('*')].every(el => el.scrollWidth <= el.clientWidth + 1)))
+    await help.getByRole('button', {name: 'Close'}).click()
+    assert.ok(await page.locator('.menu-trigger:focus').isVisible())
+})
