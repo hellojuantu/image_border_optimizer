@@ -189,3 +189,19 @@
         display: none;
     }
 }
+
+.welcome.dark-paper {
+    color: white;
+}
+
+.welcome.tinted-paper {
+    color: black;
+}
+
+.welcome:is(.dark-paper, .tinted-paper) :is(h1, .welcome-menu, .welcome-tools, kbd, button, a) {
+    color: inherit;
+}
+
+.welcome.dark-paper .welcome-actions :is(button, a):hover {
+    background: #ffffff24;
+}
