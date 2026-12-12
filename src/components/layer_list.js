@@ -1,25 +1,30 @@
+import GenComponent from '../gen_optimizer/gen_component'
 import {showLayerMenu} from './context_menu'
 import {icon} from "./icons"
 import Sortable from "sortablejs"
 import {layerId, layers} from '../scene/layers'
 
-export default class LayerList {
+export default class LayerList extends GenComponent {
     constructor(control) {
+        super(control.scene)
         this.control = control
         this.list = document.querySelector('.layer-list')
         this.buttons = new Map()
-        const {canvas, optimizer, shapeControl} = control
+    }
+
+    setupEvents() {
+        const {canvas, optimizer, shapeControl} = this.control
         canvas.tabIndex = 0
         canvas.setAttribute('aria-label', 'Drawing canvas')
         canvas.setAttribute('aria-haspopup', 'menu')
-        canvas.addEventListener('contextmenu', event => {
+        this.listen(canvas, 'contextmenu', event => {
             const {x, y} = optimizer.coordinates(event)
             const shape = shapeControl.selectionTarget(x, y)
             if (shape) {
                 this.openMenu(event, shape, canvas)
             }
         })
-        document.addEventListener('keydown', event => {
+        this.listen(document, 'keydown', event => {
             if (event.target !== canvas && event.target !== document.body) {
                 return
             }
@@ -29,12 +34,19 @@ export default class LayerList {
                 this.openMenu(event, shape, canvas)
             }
         })
-        Sortable.create(this.list, {
+        const sortable = Sortable.create(this.list, {
             handle: '.layer-handle',
             onEnd: ({oldIndex, newIndex}) => {
-                const shape = control.shapeControl.shapes[oldIndex]
-                this.move(shape, newIndex)
+                this.move(shapeControl.shapes[oldIndex], newIndex)
             },
+        })
+        this.onCleanup(() => {
+            this.closeMenu?.()
+            sortable.destroy()
+            this.buttons.clear()
+            this.list.replaceChildren()
+            this.list.parentElement.hidden = true
+            canvas.removeAttribute('aria-haspopup')
         })
     }
 
@@ -61,7 +73,8 @@ export default class LayerList {
         const rect = trigger.getBoundingClientRect()
         const x = keyboard ? rect.left + rect.width / 2 : event.clientX
         const y = keyboard ? rect.top + rect.height / 2 : event.clientY
-        showLayerMenu(shapeControl, trigger, x, y)
+        this.closeMenu?.()
+        this.closeMenu = showLayerMenu(shapeControl, trigger, x, y)
     }
 
     select(shape, {additive = false, preserve = false} = {}) {
@@ -75,7 +88,7 @@ export default class LayerList {
             }
         }
 
-        if (this.control.scene.tool !== 'select') {
+        if (this.scene.tool !== 'select') {
             this.control.setTool('select')
         }
 

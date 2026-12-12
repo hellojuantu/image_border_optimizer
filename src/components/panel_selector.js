@@ -20,12 +20,7 @@ export default class PanelSelector extends GenComponent {
         this.h = h
     }
 
-    static new(...args) {
-        return new this(...args)
-    }
-
     setupEvents() {
-        super.setupEvents()
         let control = this.control
         let self = this
         let sc = self.scene
@@ -57,21 +52,21 @@ export default class PanelSelector extends GenComponent {
                     }
                 }
             },
-        ])
+        ], this.signal)
 
         const list = e(sel(sc.pageClass.images))
-        list.addEventListener('click', event => {
+        this.listen(list, 'click', event => {
             const button = event.target.closest('.image-single-action button')
             if (event.detail && button === document.activeElement) {
                 button.blur()
             }
         })
-        list.addEventListener('dblclick', ({target}) => {
+        this.listen(list, 'dblclick', ({target}) => {
             if (target.matches('.image-name')) {
                 this.renameCanvas(target)
             }
         })
-        list.addEventListener('keydown', event => {
+        this.listen(list, 'keydown', event => {
             if (event.target.matches('.image-name') && ['Enter', 'F2'].includes(event.key)) {
                 event.preventDefault()
                 this.renameCanvas(event.target)
@@ -82,7 +77,7 @@ export default class PanelSelector extends GenComponent {
 
     renameCanvas(target) {
         const index = Number(target.closest('.image-block').dataset.index)
-        const image = this.panels[index].image
+        const image = this.control.panels[index].image
         const dialog = openDialog('Rename canvas', 'Rename', () => {
             const value = input.value.trim()
             const name = /\.png$/i.test(value) ? value : value + '.png'
@@ -104,7 +99,7 @@ export default class PanelSelector extends GenComponent {
         let self = this
         let sc = self.scene
         let el = e(sel(sc.pageClass.images))
-        Sortable.create(el, {
+        const sortable = Sortable.create(el, {
             draggable: '.image-block',
             handle: '.el-image',
             ghostClass: 'image-ghost',
@@ -139,10 +134,11 @@ export default class PanelSelector extends GenComponent {
                 self.control.switchPanel(newIndex)
             },
         })
+        this.onCleanup(() => sortable.destroy())
     }
 
     deleteImageWithDialog(target, imageBlock, delId) {
-        if (this.panels.length === 1) {
+        if (this.control.panels.length === 1) {
             this.scene.message.info('Keep at least one canvas open.')
             return
         }
@@ -155,7 +151,7 @@ export default class PanelSelector extends GenComponent {
             }
 
             this.control.panelControl.delete(delId)
-            config.index.max = this.panels.length - 1
+            config.index.max = this.control.panels.length - 1
             es(imageBlock).forEach((block, i) => {
                 block.dataset.index = i
             })
@@ -165,18 +161,18 @@ export default class PanelSelector extends GenComponent {
                 config.index.value--
             }
 
-            this.optimizer.requestDraw()
+            this.control.optimizer.requestDraw()
             this.scene.message.success('Canvas deleted')
         }, {compact: true, destructive: true})
         const name = document.createElement('p')
-        name.textContent = this.panels[delId].image.dataset.name
+        name.textContent = this.control.panels[delId].image.dataset.name
         dialog.fields.append(name)
         dialog.show()
     }
 
     sizePreview(canvas) {
-        canvas.width = Math.floor(this.w * this.ratio)
-        canvas.height = Math.floor(this.h * this.ratio)
+        canvas.width = Math.floor(this.w * this.control.ratio)
+        canvas.height = Math.floor(this.h * this.control.ratio)
         canvas.style.width = this.w + 'px'
         canvas.style.height = this.h + 'px'
     }
@@ -184,7 +180,7 @@ export default class PanelSelector extends GenComponent {
     resizePreviews() {
         es('.panel-canvas').forEach((canvas, index) => {
             this.sizePreview(canvas)
-            renderPanel(this.panels[index], this.ratio, canvas)
+            renderPanel(this.control.panels[index], this.control.ratio, canvas)
         })
     }
 
@@ -199,7 +195,7 @@ export default class PanelSelector extends GenComponent {
             list.lastElementChild.querySelector('.image-name').textContent = image.dataset.name
             let canvas = es('.panel-canvas')[image.dataset.index]
             this.sizePreview(canvas)
-            renderPanel(panelSnapshots[i], this.ratio, canvas)
+            renderPanel(panelSnapshots[i], this.control.ratio, canvas)
         }
         removeClassAll('image-active')
         for (let block of es('.image-block')) {

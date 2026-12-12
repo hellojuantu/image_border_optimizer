@@ -9,7 +9,7 @@ export default class GenScene {
         this.panels = optimizer.panels
         this.elements = []
         this.pageClass = {}
-        this.components = {}
+        this.components = new Map()
         this.message = new GenMessage()
     }
 
@@ -29,18 +29,25 @@ export default class GenScene {
     }
 
     bindComponent(name, component) {
-        if (this.components[name] != null) {
+        if (this.components.has(name)) {
             throw new Error(`duplicated component ${name}`)
         }
 
-        this.components[name] = component
+        this.components.set(name, component)
+        return component
     }
 
     getComponent(name) {
-        return this.components[name]
+        return this.components.get(name)
     }
 
-    registerGlobalEvents(sceneEvents) {
+    unbindComponent(name) {
+        const component = this.components.get(name)
+        this.components.delete(name)
+        component?.unmount()
+    }
+
+    registerGlobalEvents(sceneEvents, signal) {
         for (const entry of sceneEvents) {
             const {eventName, className, configToEvents, before, after, useCapture = false} = entry
             for (const element of es(sel(className))) {
@@ -55,7 +62,7 @@ export default class GenScene {
                     configToEvents[key]?.(target, event)
                     after?.(key, target, event)
                     this.optimizer.requestDraw()
-                }, useCapture)
+                }, {capture: useCapture, signal})
             }
         }
     }

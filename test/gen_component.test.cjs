@@ -1,0 +1,80 @@
+const {test} = require('node:test')
+const assert = require('node:assert/strict')
+const GenComponent = require('../src/gen_optimizer/gen_component.js').default
+
+test('state updates batch, explicit props supersede a queued render and unchanged state stays idle', async () => {
+    const renders = []
+    class Counter extends GenComponent {
+        state = {value: 0}
+
+        builder(name) {
+            renders.push([name, this.state.value])
+        }
+    }
+
+    const count = new Counter().buildWith('A')
+    count.setState({value: 1})
+    count.setState({value: count.state.value + 1})
+    assert.deepEqual(renders, [['A', 0]])
+    await Promise.resolve()
+    count.setState({value: 2})
+    await Promise.resolve()
+    count.setState({value: 3})
+    count.buildWith('B')
+    await Promise.resolve()
+    assert.deepEqual(renders, [['A', 0], ['A', 2], ['B', 3]])
+})
+
+test('unmount removes listeners and pending work even on immediate remount', async () => {
+    const target = new EventTarget()
+    let clicks = 0
+    let builds = 0
+    let cleanups = 0
+    class Button extends GenComponent {
+        builder() {
+            builds++
+        }
+
+        setupEvents() {
+            this.listen(target, 'click', () => this.setState({value: ++clicks}), true)
+            this.onCleanup(() => cleanups++)
+        }
+    }
+
+    const button = new Button().buildWith().buildWith()
+    target.dispatchEvent(new Event('click'))
+    button.unmount()
+    button.unmount()
+    target.dispatchEvent(new Event('click'))
+    assert.equal(clicks, 1)
+    assert.equal(cleanups, 1)
+    button.buildWith()
+    await Promise.resolve()
+    assert.equal(builds, 3)
+    target.dispatchEvent(new Event('click'))
+    await Promise.resolve()
+    assert.equal(clicks, 2)
+    assert.equal(builds, 4)
+})
+
+test('a failed mount releases partially bound events and allows retry', () => {
+    const target = new EventTarget()
+    let attempts = 0
+    let handled = 0
+    class Retry extends GenComponent {
+        setupEvents() {
+            this.listen(target, 'click', () => handled++)
+            if (!attempts++) {
+                throw new Error('missing root')
+            }
+        }
+    }
+
+    const item = new Retry()
+    assert.throws(() => item.buildWith(), /missing root/)
+    target.dispatchEvent(new Event('click'))
+    assert.equal(handled, 0)
+    item.buildWith()
+    target.dispatchEvent(new Event('click'))
+    assert.equal(handled, 1)
+})

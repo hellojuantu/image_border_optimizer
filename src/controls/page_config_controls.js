@@ -46,11 +46,11 @@ export default class PageConfigControls extends GenControls {
             'canvasHW': 'canvas-hw',
         })
 
-        sc.bindComponent('attribute', Attribute.new(this))
-        sc.bindComponent('layers', new LayerList(this))
+        sc.bindComponent('attribute', new Attribute(this))
+        sc.bindComponent('layers', new LayerList(this)).buildWith()
         let panelWidth = 188
         let panelHeight = 100
-        sc.bindComponent('panelSelector', PanelSelector.new(this, panelWidth, panelHeight))
+        sc.bindComponent('panelSelector', new PanelSelector(this, panelWidth, panelHeight))
         bind('[data-value="action.uploadImageButton"]', 'click', function () {
             e("#image-upload-input").click()
         })

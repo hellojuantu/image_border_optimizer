@@ -97,4 +97,5 @@ export function showLayerMenu(control, trigger, x, y) {
     window.addEventListener('blur', close, {signal})
     window.addEventListener('resize', close, {signal})
     window.addEventListener('wheel', outside, {signal, capture: true, passive: true})
+    return close
 }
