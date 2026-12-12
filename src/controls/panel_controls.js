@@ -10,7 +10,9 @@ export default class PanelControls extends GenControls {
         const blank = image.dataset.type === 'default_blank'
         const padding = blank ? 0 : frame.imageOffset.value
         this.optimizer.updateCanvasHW(Math.max(1, height + padding), Math.max(1, width + padding))
-        if (blank) return
+        if (blank) {
+            return
+        }
 
         const {context, canvas, ratio} = this
         const offset = frame.shadowColorAlpha.value > 0 ? frame.shadowOffset.value : 0
@@ -23,6 +25,7 @@ export default class PanelControls extends GenControls {
             context.shadowOffsetX = context.shadowOffsetY = offset * ratio
             context.shadowBlur = frame.shadowBlur.value * ratio
         }
+
         context.drawImage(image, x, y)
         context.restore()
 

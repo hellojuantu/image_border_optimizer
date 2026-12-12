@@ -16,7 +16,10 @@ export default class GenOptimizer {
     updateCanvasHW(h, w) {
         const width = Math.floor(w * this.ratio)
         const height = Math.floor(h * this.ratio)
-        if (this.canvas.width === width && this.canvas.height === height) return
+        if (this.canvas.width === width && this.canvas.height === height) {
+            return
+        }
+
         this.canvas.width = width
         this.canvas.height = height
         this.context.setTransform(this.ratio, 0, 0, this.ratio, 0, 0)
@@ -28,7 +31,10 @@ export default class GenOptimizer {
     applyResolution() {
         const display = persistedConfig.HIDPI_CANVAS_ENABLED.value === 'true'
         const ratio = display ? window.devicePixelRatio || 1 : 1
-        if (ratio === this.ratio) return
+        if (ratio === this.ratio) {
+            return
+        }
+
         this.ratio = ratio
         this.context.setTransform(ratio, 0, 0, ratio, 0, 0)
         if (this.scene) {
@@ -64,7 +70,10 @@ export default class GenOptimizer {
         for (const type of ['keydown', 'keyup']) {
             window.addEventListener(type, event => {
                 const action = this.actions.get(event.key) || this.actions.get(event.key.toLowerCase())
-                if (!action || event.target.closest('input, textarea, select, dialog, [contenteditable]')) return
+                if (!action || event.target.closest('input, textarea, select, dialog, [contenteditable]')) {
+                    return
+                }
+
                 action(type === 'keydown' ? 'down' : 'up', event)
                 this.requestDraw()
             })
@@ -81,25 +90,39 @@ export default class GenOptimizer {
             image.dataset.type = 'default_blank'
             image.dataset.name = `default_blank_${genRandomString(5)}.png`
         }
+
         return {image, width: image.width, height: image.height, frame: createFrame(preset), points: [], shapes: []}
     }
 
     setupMouse() {
         const dispatch = (event, action) => {
-            for (const listener of this.mouseActions) listener(event, action)
-            if (action !== 'overmove') this.requestDraw()
+            for (const listener of this.mouseActions) {
+                listener(event, action)
+            }
+
+            if (action !== 'overmove') {
+                this.requestDraw()
+            }
         }
         this.canvas.addEventListener('pointerdown', event => {
-            if (!event.isPrimary || event.button !== 0) return
+            if (!event.isPrimary || event.button !== 0) {
+                return
+            }
+
             this.canvas.setPointerCapture(event.pointerId)
             this.drawing = true
             dispatch(event, 'down')
         })
         this.canvas.addEventListener('pointermove', event => {
-            if (event.isPrimary) dispatch(event, this.drawing ? 'move' : 'overmove')
+            if (event.isPrimary) {
+                dispatch(event, this.drawing ? 'move' : 'overmove')
+            }
         })
         const finish = event => {
-            if (!this.drawing || !event.isPrimary) return
+            if (!this.drawing || !event.isPrimary) {
+                return
+            }
+
             this.drawing = false
             dispatch(event, 'up')
         }
@@ -137,7 +160,10 @@ export default class GenOptimizer {
     }
 
     requestDraw() {
-        if (this.frame != null) return
+        if (this.frame != null) {
+            return
+        }
+
         this.frame = requestAnimationFrame(() => {
             this.frame = null
             this.updateAndDraw()

@@ -18,8 +18,14 @@ export default class LayerList {
 
     select(shape, additive = false) {
         const {textControl, shapeControl} = this.control
-        if (textControl.inputOpen) textControl.closeInputAndAddText()
-        if (this.control.scene.tool !== 'select') this.control.setTool('select')
+        if (textControl.inputOpen) {
+            textControl.closeInputAndAddText()
+        }
+
+        if (this.control.scene.tool !== 'select') {
+            this.control.setTool('select')
+        }
+
         shapeControl.select(shape, additive)
     }
 
@@ -33,6 +39,7 @@ export default class LayerList {
         for (const [shape, button] of this.buttons) {
             button.setAttribute('aria-pressed', String(items.has(shape)))
         }
+
         if (items.size === 1) {
             this.buttons.get(items.values().next().value)?.scrollIntoView({block: 'nearest'})
         }
@@ -62,9 +69,15 @@ export default class LayerList {
             let below = index + 1
             if (shape.groupId) {
                 row.classList.add('grouped')
-                while (shapes[above]?.groupId === shape.groupId) above--
-                while (shapes[below]?.groupId === shape.groupId) below++
+                while (shapes[above]?.groupId === shape.groupId) {
+                    above--
+                }
+
+                while (shapes[below]?.groupId === shape.groupId) {
+                    below++
+                }
             }
+
             up.disabled = above < 0
             down.disabled = below >= shapes.length
             up.onclick = () => this.move(shape, above)

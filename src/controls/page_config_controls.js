@@ -54,6 +54,7 @@ export default class PageConfigControls extends GenControls {
             if (files.length > 0) {
                 self.handleImageUpload(files)
             }
+
             event.target.value = '' // Reset input value to allow re-uploading the same file
         })
 
@@ -91,7 +92,10 @@ export default class PageConfigControls extends GenControls {
                         try {
                             for (const item of await navigator.clipboard.read()) {
                                 const type = item.types.find(type => type.startsWith('image/'))
-                                if (!type) continue
+                                if (!type) {
+                                    continue
+                                }
+
                                 const blob = await item.getType(type)
                                 files.push(new File([blob], `clipboard_${genRandomString(5)}.png`, {type}))
                             }
@@ -99,10 +103,12 @@ export default class PageConfigControls extends GenControls {
                             sc.message.error('Could not read the clipboard. Check your browser permissions.')
                             return
                         }
+
                         if (!files.length) {
                             sc.message.warning('The clipboard contains no images.')
                             return
                         }
+
                         await self.handleImageUpload(files)
                     },
                     "action.showCompressApiSetting": function () {
@@ -115,7 +121,9 @@ export default class PageConfigControls extends GenControls {
                 className: sc.pageClass.zoom,
                 configToEvents: {
                     "action-zoom": function (target) {
-                        if (target.valueAsNumber >= 1) self.setZoom(target.valueAsNumber)
+                        if (target.valueAsNumber >= 1) {
+                            self.setZoom(target.valueAsNumber)
+                        }
                     },
                 },
             },
@@ -124,7 +132,9 @@ export default class PageConfigControls extends GenControls {
                 className: sc.pageClass.canvasHW,
                 configToEvents: {
                     "action-canvasHW": function (target) {
-                        if (target.valueAsNumber > 0) self.panel[target.dataset.prop] = target.valueAsNumber
+                        if (target.valueAsNumber > 0) {
+                            self.panel[target.dataset.prop] = target.valueAsNumber
+                        }
                     },
                 }
             }
@@ -195,6 +205,7 @@ export default class PageConfigControls extends GenControls {
             this.scene.message.warning(`${file.name} exceeds the ${uploadConfig.max_size_desc} limit.`)
             return null
         }
+
         try {
             return await decodeImage(file)
         } catch {
@@ -209,7 +220,10 @@ export default class PageConfigControls extends GenControls {
         try {
             const results = await Promise.all(Array.from(files, file => this.readImage(file)))
             const images = results.filter(Boolean)
-            if (!images.length) return
+            if (!images.length) {
+                return
+            }
+
             if (position) {
                 images.forEach((image, index) => {
                     const offset = index * 20
@@ -218,6 +232,7 @@ export default class PageConfigControls extends GenControls {
             } else {
                 this.addPanels(images.map(image => this.optimizer.createPanel(image, preset)))
             }
+
             this.scene.saveDraft?.()
             this.scene.message.success(images.length === 1 ? 'Image imported' : `${images.length} images imported`)
         } finally {
@@ -228,20 +243,31 @@ export default class PageConfigControls extends GenControls {
     setupUploadImageEvent() {
         for (const target of [e('.left'), this.canvas]) {
             target.addEventListener('dragover', event => {
-                if (!event.dataTransfer.types.includes('Files')) return
+                if (!event.dataTransfer.types.includes('Files')) {
+                    return
+                }
+
                 event.preventDefault()
                 event.dataTransfer.dropEffect = 'copy'
                 target.classList.add('file-drop')
             }, true)
             target.addEventListener('dragleave', event => {
-                if (!target.contains(event.relatedTarget)) target.classList.remove('file-drop')
+                if (!target.contains(event.relatedTarget)) {
+                    target.classList.remove('file-drop')
+                }
             })
             target.addEventListener('drop', event => {
                 target.classList.remove('file-drop')
-                if (!event.dataTransfer.types.includes('Files')) return
+                if (!event.dataTransfer.types.includes('Files')) {
+                    return
+                }
+
                 event.preventDefault()
                 const files = Array.from(event.dataTransfer.files).filter(file => file.type.startsWith('image/'))
-                if (!files.length) return
+                if (!files.length) {
+                    return
+                }
+
                 const destination = target === this.canvas
                     ? {position: {x: event.offsetX, y: event.offsetY}}
                     : {preset: 'framed'}
@@ -281,15 +307,23 @@ export default class PageConfigControls extends GenControls {
             : `${index + 1}.png`
         const blob = await this.canvasBlob()
         const apiKey = persistedConfig.API_VALUE.value
-        if (persistedConfig.API_TYPE.value !== 'tinyPng' || !apiKey) return {blob, name}
+        if (persistedConfig.API_TYPE.value !== 'tinyPng' || !apiKey) {
+            return {blob, name}
+        }
 
         const form = new FormData()
         form.append('file', blob, name)
         form.append('apiKey', apiKey)
         const response = await fetch(API_SERVER + '/compressImg', {method: 'POST', body: form})
-        if (!response.ok) throw new Error('Compression failed.')
+        if (!response.ok) {
+            throw new Error('Compression failed.')
+        }
+
         const result = await response.json()
-        if (result.fail || !result.data) throw new Error('Compression failed. Check your TinyPNG key.')
+        if (result.fail || !result.data) {
+            throw new Error('Compression failed. Check your TinyPNG key.')
+        }
+
         return {blob: base64ToBlob(result.data), name}
     }
 
@@ -309,12 +343,18 @@ export default class PageConfigControls extends GenControls {
                     mode = 'zip'
                     this.scene.message.warning('Folder access is unavailable. Saving a ZIP instead.')
                 }
+
                 const saved = await exportBatch(
                     mode, this.panels.length, i => this.exportImage(i),
-                    percent => { progress.style.width = percent + '%' }
+                    percent => {
+                        progress.style.width = percent + '%'
+                    }
                 )
-                if (!saved) return
+                if (!saved) {
+                    return
+                }
             }
+
             this.scene.message.success('Export complete')
         } catch (error) {
             this.scene.message.error(error.message || 'Export failed.')
@@ -323,6 +363,7 @@ export default class PageConfigControls extends GenControls {
                 this.savePanel()
                 this.switchPanel(current)
             }
+
             loading.classList.add('hide')
             this.exporting = false
             progress.style.width = '0%'
@@ -359,7 +400,10 @@ export default class PageConfigControls extends GenControls {
     }
 
     savePanel() {
-        if (this.textControl.inputOpen) this.textControl.closeInputAndAddText()
+        if (this.textControl.inputOpen) {
+            this.textControl.closeInputAndAddText()
+        }
+
         this.shapeControl.selection.clear()
     }
 
@@ -371,6 +415,7 @@ export default class PageConfigControls extends GenControls {
         for (const block of es('.image-block')) {
             block.classList.toggle('image-active', Number(block.dataset.index) === index)
         }
+
         for (const input of es('.canvas-hw-input')) {
             input.value = this.panel[input.dataset.prop]
         }

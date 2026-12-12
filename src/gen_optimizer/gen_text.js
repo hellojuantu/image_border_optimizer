@@ -30,7 +30,10 @@ export default class GenText extends GenShape {
     }
 
     update() {
-        if (this.measuredText === this.text && this.measuredFont === this.font) return
+        if (this.measuredText === this.text && this.measuredFont === this.font) {
+            return
+        }
+
         this.measuredText = this.text
         this.measuredFont = this.font
         this.lines = this.text.split('\n')

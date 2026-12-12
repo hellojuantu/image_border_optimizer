@@ -6,7 +6,9 @@ export const parseBoolean = value => value === true || value === 'true'
 export const appendHtml = (div, html) => div.insertAdjacentHTML('beforeend', html)
 
 export function removeClassAll(className) {
-    for (const element of es(sel(className))) element.classList.remove(className)
+    for (const element of es(sel(className))) {
+        element.classList.remove(className)
+    }
 }
 
 export function selectAll(id) {

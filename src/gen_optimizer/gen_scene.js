@@ -22,6 +22,7 @@ export default class GenScene {
             if (Object.hasOwn(this.pageClass, c)) {
                 throw new Error(`duplicated page class ${c}.`)
             }
+
             this.pageClass[c] = prop[c]
         }
         return this
@@ -31,6 +32,7 @@ export default class GenScene {
         if (this.components[name] != null) {
             throw new Error(`duplicated component ${name}`)
         }
+
         this.components[name] = component
     }
 
@@ -44,7 +46,10 @@ export default class GenScene {
             for (const element of es(sel(className))) {
                 element.addEventListener(eventName, event => {
                     const target = event.target.closest('[data-value]')
-                    if (!target || !element.contains(target)) return
+                    if (!target || !element.contains(target)) {
+                        return
+                    }
+
                     const key = target.dataset.value
                     before?.(key, target, event)
                     configToEvents[key]?.(target, event)
@@ -56,10 +61,14 @@ export default class GenScene {
     }
 
     draw() {
-        for (const element of this.elements) element.draw()
+        for (const element of this.elements) {
+            element.draw()
+        }
     }
 
     update() {
-        for (const element of this.elements) element.update()
+        for (const element of this.elements) {
+            element.update()
+        }
     }
 }

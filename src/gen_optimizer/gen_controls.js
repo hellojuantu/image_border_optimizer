@@ -39,6 +39,7 @@ export default class GenControls {
         if (Number.isNaN(value)) {
             value = null
         }
+
         switch (type) {
             case 'number':
                 return parseFloat(value || 0)
@@ -51,11 +52,11 @@ export default class GenControls {
         }
     }
 
-    
+
     draw() {
     }
 
     update() {
     }
-    
+
 }

@@ -40,6 +40,7 @@ export default class ShapeControls extends GenControls {
             const fields = this.single?.selected() ?? this.scene.page.panelControl.configAttribute()
             this.scene.getComponent('attribute').buildWith(fields)
         }
+
         this.optimizer.requestDraw()
     }
 
@@ -49,13 +50,17 @@ export default class ShapeControls extends GenControls {
         } else {
             this.selection.ungroup()
         }
+
         this.refreshLayers()
         this.showProperties()
     }
 
     hitTest(x, y) {
         const handle = this.single?.draggers.find(dragger => dragger.contains(x, y))
-        if (handle) return {shape: this.single, target: handle}
+        if (handle) {
+            return {shape: this.single, target: handle}
+        }
+
         const shape = this.pointInShape(x, y)
         return shape && {shape, target: shape}
     }
@@ -67,21 +72,37 @@ export default class ShapeControls extends GenControls {
                 this.select(hit.shape, true)
                 return {}
             }
-            if (!this.selection.items.has(hit.shape)) this.select(hit.shape)
-            if (!this.single) return {move: this.selection.startMove(x, y)}
+
+            if (!this.selection.items.has(hit.shape)) {
+                this.select(hit.shape)
+            }
+
+            if (!this.single) {
+                return {move: this.selection.startMove(x, y)}
+            }
+
             return {shape: hit.shape, move: hit.target.startDrag(x, y)}
         }
 
-        if (this.scene.tool === 'text') return null
+        if (this.scene.tool === 'text') {
+            return null
+        }
+
         if (this.scene.tool === 'select') {
-            if (!additive) this.selection.clear()
+            if (!additive) {
+                this.selection.clear()
+            }
+
             return {
-                move: (nx, ny) => { this.marquee = {x, y, w: nx - x, h: ny - y} },
+                move: (nx, ny) => {
+                    this.marquee = {x, y, w: nx - x, h: ny - y}
+                },
                 finish: () => {
                     if (this.marquee) {
                         this.selection.marquee(x, y, x + this.marquee.w, y + this.marquee.h, additive)
                         this.marquee = null
                     }
+
                     this.showProperties()
                 },
             }
@@ -96,37 +117,51 @@ export default class ShapeControls extends GenControls {
 
     finishGesture({shape, finish}) {
         finish?.()
-        if (!shape) return
+        if (!shape) {
+            return
+        }
+
         shape.checkStatus()
         if (shape.isDeleted()) {
             this.selection.clear()
             this.showProperties()
             return
         }
+
         shape.update()
         shape.idle()
         this.select(shape)
     }
 
     deleteSelection() {
-        for (const shape of this.selection.items) shape.deleted()
+        for (const shape of this.selection.items) {
+            shape.deleted()
+        }
         this.selection.clear()
         this.showProperties()
     }
 
     setupKey() {
         const remove = status => {
-            if (status === 'down' && this.selection.items.size) this.deleteSelection()
+            if (status === 'down' && this.selection.items.size) {
+                this.deleteSelection()
+            }
         }
         this.optimizer.registerAction('Backspace', remove)
         this.optimizer.registerAction('Delete', remove)
         this.optimizer.registerAction('Escape', status => {
-            if (status !== 'down') return
+            if (status !== 'down') {
+                return
+            }
+
             this.selection.clear()
             this.showProperties()
         })
         this.optimizer.registerAction('g', (status, event) => {
-            if (status !== 'down' || !(event.ctrlKey || event.metaKey) || !this.selection.items.size) return
+            if (status !== 'down' || !(event.ctrlKey || event.metaKey) || !this.selection.items.size) {
+                return
+            }
+
             event.preventDefault()
             this.changeGrouping(!event.shiftKey)
         })
@@ -164,7 +199,10 @@ export default class ShapeControls extends GenControls {
         let changed = false
         for (let i = this.shapes.length - 1; i >= 0; i--) {
             const shape = this.shapes[i]
-            if (shape.isIdle()) shape.checkStatus()
+            if (shape.isIdle()) {
+                shape.checkStatus()
+            }
+
             if (shape.isDeleted()) {
                 this.selection.items.delete(shape)
                 this.shapes.splice(i, 1)
@@ -173,20 +211,29 @@ export default class ShapeControls extends GenControls {
                 shape.update()
             }
         }
-        if (changed) this.refreshLayers()
+
+        if (changed) {
+            this.refreshLayers()
+        }
     }
 
     draw() {
         for (let i = this.shapes.length - 1; i >= 0; i--) {
             const shape = this.shapes[i]
-            if (!shape.editing) shape.draw()
+            if (!shape.editing) {
+                shape.draw()
+            }
         }
+
         if (this.single) {
             this.single.drawSelection()
         } else if (this.selection.items.size) {
             this.drawBounds(this.selection.bounds())
         }
-        if (this.marquee) this.drawBounds(this.marquee, true)
+
+        if (this.marquee) {
+            this.drawBounds(this.marquee, true)
+        }
     }
 
     drawBounds({x, y, w, h}, shade = false) {
@@ -199,6 +246,7 @@ export default class ShapeControls extends GenControls {
             context.fillRect(x, y, w, h)
             context.setLineDash([4, 3])
         }
+
         context.strokeRect(x, y, w, h)
         context.restore()
     }

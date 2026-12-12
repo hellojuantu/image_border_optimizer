@@ -27,7 +27,10 @@ export default class GenCircle extends GenBox {
     }
 
     pointInFrame(x, y) {
-        if (!this.w || !this.h) return false
+        if (!this.w || !this.h) {
+            return false
+        }
+
         const dx = (x - this.x) * 2 / this.w - 1
         const dy = (y - this.y) * 2 / this.h - 1
         return dx * dx + dy * dy <= 1
@@ -35,7 +38,10 @@ export default class GenCircle extends GenBox {
 
     draw() {
         const {context, x, y, w, h, border} = this
-        if (w <= 0 || h <= 0) return
+        if (w <= 0 || h <= 0) {
+            return
+        }
+
         const filled = this.fill || w <= 2 * border || h <= 2 * border
         const inset = filled ? 0 : border / 2
         context.save()
@@ -49,6 +55,7 @@ export default class GenCircle extends GenBox {
             context.lineWidth = border
             context.stroke()
         }
+
         context.restore()
     }
 }

@@ -31,6 +31,7 @@ export default class TextControls extends GenControls {
         if (this.scene.tool === 'pen') {
             return
         }
+
         if (self.inputOpen) {
             self.closeInputAndAddText()
         } else {
@@ -43,9 +44,15 @@ export default class TextControls extends GenControls {
 
     setupChangeText() {
         this.optimizer.resgisterMouse((event, action) => {
-            if (action !== 'dblclick' || this.inputOpen || this.scene.tool === 'pen') return
+            if (action !== 'dblclick' || this.inputOpen || this.scene.tool === 'pen') {
+                return
+            }
+
             const text = this.shapeControl.pointInShape(event.offsetX, event.offsetY)
-            if (!text?.isText) return
+            if (!text?.isText) {
+                return
+            }
+
             this.optimizer.setCursor('default')
             this.editing = text
             text.editing = true
@@ -64,7 +71,10 @@ export default class TextControls extends GenControls {
 
     updateFloatTextPosition(zoom = config.zoom.value / 100) {
         const input = e('#' + this.inputId)
-        if (!input) return
+        if (!input) {
+            return
+        }
+
         const {x, y, font, value} = input.dataset
         input.style.left = x * zoom - 1 + 'px'
         input.style.top = y * zoom - 1 + 'px'
@@ -74,7 +84,10 @@ export default class TextControls extends GenControls {
 
     insertInput(text) {
         const selector = '#' + this.inputId
-        if (this.inputOpen) return
+        if (this.inputOpen) {
+            return
+        }
+
         this.inputOpen = true
         const input = document.createElement('span')
         input.contentEditable = 'true'
@@ -122,6 +135,7 @@ export default class TextControls extends GenControls {
             editing?.deleted()
             return
         }
+
         if (editing) {
             editing.text = content
             editing.font = input.dataset.font
@@ -136,7 +150,10 @@ export default class TextControls extends GenControls {
 
     closeInput() {
         this.inputOpen = false
-        if (this.editing) this.editing.editing = false
+        if (this.editing) {
+            this.editing.editing = false
+        }
+
         this.editing = null
         const input = e("#" + this.inputId)
         input?.remove()

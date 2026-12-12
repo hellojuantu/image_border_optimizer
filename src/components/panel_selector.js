@@ -127,6 +127,7 @@ export default class PanelSelector extends GenComponent {
                     self.control.switchPanel(newIndex)
                     return
                 }
+
                 self.control.movePanel(oldIndex, newIndex)
                 let bs = es(sel(sc.pageClass.imageBlock))
                 for (let i = 0; i < bs.length; i++) {
@@ -142,18 +143,25 @@ export default class PanelSelector extends GenComponent {
             this.scene.message.info('Keep at least one canvas open.')
             return
         }
+
         const dialog = openDialog('Delete this canvas?', 'Delete', () => {
             target.closest(imageBlock).remove()
             const active = config.index.value
-            if (delId === active) this.control.textControl.closeInput()
+            if (delId === active) {
+                this.control.textControl.closeInput()
+            }
+
             this.control.panelControl.delete(delId)
             config.index.max = this.panels.length - 1
-            es(imageBlock).forEach((block, i) => { block.dataset.index = i })
+            es(imageBlock).forEach((block, i) => {
+                block.dataset.index = i
+            })
             if (delId === active) {
                 this.control.switchPanel(Math.max(0, active - 1))
             } else if (delId < active) {
                 config.index.value--
             }
+
             this.optimizer.requestDraw()
             this.scene.message.success('Canvas deleted')
         }, {compact: true, destructive: true})
