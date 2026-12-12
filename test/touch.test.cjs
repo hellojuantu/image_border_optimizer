@@ -1,0 +1,138 @@
+const {test} = require('node:test')
+const assert = require('node:assert/strict')
+const path = require('node:path')
+const {getBrowser} = require('../test-support/editor.cjs')
+
+async function touchscreen(t, mobile = false) {
+    const page = await getBrowser().newPage({
+        hasTouch: true,
+        isMobile: mobile,
+        viewport: mobile ? {width: 390, height: 780} : {width: 1280, height: 720},
+    })
+    const errors = []
+    page.on('pageerror', error => errors.push(error.message))
+    t.after(async () => {
+        await page.close()
+        assert.deepEqual(errors, [])
+    })
+    page.setDefaultTimeout(5000)
+    await page.route('https://**/*', route => route.abort())
+    await page.goto('file://' + path.resolve('dist/index.html'))
+    await page.locator('#id-loading-area.hide').waitFor({state: 'attached'})
+    const client = await page.context().newCDPSession(page)
+    function touch(action, ...points) {
+        const touchPoints = points.map(([x, y], index) => ({id: index + 1, x, y}))
+        return client.send('Input.dispatchTouchEvent', {type: 'touch' + action, touchPoints})
+    }
+
+    return {page, touch, client, rows: page.locator('.layer-label'), zoom: page.locator('.zoom-input')}
+}
+
+async function waitForInk(page, x, y) {
+    await page.waitForFunction(([x, y]) => {
+        const canvas = document.getElementById('id-canvas')
+        return canvas.getContext('2d').getImageData(x, y, 1, 1).data[3] > 0
+    }, [x, y])
+}
+
+test('two-finger zoom and pan keep the same world point between the fingers without creating text', async t => {
+    const {page, touch, rows, zoom} = await touchscreen(t)
+    await page.keyboard.press('r')
+    await touch('Start', [540, 280])
+    await touch('Move', [660, 360])
+    await touch('End')
+    await page.keyboard.press('t')
+    await touch('Start', [500, 320], [700, 320])
+    await touch('Move', [460, 360], [860, 360])
+    await touch('End')
+    assert.equal(await zoom.inputValue(), '200')
+    assert.equal(await page.locator('#id-text').count(), 0)
+    await waitForInk(page, 779, 340)
+    await page.keyboard.press('h')
+    await touch('Start', [500, 360], [700, 360])
+    await touch('Move', [560, 310], [760, 310])
+    await touch('End')
+    assert.equal(await zoom.inputValue(), '200')
+    await waitForInk(page, 839, 320)
+    await page.keyboard.press('v')
+    await page.touchscreen.tap(720, 310)
+    assert.equal(await rows.getAttribute('aria-pressed'), 'true')
+    await page.keyboard.press('Control+z')
+    assert.equal(await rows.count(), 0)
+})
+
+test('a second touch or browser cancellation discards provisional ink, and single taps still draw', async t => {
+    const {page, touch, rows} = await touchscreen(t)
+    await page.keyboard.press('p')
+    await touch('Start', [420, 240])
+    await touch('Move', [500, 240])
+    await touch('Start', [500, 240], [700, 240])
+    await touch('Move', [450, 290], [850, 290])
+    await touch('End')
+    await rows.first().waitFor({state: 'detached'})
+    await touch('Start', [440, 300])
+    await touch('Move', [600, 300])
+    await touch('Cancel')
+    await rows.first().waitFor({state: 'detached'})
+    assert.ok(await page.getByTitle('Undo').isDisabled())
+    await page.touchscreen.tap(650, 290)
+    await waitForInk(page, 650, 290)
+    assert.deepEqual(await rows.allInnerTexts(), ['Pen stroke'])
+    await page.reload()
+    await rows.first().waitFor()
+    assert.deepEqual(await rows.allInnerTexts(), ['Pen stroke'])
+    await waitForInk(page, 650, 290)
+})
+
+test('a pinch rolls back an accidental layer drag and restores the selection', async t => {
+    const {page, touch, rows} = await touchscreen(t)
+    await page.keyboard.press('r')
+    await touch('Start', [410, 230])
+    await touch('Move', [530, 340])
+    await touch('End')
+    await touch('Start', [470, 285])
+    await touch('Move', [550, 330])
+    await touch('Start', [550, 330], [750, 330])
+    await touch('End')
+    assert.equal(await rows.getAttribute('aria-pressed'), 'true')
+    assert.equal(await page.getByLabel('X', {exact: true}).inputValue(), '410')
+    assert.equal(await page.getByLabel('Y', {exact: true}).inputValue(), '230')
+    await page.keyboard.press('Control+z')
+    assert.equal(await rows.count(), 0)
+})
+
+test('rotating a phone after pinching preserves the center of the drawing', async t => {
+    const {page, touch, zoom} = await touchscreen(t, true)
+    await page.keyboard.press('r')
+    await touch('Start', [155, 340])
+    await touch('Move', [235, 440])
+    await touch('End')
+    await page.keyboard.press('Escape')
+    await touch('Start', [145, 390], [245, 390])
+    await touch('Move', [95, 390], [295, 390])
+    await touch('End')
+    assert.equal(await zoom.inputValue(), '200')
+    await waitForInk(page, 115, 390)
+    await page.setViewportSize({width: 780, height: 390})
+    await page.waitForFunction(() => document.getElementById('id-canvas').width === 780)
+    await waitForInk(page, 310, 195)
+    assert.equal(await zoom.inputValue(), '200')
+})
+
+test('touch contacts do not interrupt a stylus drawing or change its viewport', async t => {
+    const {client, page, touch, rows, zoom} = await touchscreen(t)
+    const pen = (type, y) => client.send('Input.dispatchMouseEvent', {
+        pointerType: 'pen', type, x: 440, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1,
+    })
+    await page.keyboard.press('p')
+    await pen('mousePressed', 180)
+    await pen('mouseMoved', 215)
+    await touch('Start', [500, 240], [700, 240])
+    await touch('Move', [450, 290], [850, 290])
+    await touch('End')
+    await pen('mouseMoved', 300)
+    await pen('mouseReleased', 300)
+    assert.equal(await zoom.inputValue(), '100')
+    assert.deepEqual(await rows.allInnerTexts(), ['Pen stroke'])
+    await waitForInk(page, 440, 280)
+})
