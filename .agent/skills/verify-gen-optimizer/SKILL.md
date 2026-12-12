@@ -18,7 +18,7 @@ Each browser test opens a disposable page. Playwright serves framework modules a
 
 ## Doctor
 
-Require the Node version, `GenComponent GenList` and `Ready https://editor.test/` with a build fingerprint. The shared [editor doctor](../verify-image-border-optimizer/SKILL.md) checks the canvas, thumbnail and Rectangle button without drawing. Set `BROWSER_CHANNEL` for another installed Chromium channel.
+Require the Node version, `GenComponent GenList` and `Ready https://editor.test/` with a build fingerprint. The shared [editor doctor](../verify-image-border-optimizer/SKILL.md) checks the canvas, attached thumbnail and Rectangle button without drawing. The welcome guide initially hides the thumbnail. Set `BROWSER_CHANNEL` for another installed Chromium channel.
 
 ## Drive
 

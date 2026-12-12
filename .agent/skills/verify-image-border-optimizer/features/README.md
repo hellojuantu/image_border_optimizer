@@ -2,7 +2,7 @@
 
 Run the [doctor check](../SKILL.md#doctor) first. Run the selected tests from the repository root against that build. The tests supply a small PNG in `test/fixtures/tile.png` and generate colored tiles for overlap checks. Use Cmd on macOS for the Ctrl shortcuts below.
 
-- [Canvases](canvases.md) covers navigation, resizing, touch, draft recovery and editable `.board` files.
+- [Canvases](canvases.md) covers the welcome guide, minimap, navigation, resizing, touch, draft recovery and editable `.board` files.
 - [Import and framing](import.md) covers opening backgrounds, inserting layers, clipboard handling and both drop targets.
 - [Layers and drawing](layers.md) covers tools, labels, connectors, grouping, locking, stacking and undo.
 - [Settings](settings.md) covers keyboard controls, cancellation, saving, resolution and preference recovery.

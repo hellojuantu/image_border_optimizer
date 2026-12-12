@@ -11,7 +11,7 @@ Save or copy a flattened image from any thumbnail, or export all canvases in ord
 
 ## How to get to it (user POV)
 
-Choose **Export PNG** or **Copy image** below the desired thumbnail. For a batch, choose **Main menu → Settings → Export mode**, save and choose **Export all**. Without folder picker support the editor falls back to ZIP. Without a save picker it downloads the ZIP directly.
+Reveal the thumbnails with **Show panels** on an empty desktop board or **Canvases and layers** on a phone. Choose **Export PNG** or **Copy image** below the desired thumbnail. For a batch, choose **Main menu → Settings → Export mode**, save and choose **Export all**. Without folder picker support the editor falls back to ZIP. Without a save picker it downloads the ZIP directly.
 
 ## Driving it with Playwright
 
