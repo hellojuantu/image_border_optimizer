@@ -1,5 +1,5 @@
 import GenControls from "../gen_optimizer/gen_controls"
-import {bind, calHeightLine, e, log, parseBoolean, selectAll} from "../gen_optimizer/gen_utils"
+import {bind, calHeightLine, e, selectAll} from "../gen_optimizer/gen_utils"
 import {config} from "../config/config"
 import GenText from "../gen_optimizer/gen_text"
 
@@ -28,14 +28,13 @@ export default class TextControls extends GenControls {
         event.preventDefault()
         let self = this
         let sc = self.scene
-        if (parseBoolean(config.penEnabled.value)) {
+        if (this.scene.tool === 'pen') {
             return
         }
-        log('input', self.inputOpen)
         if (self.inputOpen) {
             self.closeInputAndAddText()
         } else {
-            if (parseBoolean(config.textInputEnabled.value)) {
+            if (this.scene.tool === 'text') {
                 self.addFloatInput(x, y)
                 sc.getComponent('attribute').buildWith(GenText.configAttribute())
             }
@@ -44,15 +43,15 @@ export default class TextControls extends GenControls {
 
     setupChangeText() {
         this.optimizer.resgisterMouse((event, action) => {
-            if (action !== 'dblclick' || this.inputOpen || parseBoolean(config.penEnabled.value)) return
+            if (action !== 'dblclick' || this.inputOpen || this.scene.tool === 'pen') return
             const text = this.shapeControl.pointInShape(event.offsetX, event.offsetY)
             if (!text?.isText) return
             this.optimizer.setCursor('default')
             this.editing = text
             text.editing = true
             this.insertInput(text)
-            this.updateControls("config.textFont.value", text.font)
-            this.updateControls("config.textColor.value", text.color)
+            config.textFont.value = text.font
+            config.textColor.value = text.color
         })
     }
 
@@ -147,9 +146,8 @@ export default class TextControls extends GenControls {
     fixFont(font) {
         font = font.trim()
         let zoom = config.zoom.value / 100
-        log("zoom", zoom)
         let size = this.parseValueWithType(font.split(' ')[0].replace('px', ''), 'number') * zoom
-        let family = font.split(' ')[1]
+        let family = font.slice(font.indexOf(' ') + 1)
         return `${size}px ${family}`
     }
 }

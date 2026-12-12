@@ -1,13 +1,11 @@
 import GenControls from "../gen_optimizer/gen_controls"
-import {parseBoolean} from "../gen_optimizer/gen_utils"
-import {config} from "../config/config"
 import GenPoint from "../gen_optimizer/gen_point"
 
 export default class PenControls extends GenControls {
     constructor(scene) {
         super(scene)
         this.optimizer.resgisterMouse((event, action) => {
-            if (!parseBoolean(config.penEnabled.value)) {
+            if (scene.tool !== 'pen') {
                 return
             }
 

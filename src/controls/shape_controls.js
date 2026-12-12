@@ -1,11 +1,7 @@
 import Selection from './selection'
 import {showSelection} from '../components/selection_bar'
 import GenControls from "../gen_optimizer/gen_controls"
-import GenRect from "../gen_optimizer/gen_rect"
-import GenArrow from "../gen_optimizer/gen_arrow"
-import GenCircle from "../gen_optimizer/gen_circle"
-import GenLine from "../gen_optimizer/gen_line"
-import {parseBoolean} from "../gen_optimizer/gen_utils"
+import {layers} from '../scene/layers'
 import {config} from "../config/config"
 import GenImage from "../gen_optimizer/gen_image"
 
@@ -14,12 +10,6 @@ export default class ShapeControls extends GenControls {
         super(scene)
         this.selection = new Selection(() => this.shapes)
         this.setupKey()
-        this.shapeTypes = {
-            'rect': GenRect,
-            'arrow': GenArrow,
-            'circle': GenCircle,
-            'line': GenLine,
-        }
     }
 
     handleImageEvent(image, x, y) {
@@ -82,8 +72,8 @@ export default class ShapeControls extends GenControls {
             return {shape: hit.shape, move: hit.target.startDrag(x, y)}
         }
 
-        if (parseBoolean(config.textInputEnabled.value)) return null
-        if (!parseBoolean(config.shapeEnabled.value)) {
+        if (this.scene.tool === 'text') return null
+        if (this.scene.tool === 'select') {
             if (!additive) this.selection.clear()
             return {
                 move: (nx, ny) => { this.marquee = {x, y, w: nx - x, h: ny - y} },
@@ -98,7 +88,7 @@ export default class ShapeControls extends GenControls {
         }
 
         this.selection.clear()
-        const Shape = this.shapeTypes[config.shapeSelect.value]
+        const Shape = layers[this.scene.tool].type
         const shape = Shape.new(this.scene, x, y)
         this.addLayer(shape)
         return {shape, move: (x, y) => shape.creating(x, y)}

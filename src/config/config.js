@@ -1,20 +1,4 @@
 export var config = {
-    preButton: {
-        label: "Previous image",
-        type: "button",
-    },
-    nextButton: {
-        label: "Next image",
-        type: "button",
-    },
-    centerButton: {
-        label: "Center image",
-        type: "button",
-    },
-    penClearButton: {
-        label: "Clear annotations",
-        type: "button",
-    },
     index: {
         label: "Background index",
         value: 0,
@@ -23,13 +7,6 @@ export var config = {
         min: 0,
         max: -1,
         type: "number",
-    },
-    penEnabled: {
-        label: "Pen enabled",
-        value: 'false',
-        default: 'false',
-        valueType: 'boolean',
-        type: "checkbox",
     },
     penWeight: {
         label: "Pen width",
@@ -47,13 +24,6 @@ export var config = {
         valueType: "string",
         type: "color",
     },
-    textInputEnabled: {
-        label: "Text input enabled",
-        value: 'false',
-        default: 'false',
-        valueType: 'boolean',
-        type: "checkbox",
-    },
     textFont: {
         label: "Text font",
         value: "20px Arial",
@@ -67,20 +37,6 @@ export var config = {
         default: "#000000",
         valueType: "string",
         type: "color",
-    },
-    shapeEnabled: {
-        label: "Shape enabled",
-        value: 'false',
-        default: 'false',
-        valueType: 'boolean',
-        type: "checkbox",
-    },
-    shapeSelect: {
-        label: "Shape select",
-        value: 'rect',
-        default: null,
-        valueType: 'string',
-        type: "text",
     },
     shapeColor: {
         label: "Shape color",
@@ -164,13 +120,6 @@ export var config = {
         valueType: 'number',
         type: "number",
     },
-    defaultPointerEnable: {
-        label: "Default pointer enable",
-        value: 'false',
-        default: 'false',
-        valueType: 'boolean',
-        type: "checkbox",
-    },
     canvasHeight: {
         label: "Canvas height",
         value: 800,
@@ -191,8 +140,6 @@ export var uploadConfig = {
     max_size: 3 * 1024 * 1024,
     max_size_desc: "3 MiB"
 }
-
-export var ENV = process.env.MODE_ENV
 
 export const persistedConfig = {
     EXPORT_MODE: {

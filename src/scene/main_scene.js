@@ -14,10 +14,10 @@ export default class MainScene extends GenScene {
 
     setup() {
         let imageControl = PanelControls.new(this).addElement()
-        let penControl = PenControls.new(this).addElement()
+        PenControls.new(this).addElement()
         let shapeControl = ShapeControls.new(this).addElement()
         let textControl = TextControls.new(this, shapeControl).addElement()
-        this.page = PageConfigControls.new(this, imageControl, penControl, textControl, shapeControl)
+        this.page = PageConfigControls.new(this, imageControl, textControl, shapeControl)
     }
 
     async restore() {

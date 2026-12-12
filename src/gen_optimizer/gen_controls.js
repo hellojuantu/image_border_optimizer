@@ -29,64 +29,10 @@ export default class GenControls {
         return this
     }
 
-    coordinateToCanvas(x, y) {
-        let canvasBound = this.canvas.getBoundingClientRect()
-        let zoom = config.zoom.value / 100
-        return {
-            "x": x / zoom - canvasBound.left,
-            "y": y / zoom - canvasBound.top,
-        }
-    }
-
-    canvasToCoordinate(x, y) {
-        let canvasBound = this.canvas.getBoundingClientRect()
-        let zoom = config.zoom.value / 100
-        return {
-            "x": x * zoom + canvasBound.left,
-            "y": y * zoom + canvasBound.top,
-        }
-    }
-
-    pageToCanvas(x, y) {
-        let self = this
-        let zoom = config.zoom.value / 100
-        return {
-            "x": x / zoom - self.canvas.offsetLeft + self.canvasArea.scrollLeft,
-            "y": y / zoom - self.canvas.offsetTop + self.canvasArea.scrollTop,
-        }
-    }
-
-    canvasToPage(x, y) {
-        let self = this
-        let zoom = config.zoom.value / 100
-        return {
-            "x": x * zoom + self.canvas.offsetLeft - self.canvasArea.scrollLeft,
-            "y": y * zoom + self.canvas.offsetTop - self.canvasArea.scrollTop,
-        }
-    }
-
     pointInFrame(x, y) {
         let xIn = x >= this.x && x <= this.x + this.w
         let yIn = y >= this.y && y <= this.y + this.h
         return xIn && yIn
-    }
-
-    pointInHollowFrame(x, y, border) {
-        let xIn = x >= this.x && x <= this.x + this.w
-        let yIn = y >= this.y && y <= this.y + this.h
-        let inFrame = xIn && yIn
-        let xIn2 = x >= this.x + border && x <= this.x + this.w - border
-        let yIn2 = y >= this.y + border && y <= this.y + this.h - border
-        let inHollow = xIn2 && yIn2
-        return inFrame && !inHollow
-    }
-    
-    updateControls(binding, value) {
-        const [, key, property] = binding.split('.')
-        const field = config[key]
-        const parsed = this.parseValueWithType(value, field.valueType)
-        field[property] = parsed
-        return parsed
     }
 
     parseValueWithType(value, type) {

@@ -4,7 +4,6 @@ import {
     appendHtml,
     e,
     es,
-    log,
     removeClassAll,
     sel
 } from "../gen_optimizer/gen_utils"
@@ -192,7 +191,6 @@ export default class PanelSelector extends GenComponent {
     }
 
     builder(panelSnapshots) {
-        log("panelSnapshots", panelSnapshots)
         let list = e(".image-list")
         let max = config.index.max
         for (let i = 0; i < panelSnapshots.length; i++) {

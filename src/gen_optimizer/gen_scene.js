@@ -1,5 +1,5 @@
 import GenMessage from "./gen_message"
-import {bindAll, log, sel} from "./gen_utils"
+import {es, sel} from "./gen_utils"
 
 export default class GenScene {
     constructor(optimizer) {
@@ -8,52 +8,18 @@ export default class GenScene {
         this.context = optimizer.context
         this.panels = optimizer.panels
         this.elements = []
-        this.events = {}
         this.pageClass = {}
         this.components = {}
-        this.inUsedComponentNames = []
-        this.pointInScene = false
-        this.clickInScene = false
         this.message = new GenMessage()
-        this.setupMouseleave()
-        this.pageLoading()
     }
 
     static new(...args) {
         return new this(...args)
     }
 
-    refreshConfig(tempImages) {
-
-    }
-
-    updateActivePanelSnapshot() {
-
-    }
-
-    pageLoading() {
-
-    }
-
-    setupMouseleave() {
-        this.optimizer.resgisterMouse((event, action) => {
-            if (action == 'mouseleave') {
-                this.pointInScene = false
-                log('mouseleave canvas', this.pointInScene)
-            } else if (action == 'mouseenter') {
-                this.pointInScene = true
-                log("mouseenter canvas", this.pointInScene)
-            } else if (action == 'clickinscene') {
-                this.clickInScene = true
-            } else if (action == 'clickoutscene') {
-                this.clickInScene = false
-            }
-        })
-    }
-
     registerPageClass(prop) {
         for (let c of Object.keys(prop)) {
-            if (this.pageClass.c !== undefined) {
+            if (Object.hasOwn(this.pageClass, c)) {
                 throw new Error(`duplicated page class ${c}.`)
             }
             this.pageClass[c] = prop[c]
@@ -73,64 +39,27 @@ export default class GenScene {
     }
 
     registerGlobalEvents(sceneEvents) {
-        let self = this
-        log("scene", sceneEvents)
-        for (let event of sceneEvents) {
-            let eventName = event.eventName
-            let className = event.className
-            let selector = sel(className)
-            let after = event.after
-            let before = event.before
-            let useCapture = event.useCapture || false
-            let configToEvents = event.configToEvents || {}
-            self.bindConfigEvents(className, eventName, configToEvents)
-            log("selector, eventName, configToEvents", selector, eventName, configToEvents)
-            bindAll(selector, eventName, function (event) {
-                let target = event.target
-                let bindVar = target.dataset.value
-                let eventId = self.eventId(className, eventName, bindVar)
-                log("eventId", eventId)
-                let eventFunc = self.events[eventId]
-                before && before(bindVar, target, event)
-                eventFunc && eventFunc(target, event)
-                after && after(bindVar, target, event)
-                self.optimizer.requestDraw()
-            }, useCapture)
+        for (const entry of sceneEvents) {
+            const {eventName, className, configToEvents, before, after, useCapture = false} = entry
+            for (const element of es(sel(className))) {
+                element.addEventListener(eventName, event => {
+                    const target = event.target.closest('[data-value]')
+                    if (!target || !element.contains(target)) return
+                    const key = target.dataset.value
+                    before?.(key, target, event)
+                    configToEvents[key]?.(target, event)
+                    after?.(key, target, event)
+                    this.optimizer.requestDraw()
+                }, useCapture)
+            }
         }
-    }
-
-    bindConfigEvents(className, eventName, configToEvents) {
-        let self = this
-        for (let bindVar of Object.keys(configToEvents)) {
-            let eventFun = configToEvents[bindVar]
-            let eventId = self.eventId(className, eventName, bindVar)
-            self.bindEvent(eventId, eventFun)
-        }
-    }
-
-    eventId(className, eventName, bindVar) {
-        return className + "->" + eventName + "->" + bindVar
-    }
-
-    bindEvent(eventName, events) {
-        this.events[eventName] = events
-    }
-
-    addElement(controller) {
-        this.elements.push(controller)
     }
 
     draw() {
-        for (let i = 0; i < this.elements.length; i++) {
-            let e = this.elements[i]
-            e.draw()
-        }
+        for (const element of this.elements) element.draw()
     }
 
     update() {
-        for (let i = 0; i < this.elements.length; i++) {
-            let e = this.elements[i]
-            e.update()
-        }
+        for (const element of this.elements) element.update()
     }
 }
