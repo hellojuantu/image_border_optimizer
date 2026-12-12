@@ -1,5 +1,6 @@
 export default class GenOptimizer {
     #lifetime = new AbortController()
+    #ready = false
 
     constructor(canvas, {area = canvas.parentElement, wrapper = canvas.parentElement, pixelRatio = () => 1} = {}) {
         this.canvas = canvas
@@ -14,6 +15,7 @@ export default class GenOptimizer {
     }
 
     destroy() {
+        this.#ready = false
         this.#lifetime.abort()
         this.scene?.unmount?.()
         cancelAnimationFrame(this.frame)
@@ -28,6 +30,7 @@ export default class GenOptimizer {
         if (this.canvas.width !== width || this.canvas.height !== height) {
             this.canvas.width = width
             this.canvas.height = height
+            this.context.setTransform(this.ratio, 0, 0, this.ratio, 0, 0)
         }
 
         this.canvasWrapper.style.width = this.canvas.style.width = w + 'px'
@@ -42,7 +45,7 @@ export default class GenOptimizer {
 
         this.ratio = ratio
         this.context.setTransform(ratio, 0, 0, ratio, 0, 0)
-        if (this.scene) {
+        if (this.#ready) {
             this.scene.onResolutionChange?.()
             this.updateAndDraw()
         }
@@ -52,10 +55,18 @@ export default class GenOptimizer {
         this.canvas.style.cursor = cursor
     }
 
+    #listenInput(target, type, handler) {
+        target.addEventListener(type, event => {
+            if (this.#ready) {
+                handler(event)
+            }
+        }, {signal: this.#lifetime.signal})
+    }
+
     setupKeys() {
         this.actions = new Map()
         for (const type of ['keydown', 'keyup']) {
-            window.addEventListener(type, event => {
+            this.#listenInput(window, type, event => {
                 const action = this.actions.get(event.key) || this.actions.get(event.key.toLowerCase())
                 if (!action || event.target.closest('input, textarea, select, dialog, [contenteditable]')) {
                     return
@@ -63,7 +74,7 @@ export default class GenOptimizer {
 
                 action(type === 'keydown' ? 'down' : 'up', event)
                 this.requestDraw()
-            }, {signal: this.#lifetime.signal})
+            })
         }
     }
 
@@ -78,7 +89,7 @@ export default class GenOptimizer {
             this.drawing = false
         }, {once: true})
         const dispatch = (event, action) => {
-            const point = this.scene?.coordinates?.(event) ?? {x: event.offsetX, y: event.offsetY}
+            const point = this.scene.coordinates?.(event) ?? {x: event.offsetX, y: event.offsetY}
             for (const listener of this.mouseActions) {
                 listener(event, action, point)
             }
@@ -87,9 +98,9 @@ export default class GenOptimizer {
                 this.requestDraw()
             }
         }
-        const listen = (type, handler) => this.canvas.addEventListener(type, handler, {signal: this.#lifetime.signal})
+        const listen = (type, handler) => this.#listenInput(this.canvas, type, handler)
         listen('pointerdown', event => {
-            if (this.drawing || this.scene?.blocksDrawing?.() || !event.isPrimary || event.button !== 0) {
+            if (this.drawing || this.scene.blocksDrawing?.() || !event.isPrimary || event.button !== 0) {
                 return
             }
 
@@ -129,9 +140,16 @@ export default class GenOptimizer {
     }
 
     async runWithScene(scene) {
+        this.#ready = false
         this.scene = scene
+        const ratio = this.ratio
         await scene.restore?.()
         if (this.scene === scene) {
+            this.#ready = true
+            if (this.ratio !== ratio) {
+                scene.onResolutionChange?.()
+            }
+
             this.updateAndDraw()
         }
     }
@@ -147,18 +165,24 @@ export default class GenOptimizer {
     }
 
     requestDraw() {
-        if (!this.scene || this.frame != null) {
+        if (!this.#ready || this.frame != null) {
             return
         }
 
         this.frame = requestAnimationFrame(() => {
             this.frame = null
             this.updateAndDraw()
-            this.scene.afterFrame?.()
+            if (this.#ready) {
+                this.scene.afterFrame?.()
+            }
         })
     }
 
     updateAndDraw() {
+        if (!this.#ready) {
+            return
+        }
+
         this.update()
         this.context.clearRect(0, 0, this.canvas.width / this.ratio, this.canvas.height / this.ratio)
         this.draw()

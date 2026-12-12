@@ -23,17 +23,26 @@ export default class GenComponent {
 
     buildWith(...props) {
         const mounting = !this.#lifetime
-        this.#lifetime ??= new AbortController()
-        this.#props = props
+        const lifetime = this.#lifetime ??= new AbortController()
+        const pending = this.#pending
         this.#pending = null
         try {
             this.builder?.(...props)
+            if (lifetime.signal.aborted) {
+                return this
+            }
+
+            this.#props = props
             if (mounting) {
                 this.setupEvents?.()
             }
         } catch (error) {
-            if (mounting) {
-                this.unmount()
+            if (this.#lifetime === lifetime) {
+                if (mounting) {
+                    this.unmount()
+                } else {
+                    this.#pending ??= pending
+                }
             }
 
             throw error
@@ -54,6 +63,7 @@ export default class GenComponent {
 
         const render = () => {
             if (this.#pending === render) {
+                this.#pending = null
                 this.buildWith(...this.#props)
             }
         }
