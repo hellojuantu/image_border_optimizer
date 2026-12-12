@@ -34,14 +34,13 @@ export default class GenCircle extends GenBox {
     }
 
     draw() {
-        const {context, x, y, w, h, border, ratio} = this
+        const {context, x, y, w, h, border} = this
         if (w <= 0 || h <= 0) return
         const filled = this.fill || w <= 2 * border || h <= 2 * border
-        const inset = filled ? 0 : border / ratio
+        const inset = filled ? 0 : border / 2
         context.save()
         context.beginPath()
-        context.ellipse((x + w / 2) * ratio, (y + h / 2) * ratio,
-            (w / 2 - inset) * ratio, (h / 2 - inset) * ratio, 0, 0, Math.PI * 2)
+        context.ellipse(x + w / 2, y + h / 2, w / 2 - inset, h / 2 - inset, 0, 0, Math.PI * 2)
         if (filled) {
             context.fillStyle = this.color
             context.fill()

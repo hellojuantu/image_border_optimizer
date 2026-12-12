@@ -1,7 +1,6 @@
 import {e, genRandomString} from "./gen_utils"
 import {config, persistedConfig} from "../config/config"
 import GenPersistConfigManager from "./gen_persisit_config_manager"
-import {canvasRenderToHiDpi, htmlCanvasToHiDpi2} from '../public/js/hidpi-canvas.min'
 
 export default class GenOptimizer {
     constructor(runCallback) {
@@ -20,25 +19,10 @@ export default class GenOptimizer {
         if (this.canvas.width === width && this.canvas.height === height) return
         this.canvas.width = width
         this.canvas.height = height
+        this.context.setTransform(this.ratio, 0, 0, this.ratio, 0, 0)
         this.canvas.style.width = w + 'px'
         this.canvas.style.height = h + 'px'
         this.setupWrapper()
-    }
-
-    getPixelRatio() {
-        if (persistedConfig.HIDPI_CANVAS_ENABLED.value === 'false') {
-            return 1
-        }
-
-        let context = this.context
-        let backingStore = context.backingStorePixelRatio ||
-            context.webkitBackingStorePixelRatio ||
-            context.mozBackingStorePixelRatio ||
-            context.msBackingStorePixelRatio ||
-            context.oBackingStorePixelRatio ||
-            context.backingStorePixelRatio || 1
-
-        return (window.devicePixelRatio || 1) / backingStore
     }
 
     setCursor(cursor) {
@@ -48,6 +32,7 @@ export default class GenOptimizer {
     setupWrapper() {
         let self = this
         let zoom = config.zoom.value / 100
+        this.canvas.style.transform = `scale(${zoom})`
         let wrapper = this.canvasWrapper
         wrapper.style.height = (self.canvas.height * zoom) / self.ratio + "px"
         wrapper.style.width = (self.canvas.width * zoom) / self.ratio + "px"
@@ -55,15 +40,12 @@ export default class GenOptimizer {
 
     setup() {
         GenPersistConfigManager.new().loadPersistConfig()
-        if (persistedConfig.HIDPI_CANVAS_ENABLED.value === 'true') {
-            canvasRenderToHiDpi(CanvasRenderingContext2D.prototype)
-            htmlCanvasToHiDpi2(HTMLCanvasElement.prototype)
-        }
         this.canvasArea = e("#id-canvas-area")
         this.canvasWrapper = e("#id-canvas-wrapper")
         this.canvas = e("#id-canvas")
         this.context = this.canvas.getContext('2d')
-        this.ratio = this.getPixelRatio()
+        this.ratio = persistedConfig.HIDPI_CANVAS_ENABLED.value === 'false' ? 1 : window.devicePixelRatio || 1
+        this.context.setTransform(this.ratio, 0, 0, this.ratio, 0, 0)
         this.scene = null
         this.panels = [this.createPanel()]
         this.actions = new Map()

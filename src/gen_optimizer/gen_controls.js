@@ -1,4 +1,4 @@
-import {es, log, parseBoolean, sel} from "./gen_utils"
+import {parseBoolean} from "./gen_utils"
 import {config} from "../config/config"
 
 export default class GenControls {
@@ -78,27 +78,12 @@ export default class GenControls {
         return inFrame && !inHollow
     }
     
-    updateControls(bindVarStr, updateValue) {
-        log("bindVarStr", bindVarStr)
-        log("updateValue", updateValue)
-        let self = this
-        let sc = self.scene
-        let list = bindVarStr.split(".")
-        let bind = list[1]
-        let prop = list[2]
-        let sliders = es(sel(sc.pageClass.input))
-        for (let i = 0; i < sliders.length; i++) {
-            let slide = sliders[i]
-            let bindVar = slide.dataset.value
-            if (bindVar == `config.${bind}`) {
-                log("========", updateValue, config, config[bind]['valueType'])
-                let parsedValue = this.parseValueWithType(updateValue, config[bind]['valueType'])
-                log(bindVar, "parsedValue", parsedValue)
-                config[bind][prop] = parsedValue
-                slide[prop] = parsedValue
-                return
-            }
-        }
+    updateControls(binding, value) {
+        const [, key, property] = binding.split('.')
+        const field = config[key]
+        const parsed = this.parseValueWithType(value, field.valueType)
+        field[property] = parsed
+        return parsed
     }
 
     parseValueWithType(value, type) {

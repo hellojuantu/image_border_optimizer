@@ -79,7 +79,7 @@ export default class GenBox extends GenShape {
             context.fillRect(x, y, w, h)
         } else if (border > 0) {
             context.strokeStyle = color
-            context.lineWidth = border * this.ratio
+            context.lineWidth = border
             context.strokeRect(x + border / 2, y + border / 2, w - border, h - border)
         }
         context.restore()

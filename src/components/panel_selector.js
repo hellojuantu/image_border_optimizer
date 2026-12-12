@@ -19,7 +19,6 @@ export default class PanelSelector extends GenComponent {
         this.control = control
         this.w = w
         this.h = h
-        this.margin = 1
         this.ratio = this.scene.optimizer.ratio
         this.popTips = NormalPopTips.new(this.scene)
         this.inputPopTips = SettingPopTips.new(this.scene, 'File name', 'width:200px;')
@@ -42,7 +41,6 @@ export default class PanelSelector extends GenComponent {
                     "config.index": function (target) {
                         let imageBlock = sel(sc.pageClass.imageBlock)
                         let index = target.closest(imageBlock).dataset.index
-                        control.shapeControl.removeDraggers()
                         control.savePanel()
                         let v = parseInt(index)
                         control.switchPanel(v)
@@ -60,7 +58,6 @@ export default class PanelSelector extends GenComponent {
                     "action.copyImage": async function (target) {
                         let imageBlock = sel(sc.pageClass.imageBlock)
                         let index = target.closest(imageBlock).dataset.index
-                        control.shapeControl.removeDraggers()
                         control.savePanel()
                         let v = parseInt(index)
                         control.switchPanel(v)
@@ -75,7 +72,6 @@ export default class PanelSelector extends GenComponent {
                     "action.edit": function (target) {
                         let imageBlock = sel(sc.pageClass.imageBlock)
                         let index = target.closest(imageBlock).dataset.index
-                        control.shapeControl.removeDraggers()
                         control.savePanel()
                         let v = parseInt(index)
                         let img = control.switchPanel(v)
@@ -108,7 +104,6 @@ export default class PanelSelector extends GenComponent {
             swapThreshold: 1,
             fallbackTolerance: 3,
             onStart: function (evt) {
-                self.control.shapeControl.removeDraggers()
                 self.control.savePanel()
                 removeClassAll('image-active')
                 for (let div of es('.image-single-action')) {
@@ -175,6 +170,15 @@ export default class PanelSelector extends GenComponent {
         }
     }
 
+    preview(context, image) {
+        const {width, height} = context.canvas
+        const scale = Math.min(width / image.width, height / image.height)
+        const w = image.width * scale
+        const h = image.height * scale
+        context.clearRect(0, 0, width, height)
+        context.drawImage(image, (width - w) / 2, (height - h) / 2, w, h)
+    }
+
     builder(panelSnapshots) {
         log("panelSnapshots", panelSnapshots)
         let list = e(".image-list")
@@ -186,11 +190,13 @@ export default class PanelSelector extends GenComponent {
             appendHtml(list, html)
             list.lastElementChild.querySelector('.image-name').textContent = image.dataset.name
             let canvas = es('.panel-canvas')[image.dataset.index]
-            canvas.width = this.w
-            canvas.height = this.h
-            let ctx = canvas.getContext('2d')
+            canvas.width = Math.floor(this.w * this.ratio)
+            canvas.height = Math.floor(this.h * this.ratio)
+            canvas.style.width = this.w + 'px'
+            canvas.style.height = this.h + 'px'
+            const ctx = canvas.getContext('2d')
             if (image.dataset.type !== 'default_blank') {
-                ctx.drawImage(image, 0, 0, this.w * this.ratio, this.h * this.ratio)
+                this.preview(ctx, image)
             }
         }
         removeClassAll('image-active')
@@ -208,20 +214,20 @@ export default class PanelSelector extends GenComponent {
         return `
         <div class="block image-block" data-value="config.index" data-index="${index}" data-type="${type}">
             <div class="el-image" data-value="config.index" style="width: ${this.w}px; height: ${this.h}px; display: block; margin: auto;">
-                <canvas data-value="config.index" style="margin: ${this.margin}px; object-fit: scale-down;" class="el-image__inner editor edit canvas-area panel-canvas"></canvas>  
+                <canvas data-value="config.index" class="el-image__inner editor edit canvas-area panel-canvas"></canvas>
             </div>
             <div class="image-action-wrap">
                 <div class="image-name-wrap"><span data-value="action.edit" class="image-name" title="Double-click to rename"></span></div>
                 <div class="image-single-action">                   
-                    <div title="Export PNG" class="image-download" data-value="action.download">
-                        <i class="el-icon-download" data-value="action.download" style="margin: 5px;"></i>
-                    </div>                
-                    <div title="Copy image" class="image-copy" data-value="action.copyImage">
-                        <i class="el-icon-document-copy" data-value="action.copyImage" style="margin: 5px;"></i>
-                    </div>
-                     <div title="Delete canvas" class="image-delete" data-value="action.delete">
-                        <i class="el-icon-delete" data-value="action.delete" style="margin: 5px;"></i>
-                    </div>
+                    <button type="button" aria-label="Export PNG" title="Export PNG" data-value="action.download">
+                        <i class="el-icon-download" data-value="action.download"></i>
+                    </button>
+                    <button type="button" aria-label="Copy image" title="Copy image" data-value="action.copyImage">
+                        <i class="el-icon-document-copy" data-value="action.copyImage"></i>
+                    </button>
+                    <button type="button" aria-label="Delete canvas" title="Delete canvas" data-value="action.delete">
+                        <i class="el-icon-delete" data-value="action.delete"></i>
+                    </button>
                 </div>
             </div>
         </div>

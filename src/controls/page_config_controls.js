@@ -81,6 +81,13 @@ export default class PageConfigControls extends GenControls {
                 eventName: "click",
                 className: sc.pageClass.button,
                 configToEvents: {
+                    "action.fit": () => {
+                        const {canvasArea, canvas, ratio} = this
+                        const style = getComputedStyle(canvasArea)
+                        const width = canvasArea.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
+                        const height = canvasArea.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom)
+                        this.setZoom(Math.max(1, Math.floor(100 * Math.min(1, width * ratio / canvas.width, height * ratio / canvas.height))))
+                    },
                     "config.preButton": function () {
                         if (config.index.value > 0) {
                             self.savePanel()
@@ -141,10 +148,12 @@ export default class PageConfigControls extends GenControls {
                     log("drawer", bindVar, target)
                     let shapeActive = sc.pageClass.shapeActive
                     removeClassAllWithCallback(shapeActive, (e) => {
+                        e.setAttribute('aria-pressed', 'false')
                         let bindVar = e.dataset.value
                         config[bindVar.split('.')[1]].value = false
                     })
                     target.classList.add(shapeActive)
+                    target.setAttribute('aria-pressed', 'true')
                     config[bindVar.split('.')[1]].value = parseBoolean(target.classList.contains(shapeActive))
                     self.shapeControl.removeDraggers()
                 },
@@ -161,7 +170,7 @@ export default class PageConfigControls extends GenControls {
                         sc.getComponent('attribute').buildWith(att)
                     },
                     "config.defaultPointerEnable": function (target) {
-                        sc.getComponent('attribute').buildWith(self.panelControl.defaultConfigAttribute())
+                        sc.getComponent('attribute').buildWith(self.panelControl.configAttribute())
                     }
                 }
             },
@@ -170,13 +179,7 @@ export default class PageConfigControls extends GenControls {
                 className: sc.pageClass.zoom,
                 configToEvents: {
                     "action-zoom": function (target) {
-                        config.zoom.value = self.parseValueWithType(target.value, 'number')
-                        let zoom = config.zoom.value / 100
-                        let wrapper = e("#id-canvas-wrapper")
-                        wrapper.style.height = (self.canvas.height * zoom) / self.ratio + "px"
-                        wrapper.style.width = (self.canvas.width * zoom) / self.ratio + "px"
-                        self.canvas.style.transform = `scale(${zoom})`
-                        self.textControl.updateFloatTextPosition(zoom)
+                        if (target.valueAsNumber >= 1) self.setZoom(target.valueAsNumber)
                     },
                 },
             },
@@ -191,18 +194,19 @@ export default class PageConfigControls extends GenControls {
             }
         ])
 
-        let snapshotContext
-        sc.updateActivePanelSnapshot = function () {
-            if (this.panels[config.index.value].image.dataset.type == 'default_blank' && this.canvas.width > 0 && this.canvas.height > 0) {
-                let ps = sc.getComponent('panelSelector')
-                let snapshot = e(`[data-index="${config.index.value}"] > div > canvas`)
-                if (snapshotContext?.canvas !== snapshot) {
-                    snapshot.width = ps.w
-                    snapshot.height = ps.h
-                    snapshotContext = snapshot.getContext('2d')
-                }
-                snapshotContext.clearRect(0, 0, ps.w, ps.h)
-                snapshotContext.drawImage(this.canvas, 0, 0, snapshot.width, snapshot.height)
+        bind('.zoom-input', 'change', event => {
+            event.target.value = config.zoom.value
+        })
+        for (const input of es('.canvas-hw-input')) {
+            input.addEventListener('change', () => {
+                input.value = this.panel[input.dataset.prop]
+            })
+        }
+
+        sc.updateActivePanelSnapshot = () => {
+            const snapshot = e('.image-active .panel-canvas')
+            if (snapshot && this.canvas.width && this.canvas.height) {
+                sc.getComponent('panelSelector').preview(snapshot.getContext('2d'), this.canvas)
             }
         }
 
@@ -216,6 +220,13 @@ export default class PageConfigControls extends GenControls {
         }
 
         sc.getComponent('attribute').buildWith(self.panelControl.configAttribute())
+    }
+
+    setZoom(percentage) {
+        config.zoom.value = percentage
+        e('.zoom-input').value = percentage
+        this.optimizer.setupWrapper()
+        this.textControl.updateFloatTextPosition(percentage / 100)
     }
 
     addPanels(images) {

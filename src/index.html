@@ -15,59 +15,58 @@
     </div>
 </div>
 <div id="app" class="home">
-    <div class="toolbar">
-        <div>
-            <button type="button" data-type="button" data-value="action.newBlank"
-                    class="gen-auto-button el-button el-button--default el-button--small">New canvas
+    <header class="toolbar">
+        <h1>
+            <svg viewBox="0 0 32 32" width="26" height="26" fill="none" aria-hidden="true">
+                <rect width="32" height="32" rx="5" fill="#222429"/>
+                <path d="M8 13V8h5m6 0h5v5m0 6v5h-5m-6 0H8v-5" stroke="white" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M11 20l4-6 3 4 2-3 2 5z" fill="white"/>
+            </svg>
+            <span>Image Border Optimizer</span>
+        </h1>
+        <div class="commands" role="group" aria-label="Canvases">
+            <button type="button" data-value="action.uploadImageButton" class="gen-auto-button command" aria-label="Open images" title="Open images">
+                <i class="el-icon-folder-opened" aria-hidden="true"></i><span>Open images</span>
             </button>
-            <button type="button" data-type="button" data-value="config.penClearButton"
-                    class="gen-auto-button el-button el-button--default el-button--small">Clear
+            <button type="button" data-value="action.newBlank" class="gen-auto-button command" aria-label="New canvas" title="New canvas">
+                <i class="el-icon-plus" aria-hidden="true"></i><span>New canvas</span>
             </button>
-            <button type="button" data-type="button" data-value="action.loadFromClipboard"
-                    class="gen-auto-button el-button el-button--default el-button--small">Paste image
+            <button type="button" data-value="action.loadFromClipboard" class="gen-auto-button command" aria-label="Paste image" title="Paste image">
+                <i class="el-icon-document-copy" aria-hidden="true"></i><span>Paste image</span>
             </button>
-            <button type="button" data-type="button" data-value="action.uploadImageButton"
-                    class="gen-auto-button el-button el-button--default el-button--small">Open images
+            <button type="button" data-value="config.penClearButton" class="gen-auto-button command" aria-label="Clear" title="Clear">
+                <i class="el-icon-delete" aria-hidden="true"></i><span>Clear</span>
             </button>
-            <input type="file" id="image-upload-input" accept="image/*" multiple style="display: none;" class="el-button">
-            <button type="button" data-type="button" data-value="action.downloadImagesButton"
-                    class="gen-auto-button el-button el-button--default el-button--small">Export all
-            </button>
-            <button type="button" data-type="button" data-value="action.showCompressApiSetting"
-                    class="gen-auto-button el-button el-button--default el-button--small">Settings
-            </button>
-            <div class="canvas-config canvas-hw">
-                <span>Size</span>
-                <input value="1000" class="canvas-hw-input" type="number" aria-label="Canvas width" data-prop="width"
-                       data-value="action-canvasHW"> ×
-                <input value="800" class="canvas-hw-input" type="number" aria-label="Canvas height" data-prop="height" data-value="action-canvasHW"
-                       style="margin-left: 0px;">
-            </div>
-            <div class="canvas-config canvas-zoom">
-                <span>Zoom</span>
-                <input value="100" aria-label="Zoom percentage" class="zoom-input" type="number" data-value="action-zoom"> %
-            </div>
+            <input type="file" id="image-upload-input" accept="image/*" multiple hidden>
         </div>
-        <div style="margin-left: 20px;">
-            <span data-value="config.defaultPointerEnable" title="Select" aria-label="Select"
-                  class="gen-switch-drawer el-button el-button--default el-button--small iconfont icon-yidong_huaban1 shape-active"></span>
-            <span data-value="config.penEnabled" title="Pen" aria-label="Pen"
-                  class="gen-switch-drawer el-button el-button--default el-button--small iconfont icon-huabi_huaban1"></span>
-            <span data-value="config.textInputEnabled" title="Text" aria-label="Text"
-                  class="gen-switch-drawer el-button el-button--default el-button--small iconfont icon-wenzi_huaban1"></span>
-            <span data-value="config.shapeEnabled" data-shape="rect" title="Rectangle" aria-label="Rectangle"
-                  class="gen-switch-drawer el-button el-button--default el-button--small iconfont icon-juxinggongju_huaban1"></span>
-            <span data-value="config.shapeEnabled" data-shape="arrow" title="Arrow" aria-label="Arrow"
-                  class="gen-switch-drawer el-button el-button--default el-button--small iconfont icon-jiantou_youshang"></span>
-            <span data-value="config.shapeEnabled" data-shape="circle" title="Ellipse" aria-label="Ellipse"
-                  class="gen-switch-drawer el-button el-button--default el-button--small iconfont icon-yuanquan_huaban1"></span>
-            <span data-value="config.shapeEnabled" data-shape="line" title="Line" aria-label="Line"
-                  class="gen-switch-drawer el-button el-button--default el-button--small iconfont icon-zhixian_huaban1"></span>
+        <div class="tools" role="group" aria-label="Drawing tools">
+            <button type="button" data-value="config.defaultPointerEnable" title="Select" aria-label="Select"
+                  aria-pressed="true" class="gen-switch-drawer iconfont icon-yidong_huaban1 shape-active"></button>
+            <button type="button" data-value="config.penEnabled" title="Pen" aria-label="Pen"
+                  aria-pressed="false" class="gen-switch-drawer iconfont icon-huabi_huaban1"></button>
+            <button type="button" data-value="config.textInputEnabled" title="Text" aria-label="Text"
+                  aria-pressed="false" class="gen-switch-drawer iconfont icon-wenzi_huaban1"></button>
+            <button type="button" data-value="config.shapeEnabled" data-shape="rect" title="Rectangle" aria-label="Rectangle"
+                  aria-pressed="false" class="gen-switch-drawer iconfont icon-juxinggongju_huaban1"></button>
+            <button type="button" data-value="config.shapeEnabled" data-shape="arrow" title="Arrow" aria-label="Arrow"
+                  aria-pressed="false" class="gen-switch-drawer iconfont icon-jiantou_youshang"></button>
+            <button type="button" data-value="config.shapeEnabled" data-shape="circle" title="Ellipse" aria-label="Ellipse"
+                  aria-pressed="false" class="gen-switch-drawer iconfont icon-yuanquan_huaban1"></button>
+            <button type="button" data-value="config.shapeEnabled" data-shape="line" title="Line" aria-label="Line"
+                  aria-pressed="false" class="gen-switch-drawer iconfont icon-zhixian_huaban1"></button>
         </div>
-    </div>
+        <div class="commands" role="group" aria-label="Export and settings">
+            <button type="button" data-value="action.showCompressApiSetting" class="gen-auto-button command" aria-label="Settings" title="Settings">
+                <i class="el-icon-setting" aria-hidden="true"></i><span>Settings</span>
+            </button>
+            <button type="button" data-value="action.downloadImagesButton" class="gen-auto-button primary" aria-label="Export all" title="Export all">
+                <i class="el-icon-download" aria-hidden="true"></i><span>Export all</span>
+            </button>
+        </div>
+    </header>
     <main>
         <section class="left">
-            <p class="title">Canvases</p>
+            <h2 class="title">Canvases</h2>
             <div class="image-list"></div>
             <section class="layers" aria-label="Layers" hidden>
                 <h2>Layers</h2>
@@ -76,7 +75,7 @@
         </section>
         <section class="center">
             <div class="center-star-area">
-                <div class="notice" style="width: 300px;">
+                <div class="notice">
                     <img alt="Desktop editor with a framed image" src="./public/img/demo.png" class="demo-img">
                 </div>
                 <div class="notice">Use a desktop to edit images.</div>
@@ -87,12 +86,23 @@
                     <canvas class="editor edit canvas-area" id="id-canvas" width="1000" height="800"></canvas>
                 </div>
             </div>
+            <footer>
+                <div class="canvas-hw">
+                    Size
+                    <input class="canvas-hw-input" type="number" min="1" aria-label="Canvas width" data-prop="width" data-value="action-canvasHW"> ×
+                    <input class="canvas-hw-input" type="number" min="1" aria-label="Canvas height" data-prop="height" data-value="action-canvasHW"> px
+                </div>
+                <div class="canvas-zoom">
+                    <button type="button" class="gen-auto-button" data-value="action.fit">Fit</button>
+                    <input value="100" min="1" aria-label="Zoom percentage" class="zoom-input" type="number" data-value="action-zoom"> %
+                </div>
+            </footer>
         </section>
         <section class="right">
             <div class="attr-container">
-                <p class="title">Properties</p>
+                <h2 class="title">Properties</h2>
                 <div class="gen-attribute-list">
-                    <form class="gen-attribute el-form">
+                    <form class="gen-attribute">
                     </form>
                     #include("./github-badge.html");
                 </div>
