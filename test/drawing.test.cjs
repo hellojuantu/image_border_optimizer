@@ -100,7 +100,7 @@ test('Shift draws squares and snaps a near-horizontal line onto its axis', async
     assert.equal(await page.getByLabel('Shape height').inputValue(), '120')
     await tool(page, 'Line')
     await page.keyboard.down('Shift')
-    await drag(page, [60, 230], [230, 265])
+    await drag(page, [60, 230], [230, 245])
     await page.keyboard.up('Shift')
     await page.keyboard.press('Escape')
     await page.locator('#id-canvas').click({position: {x: 175, y: 230}})

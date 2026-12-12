@@ -26,39 +26,51 @@ export default class TextControls extends GenControls {
 
     handleTextEvents(event, x, y) {
         event.preventDefault()
-        let self = this
-        let sc = self.scene
-        if (this.scene.tool === 'pen') {
-            return
+        if (this.inputOpen) {
+            this.submit(false)
+        } else if (this.scene.tool === 'text') {
+            this.addFloatInput(x, y)
         }
+    }
 
-        if (self.inputOpen) {
-            self.closeInputAndAddText()
-        } else {
-            if (this.scene.tool === 'text') {
-                self.addFloatInput(x, y)
-                sc.getComponent('attribute').buildWith(GenText.configAttribute())
-            }
+    submit(keyboard) {
+        const text = this.closeInputAndAddText()
+        const {page} = this.scene
+        page.setTool(page.toolLocked ? this.scene.tool : 'select')
+        if (keyboard && text && !page.toolLocked) {
+            this.shapeControl.select(text)
         }
     }
 
     setupChangeText() {
+        this.optimizer.registerAction('Enter', (status, event) => {
+            const text = this.shapeControl.single
+            if (status === 'down' && text?.isText && !this.inputOpen && !event.target.closest('button')) {
+                event.preventDefault()
+                this.edit(text)
+            }
+        })
         this.optimizer.resgisterMouse((event, action, {x, y}) => {
             if (action !== 'dblclick' || this.inputOpen || this.scene.tool !== 'select') {
                 return
             }
 
             const text = this.shapeControl.pointInShape(x, y)
-            if (!text?.isText) {
-                return
+            if (text?.isText) {
+                this.edit(text)
+            } else if (!text) {
+                this.scene.page.setTool('text')
+                this.addFloatInput(x, y)
             }
-
-            this.optimizer.setCursor('default')
-            this.editing = text
-            text.editing = true
-            this.scene.getComponent('attribute').buildWith(text.selected())
-            this.insertInput(text)
         })
+    }
+
+    edit(text) {
+        this.optimizer.setCursor('default')
+        this.editing = text
+        text.editing = true
+        this.scene.getComponent('attribute').buildWith(text.selected())
+        this.insertInput(text)
     }
 
     addFloatInput(x, y) {
@@ -105,7 +117,7 @@ export default class TextControls extends GenControls {
             if (event.key === 'Escape' || (event.key === 'Enter' && (event.metaKey || event.ctrlKey))) {
                 event.preventDefault()
                 event.stopPropagation()
-                this.scene.page.setTool('select')
+                this.submit(true)
             }
         })
         input.addEventListener('keypress', function (event) {
@@ -148,10 +160,12 @@ export default class TextControls extends GenControls {
             editing.font = input.dataset.font
             editing.color = config.textColor.value
             this.shapeControl.refreshLayers()
+            return editing
         } else {
             const text = GenText.new(this.scene, content, this.textX, this.textY)
             text.idle()
             this.shapeControl.addLayer(text)
+            return text
         }
     }
 

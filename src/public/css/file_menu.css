@@ -1,0 +1,68 @@
+.toolbar .menu-trigger[aria-expanded=true] {
+    background: var(--active-bg);
+    color: var(--accent);
+}
+
+.file-menu {
+    position: absolute;
+    z-index: 20;
+    inset-inline-start: -8px;
+    top: calc(100% + 8px);
+    width: 232px;
+    max-width: calc(100vw - 24px);
+    max-height: calc(100dvh - 76px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 6px;
+    background: white;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    box-shadow: 0 8px 28px #1a233214, 0 2px 5px #1a23320a;
+}
+
+.file-menu .menu-heading {
+    padding: 9px 10px 11px;
+    font-size: 13px;
+    font-weight: 650;
+    letter-spacing: -.2px;
+}
+
+.file-menu hr {
+    border: 0;
+    border-top: 1px solid var(--line);
+    margin: 5px 8px;
+}
+
+.file-menu .command {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    cursor: pointer;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    font-size: 13px;
+    width: 100%;
+    height: 36px;
+    padding: 0 10px;
+    gap: 11px;
+    font-weight: 450;
+    color: inherit;
+}
+
+.file-menu .command i {
+    color: var(--muted);
+}
+
+.file-menu .command:is(:hover, :focus-visible) {
+    background: var(--control-bg);
+}
+
+.file-menu .command [data-icon=clear] {
+    color: inherit;
+}
+
+.file-menu .command:has([data-icon=clear]):is(:hover, :focus-visible) {
+    color: #ac2a2f;
+    background: #fff0f0;
+}

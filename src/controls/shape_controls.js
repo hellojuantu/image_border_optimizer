@@ -10,14 +10,20 @@ function constrainedEnd(shape, x, y, nx, ny) {
     const dx = nx - x
     const dy = ny - y
     if (shape.segments) {
-        const threshold = Math.tan(Math.PI / 8)
-        if (Math.abs(dx) < Math.abs(dy) * threshold) {
+        const increment = Math.PI / 12
+        const steps = Math.round(Math.atan2(dy, dx) / increment)
+        if (steps % 12 === 0) {
+            return [nx, y]
+        }
+
+        if (steps % 6 === 0) {
             return [x, ny]
         }
 
-        if (Math.abs(dy) < Math.abs(dx) * threshold) {
-            return [nx, y]
-        }
+        const cos = Math.cos(steps * increment)
+        const sin = Math.sin(steps * increment)
+        const projection = dx * cos + dy * sin
+        return [x + projection * cos, y + projection * sin]
     }
 
     const size = Math.max(Math.abs(dx), Math.abs(dy))
@@ -178,28 +184,39 @@ export default class ShapeControls extends GenControls {
         }
     }
 
-    finishGesture({shape, finish}) {
+    finishGesture({shape, finish}, eventType = 'pointerup') {
         finish?.()
         if (!shape) {
             return
         }
 
+        const creating = shape.isCreating()
+        if (creating && eventType !== 'pointerup') {
+            shape.deleted()
+            return
+        }
+
         shape.checkStatus()
         if (shape.isDeleted()) {
-            if (this.scene.tool === 'pen') {
-                return
+            if (!creating) {
+                this.selection.clear()
+                this.showProperties()
             }
 
-            this.selection.clear()
-            this.showProperties()
             return
         }
 
         shape.update()
         shape.idle()
-        if (this.scene.tool !== 'pen') {
-            this.select(shape)
+        if (creating) {
+            if (this.scene.tool === 'pen' || this.scene.page.toolLocked) {
+                return
+            }
+
+            this.scene.page.setTool('select')
         }
+
+        this.select(shape)
     }
 
     deleteSelection() {

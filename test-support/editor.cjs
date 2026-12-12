@@ -44,4 +44,9 @@ async function dragOnCanvas(page, from, to, steps = 5) {
     await page.mouse.up()
 }
 
-module.exports = {editor, drag: dragOnCanvas, getBrowser: () => browser}
+async function command(page, name) {
+    await page.getByRole('button', {name: 'Main menu'}).click()
+    await page.getByRole('button', {name, exact: true}).click()
+}
+
+module.exports = {editor, command, drag: dragOnCanvas, getBrowser: () => browser}

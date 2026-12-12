@@ -2,6 +2,8 @@
     --line: #e0e1e4;
     --accent: #245dd1;
     --muted: #46494f;
+    --control-bg: #eff0f4;
+    --active-bg: #e4edff;
     font: 14px system-ui, sans-serif;
     color: #202124;
 }
@@ -40,7 +42,7 @@ input, textarea, [contenteditable], .message-content, .swatch span, dialog p, di
     display: none !important;
 }
 
-.file-actions, .commands, .tools, .toolbar h1, .toolbar button, footer, footer button, footer div:not([hidden]) {
+.commands, .tools, .menu-trigger, .commands button, .tools button, footer, footer button, footer div:not([hidden]) {
     display: flex;
     align-items: center;
 }
@@ -48,49 +50,41 @@ input, textarea, [contenteditable], .message-content, .swatch span, dialog p, di
 .toolbar {
     display: grid;
     grid-template-columns: 1fr auto 1fr;
-    align-items: center;
+    align-items: start;
     gap: 10px;
-    padding: 8px 16px;
-    border-bottom: 1px solid var(--line);
+    padding: 16px 16px 12px;
     white-space: nowrap;
 }
 
 .file-actions {
-    gap: 14px;
-}
-
-.file-actions .command span {
-    display: none;
-}
-
-.toolbar > .commands {
-    justify-self: end;
+    position: relative;
+    justify-self: start;
 }
 
 .toolbar h1 {
-    margin: 0;
-    font-size: 16px;
-    letter-spacing: -.4px;
-    gap: 10px;
-    font-weight: 650;
+    display: none;
 }
 
-.commands, .tools {
-    gap: 3px;
+.commands {
+    justify-self: end;
+    gap: 12px;
 }
 
-.toolbar button, footer button {
+.menu-trigger, .commands button, .tools button, footer button {
     cursor: pointer;
     border: none;
     background: transparent;
-    min-width: 34px;
+    width: 36px;
+    height: 36px;
     justify-content: center;
-    padding: 0 8px;
-    height: 34px;
-    border-radius: 6px;
-    color: var(--muted);
-    gap: 7px;
-    font: 500 13px system-ui, sans-serif;
+    padding: 0;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.menu-trigger, .commands [data-focus-mode] {
+    background: var(--control-bg);
 }
 
 .toolbar button > * {
@@ -114,9 +108,10 @@ input, textarea, [contenteditable], .message-content, .swatch span, dialog p, di
     fill: none;
 }
 
-.tools .icon {
-    width: 19px;
-    height: 19px;
+.toolbar .icon {
+    width: 16px;
+    height: 16px;
+    stroke-width: 1.65;
 }
 
 .tools [data-icon=select] .icon {
@@ -139,9 +134,9 @@ input, textarea, [contenteditable], .message-content, .swatch span, dialog p, di
 
 .tools {
     padding: 4px;
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    box-shadow: 0 2px 6px #1a23320d, 0 1px 2px #1a233207;
+    gap: 4px;
+    border-radius: 8px;
+    box-shadow: 0 0 0 1px #1c243014, 0 1px 4px #1c24300f, 0 6px 16px #1c24300d;
     background: white;
 }
 
@@ -149,32 +144,33 @@ input, textarea, [contenteditable], .message-content, .swatch span, dialog p, di
     width: 1px;
     height: 24px;
     background: var(--line);
-    margin: 0 3px;
+    margin: 0 4px;
 }
 
 .tools button {
     position: relative;
-    padding: 0 3px 3px 0;
-    width: 38px;
-    height: 38px;
 }
 
-.tools button::after {
-    content: attr(aria-keyshortcuts);
+.tools [data-key]::after {
+    content: attr(data-key);
     position: absolute;
-    bottom: 2px;
+    bottom: 3px;
     right: 3px;
     font-size: 9px;
     line-height: 1;
-    color: #737982;
+    color: #92969f;
 }
 
-:is(.toolbar, footer) button:hover:where(:enabled) {
-    background: #f1f4f9;
+.tools button:hover, footer button:hover:where(:enabled) {
+    background: var(--control-bg);
 }
 
-:is(.toolbar, footer) button[aria-pressed=true] {
-    background: #e4edff;
+.menu-trigger:hover, .commands [data-focus-mode]:hover {
+    background: #e3e5eb;
+}
+
+.tools button[aria-pressed=true], .commands button[aria-pressed=true], footer button[aria-pressed=true] {
+    background: var(--active-bg);
     color: var(--accent);
 }
 
@@ -182,13 +178,15 @@ input, textarea, [contenteditable], .message-content, .swatch span, dialog p, di
     color: inherit;
 }
 
-.toolbar .primary {
+.commands .primary {
     background: var(--accent);
     color: white;
-    padding: 0 15px;
+    width: auto;
+    padding: 0 12px;
+    gap: 7px;
 }
 
-.toolbar .primary:hover {
+.commands .primary:hover {
     background: #1848af;
 }
 
@@ -207,22 +205,13 @@ input, textarea, [contenteditable], .message-content, .swatch span, dialog p, di
     display: none;
 }
 
-.focus-mode:has(.content.board) :is(.toolbar, footer) {
-    border-color: transparent;
-}
-
 .left, .center, .attr-container, .gen-attribute-list {
     display: flex;
     flex-direction: column;
     min-height: 0;
 }
 
-.left {
-    border-right: 1px solid var(--line);
-}
-
 .right {
-    border-left: 1px solid var(--line);
     min-height: 0;
 }
 
@@ -233,9 +222,9 @@ input, textarea, [contenteditable], .message-content, .swatch span, dialog p, di
 .home .title, .layers h2 {
     margin: 0;
     text-align: left;
-    padding: 16px;
-    font-size: 14px;
-    font-weight: 650;
+    padding: 12px 16px;
+    font-size: 13px;
+    font-weight: 600;
 }
 
 .gen-attribute-list {
@@ -250,7 +239,7 @@ input, textarea, [contenteditable], .message-content, .swatch span, dialog p, di
 
 .property-row {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 104px;
+    grid-template-columns: minmax(0, 1fr) 114px;
     gap: 6px;
     align-items: center;
     margin-bottom: 8px;
@@ -273,7 +262,7 @@ input, textarea, [contenteditable], .message-content, .swatch span, dialog p, di
     font-variant-numeric: tabular-nums;
     background: #f6f6f7;
     border: 1px solid var(--line);
-    border-radius: 4px;
+    border-radius: 6px;
     color: inherit;
     font-size: 13px;
     padding: 0 8px;
@@ -295,7 +284,7 @@ input, textarea, [contenteditable], .message-content, .swatch span, dialog p, di
     padding: 0 8px;
     background: #f6f6f7;
     border: 1px solid var(--line);
-    border-radius: 4px;
+    border-radius: 6px;
     cursor: pointer;
     font: 12px ui-monospace, monospace;
     text-transform: uppercase;
@@ -355,18 +344,24 @@ button:focus-visible, a:focus-visible {
 footer {
     background: white;
     justify-content: space-between;
-    padding: 8px 12px;
+    padding: 12px 16px 16px;
     flex-wrap: wrap;
     gap: 6px;
-    border-top: 1px solid var(--line);
     color: var(--muted);
     font-size: 13px;
 }
 
-footer button {
-    min-width: 30px;
-    height: 30px;
-    padding: 0 6px;
+.view-controls {
+    gap: 10px;
+}
+
+.canvas-zoom, .history {
+    background: var(--control-bg);
+    border-radius: 8px;
+}
+
+.view-controls button:hover:enabled {
+    background: #e3e5eb;
 }
 
 footer button:disabled {
@@ -378,12 +373,6 @@ footer button:disabled {
     gap: 6px;
 }
 
-.history {
-    border-left: 1px solid var(--line);
-    margin-left: 8px;
-    padding-left: 8px;
-}
-
 footer input {
     width: 72px;
     height: 30px;
@@ -391,8 +380,8 @@ footer input {
 
 footer .zoom-input {
     appearance: textfield;
-    width: 42px;
-    padding: 0 2px;
+    width: 38px;
+    padding: 0 1px;
     text-align: right;
     background: transparent;
     border-color: transparent;
@@ -415,74 +404,49 @@ footer .zoom-input {
     display: none;
 }
 
-@media (min-width: 1440px) {
-    .file-actions .command:first-child span {
-        display: inline;
-    }
-}
-
-@media (max-width: 1260px) {
-    .toolbar h1 span {
-        display: none;
-    }
-}
-
-@media (max-width: 980px) {
-    .command span {
-        display: none;
+@media (max-width: 1040px) {
+    footer {
+        padding: 8px;
     }
 
-    .tools button {
-        width: 34px;
-        height: 34px;
-    }
-
-    .tools .icon {
-        width: 17px;
-        height: 17px;
+    footer button {
+        width: 30px;
+        height: 30px;
     }
 }
 
 @media (max-width: 930px) {
-    .primary span {
-        display: none;
-    }
-
     .home main {
         grid-template-columns: 204px minmax(0, 1fr) 212px;
     }
 
     .property-row {
-        grid-template-columns: 1fr 76px;
+        grid-template-columns: 1fr 86px;
     }
 
-    footer {
-        padding: 6px;
+    .property-row:has(#board-transparent) {
+        grid-template-columns: 1fr 108px;
     }
 }
 
-@media (max-width: 820px) {
-    .toolbar {
-        padding-inline: 8px;
-        gap: 6px;
+@media (max-width: 880px) {
+    .commands .primary span {
+        display: none;
     }
 
-    .file-actions {
-        gap: 8px;
-    }
-
-    .tools, .commands {
-        gap: 1px;
-    }
-
-    .toolbar button {
-        min-width: 30px;
-        width: 30px;
+    .commands .primary {
+        width: 36px;
         padding: 0;
     }
+}
 
-    .tools button::after {
-        display: none;
+@media (max-width: 740px) {
+    .tools {
+        gap: 2px;
+    }
+
+    .commands {
+        gap: 8px;
     }
 }
 
@@ -492,7 +456,7 @@ footer .zoom-input {
         overflow: auto;
     }
 
-    .left, .right, .tools, .commands, .content, footer {
+    .left, .right, .tools, .commands, .content, footer, .menu-trigger {
         display: none;
     }
 
@@ -502,8 +466,14 @@ footer .zoom-input {
         padding-block: 12px;
     }
 
-    .toolbar h1 span {
-        display: inline;
+    .toolbar h1 {
+        display: flex;
+        align-items: center;
+        margin: 0;
+        font-size: 16px;
+        letter-spacing: -.4px;
+        gap: 10px;
+        font-weight: 650;
     }
 
     .center {
@@ -543,7 +513,7 @@ footer .zoom-input {
 }
 
 .layers {
-    border-top: 1px solid #dcdfe6;
+    border-top: 1px solid var(--line);
     max-height: 45%;
     flex: none;
     overflow: auto;
@@ -554,11 +524,7 @@ footer .zoom-input {
     position: sticky;
     top: 0;
     background: white;
-    margin: 0;
-    padding: 12px 6px;
-    font-size: 14px;
-    font-weight: 650;
-    text-align: left;
+    padding-inline: 8px;
 }
 
 .layer-row {
@@ -574,8 +540,8 @@ footer .zoom-input {
 }
 
 .layer-row:has([aria-pressed=true]) {
-    background: #ecf5ff;
-    color: #1666b3;
+    background: var(--active-bg);
+    color: var(--accent);
 }
 
 .layer-row button {
@@ -597,7 +563,7 @@ footer .zoom-input {
 
 .layer-row button:enabled:hover {
     background: #d9ecff;
-    color: #1666b3;
+    color: var(--accent);
 }
 
 .layer-row .layer-label {
@@ -631,7 +597,7 @@ footer .zoom-input {
 .image-block {
     cursor: pointer;
     border: 1px solid var(--line);
-    border-radius: 4px;
+    border-radius: 8px;
     width: 192px;
     padding-top: 1px;
     margin: 0 auto 12px;
@@ -644,7 +610,7 @@ footer .zoom-input {
 
 .image-active {
     outline: 1px solid var(--accent);
-    background: #edf4ff;
+    background: var(--active-bg);
 }
 
 .image-ghost {

@@ -25,7 +25,9 @@
                 </svg>
                 <span>Image Border Optimizer</span>
             </h1>
-            <div class="commands" role="group" aria-label="Canvases">
+            <button type="button" class="menu-trigger" data-icon="menu" aria-label="Main menu" title="Main menu" aria-controls="file-menu" aria-expanded="false"></button>
+            <div class="file-menu" id="file-menu" role="group" aria-labelledby="file-menu-heading" hidden>
+                <div class="menu-heading" id="file-menu-heading">Image Border Optimizer</div>
                 <button type="button" data-value="action.uploadImageButton" class="gen-auto-button command" aria-label="Open images" title="Open images">
                     <i data-icon="open"></i><span>Open images</span>
                 </button>
@@ -35,6 +37,10 @@
                 <button type="button" data-value="action.loadFromClipboard" class="gen-auto-button command" aria-label="Paste image" title="Paste image">
                     <i data-icon="paste"></i><span>Paste image</span>
                 </button>
+                <hr>
+                <button type="button" data-value="action.showCompressApiSetting" class="gen-auto-button command" aria-label="Settings" title="Settings">
+                    <i data-icon="settings"></i><span>Settings</span>
+                </button>
                 <button type="button" data-value="config.penClearButton" class="gen-auto-button command" aria-label="Clear" title="Clear">
                     <i data-icon="clear"></i><span>Clear</span>
                 </button>
@@ -42,36 +48,36 @@
             </div>
         </div>
         <div class="tools" role="group" aria-label="Drawing tools">
+            <button type="button" data-lock data-icon="unlock" aria-label="Lock tool" title="Keep tool active (Q)" aria-keyshortcuts="Q" aria-pressed="false"></button>
+            <span aria-hidden="true"></span>
             <button type="button" title="Hand" aria-label="Hand" aria-keyshortcuts="H"
                     aria-pressed="false" class="gen-switch-drawer" data-icon="hand"></button>
-            <button type="button" title="Select" aria-label="Select" aria-keyshortcuts="V"
+            <button type="button" title="Select" aria-label="Select" data-key="V" aria-keyshortcuts="V 1"
                     aria-pressed="true" class="gen-switch-drawer shape-active" data-icon="select"></button>
-            <span aria-hidden="true"></span>
-            <button type="button" data-shape="rect" title="Rectangle" aria-label="Rectangle" aria-keyshortcuts="R"
+            <button type="button" data-shape="rect" title="Rectangle" aria-label="Rectangle" data-key="R" aria-keyshortcuts="R 2"
                     aria-pressed="false" class="gen-switch-drawer" data-icon="rect"></button>
-            <button type="button" data-shape="diamond" title="Diamond" aria-label="Diamond" aria-keyshortcuts="D"
+            <button type="button" data-shape="diamond" title="Diamond" aria-label="Diamond" data-key="D" aria-keyshortcuts="D 3"
                     aria-pressed="false" class="gen-switch-drawer" data-icon="diamond"></button>
-            <button type="button" data-shape="circle" title="Ellipse" aria-label="Ellipse" aria-keyshortcuts="O"
+            <button type="button" data-shape="circle" title="Ellipse" aria-label="Ellipse" data-key="O" aria-keyshortcuts="O 4"
                     aria-pressed="false" class="gen-switch-drawer" data-icon="circle"></button>
-            <button type="button" data-shape="arrow" title="Arrow" aria-label="Arrow" aria-keyshortcuts="A"
+            <button type="button" data-shape="arrow" title="Arrow" aria-label="Arrow" data-key="A" aria-keyshortcuts="A 5"
                     aria-pressed="false" class="gen-switch-drawer" data-icon="arrow"></button>
-            <button type="button" data-shape="line" title="Line" aria-label="Line" aria-keyshortcuts="L"
+            <button type="button" data-shape="line" title="Line" aria-label="Line" data-key="L" aria-keyshortcuts="L 6"
                     aria-pressed="false" class="gen-switch-drawer" data-icon="line"></button>
-            <button type="button" title="Pen" aria-label="Pen" aria-keyshortcuts="P"
+            <button type="button" title="Pen" aria-label="Pen" data-key="P" aria-keyshortcuts="P X 7"
                     aria-pressed="false" class="gen-switch-drawer" data-icon="pen"></button>
-            <button type="button" title="Text" aria-label="Text" aria-keyshortcuts="T"
+            <button type="button" title="Text" aria-label="Text" data-key="T" aria-keyshortcuts="T 8"
                     aria-pressed="false" class="gen-switch-drawer" data-icon="text"></button>
-            <button type="button" title="Eraser" aria-label="Eraser" aria-keyshortcuts="E"
+            <button type="button" data-insert data-icon="insert" aria-label="Insert image" title="Insert image" data-key="I" aria-keyshortcuts="I 9"></button>
+            <input id="layer-upload" type="file" accept="image/*" hidden>
+            <button type="button" title="Eraser" aria-label="Eraser" data-key="E" aria-keyshortcuts="E 0"
                     aria-pressed="false" class="gen-switch-drawer" data-icon="eraser"></button>
         </div>
-        <div class="commands" role="group" aria-label="Export and settings">
-            <button type="button" data-focus-mode data-icon="focus" class="command" aria-label="Focus mode" title="Focus mode" aria-pressed="false"></button>
-            <button type="button" data-value="action.showCompressApiSetting" class="gen-auto-button command" aria-label="Settings" title="Settings">
-                <i data-icon="settings"></i><span>Settings</span>
-            </button>
+        <div class="commands" role="group" aria-label="Workspace">
             <button type="button" data-value="action.downloadImagesButton" class="gen-auto-button primary" aria-label="Export all" title="Export all">
                 <i data-icon="download"></i><span>Export all</span>
             </button>
+            <button type="button" data-focus-mode data-icon="focus" class="command" aria-label="Focus mode" title="Focus mode" aria-pressed="false"></button>
         </div>
     </header>
     <main>

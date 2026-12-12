@@ -1,3 +1,4 @@
+import {setupFileMenu} from "./components/file_menu"
 import "./public/css/message.css"
 import "./public/css/dialog.css"
 import "./public/css/editor.css"
@@ -17,6 +18,7 @@ function __main() {
             fallback()
         }
     }
+    setupFileMenu()
     GenOptimizer.instance(function (o) {
         let scene = MainScene.new(o)
         o.runWithScene(scene)
