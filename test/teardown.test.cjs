@@ -28,3 +28,24 @@ test('a cached page keeps its editor while final teardown releases shortcuts, pa
     await page.getByText('Keep this edit', {exact: true}).waitFor()
     assert.equal(await page.locator('.layer-label').count(), 1)
 })
+
+test('leaving mid-drag releases the pointer and restores the last completed geometry', async t => {
+    const page = await editor(t)
+    await page.keyboard.press('r')
+    await drag(page, [340, 160], [460, 270])
+    const canvas = page.locator('#id-canvas')
+    await canvas.evaluate(element => element.addEventListener('pointerdown', event => {
+        element.dataset.pointer = event.pointerId
+    }))
+    await page.mouse.move(340, 160)
+    await page.mouse.down()
+    await page.mouse.move(280, 110)
+    const captured = () => canvas.evaluate(element => element.hasPointerCapture(Number(element.dataset.pointer)))
+    assert.ok(await captured())
+    await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide')))
+    assert.ok(!await captured())
+    await page.mouse.up()
+    await page.reload()
+    await page.locator('.layer-label').click()
+    assert.equal(await page.getByLabel('Shape width').inputValue(), '120')
+})
