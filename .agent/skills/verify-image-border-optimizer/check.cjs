@@ -5,17 +5,77 @@ const {mkdir, mkdtemp, readFile, writeFile} = require('node:fs/promises')
 const path = require('node:path')
 const {chromium} = require('playwright-core')
 
-async function verify(page, output) {
+async function checkExport(page, output, name, width, height, filename = 'Whiteboard.png') {
+    const [download] = await Promise.all([
+        page.waitForEvent('download'),
+        page.locator('.image-active').getByRole('button', {name: 'Export PNG', exact: true}).click(),
+    ])
+    const file = path.join(output, name + '.png')
+    await download.saveAs(file)
+    assert.equal(download.suggestedFilename(), filename)
+    const png = await readFile(file)
+    assert.equal(png.toString('ascii', 1, 4), 'PNG')
+    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [width, height], file)
+    const mismatch = await page.evaluate(async bytes => {
+        const image = await createImageBitmap(new Blob([Uint8Array.from(bytes)], {type: 'image/png'}))
+        const {width, height} = image
+        const ctx = new OffscreenCanvas(width, height).getContext('2d')
+        ctx.drawImage(image, 0, 0)
+        const pixels = ctx.getImageData(0, 0, width, height).data
+        const graphite = [32, 33, 36, 255], paper = [255, 255, 255, 255]
+        for (let y = 0; y < height; y++) {
+            for (let x = 0; x < width; x++) {
+                const edge = Math.min(x, y, width - x - 1, height - y - 1)
+                const expected = edge === 20 || edge === 21 ? graphite : paper
+                const start = 4 * (y * width + x)
+                if (expected.some((value, i) => pixels[start + i] !== value)) {
+                    return {x, y, expected, actual: [...pixels.slice(start, start + 4)]}
+                }
+            }
+        }
+        return null
+    }, [...png])
+    assert.deepEqual(mismatch, null, file)
+    console.log('Verified', file, width, height)
+}
+
+async function checkTheme(page, scheme) {
+    await page.waitForFunction(scheme => {
+        const tools = document.querySelector('[aria-label="Drawing tools"]')
+        const color = getComputedStyle(tools).backgroundColor
+        const rgb = color.match(/^rgb\((\d+), (\d+), (\d+)\)$/)
+        return rgb && rgb.slice(1).every(value => scheme === 'dark' ? Number(value) < 128 : Number(value) > 128)
+    }, scheme)
+}
+
+async function checkInk(page, box, scheme) {
+    // Sample the composited paper and the rotated top edge below the selection outline.
+    const clip = {x: box.x + 550, y: box.y + 212, width: 1, height: 10}
+    const png = await page.screenshot({clip})
+    const [paper, ink] = await page.evaluate(async bytes => {
+        const image = await createImageBitmap(new Blob([Uint8Array.from(bytes)], {type: 'image/png'}))
+        const ctx = new OffscreenCanvas(1, 10).getContext('2d')
+        ctx.drawImage(image, 0, 0)
+        return [0, 9].map(y => ctx.getImageData(0, y, 1, 1).data[0])
+    }, [...png])
+    assert.ok((scheme === 'dark' ? ink - paper : paper - ink) > 128, JSON.stringify({scheme, paper, ink}))
+}
+
+async function verify(page, scheme, output) {
     const button = name => page.getByRole('button', {name, exact: true})
     const canvas = page.locator('#id-canvas')
-    const preview = page.locator('.panel-canvas').first()
-    const guide = page.locator('[aria-label="Getting started"]')
+    const row = page.locator('.image-block')
+    const guide = page.getByRole('complementary', {name: 'Getting started'})
     const rectangle = page.getByRole('region', {name: 'Layers'}).getByRole('button', {name: 'Rectangle'})
     const draw = page.getByRole('group', {name: 'Drawing tools'}).getByRole('button', {name: 'Rectangle'})
     const errors = []
     const build = createHash('sha256')
     const files = new Map()
     page.on('pageerror', error => errors.push(error.message))
+    page.on('dialog', async dialog => {
+        errors.push(dialog.type())
+        await dialog.accept()
+    })
     page.setDefaultTimeout(5000)
     await page.route('**/*', async route => {
         const url = new URL(route.request().url())
@@ -30,7 +90,7 @@ async function verify(page, output) {
     })
     await page.goto('https://editor.test/')
     await page.locator('#id-loading-area.hide').waitFor({state: 'attached'})
-    await preview.waitFor({state: 'attached'})
+    await row.waitFor({state: 'attached'})
     await guide.waitFor()
     await canvas.waitFor()
     await draw.click({trial: true})
@@ -39,33 +99,71 @@ async function verify(page, output) {
     for (const name of [...files.keys()].sort()) {
         build.update(name).update(files.get(name))
     }
-    console.log('Ready', page.url(), build.digest('hex'))
+    const fingerprint = build.digest('hex')
+    console.log('Ready', page.url(), fingerprint, scheme)
     if (!output) {
-        return
+        return fingerprint
     }
 
     const capture = async name => {
+        await page.locator('.message-content.success').first().waitFor({state: 'hidden'})
         const prefix = path.join(output, name)
-        await page.screenshot({path: prefix + '.png'})
+        await page.screenshot({path: prefix + '.png', animations: 'disabled'})
         await writeFile(prefix + '.aria.txt', await page.locator('body').ariaSnapshot())
     }
     await capture('before')
-    assert.ok(await preview.isHidden())
-    assert.ok(await page.locator('#properties').isHidden())
+    await checkTheme(page, scheme)
+    assert.ok(await row.isHidden())
+    assert.ok(await page.locator('.attr-container').isHidden())
     await button('Show panels').click()
     await guide.waitFor({state: 'hidden'})
-    await preview.waitFor()
-    await page.locator('.attr-container').waitFor()
+    await row.waitFor()
     await button('Focus mode').waitFor()
     assert.ok(await button('Undo').isDisabled())
+    assert.ok(await page.locator('.attr-container').isHidden())
+    assert.equal(await row.locator('canvas').count(), 0)
+    assert.equal(await button('Whiteboard.png').getAttribute('aria-current'), 'true')
+    await capture('panels')
+    const menu = page.locator('#file-menu')
+    const grid = menu.getByRole('combobox', {name: 'Grid'})
+    const paper = menu.getByRole('button', {name: 'Background'})
+    await button('Main menu').click()
+    assert.equal(await paper.getAttribute('value'), '#ffffff')
+    assert.equal(await grid.getAttribute('value'), 'Off')
+    await grid.click()
+    await page.getByRole('option', {name: 'Dots'}).click()
+    await page.keyboard.press('Escape')
+    await menu.waitFor({state: 'hidden'})
     await draw.click()
     const box = await canvas.boundingBox()
-    await page.mouse.move(box.x + 460, box.y + 260)
-    await page.mouse.down()
-    await page.mouse.move(box.x + 640, box.y + 360, {steps: 8})
-    await page.mouse.up()
-    await rectangle.and(page.getByRole('button', {pressed: true})).waitFor()
+    const drag = async (x, y, endX, endY) => {
+        await page.mouse.move(box.x + x, box.y + y)
+        await page.mouse.down()
+        await page.mouse.move(box.x + endX, box.y + endY, {steps: 8})
+        await page.mouse.up()
+    }
+    await drag(460, 260, 640, 360)
+    // Reload directly after pointerup. Even a screenshot here can hide a lost draft.
+    await page.reload()
+    await page.locator('#id-loading-area.hide').waitFor({state: 'attached'})
+    assert.equal(await rectangle.count(), 1, 'New rectangle missing on immediate reload')
+    await rectangle.click()
+    const selected = rectangle.and(page.getByRole('button', {pressed: true}))
+    await selected.waitFor()
+    const width = page.getByLabel('Shape width')
+    assert.equal(await width.inputValue(), '180')
     await capture('rectangle')
+    await checkExport(page, output, 'export', 220, 140)
+
+    // At 100% zoom the rotation handle is 24 CSS pixels above the top midpoint.
+    await page.keyboard.down('Shift')
+    await drag(550, 236, 624, 310)
+    await page.keyboard.up('Shift')
+    const rotation = page.getByRole('spinbutton', {name: 'Rotation'})
+    assert.equal(await rotation.inputValue(), '90')
+    await capture('rotated')
+    await checkExport(page, output, 'rotated-export', 140, 220)
+
     const minimap = button('Minimap')
     const overview = page.getByRole('complementary', {name: 'Canvas overview'})
     assert.equal(await minimap.getAttribute('aria-pressed'), 'false')
@@ -75,45 +173,68 @@ async function verify(page, output) {
     await page.keyboard.press('Escape')
     await overview.waitFor({state: 'hidden'})
     assert.equal(await minimap.getAttribute('aria-pressed'), 'false')
-    const [download] = await Promise.all([page.waitForEvent('download'), button('Export PNG').click()])
-    const file = path.join(output, 'export.png')
-    await download.saveAs(file)
-    const png = await readFile(file)
-    assert.equal(download.suggestedFilename(), 'Whiteboard.png')
-    assert.equal(png.toString('ascii', 1, 4), 'PNG')
-    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [220, 140])
-    const pixel = await page.evaluate(async bytes => {
-        const image = await createImageBitmap(new Blob([new Uint8Array(bytes)], {type: 'image/png'}))
-        const ctx = new OffscreenCanvas(image.width, image.height).getContext('2d')
-        ctx.drawImage(image, 0, 0)
-        return Array.from(ctx.getImageData(60, 21, 1, 1).data)
-    }, Array.from(png))
-    assert.deepEqual(pixel, [32, 33, 36, 255])
-    const prompts = []
-    page.on('dialog', async dialog => {
-        prompts.push(dialog.type())
-        await dialog.accept()
-    })
+
+    const github = page.getByRole('link', {name: 'GitHub', exact: true})
+    const theme = page.getByRole('radiogroup', {name: 'Theme'})
+    const radio = name => theme.getByRole('radio', {name, exact: true})
+    const opposite = scheme === 'light' ? 'dark' : 'light'
+    const choice = opposite === 'dark' ? 'Dark' : 'Light'
+    assert.ok(await github.isHidden())
+    await button('Main menu').click()
+    await github.waitFor()
+    assert.equal(await github.getAttribute('href'), 'https://github.com/hellojuantu/image-border-optimizer')
+    assert.ok(await radio('System').isChecked())
+    await capture('menu')
+    await checkInk(page, box, scheme)
+    await radio(choice).check()
+    await checkTheme(page, opposite)
+    await capture('override')
+    await checkInk(page, box, opposite)
     await page.reload()
-    await rectangle.click()
-    assert.deepEqual(prompts, [])
-    const width = page.getByLabel('Shape width')
+    await rectangle.waitFor()
+    await checkTheme(page, opposite)
+    await canvas.click({position: {x: 550, y: 221}})
+    await selected.waitFor()
     assert.equal(await width.inputValue(), '180')
+    assert.equal(await rotation.inputValue(), '90')
+    await checkExport(page, output, 'restored-export', 140, 220)
     await width.fill('120')
-    await button('Select').click()
+    await width.press('Tab')
+    await canvas.click({position: {x: 800, y: 450}})
+    await width.waitFor({state: 'hidden'})
     await rectangle.click()
     assert.equal(await width.inputValue(), '120')
     await capture('restored-edit')
-    const github = page.getByRole('link', {name: 'GitHub', exact: true})
-    assert.ok(await github.isHidden())
+    await checkExport(page, output, 'edited-export', 140, 160)
+
     await button('Main menu').click()
-    assert.equal(await github.getAttribute('href'), 'https://github.com/hellojuantu/image-border-optimizer')
-    await capture('menu')
+    assert.ok(await radio(choice).isChecked())
+    assert.equal(await grid.getAttribute('value'), 'Dots')
+    await radio('System').check()
+    await checkTheme(page, scheme)
+    await page.emulateMedia({colorScheme: opposite})
+    await checkTheme(page, opposite)
+    await page.emulateMedia({colorScheme: scheme})
+    await checkTheme(page, scheme)
     await button('Settings').click()
     await page.getByRole('combobox', {name: 'Export mode'}).waitFor()
     await capture('settings')
+    await button('Cancel').click()
+    await button('Main menu').click()
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), button('Open images').click()])
+    await chooser.setFiles(path.resolve(output, 'export.png'))
+    await page.locator('.image-active').getByText('export.png', {exact: true}).waitFor()
+    await capture('import')
+    await checkExport(page, output, 'import-export', 220, 140, 'export.png')
+    await button('Main menu').click()
+    await theme.waitFor()
+    assert.ok(await paper.isHidden())
+    assert.ok(await grid.isHidden())
+    await page.goto('https://editor.test/?demo=release')
+    await width.waitFor()
+    await capture('example')
     assert.deepEqual(errors, [])
-    console.log('Exported PNG', download.suggestedFilename(), pixel)
+    return fingerprint
 }
 
 async function main(mode) {
@@ -127,17 +248,26 @@ async function main(mode) {
 
     const browser = await chromium.launch({channel: process.env.BROWSER_CHANNEL || 'chrome'})
     try {
-        const page = await browser.newPage({viewport: {width: 1600, height: 960}, deviceScaleFactor: 1})
-        const tracing = page.context().tracing
-        if (output) {
-            await tracing.start({screenshots: true, snapshots: true})
-        }
+        let fingerprint
+        for (const colorScheme of ['light', 'dark']) {
+            const page = await browser.newPage({viewport: {width: 1600, height: 960}, deviceScaleFactor: 1, colorScheme})
+            const tracing = page.context().tracing
+            const dir = output && path.join(output, colorScheme)
+            if (dir) {
+                await mkdir(dir)
+                await tracing.start({screenshots: true, snapshots: true})
+            }
 
-        try {
-            await verify(page, output)
-        } finally {
-            if (output) {
-                await tracing.stop({path: path.join(output, 'trace.zip')})
+            try {
+                const current = await verify(page, colorScheme, dir)
+                assert.equal(current, fingerprint ?? current, 'Build changed between sessions')
+                fingerprint = current
+            } finally {
+                if (dir) {
+                    await tracing.stop({path: path.join(dir, 'trace.zip')})
+                }
+
+                await page.close()
             }
         }
     } finally {
