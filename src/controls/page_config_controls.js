@@ -3,21 +3,17 @@ import Attribute from "../components/attribute";
 import PanelSelector from "../components/panel_selector";
 import {API_SERVER, config, persistedConfig, uploadConfig} from "../config/config";
 import {
-    ajax,
     base64ToBlob,
     bind,
     e,
     es,
     genRandomString,
-    isBlank,
-    isNotBlank,
     log,
     parseBoolean,
     removeClassAll,
     removeClassAllWithCallback,
     scrollToBottom,
-    sel,
-    toggleClass
+    sel
 } from "../gen_optimizer/gen_utils";
 import GenPoint from "../gen_optimizer/gen_point";
 import GenText from "../gen_optimizer/gen_text";
@@ -102,69 +98,34 @@ export default class PageConfigControls extends GenControls {
                         self.penControl.resetAndUpdate([])
                         self.textControl.resetAndUpdate([])
                         self.shapeControl.resetAndUpdate([])
-                        self.scene.message.success('清理成功')
+                        self.scene.message.success('Canvas cleared')
                     },
                     "action.newBlank": function () {
-                        let b = self.optimizer.defaultBlankPanel()
-                        self.panels.push(b)
-                        let tempPanels = []
-                        tempPanels.push(b)
-                        sc.getComponent('panelSelector').buildWith(tempPanels)
-                        config.index.max = self.panels.length - 1
                         self.shapeControl.removeDraggers()
-                        self.savePanel()
-                        let v = config.index.max
-                        self.switchPanel(v)
-                        scrollToBottom(e(sel(sc.pageClass.images)))
-                        self.scene.message.success('新建成功')
+                        self.addPanels([self.optimizer.defaultBlankPanel()])
+                        self.scene.message.success('Canvas created')
                     },
                     "action.downloadImagesButton": async function () {
                         await self.downloadImages()
                     },
                     "action.loadFromClipboard": async function () {
+                        const files = []
                         try {
-                            toggleClass(e("#id-loading-area"), "hide")
-                            let clipboardItems = await navigator.clipboard.read()
-                            let hasImage = false
-                            clipboardItems.forEach(item => {
-                                hasImage = item.types.filter(i => i.includes('image')).length > 0
-                            })
-                            if (!hasImage) {
-                                toggleClass(e("#id-loading-area"), "hide")
-                                sc.message.warning('请重试 剪贴板里没有图片')
-                                return
+                            for (const item of await navigator.clipboard.read()) {
+                                const type = item.types.find(type => type.startsWith('image/'))
+                                if (!type) continue
+                                const blob = await item.getType(type)
+                                files.push(new File([blob], `clipboard_${genRandomString(5)}.png`, {type}))
                             }
-                            for (let item of clipboardItems) {
-                                for (let type of item.types.filter(i => i.includes('image'))) {
-                                    let blob = await item.getType(type)
-                                    if (blob.size > uploadConfig.max_size) {
-                                        toggleClass(e("#id-loading-area"), "hide")
-                                        sc.message.warning(`图片大小不能超过 ${uploadConfig.max_size_desc}`)
-                                        break
-                                    }
-                                    const reader = new FileReader();
-                                    reader.readAsDataURL(blob)
-                                    reader.onload = function (event) {
-                                        let img = new Image()
-                                        img.src = event.target.result
-                                        img.dataset.type = 'user_upload'
-                                        img.dataset.name = `clipboard_${genRandomString(5)}.png`
-                                        img.onload = function () {
-                                            self.optimizer.panels.push(img)
-                                            sc && sc.refreshConfig([img])
-                                            toggleClass(e("#id-loading-area"), "hide")
-                                            setTimeout(() => {
-                                                scrollToBottom(e(sel(sc.pageClass.images)))
-                                            }, 100)
-                                            self.scene.message.success('导入成功')
-                                        }
-                                    }
-                                }
-                            }
-                        } catch (err) {
-                            toggleClass(e("#id-loading-area"), "hide")
-                            sc.message.error('从剪贴板导入图片失败')
+                        } catch {
+                            sc.message.error('Could not read the clipboard. Check your browser permissions.')
+                            return
                         }
+                        if (!files.length) {
+                            sc.message.warning('The clipboard contains no images.')
+                            return
+                        }
+                        await self.handleImageUpload(files)
                     },
                     "action.showCompressApiSetting": function () {
                         sc.getComponent('settingDialog').buildWith()
@@ -234,14 +195,18 @@ export default class PageConfigControls extends GenControls {
             }
         ])
 
+        let snapshotContext
         sc.updateActivePanelSnapshot = function () {
             if (this.panels[config.index.value].dataset.type == 'default_blank' && this.canvas.width > 0 && this.canvas.height > 0) {
                 let ps = sc.getComponent('panelSelector')
                 let snapshot = e(`[data-index="${config.index.value}"] > div > canvas`)
-                snapshot.width = ps.w
-                snapshot.height = ps.h
-                let ctx = snapshot.getContext('2d')
-                ctx.drawImage(this.canvas, 0, 0, ps.w * ps.ratio, ps.h * ps.ratio)
+                if (snapshotContext?.canvas !== snapshot) {
+                    snapshot.width = ps.w
+                    snapshot.height = ps.h
+                    snapshotContext = snapshot.getContext('2d')
+                }
+                snapshotContext.clearRect(0, 0, ps.w, ps.h)
+                snapshotContext.drawImage(this.canvas, 0, 0, snapshot.width, snapshot.height)
             }
         }
 
@@ -257,209 +222,149 @@ export default class PageConfigControls extends GenControls {
         sc.getComponent('attribute').buildWith(self.panelControl.configAttribute())
     }
 
-    handleImageUpload(files) {
-        let self = this;
-        let sc = self.scene;
-        let tempFiles = [];
-
-        toggleClass(e("#id-loading-area"), "hide");
-
-        let total = files.length;
-        let loaded = 0;
-
-        for (let i = 0; i < total; i++) {
-            let file = files[i];
-
-            if (file.size > uploadConfig.max_size) {
-                sc.message.warning(`图片 "${file.name}" 大小不能超过 ${uploadConfig.max_size_desc}`);
-                checkFinish();
-                continue;
-            }
-
-            let reader = new FileReader();
-            reader.readAsDataURL(file);
-
-            reader.onload = function (event) {
-                let img = new Image();
-                img.src = event.target.result;
-                img.dataset.type = 'user_upload';
-
-                img.onload = () => {
-                    tempFiles.push(img);
-                    self.optimizer.panels.push(img);
-                    checkFinish();
-                };
-
-                img.onerror = () => {
-                    sc.message.warning(`图片 "${file.name}" 加载失败`);
-                    checkFinish();
-                };
-            };
-
-            reader.onerror = () => {
-                sc.message.warning(`图片 "${file.name}" 读取失败`);
-                checkFinish();
-            };
-        }
-
-        function checkFinish() {
-            loaded++;
-            if (loaded === total) {
-                if (tempFiles.length > 0) {
-                    sc.refreshConfig(tempFiles);
-                    sc.message.success(`成功上传 ${tempFiles.length} 张图片`);
-                } else {
-                    sc.message.warning("没有有效的图片被上传");
-                }
-                toggleClass(e("#id-loading-area"), "hide");
-            }
-        }
+    addPanels(images) {
+        this.panels.push(...images)
+        this.scene.refreshConfig(images)
+        scrollToBottom(e(sel(this.scene.pageClass.images)))
     }
 
-    async copyImage() {
-        let self = this
+    async readImage(file) {
+        if (file.size > uploadConfig.max_size) {
+            this.scene.message.warning(`${file.name} exceeds the ${uploadConfig.max_size_desc} limit.`)
+            return null
+        }
+        const image = new Image()
+        const url = URL.createObjectURL(file)
         try {
-            toggleClass(e("#id-loading-area"), "hide")
-            self.shapeControl.removeDraggers()
-            await self.optimizer.canvas.toBlob(function (blob) {
-                const item = new ClipboardItem({"image/png": blob})
-                navigator.clipboard.write([item])
-            })
-            toggleClass(e("#id-loading-area"), "hide")
-            self.scene.message.success('复制成功')
-        } catch (err) {
-            toggleClass(e("#id-loading-area"), "hide")
-            self.scene.message.error('复制失败' + err)
+            image.src = url
+            await image.decode()
+            image.dataset.type = 'user_upload'
+            image.dataset.name = file.name.replace(/\.[^.]+$/, '') + '.png'
+            return image
+        } catch {
+            this.scene.message.warning(`Could not open ${file.name}.`)
+            return null
+        } finally {
+            URL.revokeObjectURL(url)
         }
     }
 
-    async compressImage(index, callback) {
-        let self = this
-        self.shapeControl.removeDraggers()
-        self.savePanel()
-        let img = self.switchPanel(index)
-        self.optimizer.updateAndDraw()
-        let exportRule = persistedConfig.EXPORT_IMAGE_RULE.value
-        let imgName = isNotBlank(img.dataset.name) && exportRule === 'original' ? img.dataset.name : `${index + 1}.png`
-        return new Promise((resolve, reject) => {
-            self.canvas.toBlob(function (blob) {
-                let apiType = persistedConfig.API_TYPE.value
-                let apiValue = persistedConfig.API_VALUE.value;
-                if (apiType === 'default' || apiValue.length === 0) {
-                    callback(blob, imgName)
-                    resolve()
-                    return
-                }
-
-                const formData = new FormData();
-                formData.append('file', blob, imgName);
-                formData.append('apiKey', apiValue);
-                const header = {
-                    "Access-Control-Allow-Origin": "*"
-                }
-
-                ajax('POST', API_SERVER + '/compressImg', formData, header, (r) => {
-                    if (isBlank(r)) {
-                        reject('Request Error.');
-                    }
-                    try {
-                        let res = JSON.parse(r)
-                        if (res.fail === true) {
-                            reject(res.msg)
-                        } else {
-                            callback(base64ToBlob(res.data), imgName)
-                            resolve()
-                        }
-                    } catch (error) {
-                        reject('Request Error.');
-                    }
+    async handleImageUpload(files, position) {
+        const loading = e('#id-loading-area')
+        loading.classList.remove('hide')
+        try {
+            const results = await Promise.all(Array.from(files, file => this.readImage(file)))
+            const images = results.filter(Boolean)
+            if (!images.length) return
+            if (position) {
+                images.forEach((image, index) => {
+                    const offset = index * 20
+                    this.shapeControl.handleImageEvent(image, position.x + offset, position.y + offset)
                 })
-            })
-        })
-    }
-
-    async downloadImages() {
-        let self = this
-        toggleClass(e("#id-loading-area"), "hide")
-        e(".progress").style.width = "0%"
-        let zip = new JSZip()
-        let cur = config.index.value
-        let len = self.panels.length
-        for (let i = 0; i < len; i++) {
-            try {
-                await self.compressImage(i, function (blob, imgName) {
-                    zip.file(imgName, blob)
-                    e(".progress").style.width = ((i + 1 / len) * 100).toFixed(0) + "%"
-                })
-            } catch (err) {
-                self.savePanel()
-                self.switchPanel(cur)
-                toggleClass(e("#id-loading-area"), "hide")
-                e(".progress").style.width = "0%"
-                self.scene.message.error(err)
-                return
+            } else {
+                this.addPanels(images)
             }
+            this.scene.message.success(images.length === 1 ? 'Image imported' : `${images.length} images imported`)
+        } finally {
+            loading.classList.add('hide')
         }
-
-        self.savePanel()
-        self.switchPanel(cur)
-        zip.generateAsync({type: 'blob'}, (metadata) => {
-            e(".progress").style.width = metadata.percent.toFixed(0) + "%"
-        }).then(function (content) {
-            let name = "archive-" + genRandomString(5) + "-" + new Date().Format("MM-dd")
-            FileSaver.saveAs(content, name)
-            toggleClass(e("#id-loading-area"), "hide")
-            e(".progress").style.width = "0%"
-            self.scene.message.success('导出成功')
-        })
     }
 
     setupUploadImageEvent() {
-        let self = this
-        let dp = this.canvas
+        for (const target of [e('.image-list'), this.canvas]) {
+            target.addEventListener('dragover', event => {
+                event.preventDefault()
+                event.dataTransfer.dropEffect = 'copy'
+            })
+            target.addEventListener('drop', event => {
+                event.preventDefault()
+                const files = Array.from(event.dataTransfer.files).filter(file => file.type.startsWith('image/'))
+                if (!files.length) return
+                const position = target === this.canvas ? {x: event.offsetX, y: event.offsetY} : null
+                this.handleImageUpload(files, position)
+            })
+        }
+    }
 
-        dp.addEventListener('dragover', function (e) {
-            e.stopPropagation()
-            e.preventDefault()
-            e.dataTransfer.dropEffect = 'copy'
+    canvasBlob() {
+        return new Promise((resolve, reject) => {
+            this.canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Could not create a PNG.')))
         })
+    }
 
-        dp.addEventListener("drop", function (event) {
-            let x = event.offsetX
-            let y = event.offsetY
-            event.stopPropagation()
-            event.preventDefault()
-            toggleClass(e("#id-loading-area"), "hide")
-            let files = Object.values(event.dataTransfer.files).filter(
-                f => f.type.includes("image")
-            )
-            let tempFiles = []
-            for (let i = 0; i < files.length; i++) {
-                let file = files[i]
-                if (file.size > uploadConfig.max_size) {
-                    toggleClass(e("#id-loading-area"), "hide")
-                    self.scene.message.warning(`图片大小不能超过 ${uploadConfig.max_size_desc}`)
-                    break
-                }
-                let reader = new FileReader()
-                let offset = i * 20
-                reader.readAsDataURL(file)
-                reader.onload = function (event) {
-                    let img = new Image()
-                    img.src = event.target.result
-                    img.dataset.type = 'user_upload'
-                    img.onload = () => {
-                        tempFiles.push(img)
-                        self.shapeControl.handleImageEvent(img, x + offset, y + offset)
-                        if (tempFiles.length == files.length) {
-                            log("tempFiles", tempFiles, files)
-                            toggleClass(e("#id-loading-area"), "hide")
-                            self.scene.message.success('导入成功')
-                        }
+    async copyImage() {
+        const loading = e('#id-loading-area')
+        loading.classList.remove('hide')
+        try {
+            this.shapeControl.removeDraggers()
+            this.optimizer.updateAndDraw()
+            const item = new ClipboardItem({'image/png': this.canvasBlob()})
+            await navigator.clipboard.write([item])
+            this.scene.message.success('Image copied')
+        } catch {
+            this.scene.message.error('Could not copy the image. Check your browser permissions.')
+        } finally {
+            loading.classList.add('hide')
+        }
+    }
+
+    async exportImage(index) {
+        this.shapeControl.removeDraggers()
+        this.savePanel()
+        const image = this.switchPanel(index)
+        this.optimizer.updateAndDraw()
+        const name = persistedConfig.EXPORT_IMAGE_RULE.value === 'original'
+            ? image.dataset.name.replace(/[\\/]/g, '_')
+            : `${index + 1}.png`
+        const blob = await this.canvasBlob()
+        const apiKey = persistedConfig.API_VALUE.value
+        if (persistedConfig.API_TYPE.value !== 'tinyPng' || !apiKey) return {blob, name}
+
+        const form = new FormData()
+        form.append('file', blob, name)
+        form.append('apiKey', apiKey)
+        const response = await fetch(API_SERVER + '/compressImg', {method: 'POST', body: form})
+        if (!response.ok) throw new Error('Compression failed.')
+        const result = await response.json()
+        if (result.fail || !result.data) throw new Error('Compression failed. Check your TinyPNG key.')
+        return {blob: base64ToBlob(result.data), name}
+    }
+
+    async downloadImages(index) {
+        const current = config.index.value
+        const loading = e('#id-loading-area')
+        const progress = e('.progress')
+        loading.classList.remove('hide')
+        try {
+            if (index !== undefined) {
+                const {blob, name} = await this.exportImage(index)
+                FileSaver.saveAs(blob, name)
+            } else {
+                const zip = new JSZip()
+                const count = this.panels.length
+                for (let i = 0; i < count; i++) {
+                    const {blob, name} = await this.exportImage(i)
+                    let entry = name
+                    for (let copy = 2; zip.file(entry); copy++) {
+                        entry = `${name.slice(0, -4)} (${copy}).png`
                     }
+                    zip.file(entry, blob)
+                    progress.style.width = (i + 1) / count * 50 + '%'
                 }
+                const archive = await zip.generateAsync({type: 'blob'}, ({percent}) => {
+                    progress.style.width = 50 + percent / 2 + '%'
+                })
+                FileSaver.saveAs(archive, `archive-${genRandomString(5)}-${new Date().Format("MM-dd")}.zip`)
             }
-        })
+            this.scene.message.success('Export complete')
+        } catch (error) {
+            this.scene.message.error(error.message || 'Export failed.')
+        } finally {
+            this.savePanel()
+            this.switchPanel(current)
+            loading.classList.add('hide')
+            progress.style.width = '0%'
+        }
     }
 
     setupMoveEvent() {
@@ -516,7 +421,6 @@ export default class PageConfigControls extends GenControls {
                     element = null
                 }
                 if (element == null && self.shapeControl.allTextIdled()) {
-                    log("点击到空白的地方")
                     sc.getComponent('attribute').buildWith(self.panelControl.configAttribute())
                     self.shapeControl.removeDraggers()
                     self.textControl.handleTextEvents(event, x, y)
@@ -598,10 +502,6 @@ export default class PageConfigControls extends GenControls {
         let temp = self.optimizer.panels[from];
         self.optimizer.panels.splice(from, 1)
         self.optimizer.panels.splice(to, 0, temp)
-
-        let tempSnapshot = self.optimizer.panelSnapshots[from];
-        self.optimizer.panelSnapshots.splice(from, 1)
-        self.optimizer.panelSnapshots.splice(to, 0, tempSnapshot)
 
         let tempImageChanges = self.panelControl.imageChanges[from]
         self.panelControl.imageChanges.splice(from, 1)

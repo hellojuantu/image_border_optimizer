@@ -6,12 +6,10 @@ import {
     log,
     removeClassAll,
     removeWithCondition,
-    sel,
-    toggleClass
+    sel
 } from "../gen_optimizer/gen_utils";
 import {config} from "../config/config";
 import Sortable from "sortablejs";
-import FileSaver from 'file-saver'
 import NormalPopTips from "./normal_pop_tips";
 import SettingPopTips from "./setting_pop_tips";
 
@@ -24,7 +22,7 @@ export default class PanelSelector extends GenComponent {
         this.margin = 1
         this.ratio = this.scene.optimizer.ratio
         this.popTips = NormalPopTips.new(this.scene)
-        this.inputPopTips = SettingPopTips.new(this.scene, '修改图片名为：', 'width:200px;')
+        this.inputPopTips = SettingPopTips.new(this.scene, 'File name', 'width:200px;')
     }
 
     static new(...args) {
@@ -55,21 +53,9 @@ export default class PanelSelector extends GenComponent {
                         let delId = parseInt(outer.dataset.index)
                         self.deleteImageWithDialog(target, imageBlock, delId)
                     },
-                    "action.download": async function (target) {
-                        try {
-                            toggleClass(e("#id-loading-area"), "hide")
-                            e(".progress").style.width = "100%"
-                            let imageBlock = sel(sc.pageClass.imageBlock)
-                            let outer = target.closest(imageBlock)
-                            await self.control.compressImage(parseInt(outer.dataset.index), function (blob, imgName) {
-                                FileSaver.saveAs(blob, imgName)
-                                toggleClass(e("#id-loading-area"), "hide")
-                                self.scene.message.success('导出成功')
-                            })
-                        } catch (err) {
-                            toggleClass(e("#id-loading-area"), "hide")
-                            self.scene.message.error(err)
-                        }
+                    "action.download": function (target) {
+                        const block = target.closest(sel(sc.pageClass.imageBlock))
+                        return control.downloadImages(Number(block.dataset.index))
                     },
                     "action.copyImage": async function (target) {
                         let imageBlock = sel(sc.pageClass.imageBlock)
@@ -95,7 +81,8 @@ export default class PanelSelector extends GenComponent {
                         let img = control.switchPanel(v)
                         self.inputPopTips.buildWith(target, function (updatedVal) {
                             updatedVal = updatedVal.trim()
-                            if (!updatedVal.endsWith(".png")) {
+                            if (!updatedVal) return
+                            if (!updatedVal.toLowerCase().endsWith('.png')) {
                                 updatedVal += '.png'
                             }
                             img.dataset.name = updatedVal
@@ -155,7 +142,7 @@ export default class PanelSelector extends GenComponent {
         let sc = self.scene
         this.popTips.buildWith(target, () => {
             if (es(imageBlock).length <= 1) {
-                sc.message.info('这是最后一个 panel 了, 留下 ta 好吗')
+                sc.message.info('Keep at least one canvas open.')
             } else {
                 removeWithCondition(imageBlock, (e) => {
                     return e.dataset.index == delId
@@ -171,7 +158,7 @@ export default class PanelSelector extends GenComponent {
                 } else if (delId < config.index.value) {
                     config.index.value -= 1
                 }
-                sc.message.success('删除成功')
+                sc.message.success('Canvas deleted')
             }
         }, () => {
         })
@@ -196,6 +183,7 @@ export default class PanelSelector extends GenComponent {
             image.dataset.index = i + max + 1
             let html = this.template(image)
             appendHtml(list, html)
+            list.lastElementChild.querySelector('.image-name').textContent = image.dataset.name
             let canvas = es('.panel-canvas')[image.dataset.index]
             canvas.width = this.w
             canvas.height = this.h
@@ -214,22 +202,21 @@ export default class PanelSelector extends GenComponent {
     template(image) {
         let index = image.dataset.index
         let type = image.dataset.type
-        let name = image.dataset.name
         return `
         <div class="block image-block" data-value="config.index" data-index="${index}" data-type="${type}">
             <div class="el-image" data-value="config.index" style="width: ${this.w}px; height: ${this.h}px; display: block; margin: auto;">
                 <canvas data-value="config.index" style="margin: ${this.margin}px; object-fit: scale-down;" class="el-image__inner editor edit canvas-area panel-canvas"></canvas>  
             </div>
             <div class="image-action-wrap">
-                <div class="image-name-wrap"><span data-value="action.edit" class="image-name">${name}</span></div>
+                <div class="image-name-wrap"><span data-value="action.edit" class="image-name" title="Double-click to rename"></span></div>
                 <div class="image-single-action">                   
-                    <div class="image-download" data-value="action.download">
+                    <div title="Export PNG" class="image-download" data-value="action.download">
                         <i class="el-icon-download" data-value="action.download" style="margin: 5px;"></i>
                     </div>                
-                    <div class="image-copy" data-value="action.copyImage">
+                    <div title="Copy image" class="image-copy" data-value="action.copyImage">
                         <i class="el-icon-document-copy" data-value="action.copyImage" style="margin: 5px;"></i>
                     </div>
-                     <div class="image-delete" data-value="action.delete">
+                     <div title="Delete canvas" class="image-delete" data-value="action.delete">
                         <i class="el-icon-delete" data-value="action.delete" style="margin: 5px;"></i>
                     </div>
                 </div>

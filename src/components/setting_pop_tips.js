@@ -32,16 +32,16 @@ export default class SettingPopTips extends GenComponent {
         sc.registerGlobalEvents(events)
     }
 
-    template(input) {
+    template() {
         return `
         <div class="gen-pop-tips el-popover el-popper" x-placement="right" style="${this.style == null ? '' : this.style}">            
             <p style="font-size: 12px; margin-bottom: 10px;">${this.title}</p>
             <div style="font-size: 12px; margin-bottom: 10px;" class="el-input el-input--mini">
-                <input id="pop-tips-input" class="gen-input el-input__inner" onfocus="this.select()" value="${input == null ? '' : input}">
+                <input id="pop-tips-input" class="gen-input el-input__inner" onfocus="this.select()">
             </div>
             <div style="font-size: 12px;width: max-content;">
                 <button data-value="action.updateConfig" class="el-button el-button--primary el-button--mini">
-                    确定
+                    Apply
                 </button>
             </div>
             <div x-arrow="" class="popper__arrow" style="transform: translateY(-50%);"></div>   
@@ -52,7 +52,8 @@ export default class SettingPopTips extends GenComponent {
     builder(target) {
         e('.gen-pop-tips')?.remove()
         this.show = true
-        appendHtml(e('body'), this.template(target.innerText))
+        appendHtml(e('body'), this.template())
+        e('#pop-tips-input').value = target.innerText
         let tipTool = e('.gen-pop-tips')
         let targetRect = target.getBoundingClientRect()
         let targetHeight = target.offsetHeight

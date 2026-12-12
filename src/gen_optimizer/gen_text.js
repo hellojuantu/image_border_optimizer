@@ -1,6 +1,5 @@
 import GenShape from "./gen_shape";
 import {config} from "../config/config";
-import {calTextWH, getRows, isNotBlank} from "./gen_utils";
 import Vector from "./gen_vector";
 
 export default class GenText extends GenShape {
@@ -74,27 +73,21 @@ export default class GenText extends GenShape {
         this.context.lineTo(leftTop.x, leftTop.y)     
     }
     
-    drawtext() {
-        let lines = this.text.split('\n')
-        let max = lines[0]
-        for (let i = 1; i < lines.length; i++) {
-            let line = lines[i]
-            if (isNotBlank(line) && calTextWH(line, this.font).w > calTextWH(max, this.font).w) {
-                max = line
-            }
-        }
-        this.w = calTextWH(max, this.font).w
-        let rows = getRows(this.text, this.w, this.font)
-        for(let b = 0; b < rows.length; b++){
-            this.context.fillText(rows[b], this.x, this.y + (b + 1) * this.h)
-        }
-        this.h = rows.length * this.h
-    }
-
     update() {
-        let p = calTextWH(this.text, this.font)
-        this.w = p.w
-        this.h = p.h
+        if (this.measuredText === this.text && this.measuredFont === this.font) return
+        this.measuredText = this.text
+        this.measuredFont = this.font
+        this.lines = this.text.split('\n')
+        this.context.save()
+        this.context.font = this.font
+        const metrics = this.context.measureText(this.text)
+        this.lineHeight = metrics.fontBoundingBoxAscent + metrics.fontBoundingBoxDescent
+        this.h = this.lines.length * this.lineHeight
+        this.w = 0
+        for (const line of this.lines) {
+            this.w = Math.max(this.w, this.context.measureText(line).width)
+        }
+        this.context.restore()
     }
 
     draw() {
@@ -102,7 +95,9 @@ export default class GenText extends GenShape {
         this.context.font = this.font
         this.context.fillStyle = this.color
         this.context.textBaseline = "bottom"
-        this.drawtext()
+        this.lines.forEach((line, index) => {
+            this.context.fillText(line, this.x, this.y + (index + 1) * this.lineHeight)
+        })
         this.context.restore()
         super.draw()
     }

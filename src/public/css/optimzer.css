@@ -1,5 +1,5 @@
 body {
-    font-family: 'iconfont', serif;
+    font-family: system-ui, sans-serif;
 }
 
 @media (max-width: 700px) {
@@ -40,9 +40,9 @@ body {
 .notice {
     margin-bottom: 20px;
     text-align: center;
-    white-space: nowrap;
+    white-space: normal;
     font-weight: bold;
-    font-size: 20px;
+    font-size: 18px;
 }
 
 .hide {

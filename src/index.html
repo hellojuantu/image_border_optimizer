@@ -4,7 +4,7 @@
     <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <meta name="viewport" content="width=device-width,initial-scale=1">
-    <title>GenOptimizer</title>
+    <title>Image Border Optimizer</title>
 </head>
 <body>
 <div id="id-loading-area" class="visual-loading-container">
@@ -18,76 +18,68 @@
     <div class="toolbar">
         <div>
             <button type="button" data-type="button" data-value="action.newBlank"
-                    class="gen-auto-button el-button el-button--default el-button--small">新建空白
+                    class="gen-auto-button el-button el-button--default el-button--small">New canvas
             </button>
             <button type="button" data-type="button" data-value="config.penClearButton"
-                    class="gen-auto-button el-button el-button--default el-button--small">清空画布
+                    class="gen-auto-button el-button el-button--default el-button--small">Clear
             </button>
             <button type="button" data-type="button" data-value="action.loadFromClipboard"
-                    class="gen-auto-button el-button el-button--default el-button--small">从剪贴板导入
+                    class="gen-auto-button el-button el-button--default el-button--small">Paste image
             </button>
             <button type="button" data-type="button" data-value="action.uploadImageButton"
-                    class="gen-auto-button el-button el-button--default el-button--small">上传图片
+                    class="gen-auto-button el-button el-button--default el-button--small">Open images
             </button>
             <input type="file" id="image-upload-input" accept="image/*" multiple style="display: none;" class="el-button">
             <button type="button" data-type="button" data-value="action.downloadImagesButton"
-                    class="gen-auto-button el-button el-button--default el-button--small">导出全部
+                    class="gen-auto-button el-button el-button--default el-button--small">Export all
             </button>
             <button type="button" data-type="button" data-value="action.showCompressApiSetting"
-                    class="gen-auto-button el-button el-button--default el-button--small el-badge">设置<sup
-                    data-value="action.showCompressApiSetting" class="el-badge__content is-fixed">new</sup>
+                    class="gen-auto-button el-button el-button--default el-button--small">Settings
             </button>
             <div class="canvas-config canvas-hw">
-                <span>画布大小</span>
-                <input value="1000" class="canvas-hw-input" type="number" data-prop="width"
+                <span>Size</span>
+                <input value="1000" class="canvas-hw-input" type="number" aria-label="Canvas width" data-prop="width"
                        data-value="action-canvasHW"> ×
-                <input value="800" class="canvas-hw-input" type="number" data-prop="height" data-value="action-canvasHW"
+                <input value="800" class="canvas-hw-input" type="number" aria-label="Canvas height" data-prop="height" data-value="action-canvasHW"
                        style="margin-left: 0px;">
             </div>
             <div class="canvas-config canvas-zoom">
-                <span>画布比例</span>
-                <input value="100" class="zoom-input" type="number" data-value="action-zoom"> %
+                <span>Zoom</span>
+                <input value="100" aria-label="Zoom percentage" class="zoom-input" type="number" data-value="action-zoom"> %
             </div>
         </div>
         <div style="margin-left: 20px;">
-            <span data-value="config.defaultPointerEnable"
+            <span data-value="config.defaultPointerEnable" title="Select" aria-label="Select"
                   class="gen-switch-drawer el-button el-button--default el-button--small iconfont icon-yidong_huaban1 shape-active"></span>
-            <span data-value="config.penEnabled"
+            <span data-value="config.penEnabled" title="Pen" aria-label="Pen"
                   class="gen-switch-drawer el-button el-button--default el-button--small iconfont icon-huabi_huaban1"></span>
-            <span data-value="config.textInputEnabled"
+            <span data-value="config.textInputEnabled" title="Text" aria-label="Text"
                   class="gen-switch-drawer el-button el-button--default el-button--small iconfont icon-wenzi_huaban1"></span>
-            <span data-value="config.shapeEnabled" data-shape="rect"
+            <span data-value="config.shapeEnabled" data-shape="rect" title="Rectangle" aria-label="Rectangle"
                   class="gen-switch-drawer el-button el-button--default el-button--small iconfont icon-juxinggongju_huaban1"></span>
-            <span data-value="config.shapeEnabled" data-shape="arrow"
+            <span data-value="config.shapeEnabled" data-shape="arrow" title="Arrow" aria-label="Arrow"
                   class="gen-switch-drawer el-button el-button--default el-button--small iconfont icon-jiantou_youshang"></span>
-            <span data-value="config.shapeEnabled" data-shape="circle"
+            <span data-value="config.shapeEnabled" data-shape="circle" title="Ellipse" aria-label="Ellipse"
                   class="gen-switch-drawer el-button el-button--default el-button--small iconfont icon-yuanquan_huaban1"></span>
-            <span data-value="config.shapeEnabled" data-shape="line"
+            <span data-value="config.shapeEnabled" data-shape="line" title="Line" aria-label="Line"
                   class="gen-switch-drawer el-button el-button--default el-button--small iconfont icon-zhixian_huaban1"></span>
         </div>
     </div>
     <main>
         <section class="left">
-            <p class="title">画布列表</p>
+            <p class="title">Canvases</p>
             <div class="image-list">
             </div>
         </section>
         <section class="center">
             <div class="center-star-area">
                 <div class="notice" style="width: 300px;">
-                    <img src="./public/img/demo.jpeg" class="demo-img">
+                    <img alt="Desktop editor with a framed image" src="./public/img/demo.png" class="demo-img">
                 </div>
-                <div class="notice">请使用 PC 以便获取完整的体验</div>
+                <div class="notice">Use a desktop to edit images.</div>
                 <div class="github-icons">
-                    <a href="https://github.com/hellojuantu/image_border_optimizer" target="_blank">
-                        <img alt="GitHub Repo stars"
-                             src="https://img.shields.io/github/stars/hellojuantu/image_border_optimizer?style=social">
-                    </a>
-                    <a href="https://gitee.com/sanbuqu/image_border_optimizer" target="_blank">
-                        <img src="https://gitee.com/sanbuqu/image_border_optimizer/badge/star.svg?theme=white"
-                             alt="star">
-                    </a>
-                </div>
+                        <a href="https://github.com/hellojuantu/image_border_optimizer" target="_blank" rel="noopener">View on GitHub</a>
+                    </div>
             </div>
             <div class="content" id="id-canvas-area">
                 <div id="id-canvas-wrapper">
@@ -97,19 +89,12 @@
         </section>
         <section class="right">
             <div class="attr-container">
-                <p class="title">画布属性</p>
+                <p class="title">Properties</p>
                 <div class="gen-attribute-list">
                     <form class="gen-attribute el-form">
                     </form>
                     <div class="github-icons">
-                        <a href="https://github.com/hellojuantu/image_border_optimizer" target="_blank">
-                            <img alt="GitHub Repo stars"
-                                 src="https://img.shields.io/github/stars/hellojuantu/image_border_optimizer?style=social">
-                        </a>
-                        <a href="https://gitee.com/sanbuqu/image_border_optimizer" target="_blank">
-                            <img src="https://gitee.com/sanbuqu/image_border_optimizer/badge/star.svg?theme=white"
-                                 alt="star">
-                        </a>
+                        <a href="https://github.com/hellojuantu/image_border_optimizer" target="_blank" rel="noopener">View on GitHub</a>
                     </div>
                 </div>
             </div>

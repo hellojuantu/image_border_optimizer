@@ -48,7 +48,7 @@ export default class GenMessage {
     removeMessageDom(messageDom, targetId) {
         const startIndex = this.messageQueue.findIndex(message => message.id == targetId);
         this.messageQueue.splice(startIndex, 1);
-        this.updateMessageDom(startIndex);
+        this.updateMessageDom();
         messageDom.classList.add('ui-message-leave');
         setTimeout(() => {
             this.body.removeChild(messageDom);
@@ -73,8 +73,8 @@ export default class GenMessage {
         this.setType(messageDom, options.type);
         this.createIconDom(messageDom, options.type)
         this.createTextDom(messageDom, options.message);
-        this.setCurrentMessageDom();
         this.body.appendChild(messageDom);
+        this.updateMessageDom();
         setTimeout(() => {
             messageDom.classList.remove('ui-message-leave');
         }, 100);
@@ -102,18 +102,11 @@ export default class GenMessage {
         this.id++;
     }
 
-    setCurrentMessageDom() {
-        const index = this.messageQueue.length - 1;
-        const targetDom = this.messageQueue[index].messageDom;
-        targetDom.style.zIndex = `${999999999 + index}`;
-        targetDom.style.top = `${64 * index + 20}px`;
-    }
-
-    updateMessageDom(startIndex) {
-        for (let i = startIndex; i < this.messageQueue.length; i++) {
-            const messageDom = this.messageQueue[i].messageDom;
-            messageDom.style.zIndex = `${2000 + i}`;
-            messageDom.style.top = `${64 * i + 20}px`;
+    updateMessageDom() {
+        let top = 20
+        for (const {messageDom} of this.messageQueue) {
+            messageDom.style.top = top + 'px'
+            top += messageDom.offsetHeight + 12
         }
     }
 

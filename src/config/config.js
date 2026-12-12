@@ -1,22 +1,22 @@
 export var config = {
     preButton: {
-        _comment: "pre image",
+        label: "Previous image",
         type: "button",
     },
     nextButton: {
-        _comment: "next image",
+        label: "Next image",
         type: "button",
     },
     centerButton: {
-        _comment: "center image",
+        label: "Center image",
         type: "button",
     },
     penClearButton: {
-        _comment: "pen clear",
+        label: "Clear annotations",
         type: "button",
     },
     index: {
-        _comment: "background index",
+        label: "Background index",
         value: 0,
         default: 0,
         valueType: 'number',
@@ -25,7 +25,7 @@ export var config = {
         type: "number",
     },
     imageOffset: {
-        _comment: "background offset",
+        label: "Padding",
         value: 24,
         default: 24,
         valueType: 'number',
@@ -34,7 +34,7 @@ export var config = {
         type: "number",
     },
     shadowOffset: {
-        _comment: "shadow offset",
+        label: "Shadow offset",
         value: 5,
         default: 5,
         valueType: 'number',
@@ -43,7 +43,7 @@ export var config = {
         type: "number",
     },
     shadowBlur: {
-        _comment: "shadow blur level",
+        label: "Shadow blur",
         value: 8,
         default: 8,
         valueType: 'number',
@@ -52,7 +52,7 @@ export var config = {
         type: "number",
     },
     shadowColorAlpha: {
-        _comment: "shadow color alpha",
+        label: "Shadow opacity",
         value: 3,
         default: 3,
         valueType: 'number',
@@ -61,34 +61,34 @@ export var config = {
         type: "number",
     },
     shadowColor: {
-        _comment: "shadow color",
+        label: "Shadow color",
         value: '#000000',
         default: '#000000',
         valueType: 'string',
         type: "color",
     },
     borderLength: {
-        _comment: "border length:",
+        label: "Border width",
         value: 1,
         default: 1,
         valueType: 'number',
     },
     borderColor: {
-        _comment: "border color",
+        label: "Border color",
         value: '#000000',
         default: '#000000',
         valueType: 'string',
         type: "color",
     },
     penEnabled: {
-        _comment: "pen enabled",
+        label: "Pen enabled",
         value: 'false',
         default: 'false',
         valueType: 'boolean',
         type: "checkbox",
     },
     penWeight: {
-        _comment: "pen weight:",
+        label: "Pen width",
         value: 2,
         default: 2,
         valueType: 'number',
@@ -97,56 +97,56 @@ export var config = {
         type: "number",
     },
     penColor: {
-        _comment: "pen color",
+        label: "Pen color",
         value: "#000000",
         default: '#000000',
         valueType: "string",
         type: "color",
     },
     textInputEnabled: {
-        _comment: "text input enabled",
+        label: "Text input enabled",
         value: 'false',
         default: 'false',
         valueType: 'boolean',
         type: "checkbox",
     },
     textFont: {
-        _comment: "text font",
+        label: "Text font",
         value: "20px Arial",
         default: "20px Arial",
         valueType: "string",
         type: "text",
     },
     textColor: {
-        _comment: "text font color",
+        label: "Text color",
         value: "#000000",
         default: "#000000",
         valueType: "string",
         type: "color",
     },
     shapeEnabled: {
-        _comment: "shape enabled",
+        label: "Shape enabled",
         value: 'false',
         default: 'false',
         valueType: 'boolean',
         type: "checkbox",
     },
     shapeSelect: {
-        _comment: "shape select",
+        label: "Shape select",
         value: 'rect',
         default: null,
         valueType: 'string',
         type: "text",
     },
     shapeColor: {
-        _comment: "shape color",
+        label: "Shape color",
         value: "#ff0000",
         default: '#ff0000',
         valueType: "string",
         type: "color",
     },
     shapeBorder: {
-        _comment: "shape border",
+        label: "Stroke width",
         value: 8,
         default: 8,
         valueType: 'number',
@@ -155,7 +155,7 @@ export var config = {
         type: "number",
     },
     shapeFill: {
-        _comment: "shape fill",
+        label: "Shape fill",
         value: "false",
         default: 'false',
         valueType: 'boolean',
@@ -166,7 +166,7 @@ export var config = {
         ],
     },
     shapeWidth: {
-        _comment: "shape width",
+        label: "Shape width",
         value: 0,
         default: null,
         valueType: 'number',
@@ -174,7 +174,7 @@ export var config = {
         type: "number",
     },
     shapeHeight: {
-        _comment: "shape height",
+        label: "Shape height",
         value: 0,
         default: null,
         valueType: 'number',
@@ -182,7 +182,7 @@ export var config = {
         type: "number",
     },
     shapeX: {
-        _comment: "shape x",
+        label: "X",
         value: 0,
         default: null,
         valueType: 'number',
@@ -190,7 +190,7 @@ export var config = {
         type: "number",
     },
     shapeY: {
-        _comment: "shape y",
+        label: "Y",
         value: 0,
         default: null,
         valueType: 'number',
@@ -198,7 +198,7 @@ export var config = {
         type: "number",
     },
     shapeRadiusX: {
-        _comment: "shape radius x",
+        label: "Shape radius x",
         value: 0,
         default: null,
         valueType: 'number',
@@ -206,7 +206,7 @@ export var config = {
         type: "number",
     },
     shapeRadiusY: {
-        _comment: "shape radius y",
+        label: "Shape radius y",
         value: 0,
         default: null,
         valueType: 'number',
@@ -214,28 +214,28 @@ export var config = {
         type: "number",
     },
     zoom: {
-        _comment: "zoom",
+        label: "Zoom",
         value: 100,
         default: 100,
         valueType: 'number',
         type: "number",
     },
     defaultPointerEnable: {
-        _comment: "default pointer enable",
+        label: "Default pointer enable",
         value: 'false',
         default: 'false',
         valueType: 'boolean',
         type: "checkbox",
     },
     canvasHeight: {
-        _comment: "canvas height",
+        label: "Canvas height",
         value: 800,
         default: 800,
         valueType: 'number',
         type: "number",
     },
     canvasWidth: {
-        _comment: "canvas width",
+        label: "Canvas width",
         value: 1000,
         default: 1000,
         valueType: 'number',
@@ -245,34 +245,38 @@ export var config = {
 
 export var uploadConfig = {
     max_size: 3 * 1024 * 1024,
-    max_size_desc: "3MB"
+    max_size_desc: "3 MiB"
 }
 
 export var ENV = process.env.MODE_ENV
 
 export const persistedConfig = {
     API_TYPE: {
+        label: "Compression",
         defaultValue: "default",
         value: "default",
-        desc: "<div>tinyPng（TinyPng API 压缩）</div> <div>default（不压缩导出）</div>",
+        desc: "<div>tinyPng (compress with TinyPNG)</div> <div>default (no compression)</div>",
         range: ['tinyPng', 'default'],
     },
     API_VALUE: {
+        label: "TinyPNG API key",
         defaultValue: "",
         value: "",
-        desc: `获取密钥：<a class="gen-table-config-desc" href="https://tinypng.com/developers" target="_blank">TinyPng API</a>`,
+        desc: `Get a key from <a class="gen-table-config-desc" href="https://tinypng.com/developers" target="_blank">TinyPNG API</a>`,
         range: [],
     },
     EXPORT_IMAGE_RULE: {
+        label: "File names",
         defaultValue: "original",
         value: "original",
-        desc: "<div>original（原文件名导出）</div> <div>number（数字递增导出）</div>",
+        desc: "<div>original (keep file names)</div> <div>number (1.png, 2.png, ...)</div>",
         range: ['original', 'number'],
     },
     HIDPI_CANVAS_ENABLED: {
+        label: "HiDPI canvas",
         defaultValue: "true",
         value: "true",
-        desc: "<div>true（开启高清画布）</div> <div>false（关闭高清画布）</div>",
+        desc: "<div>true (use display resolution)</div> <div>false (use image resolution)</div>",
         range: ['true', 'false'],
     }
 }

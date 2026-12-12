@@ -156,33 +156,6 @@ export const calHeightLine = function (value, font, zoom) {
     return p.h * zoom
 }
 
-export const getRows = function (text, width, font) {
-    let chr = text.split("")
-    let temp = ""
-    let rows = []
-
-    for (let a = 0; a < chr.length; a++) {
-        let c = chr[a]
-        if (c === '\n') {
-            rows.push(temp)
-            temp = ""
-            continue
-        }
-
-        if (calTextWH(temp, font).w < width &&
-            calTextWH(temp + (c), font).w <= width) {
-            temp += c
-            if (a === chr.length - 1 && c !== "\n") {
-                rows.push(temp)
-            }
-        } else {
-            rows.push(temp)
-            temp = c
-        }
-    }
-    return rows
-}
-
 export const isBlank = function (str) {
     return (!str || /^\s*$/.test(str))
 }
@@ -231,23 +204,6 @@ export const genRandomString = function (n) {
         result += characters.charAt(Math.floor(Math.random() * charactersLength));
     }
     return result;
-}
-
-export function ajax(method, path, data, header, callback) {
-    const r = new XMLHttpRequest();
-    r.open(method, path, true)
-
-    for (let key in header) {
-        r.setRequestHeader(key, header[key])
-    }
-
-    r.onreadystatechange = function () {
-        if (r.readyState === 4) {
-            callback(r.response)
-        }
-    }
-
-    r.send(data)
 }
 
 export function base64ToBlob(base64) {

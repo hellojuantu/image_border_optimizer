@@ -176,29 +176,8 @@ export default class ShapeControls extends GenControls {
     }
 
     draw() {
-        let self = this
-        self.shapes = self.shapes.filter((s) => {
-            if (s.isCreating() || s.isSelected()) {
-                return true
-            }
-            s.checkStatus()
-            return !s.isDeleted()
-        })
-        let selectedShape = null
-        for (let i = self.shapes.length - 1; i >= 0; i--) {
-            let shape = self.shapes[i]
-            if (shape.isSelected()) {
-                selectedShape = shape
-                self.shapes.splice(i, 1)
-                break
-            }
-        }
-        if (selectedShape != null) {
-            self.shapes.unshift(selectedShape)
-        }
-        for (let i = self.shapes.length - 1; i >= 0; i--) {
-            let shape = self.shapes[i]
-            shape.draw()
+        for (let i = this.shapes.length - 1; i >= 0; i--) {
+            this.shapes[i].draw()
         }
     }
 }

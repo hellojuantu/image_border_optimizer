@@ -18,7 +18,7 @@ export default class GenComponent extends GenControls {
     }
 
     /**
-     * 外部使用组件
+     * Rebuild the component and bind events on the first call.
      */
     buildWith(...datas) {
         this.builder(...datas)

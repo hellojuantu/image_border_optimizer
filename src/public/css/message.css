@@ -1,5 +1,8 @@
 .ui-message {
-	min-width:380px;
+	min-width:min(380px, 92vw);
+	max-width:92vw;
+	box-sizing:border-box;
+	z-index:2000;
 	border-width:1px;
 	border-style:solid;
 	border-color:#EBEEf5;
@@ -21,8 +24,8 @@
 }
 
 .ui-message .message-content {
-	margin-left:16px;
-	margin:0;
+	margin:0 0 0 10px;
+	overflow-wrap:anywhere;
 	padding:0;
 	font-size:14px;
 	line-height:1;
