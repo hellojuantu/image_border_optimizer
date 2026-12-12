@@ -1,12 +1,11 @@
 import {renderPanel} from '../scene/render'
 import {icon} from "./icons"
+import GenList from '../gen_optimizer/gen_list'
 import GenComponent from "../gen_optimizer/gen_component"
 import {
-    appendHtml,
     e,
     es,
     removeClassAll,
-    sel
 } from "../gen_optimizer/gen_utils"
 import {config} from "../config/config"
 import Sortable from "sortablejs"
@@ -18,43 +17,37 @@ export default class PanelSelector extends GenComponent {
         this.control = control
         this.w = w
         this.h = h
+        this.list = e('.image-list')
+        this.rows = new GenList(this.list, {
+            create: panel => this.createRow(panel),
+            update: (row, panel, index) => {
+                row.dataset.index = index
+                row.classList.toggle('image-active', index === config.index.value)
+                const name = row.querySelector('.image-name')
+                if (name.textContent !== panel.image.dataset.name) {
+                    name.textContent = panel.image.dataset.name
+                }
+            },
+        })
     }
 
     setupEvents() {
-        let control = this.control
-        let self = this
-        let sc = self.scene
-        sc.registerGlobalEvents([
-            {
-                eventName: 'click',
-                className: sc.pageClass.images,
-                configToEvents: {
-                    "config.index": function (target) {
-                        let imageBlock = sel(sc.pageClass.imageBlock)
-                        let index = target.closest(imageBlock).dataset.index
-                        control.savePanel()
-                        let v = parseInt(index)
-                        control.switchPanel(v)
-                    },
-                    "action.delete": function (target) {
-                        let imageBlock = sel(sc.pageClass.imageBlock)
-                        let outer = target.closest(imageBlock)
-                        let delId = parseInt(outer.dataset.index)
-                        self.deleteImageWithDialog(target, imageBlock, delId)
-                    },
-                    "action.download": function (target) {
-                        const block = target.closest(sel(sc.pageClass.imageBlock))
-                        return control.downloadImages(Number(block.dataset.index))
-                    },
-                    "action.copyImage": function (target) {
-                        const block = target.closest(sel(sc.pageClass.imageBlock))
-                        return control.copyImage(Number(block.dataset.index))
-                    }
-                }
+        const {scene, control, list} = this
+        const index = target => Number(target.closest('.image-block').dataset.index)
+        scene.registerGlobalEvents([{
+            eventName: 'click',
+            className: scene.pageClass.images,
+            configToEvents: {
+                'config.index': target => {
+                    control.savePanel()
+                    control.switchPanel(index(target))
+                },
+                'action.delete': target => this.deleteImageWithDialog(index(target)),
+                'action.download': target => control.downloadImages(index(target)),
+                'action.copyImage': target => control.copyImage(index(target)),
             },
-        ], this.signal)
-
-        const list = e(sel(sc.pageClass.images))
+        }], this.signal)
+        this.onCleanup(() => this.rows.render([]))
         this.listen(list, 'click', event => {
             const button = event.target.closest('.image-single-action button')
             if (event.detail && button === document.activeElement) {
@@ -96,69 +89,57 @@ export default class PanelSelector extends GenComponent {
     }
 
     setupSortable() {
-        let self = this
-        let sc = self.scene
-        let el = e(sel(sc.pageClass.images))
-        const sortable = Sortable.create(el, {
+        const sortable = Sortable.create(this.list, {
             draggable: '.image-block',
             handle: '.el-image',
             ghostClass: 'image-ghost',
             dragClass: 'image-dragger',
             swapThreshold: 1,
             fallbackTolerance: 3,
-            onStart: function (evt) {
-                self.control.savePanel()
+            onStart: () => {
+                this.control.savePanel()
                 removeClassAll('image-active')
                 for (let div of es('.image-single-action')) {
                     div.classList.add('image-single-action-disable')
                 }
             },
-            onEnd: function (evt) {
-                let oldIndex = evt.oldIndex
-                let newIndex = evt.newIndex
+            onEnd: ({oldIndex, newIndex}) => {
                 setTimeout(() => {
                     for (let div of es('.image-single-action')) {
                         div.classList.remove('image-single-action-disable')
                     }
                 }, 300)
-                if (oldIndex === newIndex) {
-                    self.control.switchPanel(newIndex)
-                    return
+                if (oldIndex !== newIndex) {
+                    this.control.movePanel(oldIndex, newIndex)
                 }
 
-                self.control.movePanel(oldIndex, newIndex)
-                let bs = es(sel(sc.pageClass.imageBlock))
-                for (let i = 0; i < bs.length; i++) {
-                    bs[i].dataset.index = i
-                }
-                self.control.switchPanel(newIndex)
+                this.control.switchPanel(newIndex)
             },
         })
         this.onCleanup(() => sortable.destroy())
     }
 
-    deleteImageWithDialog(target, imageBlock, delId) {
+    deleteImageWithDialog(delId) {
         if (this.control.panels.length === 1) {
             this.scene.message.info('Keep at least one canvas open.')
             return
         }
 
         const dialog = openDialog('Delete this canvas?', 'Delete', () => {
-            target.closest(imageBlock).remove()
             const active = config.index.value
             if (delId === active) {
                 this.control.textControl.closeInput()
             }
 
             this.control.panelControl.delete(delId)
-            config.index.max = this.control.panels.length - 1
-            es(imageBlock).forEach((block, i) => {
-                block.dataset.index = i
-            })
             if (delId === active) {
                 this.control.switchPanel(Math.max(0, active - 1))
-            } else if (delId < active) {
-                config.index.value--
+            } else {
+                if (delId < active) {
+                    config.index.value--
+                }
+
+                this.buildWith()
             }
 
             this.control.optimizer.requestDraw()
@@ -184,39 +165,22 @@ export default class PanelSelector extends GenComponent {
         })
     }
 
-    builder(panelSnapshots) {
-        let list = e(".image-list")
-        let max = config.index.max
-        for (let i = 0; i < panelSnapshots.length; i++) {
-            let image = panelSnapshots[i].image
-            image.dataset.index = i + max + 1
-            let html = this.template(image)
-            appendHtml(list, html)
-            list.lastElementChild.querySelector('.image-name').textContent = image.dataset.name
-            let canvas = es('.panel-canvas')[image.dataset.index]
-            this.sizePreview(canvas)
-            renderPanel(panelSnapshots[i], this.control.ratio, canvas)
-        }
-        removeClassAll('image-active')
-        for (let block of es('.image-block')) {
-            let v = config.index.value
-            if (block.dataset.index == v) {
-                block.classList.add('image-active')
-            }
-        }
+    builder() {
+        this.rows.render(this.control.panels)
     }
 
-    template(image) {
-        let index = image.dataset.index
-        let type = image.dataset.type
-        return `
-        <div class="block image-block" data-value="config.index" data-index="${index}" data-type="${type}">
+    createRow(panel) {
+        const row = document.createElement('div')
+        row.className = 'block image-block'
+        row.dataset.value = 'config.index'
+        row.dataset.type = panel.image.dataset.type
+        row.innerHTML = `
             <div class="el-image" data-value="config.index" style="width: ${this.w}px; height: ${this.h}px; display: block; margin: auto;">
                 <canvas data-value="config.index" class="el-image__inner editor edit canvas-area panel-canvas"></canvas>
             </div>
             <div class="image-action-wrap">
                 <div class="image-name-wrap"><span data-value="action.edit" class="image-name" tabindex="0" title="Double-click or press Enter to rename"></span></div>
-                <div class="image-single-action">                   
+                <div class="image-single-action">
                     <button type="button" aria-label="Export PNG" title="Export PNG" data-value="action.download">
                         <i data-value="action.download">${icon("download")}</i>
                     </button>
@@ -228,7 +192,10 @@ export default class PanelSelector extends GenComponent {
                     </button>
                 </div>
             </div>
-        </div>
         `
+        const canvas = row.querySelector('.panel-canvas')
+        this.sizePreview(canvas)
+        renderPanel(panel, this.control.ratio, canvas)
+        return row
     }
 }

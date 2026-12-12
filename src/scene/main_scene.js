@@ -18,7 +18,8 @@ export default class MainScene extends GenScene {
         this.page = PageConfigControls.new(this, imageControl, textControl, shapeControl)
     }
 
-    restore() {
-        return restoreDraft(this)
+    async restore() {
+        const index = await restoreDraft(this)
+        this.page.switchPanel(index)
     }
 }

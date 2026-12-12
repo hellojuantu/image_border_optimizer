@@ -168,9 +168,7 @@ function restoreHistory(scene, data) {
     }
     const index = panels.findIndex(panel => panel.image === active)
     scene.panels.splice(0, scene.panels.length, ...panels)
-    document.querySelector('.image-list').replaceChildren()
-    config.index.max = -1
-    scene.refreshConfig(scene.panels, index < 0 ? data.index : index)
+    scene.page.switchPanel(index < 0 ? data.index : index)
     if (tool !== 'select') {
         scene.page.setTool(tool)
     }

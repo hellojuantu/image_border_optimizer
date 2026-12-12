@@ -16,7 +16,6 @@ export var config = {
         default: 0,
         valueType: 'number',
         min: 0,
-        max: -1,
         type: "number",
     },
     penWeight: {
