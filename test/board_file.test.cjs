@@ -205,3 +205,28 @@ test('a cleared font and a decodable image with a generic MIME type can round-tr
     await page.keyboard.press('Enter')
     assert.equal(await page.getByLabel('Font size', {exact: true}).inputValue(), '20')
 })
+
+for (const [name, change] of [
+    ['conflicting group locks', layers => layers[0].locked = true],
+    ['invalid label alignment', layers => layers[1].label.textAlign = 'top'],
+]) {
+    test('opening a board with ' + name + ' leaves the current drawing intact', async t => {
+        const page = await editor(t)
+        await draw(page, 'r', [300, 160], [460, 240], 'Start')
+        await draw(page, 'o', [510, 160], [670, 240], 'End')
+        await page.keyboard.press('Control+a')
+        await page.keyboard.press('Control+g')
+        const before = await save(page)
+        const data = JSON.parse(before.buffer.subarray(4))
+        const layers = data.panels[0].layers
+        assert.equal(layers[0].groupIds.length, 1)
+        change(layers)
+        const header = Buffer.from(JSON.stringify(data))
+        const buffer = Buffer.alloc(header.length + 4)
+        buffer.writeUInt32BE(header.length)
+        header.copy(buffer, 4)
+        await open(page, {...before, buffer})
+        await page.getByText('Could not open this board.', {exact: false}).waitFor()
+        assert.deepEqual(await save(page), before)
+    })
+}
