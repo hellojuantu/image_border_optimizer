@@ -1,25 +1,25 @@
 export default class GenMessage {
     constructor() {
-        this.messageQueue = [];
-        this.position = 'top';
-        this.message = '';
-        this.type = '';
-        this.duration = 3000;
-        this.body = document.getElementsByTagName('body')[0];
-        this.id = 0;
+        this.messageQueue = []
+        this.position = 'top'
+        this.message = ''
+        this.type = ''
+        this.duration = 3000
+        this.body = document.getElementsByTagName('body')[0]
+        this.id = 0
     }
 
     setType(messageDom, type) {
         if (type == '') {
-            messageDom.classList.add('ui-message-info');
+            messageDom.classList.add('ui-message-info')
         } else if (type == 'success') {
-            messageDom.classList.add('ui-message-success');
+            messageDom.classList.add('ui-message-success')
         } else if (type == 'warning') {
-            messageDom.classList.add('ui-message-warning');
+            messageDom.classList.add('ui-message-warning')
         } else if (type == 'error') {
-            messageDom.classList.add('ui-message-error');
+            messageDom.classList.add('ui-message-error')
         } else {
-            messageDom.classList.add('ui-message-info');
+            messageDom.classList.add('ui-message-info')
         }
     }
 
@@ -39,67 +39,67 @@ export default class GenMessage {
     }
 
     createTextDom(messageDom, message) {
-        const p = document.createElement('p');
-        p.classList.add('message-content');
-        p.textContent = message || this.message;
-        messageDom.appendChild(p);
+        const p = document.createElement('p')
+        p.classList.add('message-content')
+        p.textContent = message || this.message
+        messageDom.appendChild(p)
     }
 
     removeMessageDom(messageDom, targetId) {
-        const startIndex = this.messageQueue.findIndex(message => message.id == targetId);
-        this.messageQueue.splice(startIndex, 1);
-        this.updateMessageDom();
-        messageDom.classList.add('ui-message-leave');
+        const startIndex = this.messageQueue.findIndex(message => message.id == targetId)
+        this.messageQueue.splice(startIndex, 1)
+        this.updateMessageDom()
+        messageDom.classList.add('ui-message-leave')
         setTimeout(() => {
-            this.body.removeChild(messageDom);
-        }, 400);
+            this.body.removeChild(messageDom)
+        }, 400)
     }
 
     setOption(options) {
         if (typeof options !== "object") {
-            options = {};
+            options = {}
         }
-        const messageDom = document.createElement('div');
-        messageDom.classList.add('ui-message');
-        messageDom.classList.add('ui-message-leave');
+        const messageDom = document.createElement('div')
+        messageDom.classList.add('ui-message')
+        messageDom.classList.add('ui-message-leave')
         if (options.center == true) {
-            messageDom.classList.add('ui-message-center');
+            messageDom.classList.add('ui-message-center')
         }
-        const targetId = this.id;
+        const targetId = this.id
         this.messageQueue.push({
             id: targetId,
             messageDom,
-        });
-        this.setType(messageDom, options.type);
+        })
+        this.setType(messageDom, options.type)
         this.createIconDom(messageDom, options.type)
-        this.createTextDom(messageDom, options.message);
-        this.body.appendChild(messageDom);
-        this.updateMessageDom();
+        this.createTextDom(messageDom, options.message)
+        this.body.appendChild(messageDom)
+        this.updateMessageDom()
         setTimeout(() => {
-            messageDom.classList.remove('ui-message-leave');
-        }, 100);
-        let i = null;
+            messageDom.classList.remove('ui-message-leave')
+        }, 100)
+        let i = null
         if (options.showClose == true) {
-            i = document.createElement('i');
-            i.classList.add('close-button');
-            messageDom.appendChild(i);
+            i = document.createElement('i')
+            i.classList.add('close-button')
+            messageDom.appendChild(i)
         }
-        const time = isNaN(Number(options.duration)) ? this.duration : Number(options.duration);
-        let timeId = -1;
+        const time = isNaN(Number(options.duration)) ? this.duration : Number(options.duration)
+        let timeId = -1
         if (time !== 0) {
             timeId = setTimeout(() => {
-                this.removeMessageDom(messageDom, targetId);
-            }, time);
+                this.removeMessageDom(messageDom, targetId)
+            }, time)
         }
         if (i != null && options.showClose == true) {
             i.addEventListener('click', () => {
-                this.removeMessageDom(messageDom, targetId);
+                this.removeMessageDom(messageDom, targetId)
                 if (targetId !== -1) {
-                    clearTimeout(timeId);
+                    clearTimeout(timeId)
                 }
-            });
+            })
         }
-        this.id++;
+        this.id++
     }
 
     updateMessageDom() {

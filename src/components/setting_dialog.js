@@ -1,13 +1,13 @@
-import GenComponent from "../gen_optimizer/gen_component";
-import {appendHtml, e, isBlank, sel} from "../gen_optimizer/gen_utils";
-import GenPersistConfigManager from "../gen_optimizer/gen_persisit_config_manager";
-import DataTable from "../public/js/datatable.min";
-import SettingPopTips from "./setting_pop_tips";
-import {persistedConfig} from "../config/config";
+import GenComponent from "../gen_optimizer/gen_component"
+import {appendHtml, e, isBlank, sel} from "../gen_optimizer/gen_utils"
+import GenPersistConfigManager from "../gen_optimizer/gen_persisit_config_manager"
+import DataTable from "../public/js/datatable.min"
+import SettingPopTips from "./setting_pop_tips"
+import {persistedConfig} from "../config/config"
 
 export default class SettingDialog extends GenComponent {
     constructor(scene) {
-        super(scene);
+        super(scene)
         scene.registerPageClass({
             "dialog": 'dialog',
             "dialogFooter": "dialog-footer",
@@ -106,7 +106,7 @@ export default class SettingDialog extends GenComponent {
                         self.close()
                     },
                     "action.confirm": function (target) {
-                        let lines = settingTable.all();
+                        let lines = settingTable.all()
                         for (let line of lines) {
                             if (!line.updated) {
                                 continue
@@ -145,7 +145,7 @@ export default class SettingDialog extends GenComponent {
                     },
                     "action.restore": function (target) {
                         let param = target.dataset.param
-                        let row = settingTable.row(param);
+                        let row = settingTable.row(param)
                         settingTable.updateRow(param, {value: row.originValue, updated: false})
                     }
                 },

@@ -1,4 +1,4 @@
-import GenComponent from "../gen_optimizer/gen_component";
+import GenComponent from "../gen_optimizer/gen_component"
 import {
     appendHtml,
     e,
@@ -7,11 +7,11 @@ import {
     removeClassAll,
     removeWithCondition,
     sel
-} from "../gen_optimizer/gen_utils";
-import {config} from "../config/config";
-import Sortable from "sortablejs";
-import NormalPopTips from "./normal_pop_tips";
-import SettingPopTips from "./setting_pop_tips";
+} from "../gen_optimizer/gen_utils"
+import {config} from "../config/config"
+import Sortable from "sortablejs"
+import NormalPopTips from "./normal_pop_tips"
+import SettingPopTips from "./setting_pop_tips"
 
 export default class PanelSelector extends GenComponent {
     constructor(control, w, h) {

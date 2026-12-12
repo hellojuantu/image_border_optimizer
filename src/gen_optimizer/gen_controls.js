@@ -1,5 +1,5 @@
-import {es, log, parseBoolean, sel} from "./gen_utils";
-import {config} from "../config/config";
+import {es, log, parseBoolean, sel} from "./gen_utils"
+import {config} from "../config/config"
 
 export default class GenControls {
     constructor(scene) {
@@ -102,7 +102,7 @@ export default class GenControls {
     }
 
     parseValueWithType(value, type) {
-        if (value == NaN) {
+        if (Number.isNaN(value)) {
             value = null
         }
         switch (type) {

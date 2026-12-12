@@ -1,5 +1,5 @@
-import GenShape from "./gen_shape";
-import {config} from "../config/config";
+import GenShape from "./gen_shape"
+import {config} from "../config/config"
 
 export default class GenPoint extends GenShape {
     constructor(scene, x, y, status) {

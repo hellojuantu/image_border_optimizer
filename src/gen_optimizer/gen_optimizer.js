@@ -1,6 +1,6 @@
 import {e, genRandomString} from "./gen_utils"
 import {config, persistedConfig} from "../config/config"
-import GenPersistConfigManager from "./gen_persisit_config_manager";
+import GenPersistConfigManager from "./gen_persisit_config_manager"
 import {canvasRenderToHiDpi, htmlCanvasToHiDpi2} from '../public/js/hidpi-canvas.min'
 
 export default class GenOptimizer {

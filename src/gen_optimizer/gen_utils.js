@@ -1,9 +1,9 @@
-import {ENV} from "../config/config";
+import {ENV} from "../config/config"
 
 export const e = sel => document.querySelector(sel)
 
 export var log = ENV === 'development' ? console.log.bind(console) : () => {
-};
+}
 
 export const es = sel => document.querySelectorAll(sel)
 
@@ -36,7 +36,7 @@ export const uuid = function () {
         let r = Math.random() * 16 | 0
         let v = (c === 'x' ? r : (r & 0x3 | 0x8))
         return v.toString(16)
-    });
+    })
 }
 
 export const sel = function (className) {
@@ -86,7 +86,7 @@ export const removeWithCondition = function (selector, condition) {
     for (let e of elements) {
         if (condition(e)) {
             e.remove()
-            break;
+            break
         }
     }
 }
@@ -173,15 +173,15 @@ Date.prototype.Format = function (fmt) {
         "s+": this.getSeconds(),
         "q+": Math.floor((this.getMonth() + 3) / 3),
         "S": this.getMilliseconds()
-    };
-    if (/(y+)/.test(fmt)) fmt = fmt.replace(RegExp.$1, (this.getFullYear() + "").substr(4 - RegExp.$1.length));
+    }
+    if (/(y+)/.test(fmt)) fmt = fmt.replace(RegExp.$1, (this.getFullYear() + "").substr(4 - RegExp.$1.length))
     for (var k in o)
-        if (new RegExp("(" + k + ")").test(fmt)) fmt = fmt.replace(RegExp.$1, (RegExp.$1.length == 1) ? (o[k]) : (("00" + o[k]).substr(("" + o[k]).length)));
-    return fmt;
+        if (new RegExp("(" + k + ")").test(fmt)) fmt = fmt.replace(RegExp.$1, (RegExp.$1.length == 1) ? (o[k]) : (("00" + o[k]).substr(("" + o[k]).length)))
+    return fmt
 }
 
 export const now = function () {
-    return new Date().Format("yyyy/MM/dd hh:mm:ss");
+    return new Date().Format("yyyy/MM/dd hh:mm:ss")
 }
 
 export const scrollToBottom = function (domWrapper) {
@@ -197,20 +197,20 @@ export const scrollToBottom = function (domWrapper) {
 }
 
 export const genRandomString = function (n) {
-    let result = '';
-    let characters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
-    let charactersLength = characters.length;
+    let result = ''
+    let characters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'
+    let charactersLength = characters.length
     for (let i = 0; i < n; i++) {
-        result += characters.charAt(Math.floor(Math.random() * charactersLength));
+        result += characters.charAt(Math.floor(Math.random() * charactersLength))
     }
-    return result;
+    return result
 }
 
 export function base64ToBlob(base64) {
-    let binary = atob(base64);
-    let array = [];
+    let binary = atob(base64)
+    let array = []
     for (let i = 0; i < binary.length; i++) {
-        array.push(binary.charCodeAt(i));
+        array.push(binary.charCodeAt(i))
     }
-    return new Blob([new Uint8Array(array)], {type: "image/png"});
+    return new Blob([new Uint8Array(array)], {type: "image/png"})
 }

@@ -1,5 +1,5 @@
-import GenMessage from "./gen_message";
-import {bindAll, log, sel} from "./gen_utils";
+import GenMessage from "./gen_message"
+import {bindAll, log, sel} from "./gen_utils"
 
 export default class GenScene {
     constructor(optimizer) {

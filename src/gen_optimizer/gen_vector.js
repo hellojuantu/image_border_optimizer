@@ -42,6 +42,6 @@ export default class Vector {
     _calCos(a, b) {
         let dotProduct = a.x * b.x + a.y * b.y
         let d = Math.sqrt(a.x * a.x + a.y * a.y) * Math.sqrt(b.x * b.x + b.y * b.y)
-        return dotProduct / d;
+        return dotProduct / d
     }
 }

@@ -1,8 +1,8 @@
-import GenShape from "./gen_shape";
-import {config} from "../config/config";
-import {log} from "./gen_utils";
-import Vector from "./gen_vector";
-import GenDragger from "./gen_dragger";
+import GenShape from "./gen_shape"
+import {config} from "../config/config"
+import {log} from "./gen_utils"
+import Vector from "./gen_vector"
+import GenDragger from "./gen_dragger"
 
 export default class GenArrow extends GenShape {
     constructor(scene, fromX, fromY, toX, toY) {
@@ -51,7 +51,7 @@ export default class GenArrow extends GenShape {
         let v1 = Vector.new(this.fromX, this.fromY)
         let v2 = Vector.new(this.toX, this.toY)
         let v3 = Vector.new(x, y)
-        return v1.distance(v3) + v2.distance(v3) < v1.distance(v2) + this.border / 4;
+        return v1.distance(v3) + v2.distance(v3) < v1.distance(v2) + this.border / 4
     }
 
     creating(x, y) {

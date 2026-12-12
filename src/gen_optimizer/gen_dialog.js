@@ -1,9 +1,9 @@
-import GenComponent from "./gen_component";
-import {appendHtml, e, sel} from "./gen_utils";
+import GenComponent from "./gen_component"
+import {appendHtml, e, sel} from "./gen_utils"
 
 export default class GenDialog extends GenComponent {
     constructor(scene, title, contentHtml, actionHtml, callback) {
-        super(scene);
+        super(scene)
         this.title = title
         this.contentHtml = contentHtml
         this.actionHtml = actionHtml

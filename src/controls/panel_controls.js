@@ -1,5 +1,5 @@
-import GenControls from "../gen_optimizer/gen_controls";
-import {config} from "../config/config";
+import GenControls from "../gen_optimizer/gen_controls"
+import {config} from "../config/config"
 
 export default class PanelControls extends GenControls {
     delete(index) {

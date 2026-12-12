@@ -1,4 +1,4 @@
-import GenControls from "./gen_controls";
+import GenControls from "./gen_controls"
 
 export default class GenComponent extends GenControls {
     constructor(scene) {

@@ -1,4 +1,4 @@
-import GenShape from "./gen_shape";
+import GenShape from "./gen_shape"
 
 export default class GenDragger extends GenShape {
     constructor(ownerShape, offsetX, offsetY, cursor='crosshair', name) {

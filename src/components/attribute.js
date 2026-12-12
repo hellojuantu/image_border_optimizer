@@ -1,5 +1,5 @@
-import GenComponent from "../gen_optimizer/gen_component";
-import {appendHtml, e, es, log, parseBoolean, toggleClass} from "../gen_optimizer/gen_utils";
+import GenComponent from "../gen_optimizer/gen_component"
+import {appendHtml, e, es, log, parseBoolean, toggleClass} from "../gen_optimizer/gen_utils"
 
 export default class Attribute extends GenComponent {
     constructor(control) {
@@ -116,7 +116,7 @@ export default class Attribute extends GenComponent {
         log("attributeMap", attributeMap)
         Array.from(es(".el-form-item")).forEach(element => {
             element.remove()
-        });
+        })
         let form = e(".gen-attribute")
         for (let bindVar of Object.keys(attributeMap)) {
             let attribute = attributeMap[bindVar]
@@ -135,8 +135,8 @@ export default class Attribute extends GenComponent {
                 <div class="el-select-dropdown__wrap el-scrollbar__wrap el-scrollbar__wrap--hidden-default">
                     <ul class="el-scrollbar__view el-select-dropdown__list">
                         ${attribute.options.map(option => {
-            return `<li data-value="read.option.shapeFill" class="el-select-dropdown__item">${option}</li>`
-        }).join("\n")}
+                            return `<li data-value="read.option.shapeFill" class="el-select-dropdown__item">${option}</li>`
+                        }).join("\n")}
                     </ul>
                 </div>
                 <div class="el-scrollbar__bar is-horizontal">

@@ -1,9 +1,9 @@
 import GenScene from "../gen_optimizer/gen_scene"
-import {e, log, toggleClass} from "../gen_optimizer/gen_utils";
-import TextControls from "../controls/text_controls";
-import PanelControls from "../controls/panel_controls";
-import PenControls from "../controls/pen_controls";
-import ShapeControls from "../controls/shape_controls";
+import {e, log, toggleClass} from "../gen_optimizer/gen_utils"
+import TextControls from "../controls/text_controls"
+import PanelControls from "../controls/panel_controls"
+import PenControls from "../controls/pen_controls"
+import ShapeControls from "../controls/shape_controls"
 import PageConfigControls from "../controls/page_config_controls"
 
 export default class MainScene extends GenScene {
@@ -22,8 +22,8 @@ export default class MainScene extends GenScene {
 
     pageLoading() {
         window.addEventListener('beforeunload', function (event) {
-            event.preventDefault();
-            event.returnValue = '';
+            event.preventDefault()
+            event.returnValue = ''
         })
 
         document.onreadystatechange = () => {

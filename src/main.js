@@ -5,7 +5,7 @@ import "./public/css/message.css"
 import "./public/css/element-ui.css"
 import "./public/css/dialog.css"
 import "./public/js/hidpi-canvas.min"
-import GenOptimizer from "./gen_optimizer/gen_optimizer";
+import GenOptimizer from "./gen_optimizer/gen_optimizer"
 import MainScene from "./scene/main_scene"
 
 function __main() {
