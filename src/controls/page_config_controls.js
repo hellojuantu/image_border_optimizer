@@ -12,12 +12,14 @@ import {
     es,
     genRandomString,
 } from "../gen_optimizer/gen_utils"
-import Viewport, {createBoard} from './board'
+import Viewport from './board'
 import {renderPanel} from '../scene/render'
 import {layers} from '../scene/layers'
 import FileSaver from "file-saver"
 import {exportBatch} from "./export_batch"
 import {showSettings} from "../components/setting_dialog"
+
+const temporaryTools = new Set(['hand', 'eraser'])
 
 export default class PageConfigControls extends GenControls {
     constructor(scene, panelControl, textControl, shapeControl) {
@@ -73,13 +75,10 @@ export default class PageConfigControls extends GenControls {
                         self.panel.shapes.length = 0
                         self.setTool('select')
                         self.shapeControl.refreshLayers()
-                        self.scene.message.success('Canvas cleared')
                     },
                     "action.newBlank": function () {
                         self.shapeControl.selection.clear()
-                        const panel = self.optimizer.createPanel()
-                        self.addPanels([self.panel.view ? createBoard(panel) : panel])
-                        self.scene.message.success('Canvas created')
+                        self.addPanels([self.optimizer.createPanel()])
                     },
                     "action.downloadImagesButton": async function () {
                         await self.downloadImages()
@@ -119,7 +118,7 @@ export default class PageConfigControls extends GenControls {
                 configToEvents: {
                     "action-zoom": function (target) {
                         if (target.valueAsNumber >= 1) {
-                            self.setZoom(target.valueAsNumber)
+                            self.viewport.zoomAt(target.valueAsNumber)
                         }
                     },
                 },
@@ -129,7 +128,7 @@ export default class PageConfigControls extends GenControls {
                 className: sc.pageClass.canvasHW,
                 configToEvents: {
                     "action-canvasHW": function (target) {
-                        if (target.valueAsNumber > 0) {
+                        if (Number.isFinite(target.valueAsNumber) && target.validity.valid) {
                             self.panel[target.dataset.prop] = target.valueAsNumber
                         }
                     },
@@ -138,11 +137,20 @@ export default class PageConfigControls extends GenControls {
         ])
 
         sc.tool = 'select'
+        this.previousTool = 'select'
         for (const button of es('.gen-switch-drawer')) {
             button.addEventListener('click', () => {
                 const tool = button.dataset.icon
-                const toggle = tool === 'hand' || tool === 'eraser'
-                this.setTool(toggle && tool === sc.tool ? 'select' : tool)
+                if (temporaryTools.has(tool)) {
+                    if (tool === sc.tool) {
+                        this.exitTool()
+                        return
+                    }
+
+                    this.previousTool = sc.tool
+                }
+
+                this.setTool(tool)
             })
         }
         this.toolLocked = false
@@ -193,6 +201,11 @@ export default class PageConfigControls extends GenControls {
         sc.getComponent('attribute').buildWith(self.panelControl.configAttribute())
     }
 
+    exitTool() {
+        this.setTool(temporaryTools.has(this.scene.tool) ? this.previousTool : 'select')
+        this.previousTool = 'select'
+    }
+
     setTool(tool) {
         this.savePanel()
         this.scene.tool = tool
@@ -221,7 +234,7 @@ export default class PageConfigControls extends GenControls {
         percentage = Math.min(1600, Math.max(1, percentage))
         config.zoom.value = percentage
         e('.zoom-input').value = percentage
-        this.optimizer.setupWrapper()
+        this.panel.view.zoom = percentage
         this.textControl.updateFloatTextPosition(percentage / 100)
         this.optimizer.requestDraw()
     }
@@ -286,7 +299,18 @@ export default class PageConfigControls extends GenControls {
                 this.handleImageUpload(images, {center: true})
             }
         })
-        for (const target of [e('.left'), this.canvas]) {
+        const rail = e('.left')
+        const destination = event => {
+            const rect = rail.getBoundingClientRect()
+            const {clientX, clientY} = event
+            const overRail = clientX >= rect.left && clientX < rect.right && clientY >= rect.top && clientY < rect.bottom
+            return rail.contains(event.target) || overRail ? rail : this.canvas
+        }
+        const clear = () => {
+            rail.classList.remove('file-drop')
+            this.canvas.classList.remove('file-drop')
+        }
+        for (const target of [rail, this.canvas]) {
             target.addEventListener('dragover', event => {
                 if (!event.dataTransfer.types.includes('Files')) {
                     return
@@ -294,29 +318,27 @@ export default class PageConfigControls extends GenControls {
 
                 event.preventDefault()
                 event.dataTransfer.dropEffect = 'copy'
-                target.classList.add('file-drop')
+                const active = destination(event)
+                rail.classList.toggle('file-drop', active === rail)
+                this.canvas.classList.toggle('file-drop', active === this.canvas)
             }, true)
             target.addEventListener('dragleave', event => {
                 if (!target.contains(event.relatedTarget)) {
-                    target.classList.remove('file-drop')
+                    clear()
                 }
             })
             target.addEventListener('drop', event => {
-                target.classList.remove('file-drop')
+                clear()
                 if (!event.dataTransfer.types.includes('Files')) {
                     return
                 }
 
                 event.preventDefault()
                 const files = Array.from(event.dataTransfer.files).filter(file => file.type.startsWith('image/'))
-                if (!files.length) {
-                    return
+                if (files.length) {
+                    const options = destination(event) === rail ? {preset: 'framed'} : {position: this.optimizer.coordinates(event)}
+                    this.handleImageUpload(files, options)
                 }
-
-                const destination = target === this.canvas
-                    ? {position: this.optimizer.coordinates(event)}
-                    : {preset: 'framed'}
-                this.handleImageUpload(files, destination)
             }, true)
         }
     }
@@ -374,7 +396,10 @@ export default class PageConfigControls extends GenControls {
 
     async downloadImages(index) {
         this.exporting = true
-        this.savePanel()
+        if (this.textControl.inputOpen) {
+            this.textControl.submit(true)
+        }
+
         this.optimizer.updateAndDraw()
         const loading = e('#id-loading-area')
         const progress = e('.progress')

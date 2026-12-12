@@ -2,13 +2,31 @@ const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const { readFile } = require('node:fs/promises')
 const path = require('node:path')
-const { editor: openEditor, command, drag: dragOnCanvas, getBrowser } = require('../test-support/editor.cjs')
+const { editor, command, choose, drag: dragOnCanvas, getBrowser } = require('../test-support/editor.cjs')
 const JSZip = require('jszip')
 
-async function editor(t) {
-    const page = await openEditor(t)
-    await page.locator('[data-board-mode]').click()
-    return page
+async function importTile(page) {
+    await page.locator('#image-upload-input').setInputFiles('test/fixtures/tile.png')
+    await page.locator('.panel-canvas').nth(1).waitFor()
+}
+
+async function exportPanel(page, index = 0) {
+    const [download] = await Promise.all([
+        page.waitForEvent('download'),
+        page.getByRole('button', {name: 'Export PNG', exact: true}).nth(index).click(),
+    ])
+    return readFile(await download.path())
+}
+
+async function readPixels(page, png, points) {
+    return page.evaluate(async ({data, points}) => {
+        const image = new Image()
+        image.src = 'data:image/png;base64,' + data
+        await image.decode()
+        const context = new OffscreenCanvas(image.width, image.height).getContext('2d')
+        context.drawImage(image, 0, 0)
+        return points.map(([x, y]) => Array.from(context.getImageData(x, y, 1, 1).data))
+    }, {data: png.toString('base64'), points})
 }
 
 async function overlapImages(page) {
@@ -24,7 +42,7 @@ async function overlapImages(page) {
             dataTransfer.items.add(new File([blob], color + '.png', {type: 'image/png'}))
         }
         const box = canvas.getBoundingClientRect()
-        canvas.dispatchEvent(new DragEvent('drop', {dataTransfer, clientX: box.left + 20, clientY: box.top + 20}))
+        canvas.dispatchEvent(new DragEvent('drop', {dataTransfer, clientX: box.left + 320, clientY: box.top + 170}))
     })
     await page.getByText('2 images imported').waitFor()
 }
@@ -33,7 +51,7 @@ async function overlapPixel(page) {
     return page.locator('#id-canvas').evaluate(async canvas => {
         await new Promise(requestAnimationFrame)
         await new Promise(requestAnimationFrame)
-        return Array.from(canvas.getContext('2d').getImageData(70, 70, 1, 1).data)
+        return Array.from(canvas.getContext('2d').getImageData(370, 220, 1, 1).data)
     })
 }
 
@@ -42,12 +60,12 @@ test('selecting a lower layer keeps the top image visible and hit-testable', asy
     await overlapImages(page)
     const canvas = page.locator('#id-canvas')
     assert.deepEqual(await overlapPixel(page), [0, 128, 0, 255])
-    await canvas.click({position: {x: 32, y: 70}})
-    await page.waitForFunction(() => document.querySelector('#id-canvas').getContext('2d').getImageData(20, 20, 1, 1).data[2] > 150)
+    await canvas.click({position: {x: 332, y: 220}})
+    await page.waitForFunction(() => document.querySelector('#id-canvas').getContext('2d').getImageData(320, 170, 1, 1).data[2] > 150)
     assert.deepEqual(await overlapPixel(page), [0, 128, 0, 255])
     const selected = page.locator('.layer-list [aria-pressed=true]')
     assert.equal(await selected.innerText(), 'blue.png')
-    await canvas.click({position: {x: 70, y: 70}})
+    await canvas.click({position: {x: 370, y: 220}})
     await page.getByRole('button', {name: 'green.png', pressed: true}).waitFor()
 })
 
@@ -64,18 +82,7 @@ test('layer controls change the exported order and keep it on its own canvas', a
     assert.equal(await layers.count(), 0)
     await page.locator('.panel-canvas').first().click()
     assert.deepEqual(await layers.allInnerTexts(), ['blue.png', 'green.png'])
-    const [download] = await Promise.all([
-        page.waitForEvent('download'),
-        page.locator('i[data-value="action.download"]').first().click(),
-    ])
-    const pixel = await page.evaluate(async data => {
-        const image = new Image()
-        image.src = 'data:image/png;base64,' + data
-        await image.decode()
-        const ctx = new OffscreenCanvas(image.width, image.height).getContext('2d')
-        ctx.drawImage(image, 0, 0)
-        return Array.from(ctx.getImageData(70, 70, 1, 1).data)
-    }, (await readFile(await download.path())).toString('base64'))
+    const [pixel] = await readPixels(page, await exportPanel(page), [[70, 70]])
     assert.deepEqual(pixel, [0, 0, 255, 255])
     await page.locator('.layer-row').first().getByTitle('Move down').click()
     assert.deepEqual(await layers.allInnerTexts(), ['green.png', 'blue.png'])
@@ -88,31 +95,23 @@ test('editing text keeps its position behind a newer shape', async t => {
     const canvas = page.locator('#id-canvas')
     const entry = page.locator('#id-text')
     await page.getByTitle('Text', {exact: true}).click()
-    await canvas.click({position: {x: 100, y: 60}})
+    await canvas.click({position: {x: 400, y: 210}})
     await entry.fill('Original')
-    await canvas.click({position: {x: 200, y: 200}})
+    await canvas.click({position: {x: 500, y: 350}})
     await page.getByTitle('Rectangle', {exact: true}).click()
-    const box = await canvas.boundingBox()
-    await page.mouse.move(box.x + 290, box.y + 80)
-    await page.mouse.down()
-    await page.mouse.move(box.x + 340, box.y + 140, {steps: 5})
-    await page.mouse.up()
+    await dragOnCanvas(page, [590, 230], [640, 290])
     const layers = page.locator('.layer-label')
     assert.deepEqual(await layers.allInnerTexts(), ['Rectangle', 'Original'])
     await page.getByTitle('Select', {exact: true}).click()
-    await canvas.dblclick({position: {x: 112, y: 70}})
+    await canvas.dblclick({position: {x: 412, y: 220}})
     await entry.fill('Revised')
-    await canvas.click({position: {x: 200, y: 200}})
+    await canvas.click({position: {x: 500, y: 350}})
     assert.deepEqual(await layers.allInnerTexts(), ['Rectangle', 'Revised'])
 })
 
 async function drawShape(page, tool, from, to) {
     await page.getByRole('group', {name: 'Drawing tools'}).getByRole('button', {name: tool, exact: true}).click()
-    const box = await page.locator('#id-canvas').boundingBox()
-    await page.mouse.move(box.x + from[0], box.y + from[1])
-    await page.mouse.down()
-    await page.mouse.move(box.x + to[0], box.y + to[1], {steps: 8})
-    await page.mouse.up()
+    await dragOnCanvas(page, from, to, 8)
     await page.locator('.layer-label[aria-pressed=true]').waitFor()
 }
 
@@ -120,9 +119,9 @@ test('reverse drags and property edits agree for rectangles and ellipses', async
     const page = await editor(t)
     const field = key => page.locator('input[data-value="config.shape' + key + '"]')
     for (const [tool, dimension, size] of [['Rectangle', 'Width', '120'], ['Ellipse', 'RadiusX', '60']]) {
-        await drawShape(page, tool, [230, 180], [110, 100])
+        await drawShape(page, tool, [530, 330], [410, 250])
         await page.locator('.layer-label').first().click()
-        assert.equal(await field('X').inputValue(), '110')
+        assert.equal(await field('X').inputValue(), '410')
         assert.equal(await field(dimension).inputValue(), size)
         await field('X').fill('50')
         await field(dimension).fill('40')
@@ -135,11 +134,13 @@ test('reverse drags and property edits agree for rectangles and ellipses', async
 
 test('a resized canvas and its layers survive switching and deletion of a neighbor', async t => {
     const page = await editor(t)
+    await importTile(page)
     await page.getByLabel('Canvas width').fill('360')
     await page.getByLabel('Canvas height').fill('240')
-    await drawShape(page, 'Rectangle', [80, 60], [190, 110])
+    await page.getByRole('button', {name: 'Fit', exact: true}).click()
+    await drawShape(page, 'Rectangle', [560, 290], [670, 340])
     await command(page, 'New canvas')
-    await page.locator('.panel-canvas').first().click()
+    await page.locator('.panel-canvas').nth(1).click()
     assert.equal(await page.getByLabel('Canvas width').inputValue(), '360')
     assert.equal(await page.getByLabel('Canvas height').inputValue(), '240')
     await page.locator('.image-block').last().hover()
@@ -170,22 +171,21 @@ test('a settled editor stops repainting and redraws after a property change', as
         return window.clears
     })
     assert.equal(paints, 0)
-    await page.getByLabel('Canvas width').fill('960')
-    await page.waitForFunction(() => document.getElementById('id-canvas').width === 960)
+    await choose(page, 'Grid', 'Dots')
+    await page.waitForFunction(() => window.clears > 0 && document.querySelector('#id-canvas-wrapper.grid'))
 })
 
 test('properties align in two columns and Fit keeps the canvas in view', async t => {
     const page = await editor(t)
-    await page.locator('#image-upload-input').setInputFiles('test/fixtures/tile.png')
-    await page.locator('.panel-canvas').nth(1).waitFor()
+    await importTile(page)
     await page.getByLabel('Canvas width').fill('1000')
     await page.getByLabel('Canvas height').fill('800')
     for (const width of [1440, 1201, 1024, 931, 840, 701]) {
         await page.setViewportSize({width, height: 760})
         await page.getByRole('button', {name: 'Fit', exact: true}).click()
-        const rows = await page.locator('.gen-attribute > div').evaluateAll(items => items.map(item => {
+        const rows = await page.locator('.gen-attribute > .property-row').evaluateAll(items => items.map(item => {
             const label = item.querySelector('label').getBoundingClientRect()
-            const field = item.querySelector('input, select').getBoundingClientRect()
+            const field = item.lastElementChild.getBoundingClientRect()
             return [label.x, field.x, label.y + label.height / 2 - field.y - field.height / 2, field.right]
         }))
         assert.equal(rows.length, 7)
@@ -195,9 +195,9 @@ test('properties align in two columns and Fit keeps the canvas in view', async t
             assert.ok(Math.abs(delta) < 1, 'misaligned property at ' + width)
         }
         const bounds = await page.locator('#id-canvas-area').boundingBox()
-        const canvas = await page.locator('#id-canvas').boundingBox()
-        assert.ok(canvas.width <= bounds.width && canvas.height <= bounds.height)
-        assert.equal(await page.locator('.toolbar').evaluate(bar => bar.scrollWidth), width)
+        const zoom = Number(await page.getByLabel('Zoom percentage').inputValue()) / 100
+        assert.ok(zoom > 0 && 1000 * zoom <= bounds.width && 800 * zoom <= bounds.height)
+        assert.ok(await page.locator('.toolbar').evaluate(bar => bar.scrollWidth <= innerWidth))
     }
     await page.setViewportSize({width: 390, height: 700})
     assert.equal(await page.getByRole('button', {name: 'Fit', exact: true}).isVisible(), false)
@@ -206,21 +206,23 @@ test('properties align in two columns and Fit keeps the canvas in view', async t
 
 test('switching tools keeps frame settings and text scales with the canvas', async t => {
     const page = await editor(t)
-    await page.locator('#image-upload-input').setInputFiles('test/fixtures/tile.png')
-    await page.locator('.panel-canvas').nth(1).waitFor()
+    await importTile(page)
     await page.getByLabel('Canvas width').fill('640')
     await page.getByLabel('Canvas height').fill('480')
     await page.getByLabel('Padding').fill('42')
     await page.getByRole('button', {name: 'Text', exact: true}).click()
-    await page.locator('#id-canvas').click({position: {x: 120, y: 80}})
+    await page.locator('#id-canvas').click({position: {x: 420, y: 230}})
     await page.locator('#id-text').fill('Zoom')
     await page.getByLabel('Text font').fill('30px Arial')
     await page.getByLabel('Zoom percentage').fill('50')
-    const box = await page.locator('#id-canvas').boundingBox()
+    const center = await page.locator('.center').boundingBox()
+    const footer = await page.locator('footer').boundingBox()
     const text = await page.locator('#id-text').boundingBox()
-    assert.ok(Math.abs(text.x - box.x - 59) <= 1)
-    assert.ok(Math.abs(text.y - box.y - 39) <= 1)
-    await page.locator('#id-canvas').click({position: {x: 220, y: 120}})
+    const x = center.x + center.width / 2
+    const y = (center.y + footer.y) / 2
+    assert.ok(Math.abs(text.x + 1 - (420 + x) / 2) <= 1)
+    assert.ok(Math.abs(text.y + 1 - (230 + y) / 2) <= 1)
+    await page.locator('#id-canvas').click({position: {x: 740, y: 470}})
     await page.getByRole('button', {name: 'Select', exact: true}).click()
     assert.equal(await page.getByLabel('Padding').inputValue(), '42')
     assert.equal(await page.locator('.tools [aria-pressed=true]').count(), 1)
@@ -230,7 +232,6 @@ test('HiDPI exports use the display scale exactly once and respect the saved set
     const page = await getBrowser().newPage({deviceScaleFactor: 2})
     t.after(() => page.close())
     await page.goto('file://' + path.resolve('dist/index.html'))
-    await page.locator('[data-board-mode]').click()
     for (const scale of [2, 1]) {
         if (scale === 1) {
             await page.evaluate(() => localStorage.setItem('HIDPI_CANVAS_ENABLED', JSON.stringify({value: 'false'})))
@@ -239,20 +240,11 @@ test('HiDPI exports use the display scale exactly once and respect the saved set
             await command(page, 'Clear')
         }
 
-        await page.getByLabel('Canvas width').fill('320')
-        await page.getByLabel('Canvas height').fill('240')
-        await drawShape(page, 'Rectangle', [50, 40], [210, 170])
-        const [download] = await Promise.all([
-            page.waitForEvent('download'),
-            page.getByRole('button', {name: 'Export PNG'}).click(),
-        ])
-        const png = await readFile(await download.path())
-        assert.equal(png.readUInt32BE(16), 320 * scale)
-        assert.equal(png.readUInt32BE(20), 240 * scale)
-        const pixel = await page.locator('#id-canvas').evaluate((canvas, scale) => {
-            const context = canvas.getContext('2d')
-            return Array.from(context.getImageData(80 * scale, 41 * scale, 1, 1).data)
-        }, scale)
+        await drawShape(page, 'Rectangle', [350, 190], [510, 320])
+        const png = await exportPanel(page)
+        assert.equal(png.readUInt32BE(16), 200 * scale)
+        assert.equal(png.readUInt32BE(20), 170 * scale)
+        const [pixel] = await readPixels(page, png, [[50 * scale, 20 * scale]])
         assert.deepEqual(pixel, [32, 33, 36, 255])
     }
 })
@@ -266,19 +258,19 @@ test('the whole sidebar accepts framed backgrounds while Open keeps the original
     await input.setInputFiles({name: 'original.png', mimeType: 'image/png', buffer})
     await page.locator('.image-block').nth(1).waitFor()
     assert.equal(await page.getByLabel('Padding').inputValue(), '0')
-    await page.waitForFunction(width => document.querySelector('#id-canvas').width === width, width)
+    assert.equal((await exportPanel(page, 1)).readUInt32BE(16), width)
     await page.locator('.left').evaluate((sidebar, data) => {
         const bytes = Uint8Array.from(atob(data), value => value.charCodeAt(0))
         const dataTransfer = new DataTransfer()
         dataTransfer.items.add(new File([bytes], 'framed.png', {type: 'image/png'}))
         const box = sidebar.getBoundingClientRect()
         const target = document.elementFromPoint(box.x + 10, box.bottom - 30)
-        target.dispatchEvent(new DragEvent('drop', {dataTransfer, bubbles: true}))
+        target.dispatchEvent(new DragEvent('drop', {dataTransfer, bubbles: true, clientX: box.x + 10, clientY: box.bottom - 30}))
     }, buffer.toString('base64'))
     await page.locator('.image-block').nth(2).waitFor()
     assert.equal(await page.getByLabel('Padding').inputValue(), '24')
     assert.equal(await page.getByLabel('Border width').inputValue(), '1')
-    await page.waitForFunction(width => document.querySelector('#id-canvas').width === width + 24, width)
+    assert.equal((await exportPanel(page, 2)).readUInt32BE(16), width + 24)
     await page.getByLabel('Padding').fill('46')
     await page.locator('.panel-canvas').nth(1).click()
     assert.equal(await page.getByLabel('Padding').inputValue(), '0')
@@ -287,41 +279,36 @@ test('the whole sidebar accepts framed backgrounds while Open keeps the original
     assert.equal(await canvas.isVisible(), true)
 })
 
-test('reload restores editable layers, pen strokes and canvas fill without prompting', async t => {
+test('reload restores editable layers, pen strokes and grid without prompting', async t => {
     const page = await editor(t)
     const dialogs = []
     page.on('dialog', dialog => {
         dialogs.push(dialog.type())
         dialog.accept()
     })
-    await page.getByLabel('Canvas width').fill('420')
-    await page.getByLabel('Canvas fill').selectOption('Solid')
+    await choose(page, 'Grid', 'Dots')
     await overlapImages(page)
     await page.locator('.layer-row').last().getByTitle('Move up').click()
-    await drawShape(page, 'Rectangle', [260, 80], [345, 150])
+    await drawShape(page, 'Rectangle', [560, 230], [645, 300])
     await page.getByTitle('Pen', {exact: true}).click()
-    const box = await page.locator('#id-canvas').boundingBox()
-    await page.mouse.move(box.x + 180, box.y + 185)
-    await page.mouse.down()
-    await page.mouse.move(box.x + 235, box.y + 185, {steps: 10})
-    await page.mouse.up()
+    await dragOnCanvas(page, [480, 335], [535, 335], 10)
     const file = {name: 'background.png', mimeType: 'image/png', buffer: await readFile('test/fixtures/tile.png')}
     await page.locator('#image-upload-input').setInputFiles(file)
     await page.locator('.image-block').nth(1).waitFor()
     await page.locator('.panel-canvas').first().click()
     await page.getByTitle('Text', {exact: true}).click()
-    await page.locator('#id-canvas').click({position: {x: 155, y: 235}})
+    await page.locator('#id-canvas').click({position: {x: 455, y: 385}})
     await page.locator('#id-text').fill('Draft')
     await page.reload()
     await page.locator('.image-block').first().waitFor()
     assert.deepEqual(dialogs, [])
     assert.equal(await page.locator('.image-block').count(), 2)
     assert.equal(await page.locator('.image-name').last().innerText(), 'background.png')
-    assert.equal(await page.getByLabel('Canvas width').inputValue(), '420')
-    assert.equal(await page.getByLabel('Canvas fill').inputValue(), 'Solid')
+    assert.ok(await page.getByLabel('Canvas width').isHidden())
+    assert.equal(await page.getByRole('combobox', {name: 'Grid'}).getAttribute('value'), 'Dots')
     assert.deepEqual(await page.locator('.layer-label').allInnerTexts(), ['Draft', 'Pen stroke', 'Rectangle', 'blue.png', 'green.png'])
     assert.deepEqual(await overlapPixel(page), [0, 0, 255, 255])
-    const ink = await page.locator('#id-canvas').evaluate(canvas => canvas.getContext('2d').getImageData(212, 185, 1, 1).data[3])
+    const ink = await page.locator('#id-canvas').evaluate(canvas => canvas.getContext('2d').getImageData(512, 335, 1, 1).data[3])
     assert.ok(ink > 0)
     await page.getByRole('button', {name: 'Rectangle', exact: true}).last().click()
     assert.equal(await page.getByLabel('Shape width').inputValue(), '85')
@@ -355,8 +342,7 @@ test('settings keep actions visible and ignore a hidden draft compression key', 
     const page = await editor(t)
     await command(page, 'Settings')
     const dialog = page.getByRole('dialog', {name: 'Settings'})
-    const compression = dialog.getByRole('combobox', {name: 'Compression'})
-    await compression.selectOption('tinyPng')
+    await choose(page, 'Compression', 'tinyPng')
     const key = dialog.getByLabel('TinyPNG API key')
     assert.equal(await key.getAttribute('type'), 'password')
     await key.fill('temporary')
@@ -366,7 +352,7 @@ test('settings keep actions visible and ignore a hidden draft compression key', 
         assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height)
     }
 
-    await compression.selectOption('default')
+    await choose(page, 'Compression', 'default')
     await dialog.getByRole('button', {name: 'Save'}).click()
     assert.equal(await page.evaluate(() => localStorage.getItem('API_VALUE')), null)
 })
@@ -375,8 +361,8 @@ test('a failed settings save rolls back earlier changes and leaves the dialog op
     const page = await editor(t)
     await command(page, 'Settings')
     const mode = page.getByRole('combobox', {name: 'Export mode'})
-    await mode.selectOption('separate')
-    await page.getByRole('combobox', {name: 'File names'}).selectOption('number')
+    await choose(page, 'Export mode', 'separate')
+    await choose(page, 'File names', 'number')
     await page.evaluate(() => {
         const set = Storage.prototype.setItem
         Storage.prototype.setItem = function (key, value) {
@@ -392,17 +378,17 @@ test('a failed settings save rolls back earlier changes and leaves the dialog op
     assert.equal(await page.evaluate(() => localStorage.getItem('EXPORT_MODE')), null)
     await page.getByRole('button', {name: 'Close'}).click()
     await command(page, 'Settings')
-    assert.equal(await mode.inputValue(), 'zip')
+    assert.equal(await mode.getAttribute('value'), 'zip')
 })
 
 
 test('releasing a lower layer over another keeps the dragged layer selected', async t => {
     const page = await editor(t)
     await overlapImages(page)
-    await dragOnCanvas(page, [32, 70], [70, 70])
+    await dragOnCanvas(page, [332, 220], [370, 220])
     assert.deepEqual(await overlapPixel(page), [0, 128, 0, 255])
     assert.equal(await page.locator('.layer-label[aria-pressed=true]').innerText(), 'blue.png')
-    assert.equal(await page.getByLabel('X', {exact: true}).inputValue(), '58')
+    assert.equal(await page.getByLabel('X', {exact: true}).inputValue(), '358')
     await page.keyboard.press('Delete')
     await page.getByRole('button', {name: 'blue.png'}).waitFor({state: 'detached'})
     assert.deepEqual(await page.locator('.layer-label').allInnerTexts(), ['green.png'])
@@ -410,10 +396,10 @@ test('releasing a lower layer over another keeps the dragged layer selected', as
 
 test('a rectangle handle keeps its original anchor across both axes', async t => {
     const page = await editor(t)
-    await drawShape(page, 'Rectangle', [100, 100], [200, 160])
-    await dragOnCanvas(page, [100, 100], [260, 210])
-    assert.equal(await page.getByLabel('X', {exact: true}).inputValue(), '200')
-    assert.equal(await page.getByLabel('Y', {exact: true}).inputValue(), '160')
+    await drawShape(page, 'Rectangle', [400, 250], [500, 310])
+    await dragOnCanvas(page, [400, 250], [560, 360])
+    assert.equal(await page.getByLabel('X', {exact: true}).inputValue(), '500')
+    assert.equal(await page.getByLabel('Y', {exact: true}).inputValue(), '310')
     assert.equal(await page.getByLabel('Shape width').inputValue(), '60')
     assert.equal(await page.getByLabel('Shape height').inputValue(), '50')
     assert.deepEqual(await page.locator('.layer-label').allInnerTexts(), ['Rectangle'])
@@ -424,12 +410,12 @@ test('single clicks and two-point pen strokes leave separate marks', async t => 
     const canvas = page.locator('#id-canvas')
     await page.getByTitle('Pen', {exact: true}).click()
     await page.getByLabel('Pen width').fill('8')
-    await canvas.click({position: {x: 60, y: 80}})
-    await dragOnCanvas(page, [140, 80], [180, 80], 1)
+    await canvas.click({position: {x: 360, y: 230}})
+    await dragOnCanvas(page, [440, 230], [480, 230], 1)
     const alpha = await canvas.evaluate(async element => {
         await new Promise(requestAnimationFrame)
         const context = element.getContext('2d')
-        return [60, 100, 160].map(x => context.getImageData(x, 80, 1, 1).data[3])
+        return [360, 400, 460].map(x => context.getImageData(x, 230, 1, 1).data[3])
     })
     assert.deepEqual(alpha, [255, 0, 255])
 })
@@ -438,12 +424,12 @@ test('long strokes have precise hit targets and independent endpoints', async t 
     const page = await editor(t)
     const canvas = page.locator('#id-canvas')
     for (const tool of ['Line', 'Arrow']) {
-        await drawShape(page, tool, [60, 100], [460, 100])
-        await dragOnCanvas(page, [460, 100], [460, 200])
+        await drawShape(page, tool, [360, 250], [760, 250])
+        await dragOnCanvas(page, [760, 250], [760, 350])
         await page.getByTitle('Select', {exact: true}).click()
-        await canvas.click({position: {x: 260, y: 158}})
+        await canvas.click({position: {x: 560, y: 308}})
         assert.equal(await page.locator('.layer-label[aria-pressed=true]').count(), 0)
-        await canvas.click({position: {x: 260, y: 150}})
+        await canvas.click({position: {x: 560, y: 300}})
         await page.getByRole('button', {name: tool, exact: true, pressed: true}).waitFor()
         await command(page, 'Clear')
     }
@@ -451,36 +437,36 @@ test('long strokes have precise hit targets and independent endpoints', async t 
 
 test('marquee selection groups layers, moves them together and restores the group', async t => {
     const page = await editor(t)
-    await drawShape(page, 'Rectangle', [80, 70], [160, 120])
-    await drawShape(page, 'Ellipse', [210, 70], [290, 120])
-    await drawShape(page, 'Line', [370, 90], [450, 100])
+    await drawShape(page, 'Rectangle', [380, 220], [460, 270])
+    await drawShape(page, 'Ellipse', [510, 220], [590, 270])
+    await drawShape(page, 'Line', [670, 240], [750, 250])
     await page.getByRole('button', {name: 'Select', exact: true}).click()
     const selected = page.locator('.layer-label[aria-pressed=true]')
     const canvas = page.locator('#id-canvas')
-    await dragOnCanvas(page, [320, 150], [60, 45])
+    await dragOnCanvas(page, [620, 300], [360, 195])
     assert.deepEqual(await selected.allInnerTexts(), ['Ellipse', 'Rectangle'])
     await page.keyboard.press('Control+g')
     const ungroup = page.getByRole('button', {name: 'Ungroup', exact: true})
     assert.ok(await ungroup.isEnabled())
-    await dragOnCanvas(page, [100, 85], [140, 115])
+    await dragOnCanvas(page, [400, 235], [440, 265])
     await page.reload()
     await page.locator('.layer-label').first().waitFor()
-    await canvas.click({position: {x: 140, y: 115}})
+    await canvas.click({position: {x: 440, y: 265}})
     assert.deepEqual(await selected.allInnerTexts(), ['Ellipse', 'Rectangle'])
     await ungroup.click()
-    await canvas.click({position: {x: 470, y: 220}})
+    await canvas.click({position: {x: 770, y: 370}})
     const row = name => page.locator('.layer-list').getByRole('button', {name, exact: true})
     await row('Ellipse').click()
-    assert.equal(await page.getByLabel('X', {exact: true}).inputValue(), '250')
+    assert.equal(await page.getByLabel('X', {exact: true}).inputValue(), '550')
     await row('Rectangle').click()
-    assert.equal(await page.getByLabel('Y', {exact: true}).inputValue(), '100')
+    assert.equal(await page.getByLabel('Y', {exact: true}).inputValue(), '250')
     await row('Ellipse').click({modifiers: ['Shift']})
     assert.equal(await selected.count(), 2)
     await page.getByRole('button', {name: 'Group', exact: true}).click()
     await page.keyboard.press('Control+Shift+g')
-    await canvas.click({position: {x: 140, y: 115}, modifiers: ['Shift']})
+    await canvas.click({position: {x: 440, y: 265}, modifiers: ['Shift']})
     assert.deepEqual(await selected.allInnerTexts(), ['Ellipse'])
-    await canvas.click({position: {x: 140, y: 115}, modifiers: ['Shift']})
+    await canvas.click({position: {x: 440, y: 265}, modifiers: ['Shift']})
     await page.keyboard.press('Delete')
     await page.locator('.layer-label').nth(1).waitFor({state: 'detached'})
     assert.deepEqual(await page.locator('.layer-label').allInnerTexts(), ['Line'])
@@ -490,18 +476,17 @@ test('saving resolution updates the current canvas and thumbnails without a relo
     const page = await getBrowser().newPage({deviceScaleFactor: 2})
     t.after(() => page.close())
     await page.goto('file://' + path.resolve('dist/index.html'))
-    await page.locator('[data-board-mode]').click()
     await page.locator('.image-block').waitFor()
-    await drawShape(page, 'Rectangle', [60, 50], [170, 125])
+    await drawShape(page, 'Rectangle', [360, 200], [470, 275])
     await page.getByLabel('Zoom percentage').fill('80')
     let navigations = 0
     page.on('framenavigated', () => navigations++)
     for (const [value, scale] of [['false', 1], ['true', 2]]) {
         await command(page, 'Settings')
-        await page.getByLabel('Resolution').selectOption(value)
+        await choose(page, 'Resolution', value)
         assert.doesNotMatch(await page.getByRole('dialog').innerText(), /reload/i)
         await page.getByRole('button', {name: 'Save', exact: true}).click()
-        assert.equal(await page.locator('#id-canvas').evaluate(el => el.width), 1000 * scale)
+        assert.equal(await page.locator('#id-canvas').evaluate(el => el.width / el.clientWidth), scale)
         assert.equal(await page.locator('.panel-canvas').evaluate(el => el.width), 188 * scale)
         assert.equal(await page.getByLabel('Zoom percentage').inputValue(), '80')
         assert.equal(await page.locator('.layer-label[aria-pressed=true]').count(), 1)
@@ -514,7 +499,7 @@ test('English settings retain a saved export rule', async t => {
     await page.evaluate(() => localStorage.setItem('EXPORT_IMAGE_RULE', JSON.stringify({value: 'number'})))
     await page.reload()
     await command(page, 'Settings')
-    assert.equal(await page.getByRole('combobox', {name: 'File names'}).inputValue(), 'number')
+    assert.equal(await page.getByRole('combobox', {name: 'File names'}).getAttribute('value'), 'number')
     assert.doesNotMatch(await page.locator('body').innerText(), /\p{Script=Han}/u)
 })
 
@@ -557,7 +542,7 @@ test('a bad drop leaves the editor usable and keeps the valid image', async t =>
     })
     await page.locator('#id-loading-area').waitFor({state: 'hidden'})
     assert.equal(await page.locator('.image-name').last().innerText(), 'photo.png')
-    await page.locator('[data-value="action.newBlank"]').click()
+    await command(page, 'New canvas')
     assert.equal(await page.locator('.image-block').count(), 3)
 })
 
@@ -565,7 +550,6 @@ test('a high-resolution preview keeps its size across frames', async t => {
     const page = await getBrowser().newPage({deviceScaleFactor: 2})
     t.after(() => page.close())
     await page.goto('file://' + path.resolve('dist/index.html'))
-    await page.locator('[data-board-mode]').click()
     const size = await page.locator('.panel-canvas').evaluate(async canvas => {
         for (let i = 0; i < 8; i++) {
             await new Promise(requestAnimationFrame)
@@ -634,16 +618,12 @@ test('a canvas drop and a drawn rectangle survive renaming and PNG export', asyn
         const dataTransfer = new DataTransfer()
         dataTransfer.items.add(file)
         const box = target.getBoundingClientRect()
-        target.dispatchEvent(new DragEvent('drop', {dataTransfer, clientX: box.left + 20, clientY: box.top + 20}))
+        target.dispatchEvent(new DragEvent('drop', {dataTransfer, clientX: box.left + 320, clientY: box.top + 170}))
     })
     await page.getByText('Image imported').waitFor()
     assert.equal(await page.locator('.image-block').count(), 1)
     await page.click('[data-shape=rect]')
-    const box = await canvas.boundingBox()
-    await page.mouse.move(box.x + 100, box.y + 60)
-    await page.mouse.down()
-    await page.mouse.move(box.x + 180, box.y + 120, {steps: 8})
-    await page.mouse.up()
+    await dragOnCanvas(page, [400, 210], [480, 270], 8)
     await page.locator('.image-name').dblclick()
     await page.locator('#pop-tips-input').fill('Review')
     await page.locator('[data-value="action.updateConfig"]').click()
@@ -653,14 +633,7 @@ test('a canvas drop and a drawn rectangle survive renaming and PNG export', asyn
         page.locator('i[data-value="action.download"]').click(),
     ])
     assert.equal(download.suggestedFilename(), 'Review.png')
-    const pixels = await page.evaluate(async data => {
-        const image = new Image()
-        image.src = 'data:image/png;base64,' + data
-        await image.decode()
-        const ctx = new OffscreenCanvas(image.width, image.height).getContext('2d')
-        ctx.drawImage(image, 0, 0)
-        return [[40, 40], [140, 60]].map(([x, y]) => Array.from(ctx.getImageData(x, y, 1, 1).data))
-    }, (await readFile(await download.path())).toString('base64'))
+    const pixels = await readPixels(page, await readFile(await download.path()), [[40, 40], [140, 60]])
     assert.deepEqual(pixels, [[0, 136, 255, 255], [32, 33, 36, 255]])
 })
 
@@ -668,17 +641,17 @@ test('the export mode changes only on Save and survives a reload', async t => {
     const page = await editor(t)
     const mode = page.getByRole('combobox', {name: 'Export mode'})
     await command(page, 'Settings')
-    assert.equal(await mode.inputValue(), 'zip')
-    await mode.selectOption('separate')
+    assert.equal(await mode.getAttribute('value'), 'zip')
+    await choose(page, 'Export mode', 'separate')
     await page.getByRole('button', {name: 'Cancel'}).click()
     await page.locator('.dialog').waitFor({state: 'detached'})
     await command(page, 'Settings')
-    assert.equal(await mode.inputValue(), 'zip')
-    await mode.selectOption('separate')
+    assert.equal(await mode.getAttribute('value'), 'zip')
+    await choose(page, 'Export mode', 'separate')
     await page.getByRole('button', {name: 'Save'}).click()
     await page.reload()
     await command(page, 'Settings')
-    assert.equal(await mode.inputValue(), 'separate')
+    assert.equal(await mode.getAttribute('value'), 'separate')
 })
 
 test('folder export preserves existing files and writes duplicate PNGs in order', async t => {

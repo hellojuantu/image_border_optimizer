@@ -1,3 +1,4 @@
+import {applyStroke, strokeFields} from './stroke'
 import GenShape from "./gen_shape"
 import {config} from "../config/config"
 import GenDragger from "./gen_dragger"
@@ -11,19 +12,22 @@ export default class GenLine extends GenShape {
         this.toY = toY
         this.color = config.shapeColor.value
         this.border = config.shapeBorder.value
+        this.opacity = config.opacity.value
+        this.pattern = config.pattern.value
         this.update()
     }
 
     static configAttribute() {
         return {
-            "config.shapeBorder": config.shapeBorder,
-            "config.shapeColor": config.shapeColor,
+            ...strokeFields(),
             "config.shapeX": config.shapeX,
             "config.shapeY": config.shapeY,
         }
     }
 
     selected() {
+        config.opacity.value = this.opacity
+        config.pattern.value = this.pattern
         config.shapeBorder.value = this.border
         config.shapeColor.value = this.color
         config.shapeX.value = this.x
@@ -99,8 +103,7 @@ export default class GenLine extends GenShape {
 
     draw(context = this.context) {
         context.save()
-        context.strokeStyle = this.color
-        context.lineWidth = this.border
+        applyStroke(context, this)
         context.stroke(this.path())
         context.restore()
     }

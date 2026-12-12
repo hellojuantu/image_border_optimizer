@@ -19,9 +19,13 @@ function __main() {
         }
     }
     setupFileMenu()
-    GenOptimizer.instance(function (o) {
-        let scene = MainScene.new(o)
-        o.runWithScene(scene)
+    GenOptimizer.instance(async optimizer => {
+        const scene = MainScene.new(optimizer)
+        await optimizer.runWithScene(scene)
+        if (scene.initialSelection) {
+            scene.page.shapeControl.select(scene.initialSelection)
+            delete scene.initialSelection
+        }
     })
 }
 

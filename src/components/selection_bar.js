@@ -1,6 +1,7 @@
 import '../public/css/selection.css'
 
 export function showSelection(selection, actions) {
+    document.querySelector('.attr-container .title').textContent = 'Selection'
     const form = document.querySelector('.gen-attribute')
     const bar = document.createElement('div')
     bar.className = 'selection-bar'

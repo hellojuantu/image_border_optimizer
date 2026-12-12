@@ -47,14 +47,9 @@ export var config = {
         max: 20,
         type: "number",
     },
-    shapeFill: {
-        label: "Shape fill",
-        value: "false",
-        default: 'false',
-        valueType: 'boolean',
-        type: "text",
-        options: ['false', 'true'],
-    },
+    shapeFill: {label: 'Fill', type: 'color', value: 'none', default: 'none'},
+    pattern: {label: 'Stroke style', type: 'pattern', value: 'Solid', default: 'Solid'},
+    opacity: {label: 'Opacity', type: 'range', min: 1, max: 100, valueType: 'number', value: 100, default: 100},
     shapeWidth: {
         label: "Shape width",
         value: null,

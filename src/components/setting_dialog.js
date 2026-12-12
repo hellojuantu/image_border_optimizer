@@ -1,3 +1,4 @@
+import {createChoice} from './choice'
 import {openDialog} from './dialog'
 import {persistedConfig} from '../config/config'
 import {saveSettings} from '../config/settings'
@@ -16,23 +17,33 @@ export function showSettings(scene) {
     })
 
     for (const [key, setting] of Object.entries(persistedConfig)) {
+        const row = document.createElement('div')
+        row.className = 'setting-row'
         const label = document.createElement('label')
         label.textContent = setting.label
-        const input = document.createElement(setting.choices ? 'select' : 'input')
+        label.htmlFor = 'setting-' + key
+        row.append(label)
         if (setting.choices) {
-            for (const [id, name] of Object.entries(setting.choices)) {
-                input.add(new Option(name, id))
-            }
+            const choice = createChoice({
+                label: setting.label,
+                name: key,
+                options: Object.entries(setting.choices),
+                value: setting.value,
+            })
+            choice.querySelector('button').id = label.htmlFor
+            row.append(choice)
         } else {
+            const input = document.createElement('input')
             input.type = 'password'
+            input.id = label.htmlFor
             input.autocomplete = 'off'
+            input.name = key
+            input.value = setting.value
+            input.className = 'gen-input'
+            row.append(input)
         }
 
-        input.name = key
-        input.value = setting.value
-        input.className = 'gen-input'
-        label.append(input)
-        fields.append(label)
+        fields.append(row)
     }
 
     const {API_TYPE: compression, API_VALUE: key} = form.elements

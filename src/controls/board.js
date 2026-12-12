@@ -1,33 +1,10 @@
+import {drawingBounds} from '../scene/render'
 import {shapeBounds} from './selection'
 import {config} from '../config/config'
 import {e} from '../gen_optimizer/gen_utils'
 import '../public/css/board.css'
 
 const scale = () => config.zoom.value / 100
-
-export function createBoard(panel) {
-    panel.view = {x: 0, y: 0}
-    panel.paper ??= {color: '#ffffff', grid: false, transparent: true}
-    return panel
-}
-
-function fixSize(panel) {
-    delete panel.view
-    const bounds = shapeBounds(panel.shapes)
-    if (!bounds) {
-        return
-    }
-
-    const dx = bounds.x < 0 || bounds.x + bounds.w > panel.width ? 20 - bounds.x : 0
-    const dy = bounds.y < 0 || bounds.y + bounds.h > panel.height ? 20 - bounds.y : 0
-    if (dx || dy) {
-        for (const shape of panel.shapes) {
-            shape.moveTo(shape.x + dx, shape.y + dy)
-        }
-        panel.width = Math.max(panel.width, Math.ceil(bounds.w + 40))
-        panel.height = Math.max(panel.height, Math.ceil(bounds.h + 40))
-    }
-}
 
 export function prepareBoard(page) {
     const {panel, canvasArea, optimizer, context, ratio} = page
@@ -38,9 +15,10 @@ export function prepareBoard(page) {
     context.setTransform(unit, 0, 0, unit, -view.x * unit, -view.y * unit)
     const {canvasWrapper} = optimizer
     const style = canvasWrapper.style
-    style.backgroundColor = paper.color
-    canvasWrapper.classList.toggle('grid', paper.grid)
-    if (paper.grid) {
+    style.backgroundColor = panel.image.file ? '#eaebed' : paper.color
+    const grid = !panel.image.file && paper.grid
+    canvasWrapper.classList.toggle('grid', grid)
+    if (grid) {
         const spacing = 24 * 2 ** -Math.floor(Math.log2(zoom))
         style.backgroundSize = spacing * zoom + 'px ' + spacing * zoom + 'px'
         style.backgroundPosition = -view.x * zoom + 'px ' + -view.y * zoom + 'px'
@@ -51,7 +29,8 @@ export default class Viewport {
     constructor(page) {
         this.page = page
         this.area = page.canvasArea
-        document.addEventListener('click', event => {
+        this.area.classList.add('board')
+        e('.toolbar').addEventListener('click', event => {
             if (event.detail && event.target.closest('button') === document.activeElement) {
                 document.activeElement.blur()
             }
@@ -59,76 +38,58 @@ export default class Viewport {
         this.bindKeys()
         this.bindPan()
         this.area.addEventListener('wheel', event => this.wheel(event), {passive: false})
-        new ResizeObserver(() => {
-            if (page.panel?.view) {
-                page.optimizer.requestDraw()
-            }
-        }).observe(this.area)
+        new ResizeObserver(() => page.optimizer.requestDraw()).observe(this.area)
         for (const button of document.querySelectorAll('[data-zoom]')) {
-            button.onclick = () => this.zoomAt(button.dataset.zoom === 'in' ? 1.25 : 0.8)
+            button.onclick = () => this.zoomAt(Math.round(config.zoom.value * (button.dataset.zoom === 'in' ? 1.25 : 0.8)))
         }
         const focus = e('[data-focus-mode]')
         focus.onclick = () => {
             const active = e('#app').classList.toggle('focus-mode')
             focus.setAttribute('aria-pressed', String(active))
         }
-        e('[data-board-mode]').onclick = () => {
-            page.setTool('select')
-            page.optimizer.update()
-            const {panel} = page
-            if (panel.view) {
-                fixSize(panel)
-            } else {
-                createBoard(panel)
-            }
-
-            page.switchPanel(config.index.value)
-            if (panel.shapes.length) {
-                page.optimizer.updateAndDraw()
-                this.fit()
-            }
-        }
     }
 
     sync() {
-        const {panel, optimizer} = this.page
-        const board = Boolean(panel.view)
-        const toggle = e('[data-board-mode]')
-        toggle.hidden = Boolean(panel.image.file)
-        toggle.setAttribute('aria-pressed', String(board))
-        e('.canvas-hw').hidden = board
+        const {panel} = this.page
+        e('.canvas-hw').hidden = !panel.image.file
         for (const input of document.querySelectorAll('.canvas-hw-input')) {
             input.value = panel[input.dataset.prop]
         }
-        this.area.classList.toggle('board', board)
-        if (!board) {
-            optimizer.canvasWrapper.classList.remove('grid')
-            optimizer.canvasWrapper.style.removeProperty('background-color')
-        }
 
-        optimizer.setupWrapper()
-        optimizer.requestDraw()
+        if (panel.view.zoom) {
+            this.page.setZoom(panel.view.zoom)
+        } else {
+            this.fit()
+        }
+    }
+
+    visibleArea() {
+        const area = this.area.getBoundingClientRect()
+        const center = e('.center').getBoundingClientRect()
+        const height = e('footer').getBoundingClientRect().top - center.top
+        return {
+            x: center.left - area.left + center.width / 2,
+            y: center.top - area.top + height / 2,
+            width: Math.max(1, center.width - 36),
+            height: Math.max(1, height - 36),
+        }
     }
 
     fit() {
-        const {panel, canvas, ratio} = this.page
-        const width = this.area.clientWidth - 36
-        const height = this.area.clientHeight - 36
-        if (!panel.view) {
-            this.page.setZoom(Math.floor(100 * Math.min(1, width * ratio / canvas.width, height * ratio / canvas.height)))
-            return
-        }
-
-        const bounds = shapeBounds(panel.shapes)
+        const {panel} = this.page
+        const bounds = panel.image.file ? drawingBounds(panel) : shapeBounds(panel.shapes)
+        const {view} = panel
         if (!bounds) {
-            panel.view = {x: 0, y: 0}
+            view.x = view.y = 0
             this.page.setZoom(100)
             return
         }
 
+        const {x, y, width, height} = this.visibleArea()
         this.page.setZoom(Math.floor(100 * Math.min(1, width / bounds.w, height / bounds.h)))
-        panel.view.x = bounds.x + (bounds.w - this.area.clientWidth / scale()) / 2
-        panel.view.y = bounds.y + (bounds.h - this.area.clientHeight / scale()) / 2
+        const zoom = scale()
+        view.x = Math.round((bounds.x + bounds.w / 2) * zoom - x) / zoom
+        view.y = Math.round((bounds.y + bounds.h / 2) * zoom - y) / zoom
         this.refresh()
     }
 
@@ -137,34 +98,29 @@ export default class Viewport {
         this.page.optimizer.requestDraw()
     }
 
-    zoomAt(factor, x = this.area.clientWidth / 2, y = this.area.clientHeight / 2) {
+    zoomAt(percentage, {x, y} = this.visibleArea()) {
         const {view} = this.page.panel
         const before = scale()
-        const {scrollLeft, scrollTop} = this.area
-        this.page.setZoom(Math.round(config.zoom.value * factor))
-        if (view) {
-            const delta = 1 / before - 1 / scale()
-            view.x += x * delta
-            view.y += y * delta
-            this.refresh()
-        } else {
-            this.area.scrollLeft = (scrollLeft + x) * scale() / before - x
-            this.area.scrollTop = (scrollTop + y) * scale() / before - y
-        }
+        this.page.setZoom(percentage)
+        const delta = 1 / before - 1 / scale()
+        view.x += x * delta
+        view.y += y * delta
+        this.refresh()
     }
 
     wheel(event) {
-        const {view} = this.page.panel
-        if (this.page.optimizer.drawing) {
+        event.preventDefault()
+        if (this.page.optimizer.drawing || this.pan) {
             return
         }
 
         if (event.ctrlKey || event.metaKey) {
-            event.preventDefault()
             const rect = this.area.getBoundingClientRect()
-            this.zoomAt(Math.exp(-event.deltaY * 0.005), event.clientX - rect.left, event.clientY - rect.top)
-        } else if (view) {
-            event.preventDefault()
+            this.zoomAt(Math.round(config.zoom.value * Math.exp(-event.deltaY * 0.005)), {
+                x: event.clientX - rect.left, y: event.clientY - rect.top,
+            })
+        } else {
+            const {view} = this.page.panel
             const distance = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? this.area.clientHeight : 1
             view.x += (event.deltaX || (event.shiftKey ? event.deltaY : 0)) * distance / scale()
             view.y += (event.shiftKey ? 0 : event.deltaY) * distance / scale()
@@ -173,15 +129,11 @@ export default class Viewport {
     }
 
     centerImage(image) {
-        const {panel, canvas} = this.page
-        const zoom = scale()
-        const area = this.area.getBoundingClientRect()
-        const rect = canvas.getBoundingClientRect()
-        const x = ((Math.max(area.left, rect.left) + Math.min(area.right, rect.right)) / 2 - rect.left) / zoom
-        const y = ((Math.max(area.top, rect.top) + Math.min(area.bottom, rect.bottom)) / 2 - rect.top) / zoom
+        const {x, y} = this.visibleArea()
+        const {view} = this.page.panel
         return {
-            x: Math.round(x - image.width / 2 + (panel.view?.x || 0)),
-            y: Math.round(y - image.height / 2 + (panel.view?.y || 0)),
+            x: Math.round(view.x + x / scale() - image.width / 2),
+            y: Math.round(view.y + y / scale() - image.height / 2),
         }
     }
 
@@ -236,7 +188,7 @@ export default class Viewport {
             this.area.setPointerCapture(event.pointerId)
             const {view} = this.page.panel
             this.pan = {id: event.pointerId, x: event.clientX, y: event.clientY,
-                left: view?.x ?? this.area.scrollLeft, top: view?.y ?? this.area.scrollTop}
+                left: view.x, top: view.y}
             this.updateCursor()
         }, true)
         this.area.addEventListener('pointermove', event => {
@@ -247,13 +199,9 @@ export default class Viewport {
             const {view} = this.page.panel
             const dx = this.pan.x - event.clientX
             const dy = this.pan.y - event.clientY
-            if (view) {
-                view.x = this.pan.left + dx / scale()
-                view.y = this.pan.top + dy / scale()
-                this.refresh()
-            } else {
-                this.area.scrollTo(this.pan.left + dx, this.pan.top + dy)
-            }
+            view.x = this.pan.left + dx / scale()
+            view.y = this.pan.top + dy / scale()
+            this.refresh()
         })
         const finish = event => {
             if (this.pan?.id === event.pointerId) {

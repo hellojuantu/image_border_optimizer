@@ -1,5 +1,5 @@
 import {config} from '../config/config'
-import {legacyStrokes} from '../controls/pen_controls'
+import {releaseFlow} from './release_flow'
 import {setupHistory} from './history'
 import {decodeImage} from './images'
 import {layerId, layers} from './layers'
@@ -21,16 +21,16 @@ function imageData(image) {
 
 function layerData(shape) {
     const type = layerId(shape)
-    const {x, y, w, h, color, border, fill, text, font, fromX, fromY, toX, toY} = shape
+    const {x, y, w, h, color, border, fill, text, font, fromX, fromY, toX, toY, pattern, opacity} = shape
     if (type === 'text') {
         return {type, x, y, color, text, font}
     }
 
     if (type === 'line' || type === 'arrow') {
-        return {type, fromX, fromY, toX, toY, color, border}
+        return {type, fromX, fromY, toX, toY, color, border, pattern, opacity}
     }
 
-    const layer = {type, x, y, w, h, color, border, fill, vertices: shape.vertices}
+    const layer = {type, x, y, w, h, color, border, fill, pattern, opacity, vertices: shape.vertices}
     if (shape.image) {
         layer.source = imageData(shape.image)
     }
@@ -67,8 +67,8 @@ function snapshot(scene) {
         width,
         height,
         frame: Object.fromEntries(Object.entries(frame).map(([key, field]) => [key, field.value])),
-        view: view && {...view},
-        paper: paper && {...paper},
+        view: {...view},
+        paper: {...paper},
         layers: shapes.filter(shape => !shape.isDeleted() && !shape.isCreating()).map(shape => ({...layerData(shape), groupId: shape.groupId})),
     }))
     const index = config.index.value
@@ -91,22 +91,17 @@ function snapshot(scene) {
         }
     }
 
-    return {panels, index, zoom: config.zoom.value}
+    return {panels, index}
 }
 
-function restorePanel(scene, {source, width, height, frame, points, layers, view, paper}) {
+function restorePanel(scene, {source, width, height, frame, layers, view, paper}) {
     const image = images.get(source)
     const panel = scene.optimizer.createPanel(image)
     panel.image.dataset.name = source.name
     panel.width = width
     panel.height = height
-    if (view) {
-        panel.view = {...view}
-    }
-
-    if (paper) {
-        panel.paper = {...paper}
-    }
+    panel.view = {...view}
+    panel.paper = {...paper}
 
     for (const [key, value] of Object.entries(frame)) {
         if (panel.frame[key]) {
@@ -114,7 +109,6 @@ function restorePanel(scene, {source, width, height, frame, points, layers, view
         }
     }
     panel.shapes = layers.map(layer => restoreLayer(scene, layer))
-    panel.shapes.push(...legacyStrokes(scene, points))
     return panel
 }
 
@@ -125,9 +119,7 @@ function restoreHistory(scene, data) {
     const views = new Map(scene.panels.map(panel => [panel.image, panel.view]))
     const panels = data.panels.map(panel => restorePanel(scene, panel))
     for (const panel of panels) {
-        if (panel.view && views.has(panel.image)) {
-            panel.view = views.get(panel.image) ?? panel.view
-        }
+        panel.view = views.get(panel.image) ?? panel.view
     }
     const index = panels.findIndex(panel => panel.image === active)
     scene.panels.splice(0, scene.panels.length, ...panels)
@@ -140,11 +132,20 @@ function restoreHistory(scene, data) {
 }
 
 async function openDraft(scene) {
-    const request = indexedDB.open('image-border-optimizer', 1)
-    request.onupgradeneeded = () => request.result.createObjectStore('workspace')
+    const request = indexedDB.open('image-border-optimizer', 2)
+    request.onupgradeneeded = ({oldVersion}) => {
+        const db = request.result
+        if (oldVersion === 1 && db.objectStoreNames.contains('workspace')) {
+            db.deleteObjectStore('workspace')
+        }
+
+        db.createObjectStore('workspace')
+    }
     const db = await read(request)
     db.onversionchange = () => db.close()
-    const draft = await read(db.transaction('workspace').objectStore('workspace').get('current'))
+    const example = new URLSearchParams(location.search).get('demo') === 'release'
+    const key = example ? 'example-release' : 'current'
+    const draft = await read(db.transaction('workspace').objectStore('workspace').get(key))
     if (draft) {
         const sources = draft.panels.flatMap(panel => [panel.source, ...panel.layers.map(layer => layer.source)])
         await Promise.all(sources.filter(source => source?.file).map(async source => {
@@ -153,7 +154,12 @@ async function openDraft(scene) {
         const panels = draft.panels.map(panel => restorePanel(scene, panel))
         scene.panels.splice(0, scene.panels.length, ...panels)
         config.index.value = draft.index
-        scene.page.setZoom(draft.zoom)
+    } else if (example) {
+        const panel = scene.panels[0]
+        panel.shapes = releaseFlow.map(layer => restoreLayer(scene, layer))
+        panel.paper.grid = true
+        panel.view.zoom = null
+        scene.initialSelection = panel.shapes.at(-1)
     }
 
     let warned = false
@@ -167,7 +173,7 @@ async function openDraft(scene) {
         try {
             const transaction = db.transaction('workspace', 'readwrite')
             transaction.onabort = failed
-            transaction.objectStore('workspace').put(data, 'current')
+            transaction.objectStore('workspace').put(data, key)
             transaction.commit?.()
         } catch {
             failed()

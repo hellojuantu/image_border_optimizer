@@ -49,4 +49,9 @@ async function command(page, name) {
     await page.getByRole('button', {name, exact: true}).click()
 }
 
-module.exports = {editor, command, drag: dragOnCanvas, getBrowser: () => browser}
+async function choose(page, label, value) {
+    await page.getByRole('combobox', {name: label, exact: true}).click()
+    await page.getByRole('listbox').locator(`[role="option"][data-value="${value}"]`).click()
+}
+
+module.exports = {editor, command, choose, drag: dragOnCanvas, getBrowser: () => browser}

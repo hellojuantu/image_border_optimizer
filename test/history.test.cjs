@@ -4,7 +4,7 @@ const {editor, drag, command} = require('../test-support/editor.cjs')
 
 async function rectangle(page) {
     await page.getByTitle('Rectangle', {exact: true}).click()
-    await drag(page, [90, 100], [200, 180])
+    await drag(page, [350, 180], [460, 260])
     await page.locator('.layer-label').first().waitFor()
 }
 
@@ -31,7 +31,7 @@ test('one gesture is one edit, zoom stays put and branching discards redo', asyn
     await page.keyboard.press('Meta+z')
     assert.deepEqual(await layers.allInnerTexts(), ['Rectangle'])
     await page.getByTitle('Ellipse', {exact: true}).click()
-    await drag(page, [180, 220], [320, 290])
+    await drag(page, [440, 300], [580, 370])
     assert.ok(await redo.isDisabled())
     assert.deepEqual(await layers.allInnerTexts(), ['Ellipse', 'Rectangle'])
     await undo.click()
@@ -44,7 +44,7 @@ test('one gesture is one edit, zoom stays put and branching discards redo', asyn
 test('text entry and property typing each produce one history entry', async t => {
     const page = await editor(t)
     await page.getByTitle('Text', {exact: true}).click()
-    await page.locator('#id-canvas').click({position: {x: 80, y: 90}})
+    await page.locator('#id-canvas').click({position: {x: 340, y: 170}})
     await page.locator('#id-text').pressSequentially('Caption')
     await page.getByTitle('Select', {exact: true}).click()
     const layers = page.locator('.layer-label')
@@ -98,52 +98,18 @@ test('history works in memory when browser storage is unavailable', async t => {
     assert.deepEqual(await page.locator('.layer-label').allInnerTexts(), ['Rectangle'])
 })
 
-test('a legacy pen stroke becomes an editable layer and survives a second reload', async t => {
-    const page = await editor(t)
-    await page.evaluate(async () => {
-        await new Promise(requestAnimationFrame)
-        const db = await new Promise(resolve => {
-            const request = indexedDB.open('image-border-optimizer')
-            request.onsuccess = () => resolve(request.result)
-        })
-        const transaction = db.transaction('workspace', 'readwrite')
-        const panel = {
-            source: {name: 'drawing.png'}, width: 400, height: 300, frame: {}, layers: [],
-            points: [
-                {status: 'down', x: 80, y: 60, color: '#008000', lineWidth: 5},
-                {status: 'up', x: 160, y: 100, color: '#008000', lineWidth: 5},
-            ],
-        }
-        transaction.objectStore('workspace').put({index: 0, zoom: 100, panels: [panel]}, 'current')
-        await new Promise(resolve => {
-            transaction.oncomplete = resolve
-        })
-        db.close()
-    })
-    await page.reload()
-    const layers = page.locator('.layer-label')
-    await layers.first().click()
-    assert.deepEqual(await layers.allInnerTexts(), ['Pen stroke'])
-    assert.equal(await page.getByLabel('Stroke width').inputValue(), '5')
-    await page.keyboard.press('Delete')
-    await page.getByTitle('Undo').click()
-    await page.reload()
-    await layers.first().waitFor()
-    assert.deepEqual(await layers.allInnerTexts(), ['Pen stroke'])
-})
-
 test('panning is independent of undo and keeps the hand tool active', async t => {
     const page = await editor(t)
     await rectangle(page)
     const hand = page.getByTitle('Hand', {exact: true})
     await hand.click()
-    await drag(page, [120, 120], [200, 200])
+    await drag(page, [380, 200], [460, 280])
     await page.getByTitle('Undo').click()
     assert.equal(await hand.getAttribute('aria-pressed'), 'true')
     assert.equal(await page.locator('.layer-label').count(), 0)
     await page.getByTitle('Redo').click()
     await page.waitForFunction(() => {
         const ctx = document.querySelector('#id-canvas').getContext('2d')
-        return ctx.getImageData(171, 220, 1, 1).data[3] && !ctx.getImageData(91, 140, 1, 1).data[3]
+        return ctx.getImageData(431, 300, 1, 1).data[3] && !ctx.getImageData(351, 220, 1, 1).data[3]
     })
 })

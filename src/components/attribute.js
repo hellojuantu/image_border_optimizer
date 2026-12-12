@@ -1,8 +1,11 @@
-import {config, inks} from '../config/config'
+import {createChoice} from './choice'
+import {colorControl} from './color_picker'
+import {layerId, layers} from '../scene/layers'
+import {config} from '../config/config'
 import GenComponent from "../gen_optimizer/gen_component"
 import {e} from "../gen_optimizer/gen_utils"
 
-const displayValue = field => field.type === 'number' ? Number(field.value.toFixed(2)) : field.value
+const displayValue = field => field.type === 'number' ? Number(Number(field.value).toFixed(2)) : field.value
 const inkFields = new Set(['shapeColor', 'penColor', 'textColor'])
 
 export default class Attribute extends GenComponent {
@@ -28,6 +31,12 @@ export default class Attribute extends GenComponent {
             },
             shapeFill: (shape, fill) => {
                 shape.fill = fill
+            },
+            pattern: (shape, value) => {
+                shape.pattern = value
+            },
+            opacity: (shape, value) => {
+                shape.opacity = value
             },
             shapeWidth: (shape, width) => {
                 shape.w = width
@@ -63,19 +72,14 @@ export default class Attribute extends GenComponent {
             field.value = value
             if (target.dataset.value === 'board.color') {
                 this.control.panel.paper.color = value
-                this.control.panel.paper.transparent = false
             } else if (target.dataset.value === 'board.grid') {
                 this.control.panel.paper.grid = value === 'Dots'
-            } else if (target.dataset.value === 'board.transparent') {
-                this.control.panel.paper.transparent = value === 'Transparent'
-                this.buildWith(this.control.panelControl.configAttribute())
             } else if (inkFields.has(key)) {
                 for (const ink of [config.shapeColor, config.textColor, config.penColor]) {
                     ink.default = value
                 }
 
-                this.markInk(value)
-            } else if (key === 'shapeFill' || key === 'textFont') {
+            } else if (['shapeFill', 'pattern', 'opacity', 'textFont'].includes(key)) {
                 field.default = value
             } else if ((key === 'shapeBorder' || key === 'penWeight') && value > 0) {
                 config.shapeBorder.default = config.penWeight.default = value
@@ -97,42 +101,15 @@ export default class Attribute extends GenComponent {
                 input.style.color = value
             }
 
-            if (target.type === 'color') {
-                target.nextElementSibling.textContent = value
-            }
-
             this.optimizer.requestDraw()
         })
     }
 
-    markInk(value) {
-        for (const button of document.querySelectorAll('.ink-palette button')) {
-            button.setAttribute('aria-pressed', String(value === button.value))
-        }
-    }
-
-    addPalette(input) {
-        const palette = document.createElement('div')
-        palette.className = 'ink-palette'
-        for (const [label, value] of Object.entries(inks)) {
-            const button = document.createElement('button')
-            button.type = 'button'
-            button.title = label
-            button.value = value
-            button.setAttribute('aria-label', label)
-            button.style.setProperty('--ink', value)
-            button.onclick = () => {
-                input.value = value
-                input.dispatchEvent(new Event('input', {bubbles: true}))
-            }
-            palette.append(button)
-        }
-        e('.gen-attribute').append(palette)
-        this.markInk(input.value)
-    }
-
     builder(attributeMap) {
         this.fields = attributeMap
+        const shape = this.control.shapeControl.single
+        const tool = shape ? layerId(shape) : this.scene.tool
+        e('.attr-container .title').textContent = layers[tool]?.name || (this.control.panel.image.file ? 'Frame' : 'Board')
         const form = e('.gen-attribute')
         form.replaceChildren()
         for (const [key, field] of Object.entries(attributeMap)) {
@@ -144,51 +121,79 @@ export default class Attribute extends GenComponent {
             row.className = 'property-row'
             const label = document.createElement('label')
             label.textContent = field.label
-            const input = document.createElement(field.options ? 'select' : 'input')
-            input.className = 'gen-input'
-            label.htmlFor = input.id = key.replace('.', '-')
-            input.dataset.value = key
-            input.name = key.split('.')[1]
-            input.autocomplete = 'off'
-            if (field.options) {
-                for (const option of field.options) {
-                    const label = field.valueType === 'boolean' ? (option === 'true' ? 'Solid' : 'None') : option
-                    input.add(new Option(label, option))
-                }
+            const id = key.replace('.', '-')
+            const name = key.split('.')[1]
+            label.htmlFor = id
+            row.append(label)
+            form.append(row)
+            if (field.type === 'color') {
+                colorControl(key, field, row, form, id)
+            } else if (field.options) {
+                const choice = createChoice({
+                    label: field.label, name, value: field.value,
+                    options: field.options.map(value => [value, value]),
+                })
+                choice.querySelector('button').id = id
+                choice.querySelector('input').dataset.value = key
+                row.append(choice)
+            } else if (field.type === 'pattern') {
+                row.append(strokePattern(key, field, id))
             } else {
+                const input = document.createElement('input')
+                input.className = 'gen-input'
+                input.id = id
+                input.dataset.value = key
+                input.name = name
+                input.autocomplete = 'off'
                 input.type = field.type || field.valueType
                 if (input.type === 'number') {
                     input.step = 'any'
                 }
 
-                if (field.min != null) {
-                    input.min = field.min
+                input.min = field.min ?? ''
+                input.max = field.max ?? ''
+                input.value = displayValue(field)
+                if (field.type === 'range') {
+                    const slider = document.createElement('div')
+                    slider.className = 'opacity-slider'
+                    const percent = document.createElement('span')
+                    input.oninput = () => {
+                        percent.textContent = input.value + '%'
+                        input.setAttribute('aria-valuetext', percent.textContent)
+                        input.style.setProperty('--progress', percent.textContent)
+                    }
+                    input.oninput()
+                    slider.append(input, percent)
+                    row.append(slider)
+                } else {
+                    row.append(input)
                 }
-
-                if (field.max != null) {
-                    input.max = field.max
-                }
-            }
-
-            input.value = displayValue(field)
-            row.append(label)
-            if (field.type === 'color') {
-                const swatch = document.createElement('label')
-                swatch.className = 'swatch'
-                swatch.htmlFor = input.id
-                const hex = document.createElement('span')
-                hex.setAttribute('aria-hidden', 'true')
-                hex.textContent = input.value
-                swatch.append(input, hex)
-                row.append(swatch)
-            } else {
-                row.append(input)
-            }
-
-            form.append(row)
-            if (inkFields.has(input.name)) {
-                this.addPalette(input)
             }
         }
     }
+}
+
+function strokePattern(key, field, id) {
+    const group = document.createElement('div')
+    group.className = 'stroke-pattern'
+    group.setAttribute('role', 'group')
+    group.setAttribute('aria-label', field.label)
+    for (const value of ['Solid', 'Dashed', 'Dotted']) {
+        const button = document.createElement('button')
+        button.type = 'button'
+        button.name = 'pattern'
+        button.title = button.value = value
+        button.dataset.value = key
+        button.setAttribute('aria-label', value)
+        button.setAttribute('aria-pressed', String(field.value === value))
+        button.onclick = () => {
+            for (const item of group.children) {
+                item.setAttribute('aria-pressed', String(item === button))
+            }
+            button.dispatchEvent(new Event('input', {bubbles: true}))
+        }
+        group.append(button)
+    }
+    group.firstChild.id = id
+    return group
 }
