@@ -74,8 +74,8 @@ export default class GenStroke extends GenBox {
     }
 
     path() {
-        const {x, y, w, h, cache} = this
-        if (cache && x === cache.x && y === cache.y && w === cache.w && h === cache.h) {
+        const {x, y, w, h, vertices, cache} = this
+        if (cache && vertices === cache.vertices && x === cache.x && y === cache.y && w === cache.w && h === cache.h) {
             return cache.path
         }
 
@@ -88,8 +88,8 @@ export default class GenStroke extends GenBox {
             path.quadraticCurveTo(x, y, (x + nx) / 2, (y + ny) / 2)
         }
         path.lineTo(...points.at(-1))
-        if (this.vertices) {
-            this.cache = {x, y, w, h, path}
+        if (vertices) {
+            this.cache = {x, y, w, h, vertices, path}
         }
 
         return path

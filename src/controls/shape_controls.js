@@ -2,6 +2,7 @@ import {startErasing} from './eraser'
 import {drawTarget, findTarget} from '../gen_optimizer/connector'
 import {cloneLayers} from '../scene/draft'
 import Selection from './selection'
+import {resizeHandles, startTransform} from './selection_transform'
 import {showSelection} from '../components/selection_bar'
 import GenControls from "../gen_optimizer/gen_controls"
 import {layers} from '../scene/layers'
@@ -120,6 +121,13 @@ export default class ShapeControls extends GenControls {
             return null
         }
 
+        if (this.selection.items.size > 1 && !this.selection.hasLocked) {
+            const corner = resizeHandles(this.selection.bounds()).find(handle => handle.contains(x, y))
+            if (corner) {
+                return {target: corner}
+            }
+        }
+
         const shape = additive ? this.pointInShape(x, y, {includeLocked: false})
             : this.selectionTarget(x, y, {includeLocked: false})
         return shape && {shape, target: shape}
@@ -146,6 +154,10 @@ export default class ShapeControls extends GenControls {
 
         const hit = this.hitTest(x, y, additive)
         if (hit) {
+            if (!hit.shape) {
+                return {resizing: true, ...startTransform(this.selection, hit.target, x, y)}
+            }
+
             if (additive) {
                 this.select(hit.shape, true)
                 return {}
@@ -155,23 +167,8 @@ export default class ShapeControls extends GenControls {
                 this.select(hit.shape)
             }
 
-            const before = Array.from(this.selection.items, shape => {
-                const {x, y, w, h, fromX, fromY, toX, toY, fromTarget, toTarget, inside} = shape
-                const position = shape.segments ? {fromX, fromY, toX, toY, fromTarget, toTarget, inside} : {x, y, w, h}
-                return {shape, position}
-            })
-            const move = this.single ? hit.target.startDrag(x, y) : this.selection.startMove(x, y)
-            return {
-                shape: this.single, move,
-                finish: type => {
-                    if (type !== 'pointerup') {
-                        for (const {shape, position} of before) {
-                            Object.assign(shape, position)
-                            shape.update()
-                        }
-                    }
-                },
-            }
+            const target = this.single ? hit.target : null
+            return {shape: this.single, ...startTransform(this.selection, target, x, y)}
         }
 
         if (tool === 'text') {
@@ -215,8 +212,12 @@ export default class ShapeControls extends GenControls {
         }
     }
 
-    finishGesture({shape, finish}, eventType = 'pointerup') {
+    finishGesture({shape, finish, resizing}, eventType = 'pointerup') {
         finish?.(eventType)
+        if (resizing) {
+            this.showProperties()
+        }
+
         if (!shape) {
             return
         }
@@ -433,7 +434,13 @@ export default class ShapeControls extends GenControls {
         if (this.single && !this.single.locked) {
             this.single.drawSelection()
         } else if (this.selection.items.size) {
-            this.drawBounds(this.selection.bounds())
+            const bounds = this.selection.bounds()
+            this.drawBounds(bounds)
+            if (!this.selection.hasLocked) {
+                for (const handle of resizeHandles(bounds)) {
+                    handle.draw(this.context)
+                }
+            }
         }
 
         if (this.marquee) {
