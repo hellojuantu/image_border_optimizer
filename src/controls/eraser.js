@@ -15,7 +15,7 @@ function target(shape) {
 export function startErasing(control, x, y, altKey) {
     const {context, optimizer} = control
     const zoom = config.zoom.value / 100
-    const targets = control.shapes.map(target)
+    const targets = control.shapes.filter(shape => !shape.locked).map(target)
     const pending = new Set()
     const trail = []
     const key = shape => shape.groupId || shape

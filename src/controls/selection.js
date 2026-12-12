@@ -124,7 +124,7 @@ export default class Selection {
 
         const area = rect(x1, y1, x2, y2)
         const shapes = this.getShapes()
-        const hits = new Set(shapes.filter(shape => intersects(shape, area)).map(groupKey))
+        const hits = new Set(shapes.filter(shape => !shape.locked && intersects(shape, area)).map(groupKey))
         for (const shape of shapes) {
             if (hits.has(groupKey(shape))) {
                 this.items.add(shape)
@@ -145,12 +145,28 @@ export default class Selection {
         }
     }
 
+    get hasLocked() {
+        for (const shape of this.items) {
+            if (shape.locked) {
+                return true
+            }
+        }
+        return false
+    }
+
+    toggleLock() {
+        const locked = !this.hasLocked
+        for (const shape of this.items) {
+            shape.locked = locked
+        }
+    }
+
     get groups() {
         return Map.groupBy(this.items, groupKey)
     }
 
     get canGroup() {
-        return this.groups.size > 1
+        return !this.hasLocked && this.groups.size > 1
     }
 
     arrange(axis, action) {
@@ -176,7 +192,7 @@ export default class Selection {
     }
 
     get canUngroup() {
-        return Array.from(this.items).some(shape => shape.groupId)
+        return !this.hasLocked && Array.from(this.items).some(shape => shape.groupId)
     }
 
     group() {
@@ -207,7 +223,7 @@ export default class Selection {
         const shapes = this.getShapes()
         const from = shapes.indexOf(shape)
         const target = shapes[to]
-        if (from < 0 || !target || groupKey(target) === groupKey(shape)) {
+        if (shape.locked || from < 0 || !target || groupKey(target) === groupKey(shape)) {
             return false
         }
 

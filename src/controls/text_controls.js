@@ -36,7 +36,7 @@ export default class TextControls extends GenControls {
         this.optimizer.registerAction('Enter', (status, event) => {
             const shape = this.shapeControl.single
             if (status !== 'down' || event.defaultPrevented || this.inputOpen || this.optimizer.drawing
-                || !(shape?.isText || shape?.labelBox)) {
+                || shape?.locked || !(shape?.isText || shape?.labelBox)) {
                 return
             }
 
@@ -51,6 +51,10 @@ export default class TextControls extends GenControls {
             }
 
             const shape = this.shapeControl.pointInShape(x, y)
+            if (shape?.locked) {
+                return
+            }
+
             if (!shape || event.ctrlKey || event.metaKey || event.altKey) {
                 this.scene.page.setTool('text')
                 this.addFloatInput(x, y)

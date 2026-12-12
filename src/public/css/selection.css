@@ -38,13 +38,13 @@
     cursor: default;
 }
 
-.selection-bar > button:last-child {
+.selection-bar > button:last-child:not(:only-of-type) {
     margin-top: 4px;
     color: #b22828;
     border-color: transparent;
 }
 
-.selection-bar > button:last-child:enabled:hover {
+.selection-bar > button:last-child:not(:only-of-type):enabled:hover {
     background: #fff0ee;
 }
 
@@ -65,4 +65,37 @@
 .selection-bar .arrangement button:enabled:hover {
     background: var(--active-bg);
     color: var(--accent);
+}
+
+.layer-list .layer-handle {
+    padding-inline: 0;
+}
+
+.layer-list .layer-row .layer-label {
+    gap: 4px;
+    padding-inline: 2px;
+}
+
+.layer-row button:not(.layer-label) {
+    min-width: 24px;
+}
+
+.layer-row .layer-lock {
+    color: #78808d;
+}
+
+.layer-row.locked {
+    padding-left: 17px;
+}
+
+.layer-row.locked .layer-lock {
+    color: var(--accent);
+}
+
+.layer-menu[role=menu] button:only-child {
+    color: inherit;
+}
+
+.layer-menu[role=menu] button:only-child:is(:hover, :focus-visible) {
+    background: var(--active-bg);
 }

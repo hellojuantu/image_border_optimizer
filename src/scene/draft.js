@@ -113,7 +113,7 @@ function snapshot(scene) {
         frame: Object.fromEntries(Object.entries(frame).map(([key, field]) => [key, field.value])),
         view: {...view},
         paper: {...paper},
-        layers: shapes.filter(shape => !shape.isDeleted() && !shape.isCreating()).map(shape => ({...layerData(shape, textControl), groupId: shape.groupId})),
+        layers: shapes.filter(shape => !shape.isDeleted() && !shape.isCreating()).map(shape => ({...layerData(shape, textControl), groupId: shape.groupId, locked: shape.locked || undefined})),
     }))
     const index = config.index.value
     if (textControl.inputOpen && !textControl.container) {

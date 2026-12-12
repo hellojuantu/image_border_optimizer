@@ -119,9 +119,23 @@ export default class LayerList {
                 <button type="button" class="layer-label" aria-pressed="false">
                     ${icon(symbol)}<span></span>
                 </button>
+                <button type="button" class="layer-lock">${icon(shape.locked ? 'lock' : 'unlock')}</button>
                 <button type="button" aria-label="Move up" title="Move up">${icon("up")}</button>
                 <button type="button" aria-label="Move down" title="Move down">${icon("down")}</button>`
-            const [label, up, down] = row.querySelectorAll('button')
+            const [label, lock, up, down] = row.querySelectorAll('button')
+            lock.title = shape.locked ? 'Unlock layer' : 'Lock layer'
+            lock.setAttribute('aria-label', lock.title)
+            lock.onclick = () => {
+                if (this.select(shape)) {
+                    this.control.shapeControl.toggleLock()
+                    this.buttons.get(shape).parentElement.querySelector('.layer-lock').focus({preventScroll: true})
+                }
+            }
+            if (shape.locked) {
+                row.classList.add('locked')
+                row.querySelector('.layer-handle').remove()
+            }
+
             label.querySelector('span').textContent = name
             label.title = name
             label.setAttribute('aria-haspopup', 'menu')
@@ -141,8 +155,8 @@ export default class LayerList {
                 }
             }
 
-            up.disabled = above < 0
-            down.disabled = below >= shapes.length
+            up.disabled = shape.locked || above < 0
+            down.disabled = shape.locked || below >= shapes.length
             up.onclick = () => this.move(shape, above)
             down.onclick = () => this.move(shape, below)
             this.buttons.set(shape, label)
