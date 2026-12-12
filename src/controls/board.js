@@ -128,12 +128,12 @@ export default class Viewport {
         }
     }
 
-    centerImage(image) {
+    centerItem(width, height) {
         const {x, y} = this.visibleArea()
         const {view} = this.page.panel
         return {
-            x: Math.round(view.x + x / scale() - image.width / 2),
-            y: Math.round(view.y + y / scale() - image.height / 2),
+            x: Math.round(view.x + x / scale() - width / 2),
+            y: Math.round(view.y + y / scale() - height / 2),
         }
     }
 

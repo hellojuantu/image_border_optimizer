@@ -245,15 +245,21 @@ export default class ShapeControls extends GenControls {
         this.showProperties()
     }
 
+    selectedLayers() {
+        return this.shapes.filter(shape => this.selection.items.has(shape))
+    }
+
     duplicateSelection() {
-        const originals = this.shapes.filter(shape => this.selection.items.has(shape))
-        const copies = cloneLayers(this.scene, originals)
-        const moving = new Set(copies)
-        for (const shape of copies) {
-            shape.moveTo(shape.x + 16, shape.y + 16, moving)
+        this.insertLayers(cloneLayers(this.scene, this.selectedLayers()), 16, 16)
+    }
+
+    insertLayers(shapes, dx, dy) {
+        const moving = new Set(shapes)
+        for (const shape of shapes) {
+            shape.moveTo(shape.x + dx, shape.y + dy, moving)
         }
-        this.shapes.unshift(...copies)
-        this.selection.items = new Set(copies)
+        this.shapes.unshift(...shapes)
+        this.selection.items = moving
         this.refreshLayers()
         this.showProperties()
     }
