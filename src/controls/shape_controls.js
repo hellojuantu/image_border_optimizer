@@ -80,7 +80,19 @@ export default class ShapeControls extends GenControls {
         this.showProperties()
     }
 
-    hitTest(x, y) {
+    selectionTarget(x, y) {
+        const shape = this.pointInShape(x, y)
+        if (shape || this.selection.items.size < 2) {
+            return shape
+        }
+
+        const {x: left, y: top, w, h} = this.selection.bounds()
+        return x >= left && x <= left + w && y >= top && y <= top + h
+            ? this.selection.items.values().next().value
+            : null
+    }
+
+    hitTest(x, y, additive = false) {
         const handle = this.single?.draggers.find(dragger => dragger.contains(x, y))
         if (handle) {
             return {shape: this.single, target: handle}
@@ -90,7 +102,7 @@ export default class ShapeControls extends GenControls {
             return null
         }
 
-        const shape = this.pointInShape(x, y)
+        const shape = additive ? this.pointInShape(x, y) : this.selectionTarget(x, y)
         return shape && {shape, target: shape}
     }
 
@@ -126,7 +138,7 @@ export default class ShapeControls extends GenControls {
             return this.eraseGesture(x, y)
         }
 
-        const hit = this.hitTest(x, y)
+        const hit = this.hitTest(x, y, additive)
         if (hit) {
             if (additive) {
                 this.select(hit.shape, true)
@@ -293,7 +305,7 @@ export default class ShapeControls extends GenControls {
             }
 
             if (!this.optimizer.drawing) {
-                this.scene.page.setTool('select')
+                this.scene.page.exitTool()
             }
         })
         this.optimizer.registerAction('g', (status, event) => {

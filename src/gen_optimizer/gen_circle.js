@@ -1,18 +1,11 @@
-import GenBox from "./gen_box"
-import {config} from "../config/config"
-import {parseBoolean} from "./gen_utils"
+import GenRect from './gen_rect'
+import {config} from '../config/config'
+import {strokeFields} from './stroke'
 
-export default class GenCircle extends GenBox {
-    constructor(scene, x, y) {
-        super(scene, x, y)
-        this.fill = parseBoolean(config.shapeFill.value)
-    }
-
+export default class GenCircle extends GenRect {
     static configAttribute() {
         return {
-            "config.shapeBorder": config.shapeBorder,
-            "config.shapeColor": config.shapeColor,
-            "config.shapeFill": config.shapeFill,
+            ...strokeFields(true),
             "config.shapeRadiusX": config.shapeRadiusX,
             "config.shapeRadiusY": config.shapeRadiusY,
             "config.shapeX": config.shapeX,
@@ -36,26 +29,8 @@ export default class GenCircle extends GenBox {
         return dx * dx + dy * dy <= 1
     }
 
-    draw(context = this.context) {
-        const {x, y, w, h, border} = this
-        if (w <= 0 || h <= 0) {
-            return
-        }
-
-        const filled = this.fill || w <= 2 * border || h <= 2 * border
-        const inset = filled ? 0 : border / 2
-        context.save()
-        context.beginPath()
+    outline(context, inset) {
+        const {x, y, w, h} = this
         context.ellipse(x + w / 2, y + h / 2, w / 2 - inset, h / 2 - inset, 0, 0, Math.PI * 2)
-        if (filled) {
-            context.fillStyle = this.color
-            context.fill()
-        } else {
-            context.strokeStyle = this.color
-            context.lineWidth = border
-            context.stroke()
-        }
-
-        context.restore()
     }
 }

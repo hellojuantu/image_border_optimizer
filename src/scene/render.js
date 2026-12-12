@@ -1,7 +1,7 @@
 import {shapeBounds} from '../controls/selection'
 
 export function drawingBounds(panel) {
-    if (panel.view) {
+    if (!panel.image.file) {
         const bounds = shapeBounds(panel.shapes)
         if (bounds) {
             const pad = 20
@@ -16,13 +16,10 @@ export function drawingBounds(panel) {
 export function drawBackground(context, panel, bounds, ratio) {
     const {image, frame, paper} = panel
     if (!image.file) {
-        if (paper && (panel.view || !paper.transparent)) {
-            context.save()
-            context.fillStyle = paper.color
-            context.fillRect(bounds.x, bounds.y, bounds.w, bounds.h)
-            context.restore()
-        }
-
+        context.save()
+        context.fillStyle = paper.color
+        context.fillRect(bounds.x, bounds.y, bounds.w, bounds.h)
+        context.restore()
         return
     }
 

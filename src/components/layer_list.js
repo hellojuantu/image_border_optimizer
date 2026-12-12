@@ -14,7 +14,7 @@ export default class LayerList {
         canvas.setAttribute('aria-haspopup', 'menu')
         canvas.addEventListener('contextmenu', event => {
             const {x, y} = optimizer.coordinates(event)
-            const shape = shapeControl.pointInShape(x, y)
+            const shape = shapeControl.selectionTarget(x, y)
             if (shape) {
                 this.openMenu(event, shape, canvas)
             }
@@ -50,8 +50,12 @@ export default class LayerList {
         }
 
         event.preventDefault()
-        if (!shapeControl.selection.items.has(shape)) {
-            this.select(shape)
+        if (!this.select(shape, {preserve: true})) {
+            return
+        }
+
+        if (trigger !== this.control.canvas) {
+            trigger = this.buttons.get(shape)
         }
 
         const rect = trigger.getBoundingClientRect()
@@ -60,21 +64,33 @@ export default class LayerList {
         showLayerMenu(shapeControl, trigger, x, y)
     }
 
-    select(shape, additive = false) {
+    select(shape, {additive = false, preserve = false} = {}) {
         const {textControl, shapeControl} = this.control
         if (textControl.inputOpen) {
             textControl.closeInputAndAddText()
+            shapeControl.update()
+            if (shape.isDeleted()) {
+                shapeControl.showProperties()
+                return false
+            }
         }
 
         if (this.control.scene.tool !== 'select') {
             this.control.setTool('select')
         }
 
-        shapeControl.select(shape, additive)
+        if (!preserve || !shapeControl.selection.items.has(shape)) {
+            shapeControl.select(shape, additive)
+        }
+
+        return true
     }
 
     move(shape, index) {
-        this.select(shape)
+        if (!this.select(shape)) {
+            return
+        }
+
         this.control.shapeControl.moveLayer(shape, index)
         this.buttons.get(shape)?.focus()
     }
@@ -111,7 +127,7 @@ export default class LayerList {
             label.setAttribute('aria-haspopup', 'menu')
             row.oncontextmenu = event => this.openMenu(event, shape, label)
             row.onkeydown = event => this.openMenu(event, shape, label)
-            label.onclick = event => this.select(shape, event.shiftKey)
+            label.onclick = event => this.select(shape, {additive: event.shiftKey})
             let above = index - 1
             let below = index + 1
             if (shape.groupId) {

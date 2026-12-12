@@ -82,19 +82,21 @@
     </header>
     <main>
         <section class="left">
-            <h2 class="title">Canvases</h2>
-            <div class="image-list"></div>
-            <section class="layers" aria-label="Layers" hidden>
-                <h2>Layers</h2>
-                <div class="layer-list"></div>
-            </section>
+            <div class="canvas-panel">
+                <h2 class="title">Canvases</h2>
+                <div class="image-list"></div>
+                <section class="layers" aria-label="Layers" hidden>
+                    <h2>Layers</h2>
+                    <div class="layer-list"></div>
+                </section>
+            </div>
         </section>
         <section class="center">
             <div class="center-star-area">
                 <div class="notice">
-                    <img alt="Desktop editor with a framed image" src="./public/img/demo.png" class="demo-img">
+                    <img alt="A release flow diagram on the whiteboard" src="./public/img/demo.png" class="demo-img">
                 </div>
-                <div class="notice">Use a desktop to edit images.</div>
+                <div class="notice">Use a desktop to edit.</div>
                 #include("./github-badge.html");
             </div>
             <div class="content" id="id-canvas-area">
@@ -115,13 +117,10 @@
                         <button type="button" data-history="redo" data-icon="redo" title="Redo" aria-label="Redo" aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z Control+Y Meta+Y" disabled></button>
                     </div>
                 </div>
-                <div class="canvas-settings">
-                    <div class="canvas-hw">
-                        Size
-                        <input class="canvas-hw-input" type="number" min="1" aria-label="Canvas width" data-prop="width" data-value="action-canvasHW"> ×
-                        <input class="canvas-hw-input" type="number" min="1" aria-label="Canvas height" data-prop="height" data-value="action-canvasHW"> px
-                    </div>
-                    <button type="button" data-board-mode data-icon="infinity" aria-label="Infinite canvas" title="Infinite canvas" aria-pressed="true"></button>
+                <div class="canvas-hw" hidden>
+                    Size
+                    <input class="canvas-hw-input" type="number" min="1" aria-label="Canvas width" data-prop="width" data-value="action-canvasHW"> ×
+                    <input class="canvas-hw-input" type="number" min="1" aria-label="Canvas height" data-prop="height" data-value="action-canvasHW"> px
                 </div>
             </footer>
         </section>
@@ -131,9 +130,9 @@
                 <div class="gen-attribute-list">
                     <form class="gen-attribute">
                     </form>
-                    #include("./github-badge.html");
                 </div>
             </div>
+            #include("./github-badge.html");
         </section>
     </main>
 </div>

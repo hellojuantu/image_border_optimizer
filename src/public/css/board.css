@@ -1,7 +1,26 @@
 .content.board {
+    position: fixed;
+    inset: 0;
     padding: 0;
     overflow: hidden;
     background: white;
+}
+
+.home:has(.board) :is(.toolbar, .left, .right, footer) {
+    pointer-events: none;
+    z-index: 1;
+}
+
+.home:has(.board) .toolbar {
+    z-index: 2;
+}
+
+.home:has(.board) :is(.file-actions, .tools, .commands button, .canvas-panel, .attr-container, .github-badge, .canvas-zoom, .history, .canvas-hw) {
+    pointer-events: auto;
+}
+
+.board + footer {
+    margin-top: auto;
 }
 
 .board #id-canvas {

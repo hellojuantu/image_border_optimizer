@@ -5,7 +5,7 @@ let nextAssetId = 0
 function documentKey({panels}) {
     return JSON.stringify(panels, (key, value) => {
         if (key === 'view') {
-            return !!value
+            return undefined
         }
 
         if ((key === 'file' || key === 'vertices') && value) {
@@ -20,8 +20,8 @@ function documentKey({panels}) {
     })
 }
 
-function navigationKey({index, zoom, panels}) {
-    return JSON.stringify([index, zoom, panels.map(panel => panel.view)])
+function navigationKey({index, panels}) {
+    return JSON.stringify([index, panels.map(panel => panel.view)])
 }
 
 export function setupHistory(scene, capture, restore, persist) {

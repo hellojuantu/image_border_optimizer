@@ -1,4 +1,3 @@
-import {createBoard} from '../controls/board'
 import {e} from "./gen_utils"
 import {config, createFrame, persistedConfig} from "../config/config"
 import {loadSettings} from "../config/settings"
@@ -17,16 +16,13 @@ export default class GenOptimizer {
     updateCanvasHW(h, w) {
         const width = Math.floor(w * this.ratio)
         const height = Math.floor(h * this.ratio)
-        if (this.canvas.width === width && this.canvas.height === height) {
-            return
+        if (this.canvas.width !== width || this.canvas.height !== height) {
+            this.canvas.width = width
+            this.canvas.height = height
         }
 
-        this.canvas.width = width
-        this.canvas.height = height
-        this.context.setTransform(this.ratio, 0, 0, this.ratio, 0, 0)
-        this.canvas.style.width = w + 'px'
-        this.canvas.style.height = h + 'px'
-        this.setupWrapper()
+        this.canvasWrapper.style.width = this.canvas.style.width = w + 'px'
+        this.canvasWrapper.style.height = this.canvas.style.height = h + 'px'
     }
 
     applyResolution() {
@@ -48,15 +44,6 @@ export default class GenOptimizer {
         this.canvas.style.cursor = cursor
     }
 
-    setupWrapper() {
-        let self = this
-        const zoom = this.panels[config.index.value]?.view ? 1 : config.zoom.value / 100
-        this.canvas.style.transform = `scale(${zoom})`
-        let wrapper = this.canvasWrapper
-        wrapper.style.height = (self.canvas.height * zoom) / self.ratio + "px"
-        wrapper.style.width = (self.canvas.width * zoom) / self.ratio + "px"
-    }
-
     setup() {
         loadSettings()
         this.canvasArea = e("#id-canvas-area")
@@ -66,7 +53,7 @@ export default class GenOptimizer {
         this.applyResolution()
         window.addEventListener('resize', () => this.applyResolution())
         this.scene = null
-        const board = createBoard(this.createPanel())
+        const board = this.createPanel()
         board.image.dataset.name = 'Whiteboard.png'
         this.panels = [board]
         this.actions = new Map()
@@ -83,7 +70,6 @@ export default class GenOptimizer {
         }
         this.mouseActions = []
         this.setupMouse()
-        this.setupWrapper()
         this.__start()
     }
 
@@ -94,15 +80,15 @@ export default class GenOptimizer {
             image.dataset.name = `Canvas ${(this.panels?.length || 0) + 1}.png`
         }
 
-        return {image, width: image.width, height: image.height, frame: createFrame(preset), shapes: []}
+        return {
+            image, width: image.width, height: image.height, frame: createFrame(preset), shapes: [],
+            view: {x: 0, y: 0, zoom: image.file ? null : 100},
+            paper: {color: '#ffffff', grid: false},
+        }
     }
 
     coordinates(event) {
         const view = this.panels[config.index.value].view
-        if (!view) {
-            return {x: event.offsetX, y: event.offsetY}
-        }
-
         const zoom = config.zoom.value / 100
         return {x: view.x + event.offsetX / zoom, y: view.y + event.offsetY / zoom}
     }
@@ -161,7 +147,7 @@ export default class GenOptimizer {
         this.scene = scene
         const index = await scene.restore?.()
         scene.refreshConfig(this.panels, index)
-        this.requestDraw()
+        this.updateAndDraw()
         e('#id-loading-area').classList.add('hide')
     }
 

@@ -20,10 +20,11 @@ export default class GenDragger {
         const {x, y} = this.position()
         context.save()
         context.beginPath()
-        context.arc(x, y, this.radius, 0, 2 * Math.PI)
-        context.fillStyle = '#245dd1'
-        context.lineWidth = 200 / config.zoom.value
-        context.strokeStyle = 'white'
+        const side = 800 / config.zoom.value
+        context.roundRect(x - side / 2, y - side / 2, side, side, side / 5)
+        context.fillStyle = 'white'
+        context.lineWidth = 120 / config.zoom.value
+        context.strokeStyle = '#245dd1'
         context.fill()
         context.stroke()
         context.restore()

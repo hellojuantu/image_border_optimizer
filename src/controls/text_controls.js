@@ -20,8 +20,6 @@ export default class TextControls extends GenControls {
         let self = this
         self.inputOpen = false
         self.inputId = "id-text"
-        self.textX = 0
-        self.textY = 0
     }
 
     handleTextEvents(event, x, y) {
@@ -33,11 +31,11 @@ export default class TextControls extends GenControls {
         }
     }
 
-    submit(keyboard) {
+    submit(selectText) {
         const text = this.closeInputAndAddText()
         const {page} = this.scene
         page.setTool(page.toolLocked ? this.scene.tool : 'select')
-        if (keyboard && text && !page.toolLocked) {
+        if (selectText && text && !page.toolLocked) {
             this.shapeControl.select(text)
         }
     }
@@ -45,7 +43,11 @@ export default class TextControls extends GenControls {
     setupChangeText() {
         this.optimizer.registerAction('Enter', (status, event) => {
             const text = this.shapeControl.single
-            if (status === 'down' && text?.isText && !this.inputOpen && !event.target.closest('button')) {
+            if (status !== 'down' || event.defaultPrevented || this.inputOpen || !text?.isText) {
+                return
+            }
+
+            if (event.target.matches('body, #id-canvas, .layer-label[aria-pressed=true]')) {
                 event.preventDefault()
                 this.edit(text)
             }
@@ -74,10 +76,7 @@ export default class TextControls extends GenControls {
     }
 
     addFloatInput(x, y) {
-        let self = this
-        self.insertInput(GenText.new(self.scene, '', x, y))
-        self.textX = x
-        self.textY = y
+        this.insertInput(GenText.new(this.scene, '', x, y))
     }
 
     updateFloatTextPosition(zoom = config.zoom.value / 100) {
@@ -148,25 +147,25 @@ export default class TextControls extends GenControls {
 
     closeInputAndAddText() {
         const editing = this.editing
-        const input = this.closeInput()
-        const content = input.dataset.value
-        if (!content.trim()) {
+        const {value, font, x, y} = this.closeInput().dataset
+        if (!value.trim()) {
             editing?.deleted()
             return
         }
 
+        const text = editing || GenText.new(this.scene, value, Number(x), Number(y))
+        text.text = value
+        text.font = font
+        text.color = config.textColor.value
+        text.update()
         if (editing) {
-            editing.text = content
-            editing.font = input.dataset.font
-            editing.color = config.textColor.value
             this.shapeControl.refreshLayers()
-            return editing
         } else {
-            const text = GenText.new(this.scene, content, this.textX, this.textY)
             text.idle()
             this.shapeControl.addLayer(text)
-            return text
         }
+
+        return text
     }
 
     closeInput() {

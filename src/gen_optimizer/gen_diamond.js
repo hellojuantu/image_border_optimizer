@@ -7,27 +7,13 @@ export default class GenDiamond extends GenRect {
         return dx + dy <= 1
     }
 
-    draw(context = this.context) {
-        const {x, y, w, h, border, color} = this
-        const filled = this.fill || Math.min(w, h) <= 2 * border
-        const inset = filled ? 0 : border / 2
-        context.save()
-        context.beginPath()
+    outline(context, inset) {
+        const {x, y, w, h} = this
+        context.lineJoin = 'round'
         context.moveTo(x + w / 2, y + inset)
         context.lineTo(x + w - inset, y + h / 2)
         context.lineTo(x + w / 2, y + h - inset)
         context.lineTo(x + inset, y + h / 2)
         context.closePath()
-        if (filled) {
-            context.fillStyle = color
-            context.fill()
-        } else if (border > 0) {
-            context.strokeStyle = color
-            context.lineWidth = border
-            context.lineJoin = 'round'
-            context.stroke()
-        }
-
-        context.restore()
     }
 }

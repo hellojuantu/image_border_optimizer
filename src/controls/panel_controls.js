@@ -8,38 +8,32 @@ export default class PanelControls extends GenControls {
     }
 
     draw() {
-        if (this.panel.view) {
-            prepareBoard(this.scene.page)
+        prepareBoard(this.scene.page)
+        if (!this.panel.image.file) {
             return
         }
 
-        const bounds = drawingBounds(this.panel)
-        this.optimizer.updateCanvasHW(bounds.h, bounds.w)
-        drawBackground(this.context, this.panel, bounds, this.ratio)
+        const {context, panel} = this
+        const bounds = drawingBounds(panel)
+        context.save()
+        context.beginPath()
+        context.rect(0, 0, bounds.w, bounds.h)
+        context.clip()
+        context.fillStyle = '#ffffff'
+        context.fillRect(0, 0, bounds.w, bounds.h)
+        drawBackground(context, panel, bounds, context.getTransform().a)
+        context.restore()
     }
 
     configAttribute() {
-        const {image, frame, view} = this.panel
+        const {image, frame, paper} = this.panel
         if (image.file) {
             return Object.fromEntries(Object.entries(frame).map(([key, field]) => ['config.' + key, field]))
         }
 
-        const paper = this.panel.paper ??= {color: '#ffffff', transparent: true, grid: false}
-        const background = {label: 'Background', type: 'color', value: paper.color}
-        if (view) {
-            return {
-                'board.color': background,
-                'board.grid': {label: 'Grid', options: ['Off', 'Dots'], value: paper.grid ? 'Dots' : 'Off'},
-            }
+        return {
+            'board.color': {label: 'Background', type: 'color', value: paper.color},
+            'board.grid': {label: 'Grid', options: ['Off', 'Dots'], value: paper.grid ? 'Dots' : 'Off'},
         }
-
-        const fields = {
-            'board.transparent': {label: 'Canvas fill', options: ['Transparent', 'Solid'], value: paper.transparent ? 'Transparent' : 'Solid'},
-        }
-        if (!paper.transparent) {
-            fields['board.color'] = background
-        }
-
-        return fields
     }
 }

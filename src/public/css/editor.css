@@ -4,6 +4,7 @@
     --muted: #46494f;
     --control-bg: #eff0f4;
     --active-bg: #e4edff;
+    --panel-shadow: 0 0 0 1px #1c243014, 0 1px 4px #1c24300f, 0 6px 16px #1c24300d;
     font: 14px system-ui, sans-serif;
     color: #202124;
 }
@@ -24,18 +25,37 @@ button, input, textarea, select {
     font: inherit;
 }
 
-input, textarea, [contenteditable], .message-content, .swatch span, dialog p, dialog a {
+input, textarea, [contenteditable], .message-content, dialog p, dialog a {
     user-select: text;
     -webkit-user-select: text;
 }
 
+input[type=number] {
+    appearance: textfield;
+}
+
+input[type=number]::-webkit-inner-spin-button,
+input[type=number]::-webkit-outer-spin-button {
+    appearance: none;
+    margin: 0;
+}
+
 #app {
+    --utility-bg: white;
+    --utility-shadow: 0 0 0 1px #1c243014;
     height: 100dvh;
+    isolation: isolate;
     min-height: 0;
     overflow: hidden;
     display: flex;
     flex-direction: column;
-    background: #fff;
+    background: #f2f3f6;
+}
+
+#app:has(.content.board) {
+    --utility-bg: var(--control-bg);
+    --utility-shadow: none;
+    background: white;
 }
 
 .hide {
@@ -52,7 +72,9 @@ input, textarea, [contenteditable], .message-content, .swatch span, dialog p, di
     grid-template-columns: 1fr auto 1fr;
     align-items: start;
     gap: 10px;
-    padding: 16px 16px 12px;
+    flex: none;
+    height: 72px;
+    padding: 16px;
     white-space: nowrap;
 }
 
@@ -84,7 +106,8 @@ input, textarea, [contenteditable], .message-content, .swatch span, dialog p, di
 }
 
 .menu-trigger, .commands [data-focus-mode] {
-    background: var(--control-bg);
+    background: var(--utility-bg);
+    box-shadow: var(--utility-shadow);
 }
 
 .toolbar button > * {
@@ -136,7 +159,7 @@ input, textarea, [contenteditable], .message-content, .swatch span, dialog p, di
     padding: 4px;
     gap: 4px;
     border-radius: 8px;
-    box-shadow: 0 0 0 1px #1c243014, 0 1px 4px #1c24300f, 0 6px 16px #1c24300d;
+    box-shadow: var(--panel-shadow);
     background: white;
 }
 
@@ -205,36 +228,46 @@ input, textarea, [contenteditable], .message-content, .swatch span, dialog p, di
     display: none;
 }
 
-.left, .center, .attr-container, .gen-attribute-list {
+.left, .center, .right, .canvas-panel, .attr-container, .gen-attribute-list {
     display: flex;
     flex-direction: column;
     min-height: 0;
 }
 
-.right {
-    min-height: 0;
+.left {
+    padding: 4px 0 16px 16px;
 }
 
-.attr-container {
-    height: 100%;
+.right {
+    padding: 4px 16px 0 0;
+    gap: 8px;
+}
+
+.canvas-panel, .attr-container {
+    z-index: 1;
+    background: white;
+    border-radius: 10px;
+    box-shadow: var(--panel-shadow);
+    overflow: hidden;
 }
 
 .home .title, .layers h2 {
     margin: 0;
     text-align: left;
-    padding: 12px 16px;
+    padding: 12px 12px 10px;
     font-size: 13px;
     font-weight: 600;
-}
-
-.gen-attribute-list {
-    flex: 1;
-    justify-content: space-between;
+    line-height: 18px;
 }
 
 .gen-attribute {
     overflow: auto;
-    padding: 3px 16px;
+    padding: 2px 12px 12px;
+    overscroll-behavior: contain;
+}
+
+.gen-attribute > :last-child {
+    margin-bottom: 0;
 }
 
 .property-row {
@@ -268,28 +301,6 @@ input, textarea, [contenteditable], .message-content, .swatch span, dialog p, di
     padding: 0 8px;
 }
 
-.gen-attribute input[type=color] {
-    cursor: pointer;
-    padding: 0;
-    width: 22px;
-    height: 26px;
-    border: 0;
-}
-
-.property-row .swatch {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    height: 32px;
-    padding: 0 8px;
-    background: #f6f6f7;
-    border: 1px solid var(--line);
-    border-radius: 6px;
-    cursor: pointer;
-    font: 12px ui-monospace, monospace;
-    text-transform: uppercase;
-}
-
 .property-row:has(#config-shadowOffset) {
     border-top: 1px solid var(--line);
     padding-top: 16px;
@@ -301,30 +312,11 @@ button:focus-visible, a:focus-visible {
     outline-offset: -2px;
 }
 
-.gen-input:focus, footer input:focus, .property-row .swatch:focus-within {
+.gen-input:focus, footer input:focus {
     border-color: var(--accent);
     box-shadow: inset 0 0 0 .5px var(--accent);
     background-color: white;
     outline: none;
-}
-
-.swatch .gen-input:focus {
-    box-shadow: none;
-    background: transparent;
-}
-
-@media (max-width: 930px) {
-    .swatch span {
-        display: none;
-    }
-
-    .gen-attribute input[type=color] {
-        width: 100%;
-    }
-}
-
-.center {
-    background: #eaebed;
 }
 
 .content {
@@ -341,8 +333,11 @@ button:focus-visible, a:focus-visible {
     overflow: hidden;
 }
 
+.content:not(.board) #id-canvas-wrapper {
+    box-shadow: 0 0 0 1px #15203012, 0 3px 12px #15203012;
+}
+
 footer {
-    background: white;
     justify-content: space-between;
     padding: 12px 16px 16px;
     flex-wrap: wrap;
@@ -355,9 +350,10 @@ footer {
     gap: 10px;
 }
 
-.canvas-zoom, .history {
-    background: var(--control-bg);
+.canvas-zoom, .history, .canvas-hw {
+    background: white;
     border-radius: 8px;
+    box-shadow: 0 0 0 1px #1c243014, 0 1px 4px #1c24300a;
 }
 
 .view-controls button:hover:enabled {
@@ -369,8 +365,9 @@ footer button:disabled {
     opacity: .4;
 }
 
-.canvas-settings, .canvas-hw {
+.canvas-hw {
     gap: 6px;
+    padding: 3px 6px 3px 10px;
 }
 
 footer input {
@@ -379,16 +376,11 @@ footer input {
 }
 
 footer .zoom-input {
-    appearance: textfield;
     width: 38px;
     padding: 0 1px;
     text-align: right;
     background: transparent;
     border-color: transparent;
-}
-
-.zoom-input::-webkit-inner-spin-button {
-    appearance: none;
 }
 
 .canvas-zoom label {
@@ -420,12 +412,12 @@ footer .zoom-input {
         grid-template-columns: 204px minmax(0, 1fr) 212px;
     }
 
-    .property-row {
-        grid-template-columns: 1fr 86px;
+    .attr-container .title, .gen-attribute {
+        padding-inline: 8px;
     }
 
-    .property-row:has(#board-transparent) {
-        grid-template-columns: 1fr 108px;
+    .property-row {
+        grid-template-columns: 1fr 86px;
     }
 }
 
@@ -462,6 +454,7 @@ footer .zoom-input {
 
     .toolbar {
         display: flex;
+        height: auto;
         justify-content: center;
         padding-block: 12px;
     }
@@ -514,17 +507,18 @@ footer .zoom-input {
 
 .layers {
     border-top: 1px solid var(--line);
-    max-height: 45%;
+    max-height: calc(45dvh - 54px);
     flex: none;
     overflow: auto;
-    padding: 0 8px 8px;
+    overscroll-behavior: contain;
+    padding: 0 6px 6px;
 }
 
 .layers h2 {
     position: sticky;
     top: 0;
     background: white;
-    padding-inline: 8px;
+    padding-inline: 6px;
 }
 
 .layer-row {
@@ -591,17 +585,24 @@ footer .zoom-input {
     flex: 0 1 auto;
     min-height: 0;
     overflow: auto;
-    padding: 2px 6px;
+    padding: 2px 10px 10px;
+    overscroll-behavior: contain;
+}
+
+.el-image, .panel-canvas {
+    max-width: 100%;
+    object-fit: contain;
 }
 
 .image-block {
     cursor: pointer;
     border: 1px solid var(--line);
     border-radius: 8px;
-    width: 192px;
-    padding-top: 1px;
-    margin: 0 auto 12px;
     overflow: hidden;
+}
+
+.image-block + .image-block {
+    margin-top: 10px;
 }
 
 .image-block:hover, .image-active, .image-dragger, .image-ghost {
@@ -629,13 +630,9 @@ footer .zoom-input {
     font-size: 12px;
     display: flex;
     flex-direction: column-reverse;
-    margin: 0 5px;
-    width: 50%;
-    overflow: hidden;
-    max-width: 50%;
+    margin: 0 2px 0 4px;
+    min-width: 0;
     justify-content: center;
-    text-overflow:ellipsis;
-    white-space:nowrap;
 }
 
 .image-name {
@@ -667,7 +664,7 @@ footer .zoom-input {
 
 .image-single-action i {
     display: block;
-    margin: 4px;
+    margin: 4px 3px;
 }
 
 .image-single-action .icon {
@@ -695,6 +692,19 @@ footer .zoom-input {
     margin: 0 auto 8px;
     color: #303133;
     font-size: 13px;
+}
+
+.right .github-badge {
+    flex: none;
+    margin: auto 0 12px auto;
+}
+
+.right .github-badge:not(:has(img)) {
+    background: white;
+    padding: 0 10px;
+    border-radius: 8px;
+    min-height: 36px;
+    margin-bottom: 16px;
 }
 
 .visual-loading-container {
@@ -779,7 +789,7 @@ footer .zoom-input {
 }
 
 .left.file-drop {
-    background: #eef4ff;
+    background: #eef4ffdb;
 }
 
 .layer-row.grouped {
