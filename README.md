@@ -28,4 +28,4 @@ Open [localhost:3000](http://localhost:3000). The development build uses `http:/
 
 Run `npm test` to build and test the editor in Google Chrome. Use `npm run build` to produce the static site in `dist/`.
 
-See [GenOptimizer](doc/gen_optimizer.md) for the canvas and event APIs. Thanks to [@lzy2005](https://github.com/lzy2005) for the [file picker](https://github.com/hellojuantu/image_border_optimizer/pull/10).
+See [GenOptimizer](doc/gen_optimizer.md) for the canvas and event APIs. Thanks to [@lzy2005](https://github.com/lzy2005) for the [file picker](https://github.com/hellojuantu/image-border-optimizer/pull/10).
