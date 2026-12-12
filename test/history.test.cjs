@@ -1,6 +1,6 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
-const {editor, drag, command} = require('../test-support/editor.cjs')
+const {editor, zoomAction, drag, command} = require('../test-support/editor.cjs')
 
 async function rectangle(page) {
     await page.getByTitle('Rectangle', {exact: true}).click()
@@ -15,7 +15,7 @@ test('one gesture is one edit, zoom stays put and branching discards redo', asyn
     const redo = page.getByTitle('Redo')
     assert.ok(await undo.isDisabled())
     await rectangle(page)
-    await page.getByTitle('Zoom in').click()
+    await zoomAction(page, 'Zoom in')
     const zoom = await page.getByLabel('Zoom percentage').inputValue()
     await undo.click()
     assert.equal(await layers.count(), 0)

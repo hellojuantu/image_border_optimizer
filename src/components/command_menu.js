@@ -1,22 +1,32 @@
 import GenComponent from '../gen_optimizer/gen_component'
 import '../public/css/file_menu.css'
 
-export default class FileMenu extends GenComponent {
-    trigger = document.querySelector('.menu-trigger')
-    menu = document.getElementById(this.trigger.getAttribute('aria-controls'))
-    commands = Array.from(this.menu.querySelectorAll('button.command'))
+export default class CommandMenu extends GenComponent {
     state = {open: false, initialIndex: 0}
+
+    constructor(scene, selector, {inline, beforeOpen} = {}) {
+        super(scene)
+        this.trigger = document.querySelector(selector)
+        this.menu = document.getElementById(this.trigger.getAttribute('aria-controls'))
+        this.inline = inline
+        this.beforeOpen = beforeOpen
+    }
+
+    get commands() {
+        return Array.from(this.menu.querySelectorAll('.command:enabled, a.command'))
+    }
 
     builder() {
         const {open, initialIndex} = this.state
         this.expand(open)
         if (open) {
+            this.beforeOpen?.()
             this.commands.at(initialIndex).focus()
         }
     }
 
     expand(open) {
-        this.menu.hidden = !open
+        this.menu.hidden = !open && !this.inline?.matches
         this.trigger.setAttribute('aria-expanded', String(open))
     }
 
@@ -36,6 +46,13 @@ export default class FileMenu extends GenComponent {
             this.state = {...this.state, open: false}
             this.expand(false)
         })
+        if (this.inline) {
+            this.listen(this.inline, 'change', () => {
+                this.close()
+                this.expand(false)
+            })
+        }
+
         this.listen(this.trigger, 'click', () => this.setState({open: !this.state.open, initialIndex: 0}))
         this.listen(this.trigger, 'keydown', event => {
             if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
@@ -48,19 +65,33 @@ export default class FileMenu extends GenComponent {
             }
         })
         this.listen(this.menu, 'keydown', event => {
+            if (!this.state.open) {
+                return
+            }
+
             event.stopPropagation()
-            const index = this.commands.indexOf(event.target)
-            const positions = {ArrowUp: index - 1, ArrowDown: (index + 1) % this.commands.length, Home: 0, End: -1}
+            if (event.target.matches('input')) {
+                if (event.key === 'Enter' || event.key === 'Escape') {
+                    event.preventDefault()
+                    this.returnToTrigger()
+                }
+
+                return
+            }
+
+            const commands = this.commands
+            const index = commands.indexOf(event.target)
+            const positions = {ArrowUp: index - 1, ArrowDown: (index + 1) % commands.length, Home: 0, End: -1}
             if (event.key === 'Escape') {
                 event.preventDefault()
                 this.returnToTrigger()
             } else if (Object.hasOwn(positions, event.key)) {
                 event.preventDefault()
-                this.commands.at(positions[event.key]).focus()
+                commands.at(positions[event.key]).focus()
             }
         })
         this.listen(this.menu, 'click', event => {
-            if (event.target.closest('button.command')) {
+            if (this.state.open && event.target.closest('.command')) {
                 this.returnToTrigger()
             }
         }, true)

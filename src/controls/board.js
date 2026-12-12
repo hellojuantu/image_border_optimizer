@@ -47,9 +47,17 @@ export default class Viewport {
                 this.zoomAt(Math.round(config.zoom.value * (button.dataset.zoom === 'in' ? 1.25 : 0.8)))
             })
         }
+        scene.listen(e('[data-zoom-selection]'), 'click', () => this.fit(true))
+        scene.listen(e('[data-zoom-reset]'), 'click', () => this.zoomAt(100))
         const focus = e('[data-focus-mode]')
         scene.listen(focus, 'click', () => {
-            const active = e('#app').classList.toggle('focus-mode')
+            const app = e('#app')
+            if (app.classList.contains('starting')) {
+                scene.unbindComponent('welcome')
+                return
+            }
+
+            const active = app.classList.toggle('focus-mode')
             focus.setAttribute('aria-pressed', String(active))
         })
     }
@@ -105,9 +113,14 @@ export default class Viewport {
         }
     }
 
-    fit() {
-        const {panel} = this.page
-        const bounds = panel.image.file ? drawingBounds(panel) : shapeBounds(panel.shapes)
+    fit(selectionOnly = false) {
+        const {panel, shapeControl} = this.page
+        const bounds = selectionOnly ? shapeControl.selection.bounds()
+            : panel.image.file ? drawingBounds(panel) : shapeBounds(panel.shapes)
+        if (selectionOnly && !bounds) {
+            return
+        }
+
         const {view} = panel
         if (!bounds) {
             view.x = view.y = 0
@@ -116,7 +129,7 @@ export default class Viewport {
         }
 
         const {x, y, width, height} = this.visibleArea()
-        this.page.setZoom(Math.floor(100 * Math.min(1, width / bounds.w, height / bounds.h)))
+        this.page.setZoom(Math.floor(100 * Math.min(selectionOnly ? 16 : 1, width / bounds.w, height / bounds.h)))
         const zoom = scale()
         view.x = Math.round((bounds.x + bounds.w / 2) * zoom - x) / zoom
         view.y = Math.round((bounds.y + bounds.h / 2) * zoom - y) / zoom
@@ -188,6 +201,17 @@ export default class Viewport {
             event.preventDefault()
             this.space = status === 'down'
             this.updateCursor()
+        })
+        const zoomKeys = {
+            Digit0: () => this.zoomAt(100),
+            Digit1: () => this.fit(),
+            Digit2: () => this.fit(true),
+        }
+        scene.listen(window, 'keydown', event => {
+            if (event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey && !event.isComposing
+                && !event.defaultPrevented && !optimizer.drawing && !event.target.closest('input, textarea, [contenteditable], dialog')) {
+                zoomKeys[event.code]?.()
+            }
         })
         const reset = () => {
             this.space = false

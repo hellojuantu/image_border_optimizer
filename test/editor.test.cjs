@@ -2,7 +2,7 @@ const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const { readFile } = require('node:fs/promises')
 const path = require('node:path')
-const { editor, command, choose, drag: dragOnCanvas, getBrowser } = require('../test-support/editor.cjs')
+const { editor, zoomAction, setZoom, showPanels, command, choose, drag: dragOnCanvas, getBrowser } = require('../test-support/editor.cjs')
 const JSZip = require('jszip')
 
 async function importTile(page) {
@@ -137,7 +137,7 @@ test('a resized canvas and its layers survive switching and deletion of a neighb
     await importTile(page)
     await page.getByLabel('Canvas width').fill('360')
     await page.getByLabel('Canvas height').fill('240')
-    await page.getByRole('button', {name: 'Fit', exact: true}).click()
+    await zoomAction(page, 'Fit')
     await drawShape(page, 'Rectangle', [560, 290], [670, 340])
     await command(page, 'New canvas')
     await page.locator('.panel-canvas').nth(1).click()
@@ -151,6 +151,7 @@ test('a resized canvas and its layers survive switching and deletion of a neighb
 
 test('a settled editor stops repainting and redraws after a property change', async t => {
     const page = await editor(t)
+    await showPanels(page)
     await page.evaluate(() => {
         const clear = CanvasRenderingContext2D.prototype.clearRect
         window.clears = 0
@@ -182,7 +183,7 @@ test('properties align in two columns and Fit keeps the canvas in view', async t
     await page.getByLabel('Canvas height').fill('800')
     for (const width of [1440, 1201, 1024, 931, 840, 701]) {
         await page.setViewportSize({width, height: 760})
-        await page.getByRole('button', {name: 'Fit', exact: true}).click()
+        await zoomAction(page, 'Fit')
         const rows = await page.locator('.gen-attribute > .property-row').evaluateAll(items => items.map(item => {
             const label = item.querySelector('label').getBoundingClientRect()
             const field = item.lastElementChild.getBoundingClientRect()
@@ -203,7 +204,7 @@ test('properties align in two columns and Fit keeps the canvas in view', async t
     await page.getByRole('button', {name: 'Fit', exact: true}).click()
     assert.ok(await page.getByRole('button', {name: 'Properties'}).isVisible())
     await page.getByRole('button', {name: 'Main menu'}).click()
-    assert.ok(await page.getByRole('link', {name: /GitHub/}).isVisible())
+    assert.ok(await page.locator('#file-menu').getByRole('link', {name: 'GitHub', exact: true}).isVisible())
 })
 
 test('switching tools keeps frame settings and text scales with the canvas', async t => {
@@ -218,7 +219,7 @@ test('switching tools keeps frame settings and text scales with the canvas', asy
     await choose(page, 'Font family', 'Arial')
     await page.getByLabel('Font size', {exact: true}).fill('30')
     const fullSize = await page.locator('#id-text').boundingBox()
-    await page.getByLabel('Zoom percentage').fill('50')
+    await setZoom(page, 50)
     const center = await page.locator('.center').boundingBox()
     const footer = await page.locator('footer').boundingBox()
     const text = await page.locator('#id-text').boundingBox()
@@ -288,6 +289,7 @@ test('the whole sidebar accepts framed backgrounds while Open keeps the original
 
 test('reload restores editable layers, pen strokes and grid without prompting', async t => {
     const page = await editor(t)
+    await showPanels(page)
     const dialogs = []
     page.on('dialog', dialog => {
         dialogs.push(dialog.type())
@@ -483,9 +485,11 @@ test('saving resolution updates the current canvas and thumbnails without a relo
     const page = await getBrowser().newPage({deviceScaleFactor: 2})
     t.after(() => page.close())
     await page.goto('file://' + path.resolve('dist/index.html'))
+    await page.locator('#id-loading-area.hide').waitFor({state: 'attached'})
+    await showPanels(page)
     await page.locator('.image-block').waitFor()
     await drawShape(page, 'Rectangle', [360, 200], [470, 275])
-    await page.getByLabel('Zoom percentage').fill('80')
+    await setZoom(page, 80)
     let navigations = 0
     page.on('framenavigated', () => navigations++)
     for (const [value, scale] of [['false', 1], ['true', 2]]) {
@@ -557,6 +561,7 @@ test('a high-resolution preview keeps its size across frames', async t => {
     const page = await getBrowser().newPage({deviceScaleFactor: 2})
     t.after(() => page.close())
     await page.goto('file://' + path.resolve('dist/index.html'))
+    await showPanels(page)
     const size = await page.locator('.panel-canvas').evaluate(async canvas => {
         for (let i = 0; i < 8; i++) {
             await new Promise(requestAnimationFrame)
@@ -582,6 +587,7 @@ test('clipboard import accepts an image followed by a text item', async t => {
 
 test('copy reports a rejected clipboard write and releases the editor', async t => {
     const page = await editor(t)
+    await showPanels(page)
     await page.evaluate(() => {
         navigator.clipboard.write = async () => {
             throw new Error('Access denied')

@@ -38,10 +38,14 @@ test('phone and landscape layouts leave the entire workspace drawable between th
             }
         })
         assert.deepEqual(layout, {center: width, canvas: 'id-canvas', blocked: []})
+        assert.ok(await page.locator('[data-minimap]').isHidden())
+        assert.ok(await page.locator('[data-zoom-menu]').isHidden())
+        assert.ok(await page.getByLabel('Zoom percentage').isVisible())
+        assert.ok(await page.getByRole('button', {name: 'Focus mode'}).isVisible())
         await tap(page, 'Main menu')
-        const badge = page.getByRole('link', {name: /GitHub/})
-        await badge.scrollIntoViewIfNeeded()
-        const box = await badge.boundingBox()
+        const link = page.locator('#file-menu').getByRole('link', {name: 'GitHub', exact: true})
+        await link.scrollIntoViewIfNeeded()
+        const box = await link.boundingBox()
         assert.ok(box.y >= 0 && box.y + box.height <= height)
         await tap(page, 'Main menu')
     }

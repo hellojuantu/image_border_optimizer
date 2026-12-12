@@ -1,6 +1,6 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
-const {editor, drag} = require('../test-support/editor.cjs')
+const {editor, setZoom, drag} = require('../test-support/editor.cjs')
 
 test('double-click replaces all text, preserves blank lines and commits a single undo step', async t => {
     const page = await editor(t)
@@ -97,7 +97,7 @@ async function inkBounds(page, clip) {
 test('zoomed multiline ink stays in place on commit and re-entry without selection chrome', async t => {
     const page = await editor(t)
     const input = page.locator('#id-text')
-    await page.getByLabel('Zoom percentage').fill('150')
+    await setZoom(page, 150)
     await page.mouse.dblclick(420, 200)
     await input.fill('Native\nCanvas')
     await input.press('ArrowRight')
@@ -114,7 +114,7 @@ test('zoomed multiline ink stays in place on commit and re-entry without selecti
 
 test('a wrapped label keeps its ink centered when committed at 150% zoom', async t => {
     const page = await editor(t)
-    await page.getByLabel('Zoom percentage').fill('150')
+    await setZoom(page, 150)
     await page.getByTitle('Rectangle', {exact: true}).click()
     await drag(page, [360, 165], [620, 365])
     await page.keyboard.press('Enter')

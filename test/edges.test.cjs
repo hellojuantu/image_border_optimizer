@@ -1,9 +1,10 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
-const {editor} = require('../test-support/editor.cjs')
+const {editor, showPanels} = require('../test-support/editor.cjs')
 
 test('empty space around floating controls remains drawable on narrow and wide boards', async t => {
     const page = await editor(t)
+    await showPanels(page)
     for (const [width, height] of [[701, 450], [1470, 830]]) {
         await page.setViewportSize({width, height})
         await page.waitForFunction(() => {
@@ -43,14 +44,23 @@ test('a rectangle crossing the inspector edge renders and can be selected below 
 
 test('zoom and history share the menu gutter below the canvas list', async t => {
     const page = await editor(t)
-    for (const [width, height] of [[1470, 830], [701, 450], [1024, 660]]) {
+    await showPanels(page)
+    for (const [width, height] of [[1470, 830], [701, 450], [701, 499], [701, 500], [1024, 660]]) {
         await page.setViewportSize({width, height})
-        const [menu, zoom, history, panel, badge] = await Promise.all(
-            ['.menu-trigger', '.canvas-zoom', '.history', '.canvas-panel', '.right .github-badge'].map(selector => page.locator(selector).boundingBox())
+        const [menu, zoom, history, panel, trigger, minimap] = await Promise.all(
+            ['.menu-trigger', '.canvas-zoom', '.history', '.canvas-panel', '[data-zoom-menu]', '[data-minimap]'].map(selector => page.locator(selector).boundingBox())
         )
         assert.equal(zoom.x, menu.x)
         assert.equal(zoom.y, history.y)
-        assert.equal(zoom.y + zoom.height / 2, badge.y + badge.height / 2)
+        assert.ok(trigger)
+        if (height < 500) {
+            assert.equal(minimap, null)
+        } else {
+            assert.equal(trigger.y + trigger.height / 2, minimap.y + minimap.height / 2)
+            assert.ok(minimap.x >= trigger.x + trigger.width)
+            assert.ok(minimap.x + minimap.width < history.x)
+        }
+
         assert.ok(panel.y + panel.height < zoom.y)
         assert.ok(history.x > zoom.x + zoom.width)
     }

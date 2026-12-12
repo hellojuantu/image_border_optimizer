@@ -1,7 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
-const {editor, drag} = require('../test-support/editor.cjs')
+const {editor, zoomAction, drag, showPanels} = require('../test-support/editor.cjs')
 
 async function exportPng(page) {
     const [download] = await Promise.all([
@@ -15,7 +15,7 @@ test('an image fits on import and keeps independent zoom and PNG bounds after na
     const page = await editor(t)
     const zoom = page.getByLabel('Zoom percentage')
     const canvas = page.locator('#id-canvas')
-    await page.getByTitle('Zoom in').click()
+    await zoomAction(page, 'Zoom in')
     const pixels = await page.evaluate(async () => {
         const tile = document.createElement('canvas')
         tile.width = 1600
@@ -44,7 +44,7 @@ test('an image fits on import and keeps independent zoom and PNG bounds after na
     assert.equal(png.readUInt32BE(20), 800)
     await page.keyboard.press('h')
     await drag(page, [x, y], [x + 80, y + 40])
-    await page.getByTitle('Zoom in').click()
+    await zoomAction(page, 'Zoom in')
     const after = await zoom.inputValue()
     await page.locator('.panel-canvas').first().click()
     assert.equal(await zoom.inputValue(), '125')
@@ -76,6 +76,7 @@ test('the old workspace resets once and new whiteboard edits survive reload', as
         }
         request.onsuccess = () => request.result.close()
     })
+    await showPanels(page)
     const layers = page.locator('.layer-label')
     assert.equal(await layers.count(), 0)
     assert.equal(await page.locator('.image-name').innerText(), 'Whiteboard.png')

@@ -1,7 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
-const {editor, drag, choose} = require('../test-support/editor.cjs')
+const {editor, zoomAction, showPanels, drag, choose} = require('../test-support/editor.cjs')
 
 async function png(page) {
     const [file] = await Promise.all([
@@ -22,6 +22,7 @@ async function pixel(page, bytes, x, y) {
 
 test('pan, zoom and focus change the viewport without cropping exports or displacing hits', async t => {
     const page = await editor(t)
+    await showPanels(page)
     const canvas = page.locator('#id-canvas')
     await choose(page, 'Grid', 'Dots')
     await page.getByTitle('Rectangle', {exact: true}).click()
@@ -36,12 +37,12 @@ test('pan, zoom and focus change the viewport without cropping exports or displa
     assert.equal(first.readUInt32BE(20), 120)
     assert.deepEqual(await pixel(page, first, 30, 21), [32, 33, 36, 255])
     await page.getByTitle('Focus mode').click()
-    await page.getByTitle('Zoom in').click()
+    await zoomAction(page, 'Zoom in')
     await page.keyboard.press('h')
     await drag(page, [310, 130], [950, 390])
     await page.getByTitle('Focus mode').click()
     assert.deepEqual(await png(page), first)
-    await page.getByRole('button', {name: 'Fit', exact: true}).click()
+    await zoomAction(page, 'Fit')
     await page.keyboard.press('v')
     const {width, height} = await canvas.boundingBox()
     await canvas.click({position: {x: width / 2, y: height / 2}})
@@ -81,6 +82,7 @@ test('ink choices follow drawing tools and invalid numeric edits preserve the or
 
 test('an edited text position and dark paper survive reload in both thumbnail and PNG', async t => {
     const page = await editor(t)
+    await showPanels(page)
     await page.getByRole('button', {name: 'Background', exact: true}).click()
     const code = page.getByRole('textbox', {name: 'Hex color'})
     await code.fill('#004265')
@@ -154,6 +156,7 @@ test('custom colors, independent fill, line style and opacity survive a draft ro
 
 test('picker accepts pointer and keyboard adjustments and rejects incomplete hex input', async t => {
     const page = await editor(t)
+    await showPanels(page)
     const trigger = page.getByRole('button', {name: 'Background', exact: true})
     await trigger.click()
     const code = page.getByLabel('Hex color')
@@ -169,6 +172,7 @@ test('picker accepts pointer and keyboard adjustments and rejects incomplete hex
 
 test('picker preview follows a single click and closes on toggle, focus change or mobile layout', async t => {
     const page = await editor(t)
+    await showPanels(page)
     const trigger = page.getByRole('button', {name: 'Background', exact: true})
     const dialog = page.getByRole('dialog', {name: 'Custom color'})
     await trigger.click()
@@ -208,12 +212,14 @@ test('the editable example saves separately from the primary board', async t => 
 
 test('clicking the board commits a valid color before the inspector rebuilds', async t => {
     const page = await editor(t)
+    await showPanels(page)
     const trigger = page.getByRole('button', {name: 'Background', exact: true})
     await trigger.click()
     await page.getByLabel('Hex color').fill('#2a3b4c')
     await page.mouse.click(460, 280)
     assert.equal(await trigger.getAttribute('value'), '#2a3b4c')
     await page.reload()
+    await showPanels(page)
     await trigger.waitFor()
     assert.equal(await trigger.getAttribute('value'), '#2a3b4c')
 })

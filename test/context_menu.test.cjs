@@ -1,6 +1,6 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
-const {editor, drag} = require('../test-support/editor.cjs')
+const {editor, drag, showPanels} = require('../test-support/editor.cjs')
 
 async function draw(page, tool, from, to) {
     await page.locator('.tools').getByTitle(tool, {exact: true}).click()
@@ -64,6 +64,7 @@ test('layer-row menus keep multi-selection and move groups together', async t =>
 
 test('menu stays inside the window and leaves blank canvas and input menus native', async t => {
     const page = await editor(t)
+    await showPanels(page)
     await page.getByTitle('Focus mode').click()
     const canvas = page.locator('#id-canvas')
     const {width, height} = await canvas.boundingBox()
@@ -77,6 +78,8 @@ test('menu stays inside the window and leaves blank canvas and input menus nativ
     assert.equal(await menu.count(), 0)
     const native = element => element.dispatchEvent(new MouseEvent('contextmenu', {bubbles: true, cancelable: true, clientX: 40, clientY: 130}))
     assert.ok(await canvas.evaluate(native))
+    await page.locator('[data-zoom-menu]').click()
+    await page.getByLabel('Zoom percentage').waitFor()
     assert.ok(await page.getByLabel('Zoom percentage').evaluate(native))
     assert.equal(await menu.count(), 0)
 })
