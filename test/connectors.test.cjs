@@ -1,6 +1,6 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
-const {editor, drag} = require('../test-support/editor.cjs')
+const {editor, drag, choose} = require('../test-support/editor.cjs')
 
 async function draw(page, key, from, to) {
     await page.keyboard.press(key)
@@ -129,4 +129,31 @@ test('a grouped nudge is one edit and preserves bindings after ungrouping', asyn
     await page.keyboard.press('Escape')
     await drag(page, [750, 210], [850, 210])
     await verifyInk(page, [[745, 210]], [[745, 200]])
+})
+
+test('elbow and loopback shafts stay selectable and follow the nodes after a reload', async t => {
+    const page = await editor(t)
+    await connect(page)
+    await choose(page, 'Route', 'Loopback')
+    await verifyInk(page, [[350, 265], [550, 336], [750, 270]], [[550, 200]])
+    await drag(page, [750, 200], [850, 280])
+    await verifyInk(page, [[850, 350], [550, 416]], [[550, 336]])
+    await page.reload()
+    await page.locator('.layer-label').nth(2).waitFor()
+    await pickArrow(page, 550, 416)
+    await choose(page, 'Route', 'Elbow')
+    await verifyInk(page, [[500, 200], [600, 242], [720, 280]], [[550, 416]])
+    await pickArrow(page, 600, 242)
+    await choose(page, 'Route', 'Straight')
+    await verifyInk(page, [[600, 240]], [[500, 200]])
+})
+
+test('dashed and dotted arrows retain two full solid wings at a normal stroke width', async t => {
+    const page = await editor(t)
+    await draw(page, 'a', [350, 200], [750, 200])
+    for (const name of ['Solid', 'Dashed', 'Dotted']) {
+        await page.locator('.layer-label').click()
+        await page.getByTitle(name, {exact: true}).click()
+        await verifyInk(page, [[728, 192], [728, 208], [735, 195], [735, 205]], [[718, 188], [718, 212]])
+    }
 })

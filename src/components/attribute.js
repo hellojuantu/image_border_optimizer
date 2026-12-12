@@ -32,6 +32,10 @@ export default class Attribute extends GenComponent {
             shapeFill: (shape, fill) => {
                 shape.fill = fill
             },
+            route: (shape, value) => {
+                shape.route = value
+                shape.update()
+            },
             pattern: (shape, value) => {
                 shape.pattern = value
             },
@@ -78,7 +82,7 @@ export default class Attribute extends GenComponent {
                 for (const ink of [config.shapeColor, config.textColor, config.penColor]) {
                     ink.default = value
                 }
-            } else if (['shapeFill', 'pattern', 'opacity', 'textFont'].includes(key)) {
+            } else if (['shapeFill', 'pattern', 'opacity', 'textFont', 'route'].includes(key)) {
                 field.default = value
             } else if ((key === 'shapeBorder' || key === 'penWeight') && value > 0) {
                 config.shapeBorder.default = config.penWeight.default = value

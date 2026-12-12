@@ -34,7 +34,7 @@ function layerData(shape, textControl) {
     const style = {color, border, pattern, opacity, label: label ? {...label} : undefined}
     if (type === 'line' || type === 'arrow') {
         return {
-            type, fromX, fromY, toX, toY, ...style,
+            type, fromX, fromY, toX, toY, route: shape.route, ...style,
             fromId: shape.fromTarget?.nodeId, toId: shape.toTarget?.nodeId, inside: shape.inside,
         }
     }
@@ -187,7 +187,7 @@ async function openDraft(scene) {
     const db = await read(request)
     db.onversionchange = () => db.close()
     const example = new URLSearchParams(location.search).get('demo') === 'release'
-    const key = example ? 'example-release' : 'current'
+    const key = example ? 'example-flow' : 'current'
     const draft = await read(db.transaction('workspace').objectStore('workspace').get(key))
     if (draft) {
         const sources = draft.panels.flatMap(panel => [panel.source, ...panel.layers.map(layer => layer.source)])

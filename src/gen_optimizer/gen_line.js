@@ -32,7 +32,7 @@ export default class GenLine extends GenShape {
         config.shapeColor.value = this.color
         config.shapeX.value = this.x
         config.shapeY.value = this.y
-        return GenLine.configAttribute()
+        return this.constructor.configAttribute()
     }
 
     moveTo(x, y) {

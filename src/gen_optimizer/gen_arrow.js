@@ -1,9 +1,21 @@
+import {config} from '../config/config'
 import {anchor, findTarget, drawTarget} from './connector'
 import {applyStroke} from './stroke'
 import {drawLabel, labelBackdrop, labelLayout} from './shape_label'
 import GenLine from "./gen_line"
 
 export default class GenArrow extends GenLine {
+    route = config.route.value
+
+    static configAttribute() {
+        return {'config.route': config.route, ...super.configAttribute()}
+    }
+
+    selected() {
+        config.route.value = this.route
+        return super.selected()
+    }
+
     beginConnection() {
         this.candidate = findTarget(this.panel.shapes, this.fromX, this.fromY)
         this.origin = {x: this.fromX, y: this.fromY, target: this.candidate}
@@ -68,21 +80,66 @@ export default class GenArrow extends GenLine {
         }
 
         this.inside = null
+        if (this.route === 'Loopback') {
+            if (from) {
+                super.setEndpoint('from', from.x + from.w / 2, from.y + from.h + 6)
+            }
+
+            if (to) {
+                super.setEndpoint('to', to.x + to.w / 2, to.y + to.h + 6)
+            }
+
+            super.update()
+            return
+        }
+
         if (from && from.w && from.h) {
             const towardX = to ? to.x + to.w / 2 : this.toX
             const towardY = to ? to.y + to.h / 2 : this.toY
-            const start = anchor(from, towardX, towardY)
+            const start = this.anchorToward(from, towardX, towardY)
             super.setEndpoint('from', start.x, start.y)
         }
 
         if (to && to.w && to.h) {
             const towardX = from ? from.x + from.w / 2 : this.fromX
             const towardY = from ? from.y + from.h / 2 : this.fromY
-            const end = anchor(to, towardX, towardY)
+            const end = this.anchorToward(to, towardX, towardY)
             super.setEndpoint('to', end.x, end.y)
         }
 
         super.update()
+    }
+
+    anchorToward(node, x, y) {
+        const cx = node.x + node.w / 2
+        const cy = node.y + node.h / 2
+        if (this.route !== 'Elbow') {
+            return anchor(node, x, y)
+        }
+
+        return Math.abs(x - cx) >= Math.abs(y - cy) ? anchor(node, x, cy) : anchor(node, cx, y)
+    }
+
+    shaft() {
+        const {fromX, fromY, toX, toY} = this
+        if (this.route === 'Loopback' && !this.inside) {
+            const y = Math.max(fromY, toY) + 90
+            return [[fromX, fromY, fromX, y], [fromX, y, toX, y], [toX, y, toX, toY]]
+        }
+
+        if (this.route === 'Elbow' && !this.inside && fromX !== toX && fromY !== toY) {
+            const dx = toX - fromX
+            const dy = toY - fromY
+            const x = fromX + dx / 2
+            const y = fromY + dy / 2
+            if (Math.abs(dx) >= Math.abs(dy)) {
+                return [[fromX, fromY, x, fromY], [x, fromY, x, toY], [x, toY, toX, toY]]
+            }
+
+            return [[fromX, fromY, fromX, y], [fromX, y, toX, y], [toX, y, toX, toY]]
+        }
+
+        return super.segments()
     }
 
     checkStatus() {
@@ -92,7 +149,8 @@ export default class GenArrow extends GenLine {
     }
 
     labelBox() {
-        const {fromX, fromY, toX, toY} = this
+        const shaft = this.shaft()
+        const [fromX, fromY, toX, toY] = shaft[Math.floor(shaft.length / 2)]
         const length = Math.hypot(toX - fromX, toY - fromY)
         const w = Math.max(30, Math.min(260, length * 0.6))
         const h = 100
@@ -117,14 +175,16 @@ export default class GenArrow extends GenLine {
         const segments = this.segments()
         context.save()
         applyStroke(context, this)
+        const [x1, y1, x2, y2] = segments.at(-3)
+        context.lineWidth = Math.min(this.border, Math.max(1, Math.hypot(x2 - x1, y2 - y1) / 6))
         context.lineJoin = 'round'
         context.lineCap = 'round'
         if (this.pattern === 'Solid') {
             context.stroke(this.path(segments))
         } else {
-            context.stroke(this.path(segments.slice(0, 1)))
+            context.stroke(this.path(segments.slice(0, -2)))
             context.setLineDash([])
-            context.stroke(this.path(segments.slice(1)))
+            context.stroke(this.path(segments.slice(-2)))
         }
 
         context.restore()
@@ -132,13 +192,14 @@ export default class GenArrow extends GenLine {
     }
 
     segments() {
-        const {fromX, fromY, toX, toY} = this
+        const shaft = this.shaft()
+        const [fromX, fromY, toX, toY] = shaft.at(-1)
         const angle = Math.atan2(fromY - toY, fromX - toX)
         const distance = Math.hypot(toX - fromX, toY - fromY)
         const length = Math.min(distance * 0.4, Math.max(25, this.border * 4))
         const spread = (20 + Math.max(0, 1 - length / 25) * 12) * Math.PI / 180
         return [
-            ...super.segments(),
+            ...shaft,
             [toX + length * Math.cos(angle + spread), toY + length * Math.sin(angle + spread), toX, toY],
             [toX, toY, toX + length * Math.cos(angle - spread), toY + length * Math.sin(angle - spread)],
         ]
