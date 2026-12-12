@@ -282,7 +282,7 @@ export default class ShapeControls extends GenControls {
 
     setupKey() {
         const directions = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]}
-        document.addEventListener('keydown', event => {
+        this.scene.listen(document, 'keydown', event => {
             if (event.altKey || event.defaultPrevented || this.optimizer.drawing || this.scene.page.exporting
                 || event.target.closest('input, textarea, select, dialog, [contenteditable]')) {
                 return

@@ -12,10 +12,10 @@ export function bindBoardFiles(page) {
     const {scene} = page
     const input = document.getElementById('board-upload')
     let opening = false
-    const busy = () => opening || page.exporting || page.optimizer.drawing || page.viewport.pan || document.querySelector('dialog[open]')
+    const busy = () => page.exporting || page.optimizer.drawing || page.viewport.pan || document.querySelector('dialog[open]')
 
     async function open(file) {
-        if (!file || busy()) {
+        if (!file || opening || busy()) {
             return
         }
 
@@ -23,7 +23,11 @@ export function bindBoardFiles(page) {
         try {
             const data = await readBoard(file)
             const panels = await decodePanels(scene, data.panels)
-            if (page.optimizer.drawing || page.viewport.pan || page.exporting || document.querySelector('dialog[open]')) {
+            if (scene.lifetime.signal.aborted) {
+                return
+            }
+
+            if (busy()) {
                 scene.message.warning('Finish the current action and open the board again.')
                 return
             }
@@ -43,26 +47,26 @@ export function bindBoardFiles(page) {
         }
     }
 
-    async function save() {
-        if (busy()) {
+    function save() {
+        if (opening || busy()) {
             return
         }
 
         try {
             const name = page.panel.image.dataset.name.replace(/\.png$/i, '')
-            FileSaver.saveAs(await writeBoard(snapshot(scene)), name + '.board')
+            FileSaver.saveAs(writeBoard(snapshot(scene)), name + '.board')
         } catch {
             scene.message.error('Could not save this board.')
         }
     }
 
-    input.onchange = () => {
+    scene.listen(input, 'change', () => {
         open(input.files[0])
         input.value = ''
-    }
-    document.querySelector('[data-open-board]').onclick = () => input.click()
-    document.querySelector('[data-save-board]').onclick = save
-    window.addEventListener('keydown', event => {
+    })
+    scene.listen(document.querySelector('[data-open-board]'), 'click', () => input.click())
+    scene.listen(document.querySelector('[data-save-board]'), 'click', save)
+    scene.listen(window, 'keydown', event => {
         const key = event.key.toLowerCase()
         if (event.defaultPrevented || event.isComposing || !(event.ctrlKey || event.metaKey)
             || event.altKey || event.shiftKey || !['o', 's'].includes(key)) {

@@ -7,7 +7,6 @@ import PanelSelector from "../components/panel_selector"
 import {API_SERVER, config, persistedConfig, uploadConfig} from "../config/config"
 import {
     base64ToBlob,
-    bind,
     e,
     es,
     genRandomString,
@@ -51,11 +50,11 @@ export default class PageConfigControls extends GenControls {
         let panelWidth = 188
         let panelHeight = 100
         sc.bindComponent('panelSelector', new PanelSelector(this, panelWidth, panelHeight))
-        bind('[data-value="action.uploadImageButton"]', 'click', function () {
+        sc.listen(e('[data-value="action.uploadImageButton"]'), 'click', function () {
             e("#image-upload-input").click()
         })
 
-        bind('#image-upload-input', 'change', function (event) {
+        sc.listen(e('#image-upload-input'), 'change', function (event) {
             let files = event.target.files
             if (files.length > 0) {
                 self.handleImageUpload(files)
@@ -140,7 +139,7 @@ export default class PageConfigControls extends GenControls {
         sc.tool = 'select'
         this.previousTool = 'select'
         for (const button of es('.gen-switch-drawer')) {
-            button.addEventListener('click', () => {
+            this.scene.listen(button, 'click', () => {
                 const tool = button.dataset.icon
                 if (temporaryTools.has(tool)) {
                     if (tool === sc.tool) {
@@ -156,7 +155,7 @@ export default class PageConfigControls extends GenControls {
         }
         this.toolLocked = false
         const lock = e('[data-lock]')
-        lock.onclick = () => {
+        sc.listen(lock, 'click', () => {
             this.toolLocked = !this.toolLocked
             lock.setAttribute('aria-pressed', String(this.toolLocked))
             lock.dataset.icon = this.toolLocked ? 'lock' : 'unlock'
@@ -164,22 +163,22 @@ export default class PageConfigControls extends GenControls {
             if (!this.toolLocked) {
                 this.setTool('select')
             }
-        }
+        })
         const picker = e('#layer-upload')
-        e('[data-insert]').onclick = () => picker.click()
-        picker.onchange = () => {
+        sc.listen(e('[data-insert]'), 'click', () => picker.click())
+        sc.listen(picker, 'change', () => {
             if (picker.files.length) {
                 this.handleImageUpload(picker.files, {center: true})
             }
 
             picker.value = ''
-        }
+        })
 
-        bind('.zoom-input', 'change', event => {
+        sc.listen(e('.zoom-input'), 'change', event => {
             event.target.value = config.zoom.value
         })
         for (const input of es('.canvas-hw-input')) {
-            input.addEventListener('change', () => {
+            this.scene.listen(input, 'change', () => {
                 input.value = this.panel[input.dataset.prop]
             })
         }
@@ -253,7 +252,7 @@ export default class PageConfigControls extends GenControls {
         try {
             const results = await Promise.all(Array.from(files, file => this.readImage(file)))
             const images = results.filter(Boolean)
-            if (!images.length) {
+            if (this.scene.lifetime.signal.aborted || !images.length) {
                 return
             }
 
@@ -290,7 +289,7 @@ export default class PageConfigControls extends GenControls {
             this.canvas.classList.remove('file-drop')
         }
         for (const target of [rail, this.canvas]) {
-            target.addEventListener('dragover', event => {
+            this.scene.listen(target, 'dragover', event => {
                 if (!event.dataTransfer.types.includes('Files')) {
                     return
                 }
@@ -301,12 +300,12 @@ export default class PageConfigControls extends GenControls {
                 rail.classList.toggle('file-drop', active === rail)
                 this.canvas.classList.toggle('file-drop', active === this.canvas)
             }, true)
-            target.addEventListener('dragleave', event => {
+            this.scene.listen(target, 'dragleave', event => {
                 if (!target.contains(event.relatedTarget)) {
                     clear()
                 }
             })
-            target.addEventListener('drop', event => {
+            this.scene.listen(target, 'drop', event => {
                 clear()
                 if (!event.dataTransfer.types.includes('Files')) {
                     return
@@ -434,7 +433,7 @@ export default class PageConfigControls extends GenControls {
                 this.optimizer.requestDraw()
             }
         }
-        window.addEventListener('blur', this.cancelGesture)
+        this.scene.listen(window, 'blur', this.cancelGesture)
         this.optimizer.registerPointer((event, action, {x, y}) => {
             const tool = this.scene.tool
             if (tool === 'hand') {

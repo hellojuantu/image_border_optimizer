@@ -47,6 +47,10 @@ export default class GenScene {
         component?.unmount()
     }
 
+    listen(target, type, callback, capture = false) {
+        target.addEventListener(type, callback, {signal: this.lifetime.signal, capture})
+    }
+
     unmount() {
         this.lifetime.abort()
         for (const name of this.components.keys()) {
