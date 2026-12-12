@@ -1,3 +1,4 @@
+import {icon} from "./icons"
 import GenComponent from "../gen_optimizer/gen_component"
 import {
     appendHtml,
@@ -61,37 +62,41 @@ export default class PanelSelector extends GenComponent {
                     }
                 }
             },
-            {
-                eventName: 'dblclick',
-                className: sc.pageClass.images,
-                configToEvents: {
-                    "action.edit": function (target) {
-                        let imageBlock = sel(sc.pageClass.imageBlock)
-                        let index = target.closest(imageBlock).dataset.index
-                        control.savePanel()
-                        let v = parseInt(index)
-                        let img = control.switchPanel(v)
-                        const dialog = openDialog('Rename canvas', 'Rename', () => {
-                            let updatedVal = input.value.trim()
-                            if (!updatedVal) return
-                            if (!updatedVal.toLowerCase().endsWith('.png')) {
-                                updatedVal += '.png'
-                            }
-                            img.dataset.name = updatedVal
-                            target.textContent = updatedVal
-                        }, {anchor: target})
-                        dialog.fields.innerHTML = '<input class="gen-input" id="pop-tips-input" aria-label="File name" required>'
-                        dialog.submit.dataset.value = 'action.updateConfig'
-                        const input = dialog.fields.firstElementChild
-                        input.value = img.dataset.name
-                        dialog.show()
-                        input.select()
-                    },
-                }
-            }
         ])
 
+        const list = e(sel(sc.pageClass.images))
+        list.addEventListener('dblclick', ({target}) => {
+            if (target.matches('.image-name')) {
+                this.renameCanvas(target)
+            }
+        })
+        list.addEventListener('keydown', event => {
+            if (event.target.matches('.image-name') && ['Enter', 'F2'].includes(event.key)) {
+                event.preventDefault()
+                this.renameCanvas(event.target)
+            }
+        })
         this.setupSortable()
+    }
+
+    renameCanvas(target) {
+        const index = Number(target.closest('.image-block').dataset.index)
+        const image = this.panels[index].image
+        const dialog = openDialog('Rename canvas', 'Rename', () => {
+            const value = input.value.trim()
+            const name = /\.png$/i.test(value) ? value : value + '.png'
+            image.dataset.name = name
+            target.textContent = name
+        }, {compact: true})
+        dialog.fields.innerHTML = '<input class="gen-input" id="pop-tips-input" aria-label="File name" autocomplete="off" required autofocus>'
+        dialog.submit.dataset.value = 'action.updateConfig'
+        const input = dialog.fields.firstElementChild
+        input.value = image.dataset.name
+        input.oninput = () => {
+            dialog.submit.disabled = !input.value.trim().replace(/\.png$/i, '').trim()
+        }
+        dialog.show()
+        input.setSelectionRange(0, input.value.replace(/\.png$/i, '').length)
     }
 
     setupSortable() {
@@ -153,7 +158,7 @@ export default class PanelSelector extends GenComponent {
             }
             this.optimizer.requestDraw()
             this.scene.message.success('Canvas deleted')
-        }, {anchor: target, destructive: true})
+        }, {compact: true, destructive: true})
         const name = document.createElement('p')
         name.textContent = this.panels[delId].image.dataset.name
         dialog.fields.append(name)
@@ -207,16 +212,16 @@ export default class PanelSelector extends GenComponent {
                 <canvas data-value="config.index" class="el-image__inner editor edit canvas-area panel-canvas"></canvas>
             </div>
             <div class="image-action-wrap">
-                <div class="image-name-wrap"><span data-value="action.edit" class="image-name" title="Double-click to rename"></span></div>
+                <div class="image-name-wrap"><span data-value="action.edit" class="image-name" tabindex="0" title="Double-click or press Enter to rename"></span></div>
                 <div class="image-single-action">                   
                     <button type="button" aria-label="Export PNG" title="Export PNG" data-value="action.download">
-                        <i class="el-icon-download" data-value="action.download"></i>
+                        <i data-value="action.download">${icon("download")}</i>
                     </button>
                     <button type="button" aria-label="Copy image" title="Copy image" data-value="action.copyImage">
-                        <i class="el-icon-document-copy" data-value="action.copyImage"></i>
+                        <i data-value="action.copyImage">${icon("copy")}</i>
                     </button>
                     <button type="button" aria-label="Delete canvas" title="Delete canvas" data-value="action.delete">
-                        <i class="el-icon-delete" data-value="action.delete"></i>
+                        <i data-value="action.delete">${icon("delete")}</i>
                     </button>
                 </div>
             </div>

@@ -1,3 +1,4 @@
+import {icon} from "./icons"
 import Sortable from "sortablejs"
 import GenRect from "../gen_optimizer/gen_rect"
 import GenCircle from "../gen_optimizer/gen_circle"
@@ -7,12 +8,12 @@ import GenText from "../gen_optimizer/gen_text"
 import GenImage from "../gen_optimizer/gen_image"
 
 const layerTypes = new Map([
-    [GenRect, ['Rectangle', 'iconfont icon-juxinggongju_huaban1']],
-    [GenCircle, ['Ellipse', 'iconfont icon-yuanquan_huaban1']],
-    [GenArrow, ['Arrow', 'iconfont icon-jiantou_youshang']],
-    [GenLine, ['Line', 'iconfont icon-zhixian_huaban1']],
-    [GenText, ['Text', 'iconfont icon-wenzi_huaban1']],
-    [GenImage, ['Image', 'el-icon-picture-outline']],
+    [GenRect, ['Rectangle', 'rect']],
+    [GenCircle, ['Ellipse', 'circle']],
+    [GenArrow, ['Arrow', 'arrow']],
+    [GenLine, ['Line', 'line']],
+    [GenText, ['Text', 'text']],
+    [GenImage, ['Image', 'image']],
 ])
 
 export default class LayerList {
@@ -59,19 +60,18 @@ export default class LayerList {
         this.highlighted = undefined
         this.list.replaceChildren()
         shapes.forEach((shape, index) => {
-            const [type, icon] = layerTypes.get(shape.constructor)
+            const [type, symbol] = layerTypes.get(shape.constructor)
             const name = shape.image?.dataset.name || shape.text || type
             const row = document.createElement('div')
             row.className = 'layer-row'
             row.innerHTML = `
-                <i class="layer-handle el-icon-rank" aria-hidden="true"></i>
+                <i class="layer-handle" aria-hidden="true">${icon("grip")}</i>
                 <button type="button" class="layer-label" aria-pressed="false">
-                    <i aria-hidden="true"></i><span></span>
+                    ${icon(symbol)}<span></span>
                 </button>
-                <button type="button" class="el-icon-arrow-up" title="Move up"></button>
-                <button type="button" class="el-icon-arrow-down" title="Move down"></button>`
+                <button type="button" aria-label="Move up" title="Move up">${icon("up")}</button>
+                <button type="button" aria-label="Move down" title="Move down">${icon("down")}</button>`
             const [label, up, down] = row.querySelectorAll('button')
-            label.querySelector('i').className = icon
             label.querySelector('span').textContent = name
             label.title = name
             label.onclick = () => this.select(shape)

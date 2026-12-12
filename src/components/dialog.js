@@ -1,42 +1,56 @@
-export function openDialog(title, action, onSubmit, {anchor, destructive = false} = {}) {
+export function openDialog(title, action, onSubmit, {compact = false, destructive = false} = {}) {
     const dialog = document.createElement('dialog')
-    dialog.className = anchor ? 'gen-pop-tips' : 'dialog'
+    dialog.className = compact ? 'gen-pop-tips' : 'dialog'
     dialog.setAttribute('aria-labelledby', 'dialog-title')
     dialog.innerHTML = `
         <form>
-            <h2 id="dialog-title"></h2>
+            <header>
+                <h2 id="dialog-title" tabindex="-1"></h2>
+                <button type="button" aria-label="Close">
+                    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+                        <path d="M3 3l10 10M13 3L3 13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+                    </svg>
+                </button>
+            </header>
             <div class="fields"></div>
             <div class="actions">
                 <button type="button" data-value="action.cancel">Cancel</button>
                 <button type="submit" data-value="action.confirm"></button>
             </div>
         </form>`
+
     const form = dialog.querySelector('form')
-    form.querySelector('h2').textContent = title
-    const [cancel, submit] = form.querySelectorAll('button')
+    const heading = form.querySelector('h2')
+    const [close, cancel, submit] = form.querySelectorAll('button')
+    heading.textContent = title
     submit.textContent = action
     submit.className = destructive ? 'danger' : 'primary'
-    cancel.onclick = () => dialog.close()
+    if (!compact) {
+        heading.autofocus = true
+    } else if (destructive) {
+        cancel.autofocus = true
+    }
+
+    close.onclick = cancel.onclick = () => dialog.close()
     form.onsubmit = event => {
         event.preventDefault()
-        if (onSubmit(form) !== false) dialog.close()
+        if (onSubmit(form) !== false) {
+            dialog.close()
+        }
     }
     dialog.addEventListener('close', () => dialog.remove(), {once: true})
     dialog.addEventListener('click', event => {
-        if (event.target === dialog) dialog.close()
+        if (event.target === dialog) {
+            dialog.close()
+        }
     })
-    document.body.append(dialog)
     return {
-        form,
         fields: form.querySelector('.fields'),
         submit,
+        form,
         show() {
+            document.body.append(dialog)
             dialog.showModal()
-            if (!anchor) return
-            const rect = anchor.getBoundingClientRect()
-            const top = rect.top + (rect.height - dialog.offsetHeight) / 2
-            dialog.style.left = Math.min(rect.right + 12, innerWidth - dialog.offsetWidth - 12) + 'px'
-            dialog.style.top = Math.max(12, Math.min(top, innerHeight - dialog.offsetHeight - 12)) + 'px'
         },
     }
 }
