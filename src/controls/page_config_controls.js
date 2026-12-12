@@ -13,6 +13,7 @@ import {
     genRandomString,
 } from "../gen_optimizer/gen_utils"
 import Viewport from './board'
+import {bindClipboard} from './clipboard'
 import {renderPanel} from '../scene/render'
 import {layers} from '../scene/layers'
 import FileSaver from "file-saver"
@@ -274,7 +275,7 @@ export default class PageConfigControls extends GenControls {
                 this.setTool('select')
                 images.forEach((image, index) => {
                     const offset = index * 20
-                    const {x, y} = position || this.viewport.centerImage(image)
+                    const {x, y} = position || this.viewport.centerItem(image.width, image.height)
                     this.shapeControl.handleImageEvent(image, x + offset, y + offset)
                 })
             } else {
@@ -289,17 +290,7 @@ export default class PageConfigControls extends GenControls {
     }
 
     setupUploadImageEvent() {
-        document.addEventListener('paste', event => {
-            if (event.defaultPrevented || event.target.closest('input, select, textarea, dialog, [contenteditable]')) {
-                return
-            }
-
-            const images = Array.from(event.clipboardData.files).filter(file => file.type.startsWith('image/'))
-            if (images.length) {
-                event.preventDefault()
-                this.handleImageUpload(images, {center: true})
-            }
-        })
+        bindClipboard(this)
         const rail = e('.left')
         const destination = event => {
             const rect = rail.getBoundingClientRect()
