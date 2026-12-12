@@ -12,6 +12,11 @@ function geometry(shape) {
         data.label = shape.label
     }
 
+    if (shape.image) {
+        data.flipX = shape.flipX
+        data.flipY = shape.flipY
+    }
+
     if (shape.vertices) {
         data.vertices = shape.vertices
     }
@@ -82,6 +87,11 @@ function resize(before, anchorX, anchorY, sx, sy, proportional) {
         } else {
             shape.w = original.w * Math.abs(sx)
             shape.h = original.h * Math.abs(sy)
+        }
+
+        if (shape.image) {
+            shape.flipX = original.flipX !== (sx < 0)
+            shape.flipY = original.flipY !== (sy < 0)
         }
 
         if (original.vertices) {

@@ -2,6 +2,9 @@ import GenBox from "./gen_box"
 import {config} from "../config/config"
 
 export default class GenImage extends GenBox {
+    flipX = false
+    flipY = false
+
     constructor(scene, x, y, image) {
         super(scene, x, y)
         this.image = image
@@ -22,8 +25,12 @@ export default class GenImage extends GenBox {
     }
 
     draw(context = this.context) {
-        const {x, y, w, h} = this
-        context.drawImage(this.image, x, y, w, h)
+        const {x, y, w, h, flipX, flipY} = this
+        context.save()
+        context.translate(flipX ? x + w : x, flipY ? y + h : y)
+        context.scale(flipX ? -1 : 1, flipY ? -1 : 1)
+        context.drawImage(this.image, 0, 0, w, h)
+        context.restore()
         this.drawBox(context)
     }
 }

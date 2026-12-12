@@ -75,6 +75,12 @@ function readLayer(layer, source) {
     if (type === 'image') {
         record.source = source(layer.source)
         check(record.source.file)
+        for (const key of ['flipX', 'flipY']) {
+            if (layer[key] !== undefined) {
+                check(typeof layer[key] === 'boolean')
+                record[key] = layer[key]
+            }
+        }
         return record
     }
 

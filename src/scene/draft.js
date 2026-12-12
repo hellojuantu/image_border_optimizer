@@ -42,6 +42,13 @@ function layerData(shape, textControl) {
     const layer = {type, x, y, w, h, ...style, fill, vertices: shape.vertices, nodeId: shape.nodeId}
     if (shape.image) {
         layer.source = imageData(shape.image)
+        if (shape.flipX) {
+            layer.flipX = true
+        }
+
+        if (shape.flipY) {
+            layer.flipY = true
+        }
     }
 
     return layer
