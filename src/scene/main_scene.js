@@ -1,3 +1,7 @@
+import {config, createFrame} from '../config/config'
+import {renderPanel} from './render'
+import FileMenu from '../components/file_menu'
+import MobilePanels from '../components/mobile'
 import GenScene from "../gen_optimizer/gen_scene"
 import {restoreDraft} from "./draft"
 import TextControls from "../controls/text_controls"
@@ -8,18 +12,66 @@ import PageConfigControls from "../controls/page_config_controls"
 export default class MainScene extends GenScene {
     constructor(optimizer) {
         super(optimizer)
-        this.setup()
+        const board = this.createPanel()
+        board.image.dataset.name = 'Whiteboard.png'
+        this.panels = [board]
+        const imageControl = PanelControls.new(this).addElement()
+        const shapeControl = ShapeControls.new(this).addElement()
+        const textControl = TextControls.new(this, shapeControl).addElement()
+        this.page = PageConfigControls.new(this, imageControl, textControl, shapeControl)
+        this.bindComponent('menu', new FileMenu(this)).buildWith()
+        this.bindComponent('mobile', new MobilePanels(this)).buildWith()
     }
 
-    setup() {
-        let imageControl = PanelControls.new(this).addElement()
-        let shapeControl = ShapeControls.new(this).addElement()
-        let textControl = TextControls.new(this, shapeControl).addElement()
-        this.page = PageConfigControls.new(this, imageControl, textControl, shapeControl)
+    get panel() {
+        return this.panels[config.index.value]
+    }
+
+    createPanel(image, preset) {
+        if (!image) {
+            image = new Image(config.canvasWidth.default, config.canvasHeight.default)
+            image.dataset.type = 'default_blank'
+            image.dataset.name = `Canvas ${(this.panels?.length || 0) + 1}.png`
+        }
+
+        return {
+            image, width: image.width, height: image.height, frame: createFrame(preset), shapes: [],
+            view: {x: 0, y: 0, zoom: image.file ? null : 100},
+            paper: {color: '#ffffff', grid: false},
+        }
+    }
+
+    coordinates(event) {
+        const {view} = this.panel
+        const zoom = config.zoom.value / 100
+        return {x: view.x + event.offsetX / zoom, y: view.y + event.offsetY / zoom}
+    }
+
+    blocksDrawing() {
+        return !!this.page.viewport.pan
+    }
+
+    onResolutionChange() {
+        this.getComponent('panelSelector').resizePreviews()
+    }
+
+    afterDraw() {
+        const preview = document.querySelector('.image-active .panel-canvas')
+        if (preview && !this.optimizer.drawing && !this.page.viewport.pan) {
+            renderPanel(this.page.panel, this.optimizer.ratio, preview)
+        }
+    }
+
+    afterFrame() {
+        this.saveDraft?.()
     }
 
     async restore() {
         const index = await restoreDraft(this)
         this.page.switchPanel(index)
+        if (this.initialSelection) {
+            this.page.shapeControl.select(this.initialSelection)
+            delete this.initialSelection
+        }
     }
 }

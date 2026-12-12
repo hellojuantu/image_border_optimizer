@@ -18,12 +18,12 @@ export default class LayerList extends GenComponent {
     }
 
     setupEvents() {
-        const {canvas, optimizer, shapeControl} = this.control
+        const {canvas, shapeControl} = this.control
         canvas.tabIndex = 0
         canvas.setAttribute('aria-label', 'Drawing canvas')
         canvas.setAttribute('aria-haspopup', 'menu')
         this.listen(canvas, 'contextmenu', event => {
-            const {x, y} = optimizer.coordinates(event)
+            const {x, y} = this.scene.coordinates(event)
             const shape = shapeControl.selectionTarget(x, y)
             if (shape) {
                 this.openMenu(event, shape, canvas)

@@ -141,7 +141,7 @@ export function snapshot(scene) {
 
 function restorePanel(scene, {source, width, height, frame, layers, view, paper}) {
     const image = images.get(source)
-    const panel = scene.optimizer.createPanel(image)
+    const panel = scene.createPanel(image)
     panel.image.dataset.name = source.name
     panel.width = width
     panel.height = height

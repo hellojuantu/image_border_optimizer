@@ -45,7 +45,7 @@ export default class TextControls extends GenControls {
                 this.edit(shape)
             }
         })
-        this.optimizer.resgisterMouse((event, action, {x, y}) => {
+        this.optimizer.registerPointer((event, action, {x, y}) => {
             if (action !== 'dblclick' || this.inputOpen || this.scene.tool !== 'select') {
                 return
             }

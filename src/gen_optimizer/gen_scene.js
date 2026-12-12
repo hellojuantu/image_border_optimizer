@@ -6,11 +6,11 @@ export default class GenScene {
         this.optimizer = optimizer
         this.canvas = optimizer.canvas
         this.context = optimizer.context
-        this.panels = optimizer.panels
         this.elements = []
         this.pageClass = {}
         this.components = new Map()
         this.message = new GenMessage()
+        this.lifetime = new AbortController()
     }
 
     static new(...args) {
@@ -47,7 +47,15 @@ export default class GenScene {
         component?.unmount()
     }
 
-    registerGlobalEvents(sceneEvents, signal) {
+    unmount() {
+        this.lifetime.abort()
+        for (const name of this.components.keys()) {
+            this.unbindComponent(name)
+        }
+        this.message.stack.remove()
+    }
+
+    registerGlobalEvents(sceneEvents, signal = this.lifetime.signal) {
         for (const entry of sceneEvents) {
             const {eventName, className, configToEvents, before, after, useCapture = false} = entry
             for (const element of es(sel(className))) {

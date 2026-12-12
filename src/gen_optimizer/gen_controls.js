@@ -1,12 +1,10 @@
-import {config} from "../config/config"
-
 export default class GenControls {
     constructor(scene) {
         this.optimizer = scene.optimizer
         this.canvasArea = this.optimizer.canvasArea
         this.canvas = this.optimizer.canvas
         this.context = this.optimizer.context
-        this.panels = this.optimizer.panels
+        this.panels = scene.panels
         this.scene = scene
     }
 
@@ -19,7 +17,7 @@ export default class GenControls {
     }
 
     get panel() {
-        return this.panels[config.index.value]
+        return this.scene.panel
     }
 
     addElement() {
