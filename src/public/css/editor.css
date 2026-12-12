@@ -331,7 +331,7 @@ input[type=number]::-webkit-outer-spin-button {
         color: var(--accent);
     }
 
-    [data-navigating] :is(.primary, .danger):focus-visible {
+    [data-navigating] :is(.primary, .danger, .example-filters button):focus-visible {
         text-decoration: underline;
         text-underline-offset: 3px;
     }

@@ -25,7 +25,7 @@ export default class Welcome extends GenComponent {
                 <div class="welcome-actions">
                     <button type="button">${icon('image')}Open images</button>
                     <button type="button">${icon('open')}Open board<kbd aria-hidden="true">${modifier}O</kbd></button>
-                    <a href="?demo=release">${icon('arrow')}Try the example</a>
+                    <a href="?examples">${icon('examples')}Browse examples</a>
                 </div>
             </div>`
         document.querySelector('.center').append(root)

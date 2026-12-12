@@ -64,11 +64,12 @@ test('Getting started opens images and editable boards through their own file ch
     assert.ok(await welcome(page).isHidden())
 })
 
-test('Try the example opens the editable demo in the same tab without welcome hints', async t => {
+test('Browse examples opens the editable demo in the same tab without welcome hints', async t => {
     const page = await starter(t)
-    const link = welcome(page).getByRole('link', {name: 'Try the example', exact: true})
-    assert.equal(await link.getAttribute('href'), '?demo=release')
+    const link = welcome(page).getByRole('link', {name: 'Browse examples', exact: true})
+    assert.equal(await link.getAttribute('href'), '?examples')
     await link.click()
+    await page.getByRole('link', {name: 'Release flow'}).click()
     await page.waitForURL('https://editor.test/?demo=release')
     await page.getByLabel('Shape width').waitFor()
     assert.ok(await welcome(page).isHidden())

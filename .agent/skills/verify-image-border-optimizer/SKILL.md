@@ -31,7 +31,7 @@ Run `"$skill/check.cjs" doctor` before driving and after any failure. It starts 
 node --test --test-concurrency=1
 ```
 
-The proof repeats the same journey in both contexts at 1600 × 960 and 1×. It reveals the compact canvas list, enables dots through **Main menu**, draws a rectangle and reloads immediately to check draft recovery. It then rotates the restored shape with Shift and opens **Minimap**. It switches to the opposite theme, reloads, selects the rotated edge and edits the width. It returns to **System**, changes the OS preference live, opens Settings, imports the first PNG through the file chooser and visits the editable example.
+The proof repeats the same journey in both contexts at 1600 × 960 and 1×. It reveals the compact canvas list, enables dots through **Main menu**, draws a rectangle and reloads immediately to check draft recovery. It then rotates the restored shape with Shift and opens **Minimap**. It switches to the opposite theme, reloads, selects the rotated edge and edits the width. It returns to **System**, changes the OS preference live, opens Settings, imports the first PNG through the file chooser and opens **Release flow** through **Examples**. Review the gallery in each theme. Run `node --test test/examples.test.cjs` for all categories, narrow screens, isolated drafts and undo after closing the gallery.
 
 The second command runs all tests against that build. Choose targeted checks from the [feature map](features/README.md). Run `npm test` for lint, a fresh build and all tests.
 

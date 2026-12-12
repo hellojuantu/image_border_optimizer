@@ -13,7 +13,7 @@ export default class CommandMenu extends GenComponent {
     }
 
     get commands() {
-        return Array.from(this.menu.querySelectorAll('.command:enabled, a.command'))
+        return Array.from(this.menu.querySelectorAll('.command:enabled, a.command:not([hidden])'))
     }
 
     builder() {

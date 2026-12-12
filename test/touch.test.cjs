@@ -140,7 +140,8 @@ test('touch contacts do not interrupt a stylus drawing or change its viewport', 
 test('a fitted drawing stays in view when rotating a phone to portrait', async t => {
     const {page, zoom} = await touchscreen(t, true)
     await page.setViewportSize({width: 844, height: 390})
-    await page.getByRole('link', {name: 'Try the example'}).click()
+    await page.getByRole('link', {name: 'Browse examples'}).click()
+    await page.getByRole('link', {name: 'Release flow'}).click()
     await page.locator('.layer-label').nth(7).waitFor({state: 'attached'})
     const before = Number(await zoom.inputValue())
     await page.setViewportSize({width: 390, height: 844})
