@@ -82,5 +82,5 @@ export function bindBoardFiles(page) {
             }
         }
     })
-    return open
+    return {open, save}
 }

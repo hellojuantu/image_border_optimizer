@@ -66,3 +66,20 @@ test('the zoom menu closes on outside clicks and switches to inline controls on 
     assert.equal(await menu(page).innerText(), '125%')
     await zoom(page).waitFor({state: 'hidden'})
 })
+
+test('buttons and wheel can zoom back out of the minimum scale', async t => {
+    const page = await editor(t)
+    await menu(page).click()
+    await zoom(page).fill('1')
+    await zoom(page).press('Enter')
+    for (const [name, expected] of [['Zoom in', '2%'], ['Zoom out', '1%'], ['Zoom out', '1%']]) {
+        await menu(page).click()
+        await page.getByTitle(name).click()
+        assert.equal(await menu(page).innerText(), expected)
+    }
+    const canvas = page.locator('#id-canvas')
+    await canvas.dispatchEvent('wheel', {ctrlKey: true, deltaY: -100, clientX: 540, clientY: 310})
+    assert.equal(await menu(page).innerText(), '2%')
+    await canvas.dispatchEvent('wheel', {ctrlKey: true, deltaY: 10, clientX: 540, clientY: 310})
+    assert.equal(await menu(page).innerText(), '1%')
+})

@@ -27,7 +27,7 @@ export default class TextControls extends GenControls {
         const text = this.closeInputAndAddText()
         const {page} = this.scene
         page.setTool(page.toolLocked ? this.scene.tool : 'select')
-        if (selectText && text && (text.labelBox || !page.toolLocked)) {
+        if (selectText && text && this.scene.tool === 'select') {
             this.shapeControl.select(text)
         }
     }
@@ -121,7 +121,9 @@ export default class TextControls extends GenControls {
         const {x, y} = layout || input.dataset
         const {view} = this.panel
         const metrics = layout || fontMetrics(this.context, font)
-        input.style.transform = `translate(${(x - view.x) * zoom}px, ${(y - view.y) * zoom}px) scale(${zoom})`
+        const angle = (this.container || this.editing)?.angle
+        const rotation = angle ? ` translate(50%, 50%) rotate(${angle}rad) translate(-50%, -50%)` : ''
+        input.style.transform = `translate(${(x - view.x) * zoom}px, ${(y - view.y) * zoom}px) scale(${zoom})${rotation}`
         input.style.font = metrics.font
         input.style.lineHeight = metrics.lineHeight + 'px'
         if (layout) {

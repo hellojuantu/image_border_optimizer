@@ -1,3 +1,4 @@
+import {normalizeAngle} from '../gen_optimizer/rotation'
 import {createChoice} from './choice'
 import {createTypography} from './typography'
 import {colorControl} from './color_picker'
@@ -25,6 +26,9 @@ export default class Attribute extends GenComponent {
 
     setupEvents() {
         const edits = {
+            rotation: (shape, degrees) => {
+                shape.angle = normalizeAngle(degrees % 360 * Math.PI / 180)
+            },
             textColor: (shape, color) => {
                 shape.color = color
             },
@@ -81,11 +85,7 @@ export default class Attribute extends GenComponent {
                 target.removeAttribute('placeholder')
             }
 
-            if (target.dataset.value === 'board.color') {
-                this.control.panel.paper.color = value
-            } else if (target.dataset.value === 'board.grid') {
-                this.control.panel.paper.grid = value === 'Dots'
-            } else if (inkFields.has(key)) {
+            if (inkFields.has(key)) {
                 for (const ink of [config.shapeColor, config.textColor, config.penColor]) {
                     ink.default = value
                 }
@@ -145,10 +145,19 @@ export default class Attribute extends GenComponent {
         const shape = this.control.shapeControl.single
         const {editing, container} = this.control.textControl
         const tool = editing || container ? 'text' : shape ? layerId(shape) : this.scene.tool
-        e('.attr-container .title').textContent = layers[tool]?.name || (this.control.panel.image.file ? 'Frame' : 'Board')
+        e('.attr-container .title').textContent = layers[tool]?.name || (this.control.panel.image.file ? 'Frame' : '')
         const form = e('.gen-attribute')
         form.replaceChildren()
+        if (shape && !shape.segments && !editing && !container) {
+            const rotation = {label: 'Rotation', type: 'number', valueType: 'number', value: shape.angle * 180 / Math.PI}
+            attributeMap = {...attributeMap, 'config.rotation': rotation}
+        }
+
         this.appendFields(form, attributeMap)
+        const mobile = this.scene.getComponent('mobile')
+        if (!form.childElementCount && mobile?.state.open === 'properties') {
+            mobile.setState({open: null})
+        }
     }
 
     appendSelectionStyles(form, selection) {

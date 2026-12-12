@@ -1,0 +1,111 @@
+const {test} = require('node:test')
+const assert = require('node:assert/strict')
+const {editor, drag, choose, setZoom} = require('../test-support/editor.cjs')
+const {inkBounds} = require('../test-support/ink_bounds.cjs')
+
+async function draw(page, key, from, to) {
+    await page.keyboard.press(key)
+    await drag(page, from, to)
+}
+
+async function quarterTurn(page, cx, cy, top) {
+    await page.keyboard.down('Shift')
+    await drag(page, [cx, top - 24], [cx + 100, cy])
+    await page.keyboard.up('Shift')
+}
+
+async function pixels(page, points) {
+    return page.locator('#id-canvas').evaluate(async (canvas, points) => {
+        await new Promise(requestAnimationFrame)
+        const context = canvas.getContext('2d')
+        return points.map(([x, y]) => [...context.getImageData(x, y, 1, 1).data])
+    }, points)
+}
+
+async function verifyInk(page, ink, blank) {
+    await page.keyboard.press('Escape')
+    const points = [...ink, ...blank]
+    const samples = await pixels(page, points)
+    samples.forEach((pixel, i) => assert.equal(pixel[3] > 0, i < ink.length, 'ink at ' + points[i]))
+}
+
+test('a rotated node highlights and binds on its visible edge for straight and loopback arrows', async t => {
+    const page = await editor(t)
+    await draw(page, 'r', [330, 260], [530, 340])
+    await quarterTurn(page, 430, 300, 260)
+    await draw(page, 'o', [700, 260], [900, 340])
+    await quarterTurn(page, 800, 300, 260)
+    await page.keyboard.press('a')
+    await page.mouse.move(430, 215)
+    await page.mouse.down()
+    await page.mouse.move(800, 215, {steps: 6})
+    const [highlight] = await pixels(page, [[844, 300]])
+    await page.mouse.up()
+    assert.ok(highlight[2] > highlight[0] && highlight[3] > 0, JSON.stringify(highlight))
+    await verifyInk(page, [[478, 300], [752, 300]], [[473, 300], [757, 300]])
+    await page.mouse.click(610, 300)
+    await choose(page, 'Route', 'Loopback')
+    await verifyInk(page, [[430, 411], [615, 496], [800, 411]], [[430, 380], [800, 380]])
+    await page.reload()
+    await page.locator('.layer-label').nth(2).waitFor()
+    await verifyInk(page, [[615, 496]], [[615, 436]])
+})
+
+test('an arrow within a rotated box follows the box while its label stays horizontal', async t => {
+    const page = await editor(t)
+    await draw(page, 'r', [350, 220], [650, 380])
+    await draw(page, 'a', [400, 300], [600, 300])
+    await page.mouse.click(395, 250)
+    await quarterTurn(page, 500, 300, 220)
+    await verifyInk(page, [[500, 220], [500, 360]], [[450, 300], [550, 300]])
+    await page.mouse.dblclick(500, 300)
+    const label = page.getByRole('textbox', {name: 'Shape label'})
+    await label.fill('Path')
+    const box = await label.boundingBox()
+    assert.ok(box.width > box.height)
+    await label.press('Escape')
+    await page.reload()
+    await page.locator('.layer-label').nth(1).waitFor()
+    await verifyInk(page, [[500, 220], [500, 360]], [[450, 300], [550, 300]])
+    await draw(page, 'a', [545, 190], [545, 410])
+    await verifyInk(page, [[545, 200], [545, 380]], [[465, 345], [565, 345]])
+})
+
+test('an oblique diamond uses its sloped edge rather than its old horizontal vertex', async t => {
+    const page = await editor(t)
+    await draw(page, 'd', [350, 250], [550, 350])
+    await drag(page, [450, 226], [525, 225])
+    await draw(page, 'a', [450, 300], [790, 300])
+    await verifyInk(page, [[505, 300]], [[500, 300], [470, 300]])
+})
+
+async function verifyEditor(page, clip, text) {
+    const input = page.locator('#id-text')
+    await input.fill(text)
+    await input.press('ArrowRight')
+    const editing = await inkBounds(page, clip)
+    assert.ok(editing[2] > editing[0] && editing[3] > editing[1])
+    await page.mouse.click(920, 440)
+    const drawn = await inkBounds(page, clip)
+    assert.ok(drawn.every((value, i) => Math.abs(value - editing[i]) <= 2), JSON.stringify({editing, drawn}))
+    return {width: drawn[2] - drawn[0], height: drawn[3] - drawn[1]}
+}
+
+test('rotated labels and standalone text retain their on-screen ink on commit at 150% zoom', async t => {
+    const page = await editor(t)
+    await setZoom(page, 150)
+    await draw(page, 'r', [340, 210], [660, 390])
+    await quarterTurn(page, 500, 300, 210)
+    await page.mouse.dblclick(500, 300)
+    const label = await verifyEditor(page, {x: 420, y: 150, width: 160, height: 300}, 'Heading\nUpdated')
+    assert.ok(label.height > label.width)
+    await page.mouse.dblclick(720, 280)
+    const field = page.locator('#id-text')
+    await field.fill('Heading')
+    const {x, y, width, height} = await field.boundingBox()
+    await field.press('Escape')
+    await quarterTurn(page, x + width / 2, y + height / 2, y)
+    await page.mouse.dblclick(x + width / 2, y + height / 2)
+    const letter = await verifyEditor(page, {x: 650, y: 165, width: 265, height: 300}, 'i')
+    assert.ok(letter.width > letter.height)
+})

@@ -43,7 +43,7 @@ test('cut and paste a group across boards without flattening labels or mixing hi
     assert.equal(await page.locator('.layer-label[aria-pressed=true]').count(), 3)
     await page.keyboard.press('Control+z')
     await rows.first().waitFor({state: 'detached'})
-    await page.locator('.panel-canvas').first().click()
+    await page.locator('.image-name').first().click()
     assert.deepEqual(await rows.allInnerTexts(), ['Arrow', 'Ellipse', 'Node'])
 })
 

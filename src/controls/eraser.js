@@ -1,5 +1,6 @@
 import {config} from '../config/config'
 import {shapeBounds} from './selection'
+import {localPoint} from '../gen_optimizer/rotation'
 import '../public/css/eraser.css'
 
 function target(shape) {
@@ -39,9 +40,11 @@ export function startErasing(control, x, y, altKey) {
                 context.lineWidth = Math.max(shape.border, 2 * margin)
             }
 
+            const start = localPoint(shape, x, y)
+            const end = localPoint(shape, nx, ny)
             for (let i = 0; i <= steps; i++) {
-                const px = x + (nx - x) * i / steps
-                const py = y + (ny - y) * i / steps
+                const px = start.x + (end.x - start.x) * i / steps
+                const py = start.y + (end.y - start.y) * i / steps
                 if (outline ? context.isPointInStroke(outline, px, py) : shape.pointInShapeFrame(px, py)) {
                     if (restore) {
                         pending.delete(key(shape))
@@ -88,13 +91,13 @@ export function startErasing(control, x, y, altKey) {
         },
         draw(shape) {
             if (!pending.has(key(shape))) {
-                shape.draw()
+                shape.render()
                 return
             }
 
             context.save()
             context.globalAlpha *= 0.22
-            shape.draw()
+            shape.render()
             context.restore()
         },
         drawTrail() {

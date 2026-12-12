@@ -1,5 +1,4 @@
 import {config, createFrame} from '../config/config'
-import {renderPanel} from './render'
 import Welcome from '../components/welcome'
 import CommandMenu from '../components/command_menu'
 import Minimap from '../components/minimap'
@@ -60,8 +59,13 @@ export default class MainScene extends GenScene {
         return !!this.page.viewport.pan
     }
 
-    onResolutionChange() {
-        this.getComponent('panelSelector').resizePreviews()
+    autosavePaused(reason) {
+        const alert = this.message.show('error', reason, 0)
+        const button = document.createElement('button')
+        button.type = 'button'
+        button.textContent = 'Save board'
+        this.listen(button, 'click', this.page.boardFiles.save)
+        alert.append(button)
     }
 
     syncWelcome() {
@@ -75,10 +79,6 @@ export default class MainScene extends GenScene {
 
     afterDraw() {
         this.getComponent('minimap').refresh()
-        const preview = document.querySelector('.image-active .panel-canvas')
-        if (preview && !this.optimizer.drawing && !this.page.viewport.pan) {
-            renderPanel(this.page.panel, this.optimizer.ratio, preview)
-        }
     }
 
     afterFrame() {

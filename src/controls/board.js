@@ -1,3 +1,4 @@
+import {applyCanvasTheme} from '../components/theme'
 import {drawingBounds} from '../scene/render'
 import {shapeBounds} from './selection'
 import {bindTouch} from './touch'
@@ -6,6 +7,26 @@ import {e} from '../gen_optimizer/gen_utils'
 import '../public/css/board.css'
 
 const scale = () => config.zoom.value / 100
+
+function zoomStep(factor) {
+    const current = config.zoom.value
+    const next = Math.round(current * factor)
+    return next === current ? current + Math.sign(factor - 1) : next
+}
+
+function fitView(bounds, area, limit = 100) {
+    const zoom = Math.max(1, Math.min(limit, Math.floor(100 * Math.min(area.width / bounds.w, area.height / bounds.h))))
+    const factor = zoom / 100
+    return {
+        x: Math.round((bounds.x + bounds.w / 2) * factor - area.x) / factor,
+        y: Math.round((bounds.y + bounds.h / 2) * factor - area.y) / factor,
+        zoom,
+    }
+}
+
+function boardBounds(panel) {
+    return panel.image.file ? drawingBounds(panel) : shapeBounds(panel.shapes)
+}
 
 export function prepareBoard(page) {
     const {panel, canvasArea, optimizer, context, ratio} = page
@@ -16,7 +37,7 @@ export function prepareBoard(page) {
     context.setTransform(unit, 0, 0, unit, -view.x * unit, -view.y * unit)
     const {canvasWrapper} = optimizer
     const style = canvasWrapper.style
-    style.backgroundColor = panel.image.file ? '#eaebed' : paper.color
+    style.backgroundColor = applyCanvasTheme(context, panel, canvasWrapper)
     const grid = !panel.image.file && paper.grid
     canvasWrapper.classList.toggle('grid', grid)
     if (grid) {
@@ -33,7 +54,7 @@ export default class Viewport {
         this.area = page.canvasArea
         this.area.classList.add('board')
         scene.listen(e('.toolbar'), 'click', event => {
-            if (event.detail && event.target.closest('button') === document.activeElement) {
+            if (event.detail && !event.target.closest('.file-menu') && event.target.closest('button') === document.activeElement) {
                 document.activeElement.blur()
             }
         })
@@ -44,7 +65,7 @@ export default class Viewport {
         this.observeSize()
         for (const button of document.querySelectorAll('[data-zoom]')) {
             scene.listen(button, 'click', () => {
-                this.zoomAt(Math.round(config.zoom.value * (button.dataset.zoom === 'in' ? 1.25 : 0.8)))
+                this.zoomAt(zoomStep(button.dataset.zoom === 'in' ? 1.25 : 0.8))
             })
         }
         scene.listen(e('[data-zoom-selection]'), 'click', () => this.fit(true))
@@ -71,16 +92,29 @@ export default class Viewport {
                 return
             }
 
-            if (previous && navigator.maxTouchPoints && !this.pan && !this.page.optimizer.drawing) {
+            const area = this.visibleArea()
+            if (previous && !this.pan && !this.page.optimizer.drawing) {
                 for (const panel of this.page.panels) {
-                    if (panel.view.zoom && (panel.image.file || panel.shapes.length)) {
-                        panel.view.x += (previous.width - width) * 50 / panel.view.zoom
-                        panel.view.y += (previous.height - height) * 50 / panel.view.zoom
+                    const {view} = panel
+                    if (!view.zoom || (!panel.image.file && !panel.shapes.length)) {
+                        continue
+                    }
+
+                    const bounds = boardBounds(panel)
+                    const fitted = bounds && fitView(bounds, previous.area)
+                    if (fitted && view.x === fitted.x && view.y === fitted.y && view.zoom === fitted.zoom) {
+                        Object.assign(view, fitView(bounds, area))
+                        if (panel === this.page.panel) {
+                            this.page.setZoom(view.zoom)
+                        }
+                    } else {
+                        view.x += (previous.width - width) * 50 / view.zoom
+                        view.y += (previous.height - height) * 50 / view.zoom
                     }
                 }
             }
 
-            previous = {width, height}
+            previous = {width, height, area}
             this.refresh()
         })
         observer.observe(this.area)
@@ -115,8 +149,7 @@ export default class Viewport {
 
     fit(selectionOnly = false) {
         const {panel, shapeControl} = this.page
-        const bounds = selectionOnly ? shapeControl.selection.bounds()
-            : panel.image.file ? drawingBounds(panel) : shapeBounds(panel.shapes)
+        const bounds = selectionOnly ? shapeControl.selection.bounds() : boardBounds(panel)
         if (selectionOnly && !bounds) {
             return
         }
@@ -128,11 +161,8 @@ export default class Viewport {
             return
         }
 
-        const {x, y, width, height} = this.visibleArea()
-        this.page.setZoom(Math.floor(100 * Math.min(selectionOnly ? 16 : 1, width / bounds.w, height / bounds.h)))
-        const zoom = scale()
-        view.x = Math.round((bounds.x + bounds.w / 2) * zoom - x) / zoom
-        view.y = Math.round((bounds.y + bounds.h / 2) * zoom - y) / zoom
+        Object.assign(view, fitView(bounds, this.visibleArea(), selectionOnly ? 1600 : 100))
+        this.page.setZoom(view.zoom)
         this.refresh()
     }
 
@@ -159,7 +189,7 @@ export default class Viewport {
 
         if (event.ctrlKey || event.metaKey) {
             const rect = this.area.getBoundingClientRect()
-            this.zoomAt(Math.round(config.zoom.value * Math.exp(-event.deltaY * 0.005)), {
+            this.zoomAt(zoomStep(Math.exp(-event.deltaY * 0.005)), {
                 x: event.clientX - rect.left, y: event.clientY - rect.top,
             })
         } else {

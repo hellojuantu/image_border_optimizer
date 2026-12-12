@@ -29,11 +29,6 @@
     border-color: transparent;
 }
 
-.typography .gen-input:focus {
-    border-color: var(--accent);
-    background: white;
-}
-
 .font-stepper button, .font-presets button {
     min-height: 32px;
     background: var(--control-bg);

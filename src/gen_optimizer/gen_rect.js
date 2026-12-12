@@ -1,3 +1,4 @@
+import {newId} from './gen_utils'
 import {drawLabel, innerLabelBox} from './shape_label'
 import GenBox from './gen_box'
 import {config} from '../config/config'
@@ -6,7 +7,7 @@ import {applyStroke, strokeFields} from './stroke'
 export default class GenRect extends GenBox {
     constructor(scene, x, y) {
         super(scene, x, y)
-        this.nodeId = crypto.randomUUID()
+        this.nodeId = newId()
         this.fill = config.shapeFill.value
         this.pattern = config.pattern.value
         this.opacity = config.opacity.value

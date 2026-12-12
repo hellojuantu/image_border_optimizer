@@ -23,7 +23,7 @@ test('exporting an inactive board uses text entered just before switching boards
     await command(page, 'New canvas')
     const title = await exportFirst(page)
     assert.ok(title.readUInt32BE(16) > 40)
-    const boards = page.locator('.panel-canvas')
+    const boards = page.locator('.image-name')
     await boards.first().click()
     await page.locator('.layer-label').click()
     await page.keyboard.press('Enter')

@@ -1,0 +1,87 @@
+const {test} = require('node:test')
+const assert = require('node:assert/strict')
+const path = require('node:path')
+const {getBrowser, drag, zoomAction, editor} = require('../test-support/editor.cjs')
+
+async function tabs(t) {
+    const context = await getBrowser().newContext()
+    const errors = []
+    context.on('weberror', error => errors.push(error.error().message))
+    t.after(async () => {
+        await context.close()
+        assert.deepEqual(errors, [])
+    })
+    context.setDefaultTimeout(5000)
+    await context.route('**/*', route => {
+        const url = new URL(route.request().url())
+        if (url.origin !== 'https://editor.test') {
+            return route.abort()
+        }
+
+        const file = url.pathname === '/' ? 'index.html' : url.pathname
+        return route.fulfill({path: path.join(__dirname, '../dist', file)})
+    })
+    const pages = [await context.newPage(), await context.newPage()]
+    for (const page of pages) {
+        await page.goto('https://editor.test/')
+        await page.locator('#id-loading-area.hide').waitFor({state: 'attached'})
+    }
+    return pages
+}
+
+async function draw(page, key) {
+    await page.keyboard.press(key)
+    await drag(page, [350, 180], [460, 260])
+}
+
+async function reload(page) {
+    await page.reload()
+    await page.locator('#id-loading-area.hide').waitFor({state: 'attached'})
+    return page.locator('.layer-label').allInnerTexts()
+}
+
+test('zooming in another tab neither blocks an edit nor replaces a newer draft', async t => {
+    const [active, other] = await tabs(t)
+    await zoomAction(other, 'Zoom in')
+    await draw(active, 'r')
+    await zoomAction(other, 'Zoom out')
+    assert.deepEqual(await reload(active), ['Rectangle'])
+    assert.equal(await other.getByRole('alert').count(), 0)
+    assert.deepEqual(await reload(other), ['Rectangle'])
+    await draw(other, 'o')
+    await other.keyboard.press('Control+z')
+    await other.keyboard.press('Control+y')
+    assert.deepEqual(await reload(other), ['Ellipse', 'Rectangle'])
+})
+
+test('conflicting edits warn once, keep local undo and Save board, and leave the stored draft intact', async t => {
+    const [active, other] = await tabs(t)
+    await draw(active, 'r')
+    await other.clock.install()
+    await draw(other, 'd')
+    await other.getByRole('alert').filter({hasText: 'Save board'}).waitFor()
+    await other.keyboard.press('Control+z')
+    assert.equal(await other.locator('.layer-label').count(), 0)
+    await other.keyboard.press('Control+y')
+    assert.equal(await other.getByRole('alert').count(), 1)
+    await other.clock.fastForward(15000)
+    const save = other.getByRole('alert').getByRole('button', {name: 'Save board'})
+    assert.ok(await save.isVisible())
+    const [board] = await Promise.all([other.waitForEvent('download'), save.click()])
+    const fresh = await editor(t)
+    await fresh.locator('#board-upload').setInputFiles(await board.path())
+    await fresh.locator('.layer-label').waitFor()
+    assert.deepEqual(await fresh.locator('.layer-label').allInnerTexts(), ['Diamond'])
+    assert.deepEqual(await reload(other), ['Rectangle'])
+})
+
+test('draft saving and grouping also work when randomUUID is unavailable', async t => {
+    const page = await editor(t, () => Object.defineProperty(crypto, 'randomUUID', {value: undefined}))
+    await draw(page, 'r')
+    await draw(page, 'd')
+    await page.keyboard.press('Control+a')
+    await page.keyboard.press('Control+g')
+    await page.keyboard.press('Control+d')
+    assert.deepEqual(await reload(page), ['Diamond', 'Rectangle', 'Diamond', 'Rectangle'])
+    assert.equal(await page.locator('.layer-row.grouped').count(), 4)
+})

@@ -1,3 +1,5 @@
+import RotationHandle from './rotation_handle'
+import {localPoint, withRotation} from '../gen_optimizer/rotation'
 import {startErasing} from './eraser'
 import {drawTarget, findTarget} from '../gen_optimizer/connector'
 import {cloneLayers} from '../scene/draft'
@@ -111,14 +113,30 @@ export default class ShapeControls extends GenControls {
             : null
     }
 
-    hitTest(x, y, additive = false) {
-        const handle = !this.single?.locked && this.single?.draggers.find(dragger => dragger.contains(x, y))
-        if (handle) {
-            return {shape: this.single, target: handle}
+    rotationHandle() {
+        if (this.scene.tool !== 'select' || !this.selection.items.size || this.selection.hasLocked) {
+            return null
         }
 
+        return this.rotation || new RotationHandle(this.single && !this.single.segments ? this.single : this.selection.bounds())
+    }
+
+    hitTest(x, y, additive = false) {
         if (this.scene.tool !== 'select') {
             return null
+        }
+
+        const rotation = this.rotationHandle()
+        if (rotation?.contains(x, y)) {
+            return {target: rotation}
+        }
+
+        if (this.single && !this.single.locked) {
+            const point = localPoint(this.single, x, y)
+            const handle = this.single.draggers.find(dragger => dragger.contains(point.x, point.y))
+            if (handle) {
+                return {shape: this.single, target: handle}
+            }
         }
 
         if (this.selection.items.size > 1 && !this.selection.hasLocked) {
@@ -133,8 +151,8 @@ export default class ShapeControls extends GenControls {
         return shape && {shape, target: shape}
     }
 
-    previewConnection(x, y) {
-        const target = x == null ? null : findTarget(this.shapes, x, y)
+    previewConnection(x, y, skipBinding) {
+        const target = findTarget(this.shapes, x, y, skipBinding)
         if (this.hoverTarget !== target) {
             this.hoverTarget = target
             this.optimizer.requestDraw()
@@ -146,7 +164,7 @@ export default class ShapeControls extends GenControls {
         return this.eraser
     }
 
-    startGesture(x, y, additive, altKey) {
+    startGesture(x, y, additive, altKey, skipBinding) {
         const {tool} = this.scene
         if (tool === 'eraser') {
             return this.eraseGesture(x, y, altKey)
@@ -154,11 +172,15 @@ export default class ShapeControls extends GenControls {
 
         const hit = this.hitTest(x, y, additive)
         if (hit) {
+            if (hit.target instanceof RotationHandle) {
+                this.rotation = hit.target
+            }
+
             if (!hit.shape) {
                 return {resizing: true, ...startTransform(this.selection, hit.target, x, y)}
             }
 
-            if (additive) {
+            if (additive && hit.target === hit.shape) {
                 this.select(hit.shape, true)
                 return {}
             }
@@ -198,21 +220,22 @@ export default class ShapeControls extends GenControls {
         this.selection.clear()
         const Shape = layers[tool].type
         const shape = Shape.new(this.scene, x, y)
-        shape.beginConnection?.()
+        shape.beginConnection?.(skipBinding)
         this.addLayer(shape)
         return {
             shape,
-            move: (nx, ny, shift = additive) => {
+            move: (nx, ny, shift = additive, alt, skipBinding) => {
                 if (shift && tool !== 'pen') {
-                    shape.creating(...constrainedEnd(shape, x, y, nx, ny))
+                    shape.creating(...constrainedEnd(shape, x, y, nx, ny), skipBinding)
                 } else {
-                    shape.creating(nx, ny)
+                    shape.creating(nx, ny, skipBinding)
                 }
             },
         }
     }
 
     finishGesture({shape, finish, resizing}, eventType = 'pointerup') {
+        this.rotation = null
         finish?.(eventType)
         if (resizing) {
             this.showProperties()
@@ -346,7 +369,12 @@ export default class ShapeControls extends GenControls {
 
     pointInShape(x, y, {includeLocked = true} = {}) {
         for (const shape of this.shapes) {
-            if ((includeLocked || !shape.locked) && !shape.isDeleted() && !shape.editing && shape.pointInShapeFrame(x, y)) {
+            if ((!includeLocked && shape.locked) || shape.isDeleted() || shape.editing) {
+                continue
+            }
+
+            const point = localPoint(shape, x, y)
+            if (shape.pointInShapeFrame(point.x, point.y)) {
                 return shape
             }
         }
@@ -423,7 +451,7 @@ export default class ShapeControls extends GenControls {
             if (this.eraser) {
                 this.eraser.draw(shape)
             } else if (!shape.editing) {
-                shape.draw()
+                shape.render()
             }
         }
         this.eraser?.drawTrail()
@@ -432,16 +460,20 @@ export default class ShapeControls extends GenControls {
         }
 
         if (this.single && !this.single.locked) {
-            this.single.drawSelection()
+            withRotation(this.context, this.single, () => this.single.drawSelection())
         } else if (this.selection.items.size) {
-            const bounds = this.selection.bounds()
-            this.drawBounds(bounds)
-            if (!this.selection.hasLocked) {
-                for (const handle of resizeHandles(bounds)) {
-                    handle.draw(this.context)
+            const bounds = this.rotation?.frame || this.selection.bounds()
+            withRotation(this.context, bounds, () => {
+                this.drawBounds(bounds)
+                if (!this.selection.hasLocked) {
+                    for (const handle of resizeHandles(bounds)) {
+                        handle.draw(this.context)
+                    }
                 }
-            }
+            })
         }
+
+        this.rotationHandle()?.draw(this.context)
 
         if (this.marquee) {
             this.drawBounds(this.marquee, true)

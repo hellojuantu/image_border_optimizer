@@ -2,6 +2,7 @@ import {icon} from '../components/icons'
 import {decodeImage} from "../scene/images"
 import GenControls from "../gen_optimizer/gen_controls"
 import Attribute from "../components/attribute"
+import BoardSettings from '../components/board_settings'
 import LayerList from "../components/layer_list"
 import PanelSelector from "../components/panel_selector"
 import {API_SERVER, config, persistedConfig, uploadConfig} from "../config/config"
@@ -47,9 +48,7 @@ export default class PageConfigControls extends GenControls {
 
         sc.bindComponent('attribute', new Attribute(this))
         sc.bindComponent('layers', new LayerList(this)).buildWith()
-        let panelWidth = 188
-        let panelHeight = 100
-        sc.bindComponent('panelSelector', new PanelSelector(this, panelWidth, panelHeight))
+        sc.bindComponent('panelSelector', new PanelSelector(this))
         sc.listen(e('[data-value="action.uploadImageButton"]'), 'click', function () {
             e("#image-upload-input").click()
         })
@@ -278,7 +277,7 @@ export default class PageConfigControls extends GenControls {
 
     setupUploadImageEvent() {
         bindClipboard(this)
-        const openBoard = bindBoardFiles(this)
+        this.boardFiles = bindBoardFiles(this)
         const rail = e('.left')
         const destination = event => {
             const rect = rail.getBoundingClientRect()
@@ -316,7 +315,7 @@ export default class PageConfigControls extends GenControls {
                 event.preventDefault()
                 const dropped = Array.from(event.dataTransfer.files)
                 if (dropped.length === 1 && /\.board$/i.test(dropped[0].name)) {
-                    openBoard(dropped[0])
+                    this.boardFiles.open(dropped[0])
                     return
                 }
 
@@ -427,7 +426,30 @@ export default class PageConfigControls extends GenControls {
 
     setupCanvasGestures() {
         let gesture
+        let arrowPoint
+        const move = (point, event) => {
+            const {x, y} = point
+            const skipBinding = event.ctrlKey || event.metaKey
+            if (gesture) {
+                if (gesture.shape?.beginConnection) {
+                    arrowPoint = point
+                }
+
+                gesture.move?.(x, y, event.shiftKey, event.altKey, skipBinding)
+            } else if (this.scene.tool === 'arrow') {
+                arrowPoint = point
+                this.shapeControl.previewConnection(x, y, skipBinding)
+            }
+        }
+        for (const key of ['Control', 'Meta']) {
+            this.optimizer.registerAction(key, (status, event) => {
+                if (arrowPoint && !event.repeat) {
+                    move(arrowPoint, event)
+                }
+            })
+        }
         this.cancelGesture = () => {
+            arrowPoint = null
             if (gesture) {
                 this.shapeControl.finishGesture(gesture, 'pointercancel')
                 gesture = null
@@ -436,28 +458,31 @@ export default class PageConfigControls extends GenControls {
             }
         }
         this.scene.listen(window, 'blur', this.cancelGesture)
-        this.optimizer.registerPointer((event, action, {x, y}) => {
+        this.optimizer.registerPointer((event, action, point) => {
+            const {x, y} = point
             const tool = this.scene.tool
             if (tool === 'hand') {
                 return
             }
 
-            if (tool === 'arrow') {
-                if (action === 'overmove') {
-                    this.shapeControl.previewConnection(x, y)
-                } else if (action === 'down' || action === 'mouseleave') {
-                    this.shapeControl.previewConnection()
-                }
+            if (action === 'down' || action === 'up' || (action === 'mouseleave' && !gesture)) {
+                arrowPoint = null
+                this.shapeControl.previewConnection()
             }
 
             if (action === 'overmove') {
+                if (tool === 'arrow') {
+                    move(point, event)
+                }
+
                 const hit = this.shapeControl.hitTest(x, y)
                 const cursor = tool === 'select' ? 'default' : tool === 'text' ? 'text' : 'crosshair'
                 this.optimizer.setCursor(hit?.target.cursor || cursor)
             } else if (action === 'down') {
-                gesture = this.textControl.inputOpen ? null : this.shapeControl.startGesture(x, y, event.shiftKey, event.altKey)
+                gesture = this.textControl.inputOpen ? null
+                    : this.shapeControl.startGesture(x, y, event.shiftKey, event.altKey, event.ctrlKey || event.metaKey)
             } else if (action === 'move') {
-                gesture?.move?.(x, y, event.shiftKey, event.altKey)
+                move(point, event)
             } else if (action === 'up') {
                 if (gesture) {
                     this.shapeControl.finishGesture(gesture, event.type)
@@ -482,9 +507,14 @@ export default class PageConfigControls extends GenControls {
 
     switchPanel(index) {
         this.shapeControl.selection.clear()
+        this.scene.unbindComponent('boardSettings')
         config.index.value = index
-        this.viewport.sync()
+        if (!this.panel.image.file) {
+            this.scene.bindComponent('boardSettings', new BoardSettings(this.scene)).buildWith()
+        }
+
         this.setTool('select')
+        this.viewport.sync()
         this.shapeControl.refreshLayers()
         this.scene.getComponent('panelSelector').buildWith()
         return this.panel.image

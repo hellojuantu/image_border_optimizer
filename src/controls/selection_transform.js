@@ -3,7 +3,7 @@ import {fontMetrics} from '../gen_optimizer/gen_text'
 
 function geometry(shape) {
     const {x, y, w, h, fromX, fromY, toX, toY, fromTarget, toTarget, inside} = shape
-    const data = shape.segments ? {fromX, fromY, toX, toY, fromTarget, toTarget, inside} : {x, y, w, h}
+    const data = shape.segments ? {fromX, fromY, toX, toY, fromTarget, toTarget, inside} : {x, y, w, h, angle: shape.angle}
     if (shape.isText) {
         data.font = shape.font
     }
@@ -80,6 +80,7 @@ function resize(before, anchorX, anchorY, sx, sy, proportional) {
             continue
         }
 
+        shape.angle = (sx < 0) !== (sy < 0) ? -original.angle : original.angle
         shape.x = mapX(original.x + (sx < 0 ? original.w : 0))
         shape.y = mapY(original.y + (sy < 0 ? original.h : 0))
         if (shape.isText) {
@@ -110,7 +111,7 @@ export function resizeHandles({x, y, w, h}) {
     return [[0, 0], [1, 0], [0, 1], [1, 1]].map(([right, bottom]) => {
         const position = () => ({x: x + right * w, y: y + bottom * h})
         const start = (px, py, before) => {
-            const fixedRatio = Array.from(before.keys()).some(shape => shape.groupId || shape.isText)
+            const fixedRatio = Array.from(before.keys()).some(shape => shape.groupId || shape.isText || shape.angle)
             return (nx, ny, shift, alt) => {
                 const anchorX = x + (alt ? 0.5 : 1 - right) * w
                 const anchorY = y + (alt ? 0.5 : 1 - bottom) * h

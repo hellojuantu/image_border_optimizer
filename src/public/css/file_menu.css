@@ -70,3 +70,19 @@
     color: #ac2a2f;
     background: #fff0f0;
 }
+
+.file-menu .board-settings {
+    padding: 5px 8px 3px 10px;
+}
+
+.file-menu .board-settings .property-row {
+    grid-template-columns: 1fr 114px;
+}
+
+.file-menu .property-row:last-child {
+    margin-bottom: 0;
+}
+
+.file-menu .property-row > label {
+    color: inherit;
+}

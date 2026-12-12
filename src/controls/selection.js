@@ -1,3 +1,8 @@
+import {newId} from '../gen_optimizer/gen_utils'
+import GenCircle from '../gen_optimizer/gen_circle'
+import GenDiamond from '../gen_optimizer/gen_diamond'
+import {localPoint, worldPoint} from '../gen_optimizer/rotation'
+
 function rect(x1, y1, x2, y2) {
     return {x: Math.min(x1, x2), y: Math.min(y1, y2), w: Math.abs(x2 - x1), h: Math.abs(y2 - y1)}
 }
@@ -28,6 +33,75 @@ function crosses(segment, radius, area) {
         && Math.abs(x * dy - y * dx) <= radius * length + extent(dy, dx)
 }
 
+function penPoints(shape) {
+    const points = shape.points()
+    if (!shape.angle) {
+        return points
+    }
+
+    return points.map(([x, y]) => {
+        const point = worldPoint(shape, x, y)
+        return [point.x, point.y]
+    })
+}
+
+function rotatedBounds(shape) {
+    const {x, y, w, h, border, angle} = shape
+    if (shape.vertices) {
+        let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity
+        for (const [px, py] of penPoints(shape)) {
+            left = Math.min(left, px)
+            top = Math.min(top, py)
+            right = Math.max(right, px)
+            bottom = Math.max(bottom, py)
+        }
+        return {x: left - border / 2, y: top - border / 2, w: right - left + border, h: bottom - top + border}
+    }
+
+    const cos = Math.abs(Math.cos(angle))
+    const sin = Math.abs(Math.sin(angle))
+    const stroke = Math.min(w, h) > 2 * border ? border : 0
+    function extent(u, v) {
+        if (shape instanceof GenCircle) {
+            return Math.hypot((w - stroke) * u, (h - stroke) * v) + stroke
+        }
+
+        if (shape instanceof GenDiamond) {
+            return Math.max((w - stroke) * u, (h - stroke) * v) + stroke
+        }
+
+        return w * u + h * v
+    }
+    const width = extent(cos, sin), height = extent(sin, cos)
+    return {x: x + (w - width) / 2, y: y + (h - height) / 2, w: width, h: height}
+}
+
+function crossesUnitCircle([x, y], [endX, endY]) {
+    const dx = endX - x, dy = endY - y
+    const t = Math.max(0, Math.min(1, -(x * dx + y * dy) / (dx * dx + dy * dy || 1)))
+    return Math.hypot(x + t * dx, y + t * dy) <= 1
+}
+
+function rotatedIntersection(shape, area) {
+    const {x, y, w, h} = area
+    const cx = shape.x + shape.w / 2, cy = shape.y + shape.h / 2
+    if (cx >= x && cx <= x + w && cy >= y && cy <= y + h) {
+        return true
+    }
+
+    const corners = [[x, y], [x + w, y], [x + w, y + h], [x, y + h]].map(([px, py]) => {
+        const point = localPoint(shape, px, py)
+        const u = (point.x - cx) * 2 / shape.w, v = (point.y - cy) * 2 / shape.h
+        return shape instanceof GenDiamond ? [u + v, u - v] : [u, v]
+    })
+    return corners.some((start, index) => {
+        const end = corners[(index + 1) % corners.length]
+        return shape instanceof GenCircle
+            ? crossesUnitCircle(start, end)
+            : crosses([...start, ...end], 0, {x: -1, y: -1, w: 2, h: 2})
+    })
+}
+
 function intersects(shape, area) {
     if (shape.segments) {
         const label = shape.labelBounds?.()
@@ -35,13 +109,17 @@ function intersects(shape, area) {
     }
 
     if (shape.vertices) {
-        if (!overlaps(layerBounds(shape)[0], area)) {
+        if (!shape.angle && !overlaps(layerBounds(shape)[0], area)) {
             return false
         }
 
         const radius = shape.border / 2
         const hit = {x: area.x - radius, y: area.y - radius, w: area.w + shape.border, h: area.h + shape.border}
-        return shape.points().some((point, i, points) => crosses([...(points[i - 1] || point), ...point], 0, hit))
+        return penPoints(shape).some((point, i, points) => crosses([...(points[i - 1] || point), ...point], 0, hit))
+    }
+
+    if (shape.angle) {
+        return overlaps(rotatedBounds(shape), area) && rotatedIntersection(shape, area)
     }
 
     if (!overlaps(shape, area)) {
@@ -62,6 +140,10 @@ function layerBounds(shape) {
         }
 
         return bounds
+    }
+
+    if (shape.angle) {
+        return [rotatedBounds(shape)]
     }
 
     if (shape.vertices) {
@@ -203,9 +285,9 @@ export default class Selection {
         const shapes = this.getShapes()
         const members = shapes.filter(shape => this.items.has(shape))
         const rest = shapes.filter(shape => !this.items.has(shape))
-        const id = crypto.randomUUID()
+        const id = newId()
         for (const member of members) {
-            member.groupId = id
+            member.groupIds = [...member.groupIds, id]
         }
 
         rest.splice(shapes.indexOf(members[0]), 0, ...members)
@@ -215,7 +297,7 @@ export default class Selection {
 
     ungroup() {
         for (const shape of this.items) {
-            delete shape.groupId
+            shape.groupIds = shape.groupIds.slice(0, -1)
         }
     }
 

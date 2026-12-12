@@ -22,3 +22,19 @@
     background: #962d24;
     pointer-events: auto;
 }
+
+.message-content:has(button) {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+}
+
+.message-content button {
+    flex: none;
+    border: 0;
+    padding: 4px;
+    background: transparent;
+    cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}

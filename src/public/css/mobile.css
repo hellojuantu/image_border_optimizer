@@ -213,39 +213,17 @@
         max-height: 32dvh;
     }
 
-    .home .image-block {
-        display: flex;
-        align-items: center;
-        padding: 4px;
-        gap: 6px;
+    .home .image-handle {
+        padding: 12px 6px;
     }
 
-    .home .image-block + .image-block {
-        margin-top: 6px;
-    }
-
-    .home .image-block :is(.el-image, .panel-canvas) {
-        max-width: 68px;
-        max-height: 48px;
-    }
-
-    .home .image-action-wrap {
-        padding: 0;
-        min-width: 0;
-        flex: 1;
-    }
-
-    .home .image-single-action button, .home .layer-row button {
+    .home .image-block button, .home .layer-row button {
         min-width: 36px;
         min-height: 40px;
     }
 
-    .home .image-single-action i {
-        display: grid;
-        place-items: center;
-    }
-
     .home .layers {
+        flex: none;
         max-height: none;
     }
 

@@ -101,8 +101,8 @@
     font: 13px ui-monospace, monospace;
 }
 
-.color-picker [aria-invalid=true] {
-    outline-color: #c53030;
+.color-picker input[aria-invalid=true] {
+    border-color: var(--danger, #c53030);
 }
 
 @media (max-width: 930px) {

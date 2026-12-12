@@ -1,3 +1,4 @@
+import {newId} from '../gen_optimizer/gen_utils'
 import {config} from '../config/config'
 import {releaseFlow} from './release_flow'
 import {setupHistory} from './history'
@@ -19,6 +20,11 @@ function imageData(image) {
     return source
 }
 
+function rotation(shape) {
+    const angle = shape?.angle
+    return angle && Number.isFinite(angle) ? {angle} : {}
+}
+
 function layerData(shape, textControl) {
     const type = layerId(shape)
     if (shape.fromTarget || shape.toTarget) {
@@ -27,7 +33,7 @@ function layerData(shape, textControl) {
 
     const {x, y, w, h, color, border, fill, text, font, fromX, fromY, toX, toY, pattern, opacity} = shape
     if (type === 'text') {
-        return {type, x, y, color, text, font}
+        return {type, x, y, color, text, font, ...rotation(shape)}
     }
 
     const label = shape === textControl?.container ? textControl.pendingLabel() : shape.label
@@ -39,7 +45,7 @@ function layerData(shape, textControl) {
         }
     }
 
-    const layer = {type, x, y, w, h, ...style, fill, vertices: shape.vertices, nodeId: shape.nodeId}
+    const layer = {type, x, y, w, h, ...rotation(shape), ...style, fill, vertices: shape.vertices, nodeId: shape.nodeId}
     if (shape.image) {
         layer.source = imageData(shape.image)
         if (shape.flipX) {
@@ -93,19 +99,19 @@ function restoreLayers(scene, records) {
 
 export function cloneLayers(scene, shapes) {
     const groups = new Map()
-    const copies = restoreLayers(scene, shapes.map(shape => layerData(shape)))
-    copies.forEach((copy, index) => {
-        const {groupId} = shapes[index]
-        if (groupId) {
-            if (!groups.has(groupId)) {
-                groups.set(groupId, crypto.randomUUID())
-            }
-
-            copy.groupId = groups.get(groupId)
+    function copyGroup(id) {
+        if (!groups.has(id)) {
+            groups.set(id, newId())
         }
 
+        return groups.get(id)
+    }
+
+    const copies = restoreLayers(scene, shapes.map(shape => layerData(shape)))
+    copies.forEach((copy, index) => {
+        copy.groupIds = shapes[index].groupIds.map(copyGroup)
         if (copy.nodeId) {
-            copy.nodeId = crypto.randomUUID()
+            copy.nodeId = newId()
         }
     })
     return copies
@@ -121,7 +127,7 @@ export function snapshot(scene) {
         view: {...view},
         paper: {...paper},
         layers: shapes.filter(shape => !shape.isDeleted() && !shape.isCreating()).map(shape => ({
-            ...layerData(shape, textControl), groupId: shape.groupId, locked: shape.locked || undefined,
+            ...layerData(shape, textControl), groupIds: shape.groupIds, locked: shape.locked || undefined,
         })),
     }))
     const index = config.index.value
@@ -131,7 +137,7 @@ export function snapshot(scene) {
         const {x, y, value, font} = input.dataset
         const layer = {
             type: 'text', x: Number(x), y: Number(y), color: config.textColor.value,
-            text: value, font, groupId: textControl.editing?.groupId,
+            text: value, font, ...rotation(textControl.editing), groupIds: textControl.editing?.groupIds ?? [],
         }
         const position = scene.panels[index].shapes.indexOf(textControl.editing)
         if (position >= 0) {
@@ -190,14 +196,15 @@ export async function decodePanels(scene, panels) {
 }
 
 async function openDraft(scene) {
-    const request = indexedDB.open('image-border-optimizer', 2)
-    request.onupgradeneeded = ({oldVersion}) => {
+    const request = indexedDB.open('image-border-optimizer', 4)
+    request.onupgradeneeded = () => {
         const db = request.result
-        if (oldVersion === 1 && db.objectStoreNames.contains('workspace')) {
+        if (db.objectStoreNames.contains('workspace')) {
             db.deleteObjectStore('workspace')
         }
 
-        db.createObjectStore('workspace')
+        const workspace = db.createObjectStore('workspace')
+        workspace.createIndex('revisionOf', 'revisionOf', {unique: true})
     }
     const db = await read(request)
     if (scene.lifetime.signal.aborted) {
@@ -209,7 +216,9 @@ async function openDraft(scene) {
     db.onversionchange = () => db.close()
     const example = new URLSearchParams(location.search).get('demo') === 'release'
     const key = example ? 'example-flow' : 'current'
-    const draft = await read(db.transaction('workspace').objectStore('workspace').get(key))
+    const workspace = db.transaction('workspace').objectStore('workspace')
+    const [draft, initialRevision] = await Promise.all([read(workspace.get(key)), read(workspace.index('revisionOf').getKey(key))])
+    let revision = initialRevision ?? [key, 0]
     if (draft) {
         const panels = await decodePanels(scene, draft.panels)
         scene.panels.splice(0, scene.panels.length, ...panels)
@@ -222,21 +231,44 @@ async function openDraft(scene) {
         scene.initialSelection = panel.shapes.at(-1)
     }
 
-    let warned = false
-    const failed = () => {
-        if (!warned) {
-            warned = true
-            scene.message.error('Could not save this draft in the browser. Export your images before leaving.')
+    let failed = false
+    const fail = message => {
+        if (!failed) {
+            failed = true
+            scene.autosavePaused(message)
         }
     }
-    return data => {
+    const unavailable = 'Autosave paused. Browser storage is unavailable.'
+    return (data, edited) => {
+        if (failed) {
+            return
+        }
+
         try {
             const transaction = db.transaction('workspace', 'readwrite')
-            transaction.onabort = failed
-            transaction.objectStore('workspace').put(data, key)
+            transaction.onabort = () => {
+                if (transaction.error?.name === 'ConstraintError') {
+                    if (edited) {
+                        fail('Autosave paused. Another tab changed this draft.')
+                    }
+                } else {
+                    fail(unavailable)
+                }
+            }
+
+            const store = transaction.objectStore('workspace')
+            // Delete only our known revision. A newer one makes the unique index reject the entire write.
+            // Queue every request before returning so an immediate reload can still commit the edit.
+            store.delete(revision)
+            if (edited) {
+                revision = [key, newId()]
+            }
+
+            store.add({revisionOf: key}, revision)
+            store.put(data, key)
             transaction.commit?.()
         } catch {
-            failed()
+            fail(unavailable)
         }
     }
 }
@@ -246,7 +278,7 @@ export async function restoreDraft(scene) {
     try {
         persist = await openDraft(scene)
     } catch {
-        scene.message.warning('Browser storage is unavailable. Export your work before leaving.')
+        scene.autosavePaused('Autosave paused. Browser storage is unavailable.')
     }
 
     if (scene.lifetime.signal.aborted) {

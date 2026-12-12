@@ -2,6 +2,7 @@ import {config} from '../config/config'
 import {anchor, findTarget, drawTarget} from './connector'
 import {applyStroke} from './stroke'
 import {drawLabel, labelBackdrop, labelLayout} from './shape_label'
+import {localPoint, worldPoint} from './rotation'
 import GenLine from "./gen_line"
 
 export default class GenArrow extends GenLine {
@@ -16,25 +17,27 @@ export default class GenArrow extends GenLine {
         return super.selected()
     }
 
-    beginConnection() {
-        this.candidate = findTarget(this.panel.shapes, this.fromX, this.fromY)
+    beginConnection(skipBinding) {
+        this.candidate = findTarget(this.panel.shapes, this.fromX, this.fromY, skipBinding)
         this.origin = {x: this.fromX, y: this.fromY, target: this.candidate}
     }
 
-    setEndpoint(end, x, y) {
+    setEndpoint(end, x, y, skipBinding) {
         if (this.origin) {
             this.fromTarget = this.origin.target
             super.setEndpoint('from', this.origin.x, this.origin.y)
         }
 
-        this.candidate = findTarget(this.panel.shapes, x, y)
+        this.candidate = findTarget(this.panel.shapes, x, y, skipBinding)
         this[end + 'Target'] = this.candidate
         super.setEndpoint(end, x, y)
         const box = this.fromTarget
         if (box && box === this.toTarget) {
+            const from = localPoint(box, this.fromX, this.fromY)
+            const to = localPoint(box, this.toX, this.toY)
             this.inside = {
-                x1: (this.fromX - box.x) / box.w, y1: (this.fromY - box.y) / box.h,
-                x2: (this.toX - box.x) / box.w, y2: (this.toY - box.y) / box.h,
+                x1: (from.x - box.x) / box.w, y1: (from.y - box.y) / box.h,
+                x2: (to.x - box.x) / box.w, y2: (to.y - box.y) / box.h,
             }
         } else {
             this.inside = null
@@ -73,26 +76,15 @@ export default class GenArrow extends GenLine {
         const {fromTarget: from, toTarget: to} = this
         if (this.inside && from && from === to) {
             const {x1, y1, x2, y2} = this.inside
-            super.setEndpoint('from', from.x + from.w * x1, from.y + from.h * y1)
-            super.setEndpoint('to', from.x + from.w * x2, from.y + from.h * y2)
+            const start = worldPoint(from, from.x + from.w * x1, from.y + from.h * y1)
+            const end = worldPoint(from, from.x + from.w * x2, from.y + from.h * y2)
+            super.setEndpoint('from', start.x, start.y)
+            super.setEndpoint('to', end.x, end.y)
             super.update()
             return
         }
 
         this.inside = null
-        if (this.route === 'Loopback') {
-            if (from) {
-                super.setEndpoint('from', from.x + from.w / 2, from.y + from.h + 6)
-            }
-
-            if (to) {
-                super.setEndpoint('to', to.x + to.w / 2, to.y + to.h + 6)
-            }
-
-            super.update()
-            return
-        }
-
         if (from && from.w && from.h) {
             const towardX = to ? to.x + to.w / 2 : this.toX
             const towardY = to ? to.y + to.h / 2 : this.toY
@@ -113,6 +105,10 @@ export default class GenArrow extends GenLine {
     anchorToward(node, x, y) {
         const cx = node.x + node.w / 2
         const cy = node.y + node.h / 2
+        if (this.route === 'Loopback') {
+            return anchor(node, cx, cy + 1)
+        }
+
         if (this.route !== 'Elbow') {
             return anchor(node, x, y)
         }

@@ -4,12 +4,15 @@
     left: 0;
     z-index: 6;
     width: max-content;
-    min-width: 1ch;
     min-height: 1lh;
     outline: 0;
     cursor: text;
     white-space: pre;
     transform-origin: top left;
+}
+
+#id-text:empty {
+    min-width: 1ch;
 }
 
 #id-text.shape-text {

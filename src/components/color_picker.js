@@ -126,6 +126,8 @@ function picker(trigger, set, initial) {
         }
     })
     const listeners = new AbortController()
+    const menu = trigger.closest('.file-menu')
+    const panel = menu || trigger.closest('.attr-container')
     const place = () => {
         if (!trigger.getClientRects().length) {
             cancelled = true
@@ -134,12 +136,20 @@ function picker(trigger, set, initial) {
         }
 
         const rect = trigger.getBoundingClientRect()
-        const panel = trigger.closest('.attr-container').getBoundingClientRect()
-        popup.style.left = Math.max(8, panel.left - popup.offsetWidth - 12) + 'px'
-        popup.style.top = Math.max(8, Math.min(rect.top, innerHeight - popup.offsetHeight - 8)) + 'px'
+        const bounds = panel.getBoundingClientRect()
+        const left = menu ? bounds.right + 12 : bounds.left - popup.offsetWidth - 12
+        const fits = left >= 8 && left + popup.offsetWidth <= innerWidth - 8
+        let top = rect.top
+        if (!fits) {
+            top = rect.top > innerHeight - rect.bottom ? rect.top - popup.offsetHeight - 6 : rect.bottom + 6
+        }
+
+        popup.style.left = Math.max(8, Math.min(left, innerWidth - popup.offsetWidth - 8)) + 'px'
+        popup.style.top = Math.max(8, Math.min(top, innerHeight - popup.offsetHeight - 8)) + 'px'
     }
     window.addEventListener('resize', place, {signal: listeners.signal})
-    trigger.closest('form').addEventListener('scroll', place, {signal: listeners.signal})
+    const scroller = menu || trigger.closest('form')
+    scroller.addEventListener('scroll', place, {signal: listeners.signal})
     const dismiss = event => {
         if (!popup.contains(event.target) && event.target !== trigger) {
             popup.hidePopover()
@@ -147,7 +157,12 @@ function picker(trigger, set, initial) {
     }
     document.addEventListener('pointerdown', dismiss, {signal: listeners.signal, capture: true})
     document.addEventListener('focusin', dismiss, {signal: listeners.signal})
-    document.body.append(popup)
+    if (menu) {
+        trigger.after(popup)
+    } else {
+        document.body.append(popup)
+    }
+
     refresh()
     popup.showPopover()
     trigger.setAttribute('aria-expanded', 'true')

@@ -17,8 +17,9 @@ export function drawBackground(context, panel, bounds, ratio) {
     const {image, frame, paper} = panel
     if (!image.file) {
         context.save()
+        context.resetTransform()
         context.fillStyle = paper.color
-        context.fillRect(bounds.x, bounds.y, bounds.w, bounds.h)
+        context.fillRect(0, 0, context.canvas.width, context.canvas.height)
         context.restore()
         return
     }
@@ -46,41 +47,26 @@ export function drawBackground(context, panel, bounds, ratio) {
     }
 }
 
-export function renderPanel(panel, ratio, preview) {
+export function renderPanel(panel, ratio) {
     const bounds = drawingBounds(panel)
-    const output = preview || document.createElement('canvas')
-    if (preview) {
-        ratio = Math.min(output.width / bounds.w, output.height / bounds.h)
-    } else {
-        const width = Math.ceil(bounds.w * ratio)
-        const height = Math.ceil(bounds.h * ratio)
-        if (width > 32767 || height > 32767 || width * height > 64000000) {
-            throw new Error('Drawing too large to export. Reduce the resolution or bring the objects closer together.')
-        }
-
-        output.width = width
-        output.height = height
+    const width = Math.ceil(bounds.w * ratio)
+    const height = Math.ceil(bounds.h * ratio)
+    if (width > 32767 || height > 32767 || width * height > 64000000) {
+        throw new Error('Drawing too large to export. Reduce the resolution or bring the objects closer together.')
     }
 
+    const output = document.createElement('canvas')
+    output.width = width
+    output.height = height
     const context = output.getContext('2d')
-    context.clearRect(0, 0, output.width, output.height)
-    context.save()
-    if (preview) {
-        context.translate((output.width - bounds.w * ratio) / 2, (output.height - bounds.h * ratio) / 2)
-        context.beginPath()
-        context.rect(0, 0, bounds.w * ratio, bounds.h * ratio)
-        context.clip()
-    }
-
     context.scale(ratio, ratio)
     context.translate(-bounds.x, -bounds.y)
     drawBackground(context, panel, bounds, ratio)
     for (let index = panel.shapes.length - 1; index >= 0; index--) {
         const shape = panel.shapes[index]
         if (!shape.isDeleted()) {
-            shape.draw(context)
+            shape.render(context)
         }
     }
-    context.restore()
     return output
 }

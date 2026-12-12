@@ -26,14 +26,7 @@ export default class PanelControls extends GenControls {
     }
 
     configAttribute() {
-        const {image, frame, paper} = this.panel
-        if (image.file) {
-            return Object.fromEntries(Object.entries(frame).map(([key, field]) => ['config.' + key, field]))
-        }
-
-        return {
-            'board.color': {label: 'Background', type: 'color', value: paper.color},
-            'board.grid': {label: 'Grid', options: ['Off', 'Dots'], value: paper.grid ? 'Dots' : 'Off'},
-        }
+        const {image, frame} = this.panel
+        return image.file ? Object.fromEntries(Object.entries(frame).map(([key, field]) => ['config.' + key, field])) : {}
     }
 }

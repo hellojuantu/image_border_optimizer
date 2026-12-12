@@ -45,14 +45,6 @@
     .home main:has(.minimap:not([hidden])) .left {
         padding-bottom: 152px;
     }
-
-    .home main:has(.minimap:not([hidden])) .layers {
-        max-height: clamp(80px, 100dvh - 480px, 45dvh - 54px);
-    }
-
-    .home main:has(.minimap:not([hidden])) :is(.el-image, .panel-canvas) {
-        max-height: clamp(42px, 100dvh - 470px, 100px);
-    }
 }
 
 @media (max-width: 700px), (max-height: 499px), (pointer: coarse) and (max-height: 500px) and (max-width: 960px) {

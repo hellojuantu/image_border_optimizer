@@ -31,7 +31,7 @@ test('a layer keeps its row and updated move targets through insertion, reorder,
     assert.ok(await rows.first().getByTitle('Move down').isDisabled())
 })
 
-test('drag handles reorder layers and thumbnails without losing either order on reload', async t => {
+test('drag handles reorder layers and canvases without losing either order on reload', async t => {
     const page = await editor(t)
     await page.keyboard.press('r')
     await drag(page, [340, 160], [460, 270])
@@ -43,11 +43,13 @@ test('drag handles reorder layers and thumbnails without losing either order on 
     await rows.last().locator('.layer-handle').dragTo(rows.first(), {targetPosition: {x: 30, y: 4}})
     assert.deepEqual(await labels.allInnerTexts(), ['Rectangle', 'Ellipse'])
     await page.locator('#image-upload-input').setInputFiles('test/fixtures/tile.png')
-    const previews = page.locator('.panel-canvas')
-    await previews.nth(1).waitFor()
-    await previews.last().dragTo(previews.first(), {targetPosition: {x: 40, y: 8}})
+    const canvases = page.locator('.image-block')
+    await canvases.nth(1).waitFor()
+    await canvases.last().locator('.image-handle').dragTo(canvases.first(), {targetPosition: {x: 40, y: 8}})
     assert.deepEqual(await names.allInnerTexts(), ['tile.png', 'Whiteboard.png'])
-    await previews.last().click()
+    assert.equal(await names.first().getAttribute('aria-current'), 'true')
+    await names.last().click()
+    assert.equal(await names.last().getAttribute('aria-current'), 'true')
     await page.reload()
     await labels.first().waitFor()
     assert.deepEqual(await labels.allInnerTexts(), ['Rectangle', 'Ellipse'])
