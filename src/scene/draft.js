@@ -1,5 +1,6 @@
 import {newId} from '../gen_optimizer/gen_utils'
 import {config} from '../config/config'
+import {pruneGroups} from './groups'
 import {setupHistory} from './history'
 import {decodeImage} from './images'
 import {layerId, layers} from './layers'
@@ -32,11 +33,18 @@ function layerData(shape, textControl) {
 
     const {x, y, w, h, color, border, fill, text, font, fromX, fromY, toX, toY, pattern, opacity} = shape
     if (type === 'text') {
-        return {type, x, y, color, text, font, textAlign: shape.textAlign, ...rotation(shape)}
+        return {type, x, y, color, text, font, textAlign: shape.textAlign ?? 'left', ...rotation(shape)}
     }
 
     const label = shape === textControl?.container ? textControl.pendingLabel() : shape.label
-    const style = {color, border, pattern, opacity, label: label ? {...label} : undefined}
+    const style = {color, border, pattern, opacity}
+    if (label) {
+        style.label = {text: label.text, font: label.font, color: label.color, textAlign: label.textAlign ?? 'center'}
+        if (type !== 'arrow') {
+            style.label.verticalAlign = label.verticalAlign ?? 'middle'
+        }
+    }
+
     if (type === 'line' || type === 'arrow') {
         return {
             type, fromX, fromY, toX, toY, route: shape.route, ...style,
@@ -145,6 +153,8 @@ export function snapshot(scene) {
 
         if (value.trim()) {
             layers.splice(Math.max(0, position), 0, layer)
+        } else if (position >= 0) {
+            pruneGroups(layers, [layer])
         }
     }
 
