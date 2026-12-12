@@ -12,13 +12,6 @@ async function main() {
         element.innerHTML = icon(element.dataset.icon)
     }
 
-    for (const badge of document.querySelectorAll('.github-badge img')) {
-        const fallback = () => badge.replaceWith(document.createTextNode(badge.alt))
-        badge.addEventListener('error', fallback)
-        if (badge.complete && !badge.naturalWidth) {
-            fallback()
-        }
-    }
     loadSettings()
     const optimizer = new GenOptimizer(document.getElementById('id-canvas'), {
         area: document.getElementById('id-canvas-area'),

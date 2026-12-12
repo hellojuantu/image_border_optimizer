@@ -221,6 +221,7 @@ export default class PageConfigControls extends GenControls {
         percentage = Math.min(1600, Math.max(1, percentage))
         config.zoom.value = percentage
         e('.zoom-input').value = percentage
+        e('[data-zoom-menu]').textContent = Math.round(percentage) + '%'
         this.panel.view.zoom = percentage
         this.textControl.updateFloatTextPosition(percentage / 100)
         this.optimizer.requestDraw()

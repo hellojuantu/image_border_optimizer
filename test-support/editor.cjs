@@ -32,8 +32,15 @@ async function editor(t, init) {
     }
 
     await page.goto('https://editor.test/')
-    await page.locator('.image-block').waitFor()
+    await page.locator('#id-loading-area.hide').waitFor({state: 'attached'})
+    await page.locator('.image-block').waitFor({state: 'attached'})
     return page
+}
+
+async function showPanels(page) {
+    await page.locator('.welcome').waitFor()
+    await page.getByRole('button', {name: 'Show panels', exact: true}).click()
+    await page.locator('.attr-container').waitFor()
 }
 
 async function dragOnCanvas(page, from, to, steps = 5) {
@@ -49,9 +56,21 @@ async function command(page, name) {
     await page.getByRole('button', {name, exact: true}).click()
 }
 
+async function zoomAction(page, name) {
+    await page.locator('[data-zoom-menu]').click()
+    await page.getByRole('button', {name, exact: true}).click()
+}
+
+async function setZoom(page, percent) {
+    await page.locator('[data-zoom-menu]').click()
+    const input = page.getByLabel('Zoom percentage')
+    await input.fill(String(percent))
+    await input.press('Enter')
+}
+
 async function choose(page, label, value) {
     await page.getByRole('combobox', {name: label, exact: true}).click()
     await page.getByRole('listbox').locator(`[role="option"][data-value="${value}"]`).click()
 }
 
-module.exports = {editor, command, choose, drag: dragOnCanvas, getBrowser: () => browser}
+module.exports = {editor, command, choose, showPanels, zoomAction, setZoom, drag: dragOnCanvas, getBrowser: () => browser}

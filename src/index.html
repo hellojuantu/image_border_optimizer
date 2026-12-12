@@ -44,7 +44,10 @@
                 <button type="button" data-value="config.penClearButton" class="gen-auto-button command" aria-label="Clear" title="Clear">
                     <i data-icon="clear"></i><span>Clear</span>
                 </button>
-                #include("./github-badge.html");
+                <hr>
+                <a href="https://github.com/hellojuantu/image-border-optimizer" class="command" target="_blank" rel="noopener noreferrer" aria-label="GitHub">
+                    <i data-icon="external"></i>GitHub
+                </a>
                 <input type="file" id="image-upload-input" accept="image/*" multiple hidden>
             </div>
         </div>
@@ -115,10 +118,16 @@
         <footer>
             <div class="view-controls">
                 <div class="canvas-zoom" role="group" aria-label="Zoom">
-                    <button type="button" data-zoom="out" data-icon="minus" title="Zoom out" aria-label="Zoom out"></button>
-                    <label><input value="100" min="1" aria-label="Zoom percentage" class="zoom-input" type="number" data-value="action-zoom">%</label>
-                    <button type="button" data-zoom="in" data-icon="plus" title="Zoom in" aria-label="Zoom in"></button>
-                    <button type="button" class="gen-auto-button" data-value="action.fit">Fit</button>
+                    <button type="button" data-zoom-menu aria-controls="zoom-options" aria-expanded="false" title="Zoom">100%</button>
+                    <section id="zoom-options" role="group" aria-label="Zoom controls" hidden>
+                        <button type="button" class="command" data-zoom="out" title="Zoom out" aria-label="Zoom out"><i data-icon="minus"></i><span>Zoom out</span></button>
+                        <label><input value="100" min="1" max="1600" aria-label="Zoom percentage" class="zoom-input" type="number" data-value="action-zoom">%</label>
+                        <button type="button" class="command" data-zoom="in" title="Zoom in" aria-label="Zoom in"><i data-icon="plus"></i><span>Zoom in</span></button>
+                        <button type="button" class="gen-auto-button command" data-value="action.fit" aria-keyshortcuts="Shift+1">Fit<kbd aria-hidden="true">⇧1</kbd></button>
+                        <button type="button" class="command" data-zoom-selection aria-keyshortcuts="Shift+2">Zoom to selection<kbd aria-hidden="true">⇧2</kbd></button>
+                        <button type="button" class="command" data-zoom-reset aria-keyshortcuts="Shift+0">Reset zoom<kbd aria-hidden="true">⇧0</kbd></button>
+                    </section>
+                    <button type="button" data-minimap data-icon="map" aria-label="Minimap" aria-pressed="false" title="Minimap"></button>
                 </div>
                 <div class="history" role="group" aria-label="History">
                     <button type="button" data-history="undo" data-icon="undo" title="Undo" aria-label="Undo" aria-keyshortcuts="Control+Z Meta+Z" disabled></button>
@@ -139,7 +148,6 @@
                     </form>
                 </div>
             </div>
-            #include("./github-badge.html");
         </section>
     </main>
 </div>

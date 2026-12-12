@@ -2,16 +2,39 @@ const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const path = require('node:path')
 const {readFile} = require('node:fs/promises')
-const {editor, command, drag, getBrowser} = require('../test-support/editor.cjs')
+const {editor, showPanels, command, drag, getBrowser} = require('../test-support/editor.cjs')
 
 const welcome = page => page.locator('[aria-label="Getting started"]')
 
 async function starter(t) {
     const page = await editor(t)
-    await page.locator('#id-loading-area.hide').waitFor({state: 'attached'})
-    assert.ok(await welcome(page).isVisible())
+    await welcome(page).waitFor()
+    assert.ok(await page.locator('.canvas-panel').isHidden())
+    assert.ok(await page.locator('.attr-container').isHidden())
     return page
 }
+
+async function checkPanels(page) {
+    assert.ok(await welcome(page).isHidden())
+    assert.ok(await page.locator('.canvas-panel').isVisible())
+    assert.ok(await page.locator('.attr-container').isVisible())
+}
+
+test('Show panels reveals desktop controls without creating an edit', async t => {
+    const page = await starter(t)
+    await showPanels(page)
+    await checkPanels(page)
+    assert.ok(await page.getByRole('button', {name: 'Focus mode'}).isVisible())
+    assert.ok(await page.getByRole('button', {name: 'Undo'}).isDisabled())
+    assert.ok(await page.getByRole('combobox', {name: 'Grid'}).isVisible())
+    await command(page, 'New canvas')
+    await welcome(page).waitFor()
+    assert.ok(await page.locator('.attr-container').isHidden())
+    assert.ok(await page.locator('.canvas-panel').isVisible())
+    assert.equal(await page.locator('.image-block:visible').count(), 2)
+    await showPanels(page)
+    await checkPanels(page)
+})
 
 async function openFromWelcome(page, name, accept) {
     const button = welcome(page).getByRole('button', {name, exact: true})
@@ -55,7 +78,7 @@ test('selecting a drawing tool clears hints before the first stroke and restored
     const box = await welcome(page).getByRole('button', {name: 'Open images'}).boundingBox()
     const start = [box.x + box.width / 2, box.y + box.height / 2]
     await page.keyboard.press('p')
-    assert.ok(await welcome(page).isHidden())
+    await checkPanels(page)
     await drag(page, start, [start[0] + 90, start[1] + 60])
     const layers = page.locator('.layer-label')
     assert.deepEqual(await layers.allInnerTexts(), ['Pen stroke'])
@@ -69,13 +92,13 @@ test('a blank pointerdown or Escape dismisses hints without changing the canvas'
     const page = await starter(t)
     await page.mouse.move(320, 480)
     await page.mouse.down()
-    assert.ok(await welcome(page).isHidden())
+    await checkPanels(page)
     await page.mouse.up()
     assert.ok(await page.getByRole('button', {name: 'Undo'}).isDisabled())
 
     const second = await starter(t)
     await second.keyboard.press('Escape')
-    assert.ok(await welcome(second).isHidden())
+    await checkPanels(second)
     assert.ok(await second.getByRole('button', {name: 'Undo'}).isDisabled())
 })
 
@@ -130,12 +153,18 @@ test('phone hints leave room to tap the canvas and draw the first dot', async t 
 
 test('empty boards keep readable actions when a custom background is restored', async t => {
     const page = await starter(t)
+    await page.setViewportSize({width: 390, height: 844})
+    await page.getByRole('button', {name: 'Properties', exact: true}).click()
     await page.getByRole('button', {name: 'Background', exact: true}).click()
     const hex = page.getByLabel('Hex color')
     await hex.fill('#202124')
     await hex.press('Enter')
+    await page.getByRole('button', {name: 'Properties', exact: true}).click()
+    await welcome(page).waitFor()
     const color = () => welcome(page).locator('h1').evaluate(title => getComputedStyle(title).color)
     assert.equal(await color(), 'rgb(255, 255, 255)')
+    await page.setViewportSize({width: 1280, height: 720})
     await page.reload()
+    await welcome(page).waitFor()
     assert.equal(await color(), 'rgb(255, 255, 255)')
 })

@@ -1,6 +1,6 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
-const {editor, command, choose} = require('../test-support/editor.cjs')
+const {editor, showPanels, command, choose} = require('../test-support/editor.cjs')
 
 const choice = (page, name) => page.getByRole('combobox', {name, exact: true})
 
@@ -65,6 +65,7 @@ test('a listbox near the bottom of a small dialog stays visible and clickable', 
 
 test('inspector choices update the board without triggering canvas keyboard commands', async t => {
     const page = await editor(t)
+    await showPanels(page)
     const grid = choice(page, 'Grid')
     assert.equal(await page.locator('select').count(), 0)
     await grid.press('End')
@@ -74,7 +75,7 @@ test('inspector choices update the board without triggering canvas keyboard comm
     await page.locator('#id-canvas-wrapper.grid').waitFor()
     assert.equal(await grid.getAttribute('value'), 'Dots')
     await grid.click()
-    await page.getByLabel('Zoom percentage').focus()
+    await page.locator('[data-zoom-menu]').focus()
     assert.equal(await grid.getAttribute('aria-expanded'), 'false')
     await choose(page, 'Grid', 'Off')
     await page.locator('#id-canvas-wrapper.grid').waitFor({state: 'detached'})

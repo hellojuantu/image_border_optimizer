@@ -1,7 +1,8 @@
 import {config, createFrame} from '../config/config'
 import {renderPanel} from './render'
 import Welcome from '../components/welcome'
-import FileMenu from '../components/file_menu'
+import CommandMenu from '../components/command_menu'
+import Minimap from '../components/minimap'
 import MobilePanels from '../components/mobile'
 import GenScene from "../gen_optimizer/gen_scene"
 import {restoreDraft} from "./draft"
@@ -20,8 +21,15 @@ export default class MainScene extends GenScene {
         const shapeControl = ShapeControls.new(this).addElement()
         const textControl = TextControls.new(this, shapeControl).addElement()
         this.page = PageConfigControls.new(this, imageControl, textControl, shapeControl)
-        this.bindComponent('menu', new FileMenu(this)).buildWith()
-        this.bindComponent('mobile', new MobilePanels(this)).buildWith()
+        const mobile = this.bindComponent('mobile', new MobilePanels(this)).buildWith()
+        this.bindComponent('menu', new CommandMenu(this, '.menu-trigger')).buildWith()
+        this.bindComponent('zoom', new CommandMenu(this, '[data-zoom-menu]', {
+            inline: mobile.compact,
+            beforeOpen: () => {
+                document.querySelector('[data-zoom-selection]').disabled = !shapeControl.selection.items.size
+            },
+        })).buildWith()
+        this.bindComponent('minimap', new Minimap(this)).buildWith()
     }
 
     get panel() {
@@ -66,6 +74,7 @@ export default class MainScene extends GenScene {
     }
 
     afterDraw() {
+        this.getComponent('minimap').refresh()
         const preview = document.querySelector('.image-active .panel-canvas')
         if (preview && !this.optimizer.drawing && !this.page.viewport.pan) {
             renderPanel(this.page.panel, this.optimizer.ratio, preview)

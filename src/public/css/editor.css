@@ -86,7 +86,7 @@ input[type=number]::-webkit-outer-spin-button {
     justify-self: start;
 }
 
-.mobile-panels, .tools [data-panel], .file-menu .github-badge {
+.mobile-panels, .tools [data-panel] {
     display: none;
 }
 
@@ -369,12 +369,12 @@ footer {
 }
 
 .canvas-zoom, .history, .canvas-hw {
-    background: white;
+    background: var(--utility-bg);
     border-radius: 8px;
-    box-shadow: 0 0 0 1px #1c243014, 0 1px 4px #1c24300a;
+    box-shadow: var(--utility-shadow);
 }
 
-.view-controls button:hover:enabled {
+.view-controls button:not([aria-pressed=true], [aria-expanded=true]):hover:enabled {
     background: #e3e5eb;
 }
 
@@ -643,29 +643,6 @@ footer .zoom-input {
     display: block;
 }
 
-.github-badge {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: fit-content;
-    min-height: 44px;
-    margin: 0 auto 8px;
-    color: #303133;
-    font-size: 13px;
-}
-
-.right .github-badge {
-    flex: none;
-    margin: auto 0 16px auto;
-    min-height: var(--footer-control);
-}
-
-.right .github-badge:not(:has(img)) {
-    background: white;
-    padding: 0 10px;
-    border-radius: 8px;
-}
-
 .visual-loading-container {
     position: fixed;
     top: 0;
@@ -758,4 +735,70 @@ footer .zoom-input {
 
 #id-canvas {
     touch-action: none;
+}
+
+.canvas-zoom {
+    position: relative;
+}
+
+.canvas-zoom [data-zoom-menu] {
+    width: 68px;
+    font-variant-numeric: tabular-nums;
+}
+
+.canvas-zoom [aria-expanded=true] {
+    background: var(--active-bg);
+    color: var(--accent);
+}
+
+#zoom-options:not([hidden]) {
+    position: absolute;
+    bottom: calc(100% + 10px);
+    z-index: 1;
+    left: 0;
+    width: 202px;
+    max-height: calc(100dvh - 82px);
+    overflow: auto;
+    border-radius: 10px;
+    padding: 6px;
+    background: white;
+    box-shadow: var(--panel-shadow);
+    display: flex;
+    flex-direction: column;
+}
+
+#zoom-options .command {
+    flex: none;
+    width: 100%;
+    height: 34px;
+    padding-inline: 10px;
+    justify-content: start;
+    gap: 10px;
+    color: inherit;
+}
+
+#zoom-options i {
+    display: flex;
+}
+
+#zoom-options kbd {
+    margin-left: auto;
+    font: 12px system-ui, sans-serif;
+}
+
+#zoom-options label {
+    order: -1;
+    display: flex;
+    align-items: center;
+    padding: 2px 12px 8px;
+    margin-bottom: 4px;
+    gap: 6px;
+    border-bottom: 1px solid var(--line);
+}
+
+#zoom-options .zoom-input {
+    background: var(--control-bg);
+    width: 100%;
+    padding-inline: 8px;
+    text-align: left;
 }

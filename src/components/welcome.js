@@ -29,7 +29,21 @@ export default class Welcome extends GenComponent {
                 </div>
             </div>`
         document.querySelector('.center').append(root)
-        this.onCleanup(() => root.remove())
+        const app = document.getElementById('app')
+        const toggle = app.querySelector('[data-focus-mode]')
+        const {compact} = this.scene.getComponent('mobile')
+        const panels = show => {
+            app.classList.toggle('starting', !show)
+            toggle.title = show ? 'Focus mode' : 'Show panels'
+            toggle.setAttribute('aria-label', toggle.title)
+        }
+        const layout = () => panels(compact.matches || app.classList.contains('focus-mode'))
+        layout()
+        this.listen(compact, 'change', layout)
+        this.onCleanup(() => {
+            root.remove()
+            panels(true)
+        })
         const contrast = () => {
             const color = this.scene.panel.paper.color
             const [r, g, b] = color.slice(1).match(/../g).map(pair => parseInt(pair, 16) / 255)

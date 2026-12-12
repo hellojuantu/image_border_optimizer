@@ -45,7 +45,7 @@ class Counter extends GenComponent {
 scene.bindComponent('counter', new Counter(scene)).buildWith('Clicks')
 ```
 
-`buildWith(...props)` renders immediately. The first render also calls `setupEvents()`. `setState(patch)` merges changed fields immediately and batches renders in a microtask. An explicit render consumes the pending update. See [FileMenu](../src/components/file_menu.js) and [MobilePanels](../src/components/mobile.js).
+`buildWith(...props)` renders immediately. The first render also calls `setupEvents()`. `setState(patch)` merges changed fields immediately and batches renders in a microtask. An explicit render consumes the pending update. See [CommandMenu](../src/components/command_menu.js) for the file and zoom menus, [Minimap](../src/components/minimap.js) for viewport navigation and [MobilePanels](../src/components/mobile.js) for compact layouts.
 
 Use `this.listen` for DOM events and `this.onCleanup` for resources such as Sortable. Pass `this.signal` to `scene.registerGlobalEvents` for delegated handlers. `scene.unbindComponent('counter')` cancels pending renders, removes listeners and releases the name. `optimizer.destroy()` releases the runtime and unmounts the scene's registered components.
 

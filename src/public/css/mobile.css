@@ -40,7 +40,7 @@
     }
 
     .home .commands .primary span, .home .tools [data-key]::after,
-    .home .right .github-badge, .home .selection-bar kbd {
+    .home .selection-bar kbd {
         display: none;
     }
 
@@ -74,13 +74,6 @@
         max-height: calc(100dvh - var(--top) - var(--bottom));
     }
 
-    .home .file-menu .github-badge {
-        display: flex;
-        width: auto;
-        justify-content: flex-start;
-        margin: 0 10px;
-    }
-
     .home .file-menu .command, .choice-list [role=option] {
         min-height: 40px;
     }
@@ -105,15 +98,40 @@
         padding: 0 var(--side) var(--bottom);
     }
 
-    .home .canvas-zoom label {
-        white-space: nowrap;
-        display: flex;
-        align-items: center;
+    .home [data-zoom-menu], .home #zoom-options :is(span, kbd, [data-zoom-reset], [data-zoom-selection]) {
+        display: none;
+    }
+
+    .home #zoom-options:not([hidden]) {
+        position: static;
+        background: transparent;
+        flex-direction: row;
+        width: auto;
+        padding: 0;
+        box-shadow: none;
+        overflow: visible;
+    }
+
+    .home #zoom-options .command {
+        width: 40px;
+        height: 40px;
+        justify-content: center;
+        padding: 0;
+    }
+
+    .home #zoom-options label {
+        order: 0;
+        margin: 0;
+        padding: 0 8px 0 0;
+        border: 0;
         gap: 1px;
     }
 
-    .home .zoom-input {
+    .home #zoom-options .zoom-input {
         width: 44px;
+        background: transparent;
+        text-align: right;
+        padding-inline: 1px;
     }
 
     .home .view-controls {
