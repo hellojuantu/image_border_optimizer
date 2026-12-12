@@ -24,7 +24,6 @@ export default class GenLine extends GenShape {
     }
 
     selected() {
-        super.selected()
         config.shapeBorder.value = this.border
         config.shapeColor.value = this.color
         config.shapeX.value = this.x
@@ -68,10 +67,23 @@ export default class GenLine extends GenShape {
         this.y = this.fromY - this.border / 2
     }
 
+    segments() {
+        return [[this.fromX, this.fromY, this.toX, this.toY]]
+    }
+
     path() {
         const path = new Path2D()
-        path.moveTo(this.fromX, this.fromY)
-        path.lineTo(this.toX, this.toY)
+        let endX, endY
+        for (const [x1, y1, x2, y2] of this.segments()) {
+            if (x1 !== endX || y1 !== endY) {
+                path.moveTo(x1, y1)
+            }
+
+            path.lineTo(x2, y2)
+            endX = x2
+            endY = y2
+        }
+
         return path
     }
 

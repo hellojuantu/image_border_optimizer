@@ -28,7 +28,7 @@ export default class Attribute extends GenComponent {
             if (!field) return
             const value = this.parseValueWithType(target.value, field.valueType)
             field.value = value
-            const shape = this.control.shapeControl.shapes.find(item => item.isSelected())
+            const shape = this.control.shapeControl.single
             if (shape) edits[key]?.(shape, value)
             const input = e('#id-text')
             if (input && key === 'textFont') {
