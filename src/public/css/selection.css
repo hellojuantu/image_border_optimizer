@@ -105,3 +105,21 @@
         display: none;
     }
 }
+
+.layer-row .layer-actions {
+    display: none;
+}
+
+@media (any-pointer: coarse) {
+    .layer-row .layer-actions {
+        display: grid;
+    }
+
+    .layer-menu[role=menu] button {
+        height: 40px;
+    }
+
+    .layer-menu[role=menu] kbd {
+        display: none;
+    }
+}
