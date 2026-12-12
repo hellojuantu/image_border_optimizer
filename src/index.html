@@ -26,41 +26,41 @@
         </h1>
         <div class="commands" role="group" aria-label="Canvases">
             <button type="button" data-value="action.uploadImageButton" class="gen-auto-button command" aria-label="Open images" title="Open images">
-                <i class="el-icon-folder-opened" aria-hidden="true"></i><span>Open images</span>
+                <i data-icon="open"></i><span>Open images</span>
             </button>
             <button type="button" data-value="action.newBlank" class="gen-auto-button command" aria-label="New canvas" title="New canvas">
-                <i class="el-icon-plus" aria-hidden="true"></i><span>New canvas</span>
+                <i data-icon="plus"></i><span>New canvas</span>
             </button>
             <button type="button" data-value="action.loadFromClipboard" class="gen-auto-button command" aria-label="Paste image" title="Paste image">
-                <i class="el-icon-document-copy" aria-hidden="true"></i><span>Paste image</span>
+                <i data-icon="paste"></i><span>Paste image</span>
             </button>
             <button type="button" data-value="config.penClearButton" class="gen-auto-button command" aria-label="Clear" title="Clear">
-                <i class="el-icon-delete" aria-hidden="true"></i><span>Clear</span>
+                <i data-icon="clear"></i><span>Clear</span>
             </button>
             <input type="file" id="image-upload-input" accept="image/*" multiple hidden>
         </div>
         <div class="tools" role="group" aria-label="Drawing tools">
             <button type="button" data-value="config.defaultPointerEnable" title="Select" aria-label="Select"
-                  aria-pressed="true" class="gen-switch-drawer iconfont icon-yidong_huaban1 shape-active"></button>
+                  aria-pressed="true" class="gen-switch-drawer shape-active" data-icon="select"></button>
             <button type="button" data-value="config.penEnabled" title="Pen" aria-label="Pen"
-                  aria-pressed="false" class="gen-switch-drawer iconfont icon-huabi_huaban1"></button>
+                  aria-pressed="false" class="gen-switch-drawer" data-icon="pen"></button>
             <button type="button" data-value="config.textInputEnabled" title="Text" aria-label="Text"
-                  aria-pressed="false" class="gen-switch-drawer iconfont icon-wenzi_huaban1"></button>
+                  aria-pressed="false" class="gen-switch-drawer" data-icon="text"></button>
             <button type="button" data-value="config.shapeEnabled" data-shape="rect" title="Rectangle" aria-label="Rectangle"
-                  aria-pressed="false" class="gen-switch-drawer iconfont icon-juxinggongju_huaban1"></button>
+                  aria-pressed="false" class="gen-switch-drawer" data-icon="rect"></button>
             <button type="button" data-value="config.shapeEnabled" data-shape="arrow" title="Arrow" aria-label="Arrow"
-                  aria-pressed="false" class="gen-switch-drawer iconfont icon-jiantou_youshang"></button>
+                  aria-pressed="false" class="gen-switch-drawer" data-icon="arrow"></button>
             <button type="button" data-value="config.shapeEnabled" data-shape="circle" title="Ellipse" aria-label="Ellipse"
-                  aria-pressed="false" class="gen-switch-drawer iconfont icon-yuanquan_huaban1"></button>
+                  aria-pressed="false" class="gen-switch-drawer" data-icon="circle"></button>
             <button type="button" data-value="config.shapeEnabled" data-shape="line" title="Line" aria-label="Line"
-                  aria-pressed="false" class="gen-switch-drawer iconfont icon-zhixian_huaban1"></button>
+                  aria-pressed="false" class="gen-switch-drawer" data-icon="line"></button>
         </div>
         <div class="commands" role="group" aria-label="Export and settings">
             <button type="button" data-value="action.showCompressApiSetting" class="gen-auto-button command" aria-label="Settings" title="Settings">
-                <i class="el-icon-setting" aria-hidden="true"></i><span>Settings</span>
+                <i data-icon="settings"></i><span>Settings</span>
             </button>
             <button type="button" data-value="action.downloadImagesButton" class="gen-auto-button primary" aria-label="Export all" title="Export all">
-                <i class="el-icon-download" aria-hidden="true"></i><span>Export all</span>
+                <i data-icon="download"></i><span>Export all</span>
             </button>
         </div>
     </header>

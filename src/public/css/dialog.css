@@ -1,109 +1,175 @@
 dialog {
-    box-sizing: border-box;
-    border: 1px solid var(--line);
+    width: min(440px, 100vw - 32px);
+    max-width: none;
+    max-height: calc(100dvh - 24px);
+    margin: auto;
+    padding: 0;
+    border: 0;
     border-radius: 10px;
     color: inherit;
-    width: min(440px, 94vw);
-    max-height: calc(100dvh - 24px);
-    padding: 0;
-    box-shadow: 0 8px 32px #10162424, 0 1px 4px #10162412;
+    font: inherit;
+    background: white;
+    box-shadow: 0 12px 40px #15192324, 0 2px 8px #15192312;
 }
 
 dialog::backdrop {
-    background: #171c2566;
+    background: #191c2466;
+}
+
+dialog.gen-pop-tips {
+    width: min(356px, 100vw - 32px);
 }
 
 dialog form {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    max-height: inherit;
     margin: 0;
-    padding: 20px;
+}
+
+dialog header, dialog .actions {
+    display: flex;
+    align-items: center;
+    padding: 16px 20px;
+}
+
+dialog header {
+    justify-content: space-between;
+    padding-right: 14px;
 }
 
 dialog h2 {
-    font-size: 17px;
-    font-weight: 630;
-    margin: 0 0 18px;
+    margin: 0;
+    font-size: 16px;
+    line-height: 22px;
+    font-weight: 620;
+    outline: none;
+}
+
+dialog button {
+    border: 0;
+    border-radius: 5px;
+    cursor: pointer;
+    background: none;
+}
+
+dialog header button {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    color: var(--muted);
 }
 
 dialog .fields {
     display: grid;
     gap: 12px;
+    padding: 0 20px 2px;
+    overflow: auto;
+    overscroll-behavior: contain;
 }
 
 dialog label:not([hidden]) {
     display: grid;
-    grid-template-columns: 34% 1fr;
+    grid-template-columns: 124px minmax(0, 1fr);
     align-items: center;
-    color: var(--muted);
+    gap: 8px;
     font-size: 13px;
+    color: var(--muted);
+}
+
+dialog select.gen-input {
+    appearance: none;
+    padding-inline: 10px 32px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%2346494f' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-position: right 8px center;
+    background-repeat: no-repeat;
+    background-size: 16px;
+    cursor: pointer;
 }
 
 dialog p {
-    color: var(--muted);
-    font-size: 13px;
-    overflow-wrap: anywhere;
-    line-height: 1.5;
     margin: 0;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--muted);
+    overflow-wrap: anywhere;
 }
 
-dialog [role=alert] {
+dialog p[role=alert] {
     color: #b22828;
 }
 
-dialog [role=alert]:empty {
+dialog p:empty {
     display: none;
 }
 
 dialog a {
+    white-space: nowrap;
     color: var(--accent);
 }
 
-.actions {
-    display: flex;
+dialog .actions {
     justify-content: flex-end;
     gap: 8px;
-    padding-top: 20px;
+    margin-top: 16px;
+    padding-block: 12px;
+    border-top: 1px solid var(--line);
 }
 
-.actions button {
+dialog .actions button {
     padding: 0 14px;
     height: 32px;
-    border-radius: 5px;
-    background: white;
     border: 1px solid var(--line);
     font-size: 13px;
     font-weight: 550;
-    cursor: pointer;
 }
 
-.actions button:hover {
-    filter: brightness(.94);
+dialog button:enabled:hover {
+    background: #f3f4f6;
 }
 
-.actions .primary, .actions .danger {
+dialog .actions .primary, dialog .actions .danger {
     border-color: transparent;
-    background: var(--accent);
     color: white;
+    background: var(--accent);
 }
 
-.actions .danger {
-    background: #bf302a;
+dialog .actions .danger {
+    background: #bc2923;
 }
 
-.gen-pop-tips {
-    position: fixed;
-    margin: 0;
-    width: 264px;
+dialog .actions .primary:enabled:hover {
+    background: #1848af;
 }
 
-.gen-pop-tips::backdrop {
-    background: transparent;
+dialog .actions .danger:enabled:hover {
+    background: #9b241e;
 }
 
-.gen-pop-tips form {
-    padding: 16px;
+dialog .actions :is(.primary, .danger):focus-visible {
+    outline: 2px solid white;
+    outline-offset: -4px;
 }
 
-.gen-pop-tips h2 {
-    margin-bottom: 8px;
-    font-size: 14px;
+dialog button:disabled {
+    cursor: default;
+    opacity: .55;
+}
+
+@media (max-width: 420px) {
+    dialog label:not([hidden]) {
+        grid-template-columns: 1fr;
+        gap: 4px;
+    }
+}
+
+@media (max-height: 400px) {
+    dialog header, dialog .actions {
+        padding-block: 8px;
+    }
+
+    dialog .actions {
+        margin-top: 8px;
+    }
 }

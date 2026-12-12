@@ -6,6 +6,10 @@
     color: #202124;
 }
 
+*, *::before, *::after {
+    box-sizing: border-box;
+}
+
 body {
     margin: 0;
     overflow: hidden;
@@ -25,6 +29,8 @@ input, textarea, [contenteditable], .message-content, .swatch span, dialog p, di
 
 #app {
     height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
     display: flex;
     flex-direction: column;
     background: #fff;
@@ -76,7 +82,43 @@ input, textarea, [contenteditable], .message-content, .swatch span, dialog p, di
 }
 
 .toolbar i {
-    font-size: 17px;
+    display: flex;
+}
+
+.icon {
+    display: block;
+    width: 17px;
+    height: 17px;
+    flex: none;
+    pointer-events: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+    fill: none;
+}
+
+.tools .icon {
+    width: 19px;
+    height: 19px;
+}
+
+.tools [data-icon=select] .icon {
+    fill: currentColor;
+}
+
+.layer-handle .icon {
+    stroke-width: 3.3;
+}
+
+.layer-row button {
+    display: grid;
+    place-items: center;
+}
+
+.layer-row .icon {
+    width: 15px;
+    height: 15px;
 }
 
 .tools {
@@ -281,6 +323,7 @@ footer button {
 }
 
 .center-star-area {
+    text-align: center;
     display: none;
 }
 
@@ -496,7 +539,6 @@ footer button {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    display: -moz-inline-box;
     display: inline-block;
     text-align: left;
     user-select: none;
@@ -521,7 +563,13 @@ footer button {
 }
 
 .image-single-action i {
-    margin: 5px;
+    display: block;
+    margin: 4px;
+}
+
+.image-single-action .icon {
+    width: 16px;
+    height: 16px;
 }
 
 .image-single-action button:hover {
@@ -544,22 +592,6 @@ footer button {
     margin: 0 auto 8px;
     color: #303133;
     font-size: 13px;
-}
-
-.visual-loading-panels-container {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: inherit;
-    height: inherit;
-    background-color: rgba(255, 255, 255, 0.7);
-    z-index: 999999999;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-direction: column;
-    color: #333;
-    font-size: 12px;
 }
 
 .visual-loading-container {
