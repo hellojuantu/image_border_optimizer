@@ -71,13 +71,14 @@ export default class LayerList extends GenComponent {
             return
         }
 
-        if (trigger !== this.control.canvas) {
+        if (!trigger.isConnected) {
             trigger = this.buttons.get(shape)
         }
 
         const rect = trigger.getBoundingClientRect()
-        const x = keyboard ? rect.left + rect.width / 2 : event.clientX
-        const y = keyboard ? rect.top + rect.height / 2 : event.clientY
+        const anchored = keyboard || event.type === 'click'
+        const x = anchored ? rect.left + rect.width / 2 : event.clientX
+        const y = anchored ? rect.top + rect.height / 2 : event.clientY
         this.closeMenu?.()
         this.closeMenu = showLayerMenu(shapeControl, trigger, x, y)
     }
@@ -146,8 +147,15 @@ export default class LayerList extends GenComponent {
             </button>
             <button type="button" class="layer-lock"></button>
             <button type="button" aria-label="Move up" title="Move up">${icon("up")}</button>
-            <button type="button" aria-label="Move down" title="Move down">${icon("down")}</button>`
+            <button type="button" aria-label="Move down" title="Move down">${icon("down")}</button>
+            <button type="button" class="layer-actions" aria-label="Layer actions" aria-haspopup="menu">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M5 12h.1M12 12h.1M19 12h.1" style="stroke-width: 3.5"/>
+                </svg>
+            </button>`
         const [label, lock] = row.querySelectorAll('button')
+        const actions = row.querySelector('.layer-actions')
+        actions.onclick = event => this.openMenu(event, shape, actions)
         label.setAttribute('aria-haspopup', 'menu')
         row.oncontextmenu = event => this.openMenu(event, shape, label)
         row.onkeydown = event => this.openMenu(event, shape, label)
