@@ -26,6 +26,10 @@ export default class CommandMenu extends GenComponent {
     }
 
     expand(open) {
+        if (!open) {
+            this.menu.querySelector(':popover-open')?.hidePopover()
+        }
+
         this.menu.hidden = !open && !this.inline?.matches
         this.trigger.setAttribute('aria-expanded', String(open))
     }
@@ -66,6 +70,11 @@ export default class CommandMenu extends GenComponent {
         })
         this.listen(this.menu, 'keydown', event => {
             if (!this.state.open) {
+                return
+            }
+
+            if ((event.ctrlKey || event.metaKey) && ['z', 'y'].includes(event.key.toLowerCase()) && !event.target.matches('input')) {
+                this.returnToTrigger()
                 return
             }
 

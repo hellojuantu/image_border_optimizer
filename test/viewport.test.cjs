@@ -46,9 +46,9 @@ test('an image fits on import and keeps independent zoom and PNG bounds after na
     await drag(page, [x, y], [x + 80, y + 40])
     await zoomAction(page, 'Zoom in')
     const after = await zoom.inputValue()
-    await page.locator('.panel-canvas').first().click()
+    await page.locator('.image-name').first().click()
     assert.equal(await zoom.inputValue(), '125')
-    await page.locator('.panel-canvas').last().click()
+    await page.locator('.image-name').last().click()
     await page.reload()
     await page.locator('.image-block').nth(1).waitFor()
     assert.equal(await zoom.inputValue(), after)
@@ -64,7 +64,7 @@ test('the old workspace resets once and new whiteboard edits survive reload', as
         }
 
         sessionStorage.seeded = 'yes'
-        const request = indexedDB.open('image-border-optimizer', 1)
+        const request = indexedDB.open('image-border-optimizer', 3)
         request.onupgradeneeded = () => {
             const workspace = request.result.createObjectStore('workspace')
             const panel = {
@@ -81,7 +81,9 @@ test('the old workspace resets once and new whiteboard edits survive reload', as
     assert.equal(await layers.count(), 0)
     assert.equal(await page.locator('.image-name').innerText(), 'Whiteboard.png')
     assert.ok(await page.getByLabel('Canvas width').isHidden())
+    await page.getByRole('button', {name: 'Main menu'}).click()
     assert.ok(await page.getByRole('combobox', {name: 'Grid'}).isVisible())
+    await page.keyboard.press('Escape')
     await page.waitForFunction(() =>
         getComputedStyle(document.querySelector('#id-canvas-wrapper')).backgroundColor === 'rgb(255, 255, 255)')
     const result = await page.evaluate(() => new Promise(resolve => {
@@ -93,7 +95,7 @@ test('the old workspace resets once and new whiteboard edits survive reload', as
             db.close()
         }
     }))
-    assert.deepEqual(result, {version: 2, removed: true})
+    assert.deepEqual(result, {version: 4, removed: true})
     await page.keyboard.press('r')
     await drag(page, [350, 220], [450, 280])
     await layers.waitFor()
@@ -119,4 +121,27 @@ test('the image size fields accept pointer input and resize the exported frame',
     const png = await exportPng(page)
     assert.equal(png.readUInt32BE(16), 340)
     assert.equal(png.readUInt32BE(20), 180)
+})
+
+test('resizing a fitted desktop board keeps the drawing visible without overriding manual zoom', async t => {
+    const page = await editor(t)
+    await page.setViewportSize({width: 1440, height: 900})
+    await page.goto('https://editor.test/?demo=release')
+    await page.getByLabel('Shape width').waitFor()
+    const zoom = page.getByLabel('Zoom percentage')
+    assert.equal(await zoom.inputValue(), '100')
+    await page.setViewportSize({width: 701, height: 610})
+    const settled = () => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
+    await settled()
+    const fit = Number(await zoom.inputValue())
+    assert.ok(fit > 0 && fit < 100)
+    await page.keyboard.press('Shift+1')
+    assert.equal(Number(await zoom.inputValue()), fit)
+    await page.setViewportSize({width: 1440, height: 900})
+    await settled()
+    assert.equal(await zoom.inputValue(), '100')
+    await zoomAction(page, 'Zoom in')
+    await page.setViewportSize({width: 800, height: 610})
+    await settled()
+    assert.equal(await zoom.inputValue(), '125')
 })

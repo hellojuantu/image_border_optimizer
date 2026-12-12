@@ -11,7 +11,11 @@ export default class GenMessage {
         message.setAttribute('role', type === 'error' ? 'alert' : 'status')
         message.textContent = content
         this.stack.append(message)
-        setTimeout(() => message.remove(), duration)
+        if (duration) {
+            setTimeout(() => message.remove(), duration)
+        }
+
+        return message
     }
 
     error(content, duration = 3500) {

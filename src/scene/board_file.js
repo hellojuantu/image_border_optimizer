@@ -1,6 +1,7 @@
 import {config, createFrame, uploadConfig} from '../config/config'
 
 const format = 'image-border-optimizer'
+const version = 2
 const headerLimit = 32 * 1024 * 1024
 
 function check(valid) {
@@ -11,7 +12,7 @@ function check(valid) {
 
 export function writeBoard({panels, index}) {
     const assets = new Map()
-    const data = JSON.stringify({format, version: 1, index, panels}, (key, value) => {
+    const data = JSON.stringify({format, version, index, panels}, (key, value) => {
         if (key === 'file' && value) {
             if (!assets.has(value)) {
                 assets.set(value, {id: assets.size, size: value.size, type: value.type.startsWith('image/') ? value.type : 'application/octet-stream'})
@@ -49,11 +50,10 @@ function textStyle({text, font, color: ink}) {
 }
 
 function readLayer(layer, source) {
-    const {type, groupId, locked, nodeId, vertices, fill, label, route, fromId, toId, inside} = layer
+    const {type, groupIds, locked, nodeId, vertices, fill, label, route, fromId, toId, inside} = layer
     const record = {type, color: color(layer.color)}
-    if (groupId != null) {
-        record.groupId = string(groupId)
-    }
+    check(Array.isArray(groupIds) && new Set(groupIds).size === groupIds.length)
+    record.groupIds = groupIds.map(string)
 
     if (locked != null) {
         check(typeof locked === 'boolean')
@@ -63,6 +63,11 @@ function readLayer(layer, source) {
     if (type !== 'arrow' && type !== 'line') {
         record.x = number(layer.x)
         record.y = number(layer.y)
+        if (layer.angle !== undefined) {
+            check(Number.isFinite(layer.angle))
+            record.angle = layer.angle
+        }
+
         if (type === 'text') {
             return {...record, ...textStyle(layer)}
         }
@@ -151,7 +156,7 @@ export async function readBoard(file) {
     let offset = 4 + size
     check(size <= headerLimit && offset <= file.size)
     const data = JSON.parse(await file.slice(4, offset).text())
-    check(data.format === format && data.version === 1 && Array.isArray(data.panels))
+    check(data.format === format && data.version === version && Array.isArray(data.panels))
     check(Number.isInteger(data.index) && data.index >= 0 && data.index < data.panels.length)
 
     const assets = []

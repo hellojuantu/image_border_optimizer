@@ -70,7 +70,7 @@ test('groups scale proportionally, retain their membership and cannot be resized
     await drag(page, [400, 200], [280, 200])
     const resized = await layers(page)
     assert.deepEqual(geometry(resized), [[280, 140, 120, 60], [520, 230, 120, 90]])
-    assert.ok(resized[0].groupId && resized[0].groupId === resized[1].groupId)
+    assert.ok(resized[0].groupIds[0] && resized[0].groupIds[0] === resized[1].groupIds[0])
     await page.keyboard.press('Control+Shift+l')
     await drag(page, [640, 320], [760, 440])
     const locked = await layers(page)

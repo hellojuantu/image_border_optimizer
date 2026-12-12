@@ -63,9 +63,10 @@ test('a listbox near the bottom of a small dialog stays visible and clickable', 
     assert.equal(await mode.getAttribute('aria-expanded'), 'false')
 })
 
-test('inspector choices update the board without triggering canvas keyboard commands', async t => {
+test('main menu choices update the board without triggering canvas keyboard commands', async t => {
     const page = await editor(t)
     await showPanels(page)
+    await page.getByRole('button', {name: 'Main menu'}).click()
     const grid = choice(page, 'Grid')
     assert.equal(await page.locator('select').count(), 0)
     await grid.press('End')
@@ -76,6 +77,8 @@ test('inspector choices update the board without triggering canvas keyboard comm
     assert.equal(await grid.getAttribute('value'), 'Dots')
     await grid.click()
     await page.locator('[data-zoom-menu]').focus()
+    assert.ok(await page.locator('#file-menu').isHidden())
+    await page.getByRole('button', {name: 'Main menu'}).click()
     assert.equal(await grid.getAttribute('aria-expanded'), 'false')
     await choose(page, 'Grid', 'Off')
     await page.locator('#id-canvas-wrapper.grid').waitFor({state: 'detached'})

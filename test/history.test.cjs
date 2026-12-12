@@ -70,7 +70,7 @@ test('rapid undo and redo reuse decoded images and preserve panel navigation', a
     const page = await editor(t)
     await rectangle(page)
     await page.locator('#image-upload-input').setInputFiles('test/fixtures/tile.png')
-    const panels = page.locator('.panel-canvas')
+    const panels = page.locator('.image-name')
     await panels.nth(1).waitFor()
     await page.evaluate(() => {
         HTMLImageElement.prototype.decode = () => {

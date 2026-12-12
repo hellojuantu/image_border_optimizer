@@ -137,11 +137,6 @@ dialog .actions .danger:enabled:hover {
     background: #9b241e;
 }
 
-dialog .actions :is(.primary, .danger):focus-visible {
-    outline: 2px solid white;
-    outline-offset: -4px;
-}
-
 dialog button:disabled {
     cursor: default;
     opacity: .55;

@@ -46,16 +46,16 @@ export function createChoice({label, name, options, value, onChange, placeholder
     }
 
     function close() {
-        if (!listeners) {
-            return
-        }
-
-        listeners.abort()
-        listeners = null
         if (list.isConnected) {
             list.hidePopover()
+        } else if (listeners) {
+            reset()
         }
+    }
 
+    function reset() {
+        listeners.abort()
+        listeners = null
         button.setAttribute('aria-expanded', 'false')
         button.removeAttribute('aria-activedescendant')
         active?.classList.remove('active')
@@ -70,6 +70,7 @@ export function createChoice({label, name, options, value, onChange, placeholder
         highlight(Math.max(selected, 0))
         listeners = new AbortController()
         const {signal} = listeners
+        list.addEventListener('beforetoggle', reset, {signal})
         document.addEventListener('pointerdown', event => {
             if (!root.contains(event.target)) {
                 close()

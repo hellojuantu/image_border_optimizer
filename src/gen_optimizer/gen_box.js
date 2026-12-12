@@ -1,6 +1,9 @@
+import {rotatePoint} from './rotation'
 import GenShape from "./gen_shape"
 import GenDragger from "./gen_dragger"
 import {config} from "../config/config"
+
+const cursors = ['ew-resize', 'nwse-resize', 'ns-resize', 'nesw-resize']
 
 export default class GenBox extends GenShape {
     constructor(scene, x, y) {
@@ -41,12 +44,31 @@ export default class GenBox extends GenShape {
     setupDraggers() {
         for (const [right, bottom] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
             const position = () => ({x: this.x + right * this.w, y: this.y + bottom * this.h})
-            const startDrag = () => {
-                const anchorX = this.x + (1 - right) * this.w
-                const anchorY = this.y + (1 - bottom) * this.h
-                return (x, y) => this.resizeFrom(anchorX, anchorY, x, y)
+            const startDrag = (px, py) => {
+                const {x, y, w, h, angle} = this
+                const cx = x + w / 2, cy = y + h / 2
+                return (nx, ny, shift, alt) => {
+                    const delta = rotatePoint(nx - px, ny - py, 0, 0, -angle)
+                    const dx = right ? 1 : -1, dy = bottom ? 1 : -1
+                    const scale = alt ? 2 : 1
+                    let width = w + delta.x * dx * scale
+                    let height = h + delta.y * dy * scale
+                    if (shift) {
+                        const ratio = Math.max(Math.abs(width / w), Math.abs(height / h))
+                        width = (width < 0 ? -w : w) * ratio
+                        height = (height < 0 ? -h : h) * ratio
+                    }
+
+                    const center = alt ? {x: cx, y: cy}
+                        : rotatePoint(cx + (width - w) * dx / 2, cy + (height - h) * dy / 2, cx, cy, angle)
+                    this.w = Math.abs(width)
+                    this.h = Math.abs(height)
+                    this.x = center.x - this.w / 2
+                    this.y = center.y - this.h / 2
+                }
             }
-            const cursor = right === bottom ? 'nwse-resize' : 'nesw-resize'
+            const offset = right === bottom ? 1 : 3
+            const cursor = () => cursors[(Math.round(this.angle * 4 / Math.PI) + offset) & 3]
             this.draggers.push(new GenDragger(position, startDrag, cursor))
         }
     }

@@ -29,6 +29,10 @@ export default class GenImage extends GenBox {
         context.save()
         context.translate(flipX ? x + w : x, flipY ? y + h : y)
         context.scale(flipX ? -1 : 1, flipY ? -1 : 1)
+        if ('filter' in context) {
+            context.filter = 'none'
+        }
+
         context.drawImage(this.image, 0, 0, w, h)
         context.restore()
         this.drawBox(context)

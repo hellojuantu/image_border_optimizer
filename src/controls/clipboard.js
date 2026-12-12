@@ -1,3 +1,4 @@
+import {newId} from '../gen_optimizer/gen_utils'
 import {cloneLayers} from '../scene/draft'
 import {config} from '../config/config'
 import {layerId, layers} from '../scene/layers'
@@ -19,7 +20,7 @@ export function bindClipboard(page) {
 
         const selected = shapeControl.selectedLayers()
         const text = selected.map(shape => shape.text || shape.label?.text || shape.image?.dataset.name || layers[layerId(shape)].name)
-        copied = {id: crypto.randomUUID(), shapes: cloneLayers(scene, selected)}
+        copied = {id: newId(), shapes: cloneLayers(scene, selected)}
         event.clipboardData.setData(layerFormat, copied.id)
         event.clipboardData.setData('text/plain', text.join('\n'))
         event.preventDefault()

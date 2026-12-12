@@ -45,8 +45,8 @@ export default class GenLine extends GenShape {
         this.update()
     }
 
-    creating(x, y) {
-        this.setEndpoint('to', x, y)
+    creating(x, y, skipBinding) {
+        this.setEndpoint('to', x, y, skipBinding)
     }
 
     setEndpoint(end, x, y) {
@@ -57,7 +57,7 @@ export default class GenLine extends GenShape {
     setupDraggers() {
         for (const end of ['from', 'to']) {
             const position = () => ({x: this[end + 'X'], y: this[end + 'Y']})
-            const start = () => (x, y) => this.setEndpoint(end, x, y)
+            const start = () => (x, y, shift, alt, skipBinding) => this.setEndpoint(end, x, y, skipBinding)
             this.draggers.push(new GenDragger(position, start))
         }
     }

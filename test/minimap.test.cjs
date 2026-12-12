@@ -69,6 +69,24 @@ test('the map sits above zoom, reserves space for layers and yields Escape to an
     assert.ok(await toggle(page).isHidden())
 })
 
+test('a long canvas list leaves the first layer reachable above the minimap', async t => {
+    const page = await editor(t)
+    await rectangle(page)
+    await page.setViewportSize({width: 701, height: 500})
+    await toggle(page).click()
+    const buffer = await readFile('test/fixtures/tile.png')
+    await page.locator('#image-upload-input').setInputFiles(Array.from({length: 8}, (_, index) => ({
+        name: `Background ${index}.png`, mimeType: 'image/png', buffer,
+    })))
+    await page.locator('.image-name').nth(8).waitFor()
+    await page.getByRole('button', {name: 'Whiteboard.png'}).click()
+    const layer = page.locator('.layer-label')
+    await layer.click()
+    assert.equal(await layer.getAttribute('aria-pressed'), 'true')
+    const box = await layer.boundingBox()
+    assert.ok(box.y + box.height < (await page.locator('.minimap').boundingBox()).y)
+})
+
 test('clicking distant content recenters the canvas without editing layers, exports or undo history', async t => {
     const page = await editor(t)
     await rectangle(page)
@@ -126,7 +144,7 @@ test('the overview follows the active image frame and is released with its scene
     await page.locator('#image-upload-input').setInputFiles('test/fixtures/tile.png')
     await page.locator('.image-block').nth(1).waitFor()
     assert.ok(await boardInk(page))
-    await page.locator('.panel-canvas').first().click()
+    await page.locator('.image-name').first().click()
     assert.equal(await boardInk(page), null)
     await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide', {persisted: false})))
     assert.equal(await page.locator('.minimap').count(), 0)

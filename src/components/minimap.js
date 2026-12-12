@@ -1,3 +1,4 @@
+import {applyCanvasTheme} from './theme'
 import GenComponent from '../gen_optimizer/gen_component'
 import {shapeBounds} from '../controls/selection'
 import {drawingBounds, drawBackground} from '../scene/render'
@@ -31,7 +32,7 @@ function paint(canvas, panel, frame, {scale, dx, dy}) {
 
     const context = canvas.getContext('2d')
     context.save()
-    context.fillStyle = frame ? '#eaebed' : panel.paper.color
+    context.fillStyle = applyCanvasTheme(context, panel)
     context.fillRect(0, 0, width, height)
     context.scale(ratio, ratio)
     context.translate(dx, dy)
@@ -50,7 +51,7 @@ function paint(canvas, panel, frame, {scale, dx, dy}) {
     for (let i = panel.shapes.length - 1; i >= 0; i--) {
         const shape = panel.shapes[i]
         if (!shape.isDeleted()) {
-            shape.draw(context)
+            shape.render(context)
         }
     }
     context.restore()

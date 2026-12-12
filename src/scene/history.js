@@ -48,11 +48,12 @@ export function setupHistory(scene, capture, restore, persist) {
         const data = capture()
         const next = documentKey(data)
         const view = navigationKey(data)
-        if (next === key && navigation === view) {
+        const edited = next !== key
+        if (!edited && navigation === view) {
             return
         }
 
-        if (next !== key) {
+        if (edited) {
             const field = document.activeElement.closest('#id-text, .gen-attribute input, .canvas-hw input')
             if (!field || field !== editing) {
                 past.push(current)
@@ -69,7 +70,7 @@ export function setupHistory(scene, capture, restore, persist) {
         current = data
         key = next
         navigation = view
-        persist?.(data)
+        persist?.(data, edited)
     }
 
     function move(from, to) {
@@ -89,7 +90,7 @@ export function setupHistory(scene, capture, restore, persist) {
         key = documentKey(current)
         navigation = navigationKey(current)
         update()
-        persist?.(current)
+        persist?.(current, true)
     }
 
     scene.listen(undo, 'click', () => move(past, future))

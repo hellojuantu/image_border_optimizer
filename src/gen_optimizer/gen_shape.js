@@ -1,13 +1,20 @@
+import {withRotation} from './rotation'
 import {config} from '../config/config'
 import GenControls from "./gen_controls"
 
 export default class GenShape extends GenControls {
     constructor(scene) {
         super(scene)
+        this.angle = 0
+        this.groupIds = []
         this.draggers = []
         this.status = 'creating'
         this.cursor = 'move'
         this.isText = false
+    }
+
+    get groupId() {
+        return this.groupIds.at(-1)
     }
 
     setupDraggers() {}
@@ -60,6 +67,10 @@ export default class GenShape extends GenControls {
         }
 
         return fields
+    }
+
+    render(context = this.context) {
+        withRotation(context, this, () => this.draw(context))
     }
 
     drawSelection() {

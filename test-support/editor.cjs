@@ -40,7 +40,7 @@ async function editor(t, init) {
 async function showPanels(page) {
     await page.locator('.welcome').waitFor()
     await page.getByRole('button', {name: 'Show panels', exact: true}).click()
-    await page.locator('.attr-container').waitFor()
+    await page.locator('.canvas-panel').waitFor()
 }
 
 async function dragOnCanvas(page, from, to, steps = 5) {
@@ -73,4 +73,10 @@ async function choose(page, label, value) {
     await page.getByRole('listbox').locator(`[role="option"][data-value="${value}"]`).click()
 }
 
-module.exports = {editor, command, choose, showPanels, zoomAction, setZoom, drag: dragOnCanvas, getBrowser: () => browser}
+async function setGrid(page, value) {
+    await page.getByRole('button', {name: 'Main menu'}).click()
+    await choose(page, 'Grid', value)
+    await page.keyboard.press('Escape')
+}
+
+module.exports = {editor, command, choose, setGrid, showPanels, zoomAction, setZoom, drag: dragOnCanvas, getBrowser: () => browser}

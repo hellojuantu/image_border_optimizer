@@ -1,0 +1,117 @@
+const {test} = require('node:test')
+const assert = require('node:assert/strict')
+const {readFile} = require('node:fs/promises')
+const {editor, drag} = require('../test-support/editor.cjs')
+
+async function save(page) {
+    const [download] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Control+s')])
+    return readFile(await download.path())
+}
+
+function layers(board) {
+    return JSON.parse(board.subarray(4, 4 + board.readUInt32BE(0))).panels[0].layers
+}
+
+async function open(page, board) {
+    await page.locator('#board-upload').setInputFiles({name: 'drawing.board', mimeType: 'application/octet-stream', buffer: board})
+}
+
+function withAngles(board, angles) {
+    const offset = 4 + board.readUInt32BE(0)
+    const header = JSON.parse(board.subarray(4, offset))
+    for (const layer of header.panels[0].layers) {
+        layer.angle = angles[layer.type]
+    }
+    const data = Buffer.from(JSON.stringify(header))
+    const size = Buffer.alloc(4)
+    size.writeUInt32BE(data.length)
+    return Buffer.concat([size, data, board.subarray(offset)])
+}
+
+test('one undo reverses a rotation and redo restores the angle across reload and grouped copies', async t => {
+    const page = await editor(t)
+    await page.keyboard.press('r')
+    await drag(page, [360, 180], [520, 260])
+    const before = layers(await save(page))
+    assert.equal(Object.hasOwn(before[0], 'angle'), false)
+    await drag(page, [440, 156], [376, 220])
+    const rotated = layers(await save(page))
+    assert.ok(Math.abs(rotated[0].angle + Math.PI / 2) < 1e-6)
+    assert.deepEqual(rotated, [{...before[0], angle: rotated[0].angle}])
+    await page.keyboard.press('Control+z')
+    assert.deepEqual(layers(await save(page)), before)
+    await page.keyboard.press('Control+y')
+    await page.reload()
+    await page.locator('.layer-label').waitFor()
+    assert.deepEqual(layers(await save(page)), rotated)
+    await page.locator('.layer-label').click()
+    await page.keyboard.press('Control+d')
+    await page.keyboard.press('Control+a')
+    await page.keyboard.press('Control+g')
+    await page.evaluate(() => {
+        const clipboardData = new DataTransfer()
+        for (const type of ['copy', 'paste']) {
+            document.body.dispatchEvent(new ClipboardEvent(type, {bubbles: true, cancelable: true, clipboardData}))
+        }
+    })
+    const copies = layers(await save(page))
+    assert.equal(copies.length, 4)
+    assert.ok(copies.every(layer => layer.angle === rotated[0].angle && layer.groupIds[0]))
+    assert.equal(copies[0].groupIds[0], copies[1].groupIds[0])
+    assert.equal(copies[2].groupIds[0], copies[3].groupIds[0])
+    assert.notEqual(copies[0].groupIds[0], copies[2].groupIds[0])
+})
+
+test('board files preserve signed rotations and live text without rotating line or arrow coordinates twice', async t => {
+    const source = await editor(t)
+    for (const [i, key] of ['r', 'o', 'd', 'p', 'l', 'a'].entries()) {
+        await source.keyboard.press(key)
+        const x = 300 + i * 110
+        await drag(source, [x, 150], [x + 75, 230])
+    }
+    await source.locator('#layer-upload').setInputFiles('test/fixtures/tile.png')
+    await source.locator('.layer-label').nth(6).waitFor()
+    await source.keyboard.press('t')
+    await source.mouse.click(360, 380)
+    await source.locator('#id-text').fill('Original')
+    await source.keyboard.press('Escape')
+    const board = await save(source)
+    const angles = {rect: -0.42, circle: 0.25, diamond: 0.34, pen: -1.25, image: 1.4, text: -0.31}
+    const expected = layers(board)
+    assert.deepEqual(expected.map(layer => layer.type), ['text', 'image', 'arrow', 'line', 'pen', 'diamond', 'circle', 'rect'])
+    for (const layer of expected) {
+        if (Object.hasOwn(angles, layer.type)) {
+            layer.angle = angles[layer.type]
+        }
+    }
+
+    const page = await editor(t)
+    await open(page, withAngles(board, {...angles, arrow: 0.75, line: 0.9}))
+    await page.locator('.layer-label').nth(7).waitFor()
+    assert.deepEqual(layers(await save(page)), expected)
+    await page.locator('.layer-label').first().click()
+    await page.keyboard.press('Enter')
+    await page.locator('#id-text').fill('Pending')
+    expected[0].text = 'Pending'
+    const pending = await save(page)
+    assert.deepEqual(layers(pending), expected)
+    const reopened = await editor(t)
+    await open(reopened, pending)
+    await reopened.locator('.layer-label').nth(7).waitFor()
+    assert.deepEqual(layers(await save(reopened)), expected)
+    await page.reload()
+    await page.locator('.layer-label').first().waitFor()
+    assert.deepEqual(layers(await save(page)), expected)
+})
+
+test('a malformed rotation is rejected without changing the current board or history', async t => {
+    const page = await editor(t)
+    await page.keyboard.press('d')
+    await drag(page, [340, 180], [450, 240])
+    const before = await save(page)
+    await open(page, withAngles(before, {diamond: '45'}))
+    await page.getByText('Could not open this board.', {exact: false}).waitFor()
+    assert.deepEqual(await save(page), before)
+    await page.keyboard.press('Control+z')
+    assert.deepEqual(layers(await save(page)), [])
+})

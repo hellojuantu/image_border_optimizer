@@ -2,7 +2,11 @@
     display: none;
 }
 
-.starting .welcome {
+.starting .center {
+    grid-column: 2 / -1;
+}
+
+.starting:not(:has(.image-block ~ .image-block)) .welcome {
     position: fixed;
     inset: 72px 8px 64px;
 }
@@ -121,7 +125,7 @@
     bottom: 7px;
 }
 
-@media (max-width: 1010px), (max-height: 590px) {
+@media (max-width: 1080px), (max-height: 590px) {
     .welcome-menu, .welcome-tools {
         display: none;
     }
@@ -166,7 +170,7 @@
     }
 }
 
-@media (max-height: 460px) {
+@media (max-height: 460px), (max-width: 700px) and (max-height: 540px) {
     .welcome-content {
         transform: none;
     }

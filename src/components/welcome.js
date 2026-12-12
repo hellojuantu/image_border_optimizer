@@ -53,7 +53,7 @@ export default class Welcome extends GenComponent {
             root.classList.toggle('tinted-paper', luminance >= .18 && luminance < .92)
         }
         contrast()
-        this.listen(document.querySelector('.gen-attribute'), 'input', contrast)
+        this.listen(document.querySelector('.board-settings'), 'input', contrast)
         const dismiss = () => this.scene.unbindComponent('welcome')
         const [images, board] = root.querySelectorAll('button')
         this.listen(images, 'click', () => document.getElementById('image-upload-input').click())

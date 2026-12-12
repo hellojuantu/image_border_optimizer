@@ -136,3 +136,17 @@ test('touch contacts do not interrupt a stylus drawing or change its viewport', 
     assert.deepEqual(await rows.allInnerTexts(), ['Pen stroke'])
     await waitForInk(page, 440, 280)
 })
+
+test('a fitted drawing stays in view when rotating a phone to portrait', async t => {
+    const {page, zoom} = await touchscreen(t, true)
+    await page.setViewportSize({width: 844, height: 390})
+    await page.getByRole('link', {name: 'Try the example'}).click()
+    await page.locator('.layer-label').nth(7).waitFor({state: 'attached'})
+    const before = Number(await zoom.inputValue())
+    await page.setViewportSize({width: 390, height: 844})
+    await page.waitForFunction(() => document.getElementById('id-canvas').width === 390)
+    const after = Number(await zoom.inputValue())
+    assert.ok(after < before)
+    await page.keyboard.press('Shift+1')
+    assert.equal(Number(await zoom.inputValue()), after)
+})

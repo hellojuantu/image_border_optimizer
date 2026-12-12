@@ -6,6 +6,21 @@ import "./public/css/editor.css"
 import GenOptimizer from "./gen_optimizer/gen_optimizer"
 import MainScene from "./scene/main_scene"
 import {icon} from "./components/icons"
+import {bindTheme} from './components/theme'
+import './public/css/theme.css'
+
+function bindKeyboardFocus(scene) {
+    const root = document.documentElement
+    const reset = () => root.removeAttribute('data-navigating')
+    scene.listen(document, 'pointerdown', reset, true)
+    scene.listen(document, 'keydown', ({key}) => {
+        if (key === 'Escape') {
+            reset()
+        } else if (key === 'Tab' || key.startsWith('Arrow') || key === 'Home' || key === 'End') {
+            root.toggleAttribute('data-navigating', true)
+        }
+    }, true)
+}
 
 async function main() {
     for (const element of document.querySelectorAll('[data-icon]')) {
@@ -18,7 +33,10 @@ async function main() {
         wrapper: document.getElementById('id-canvas-wrapper'),
         pixelRatio: () => persistedConfig.HIDPI_CANVAS_ENABLED.value === 'true' ? window.devicePixelRatio || 1 : 1,
     })
-    await optimizer.runWithScene(new MainScene(optimizer))
+    const scene = new MainScene(optimizer)
+    bindTheme(scene)
+    bindKeyboardFocus(scene)
+    await optimizer.runWithScene(scene)
     document.getElementById('id-loading-area').classList.add('hide')
 }
 

@@ -59,7 +59,3 @@ footer [hidden] {
 .ink-palette button[aria-pressed=true], .ink-palette button:hover {
     box-shadow: 0 0 0 1.5px var(--ink);
 }
-
-.ink-palette button:focus-visible {
-    outline-offset: 1px;
-}

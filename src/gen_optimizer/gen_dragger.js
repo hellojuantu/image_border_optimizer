@@ -4,7 +4,11 @@ export default class GenDragger {
     constructor(position, startDrag, cursor = 'crosshair') {
         this.position = position
         this.startDrag = startDrag
-        this.cursor = cursor
+        this.getCursor = typeof cursor === 'function' ? cursor : () => cursor
+    }
+
+    get cursor() {
+        return this.getCursor()
     }
 
     get radius() {
