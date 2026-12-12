@@ -42,7 +42,6 @@ export default class PageConfigControls extends GenControls {
         sc.registerPageClass({
             "button": 'gen-auto-button',
             'images': 'image-list',
-            'imageBlock': 'image-block',
             'zoom': 'canvas-zoom',
             'canvasHW': 'canvas-hw',
         })
@@ -192,14 +191,6 @@ export default class PageConfigControls extends GenControls {
             }
         }
 
-        sc.refreshConfig = function (tempPanels, active) {
-            sc.getComponent('panelSelector').buildWith(tempPanels)
-            let max = self.panels.length - 1
-            config.index.max = max
-            self.savePanel()
-            self.switchPanel(active ?? max)
-        }
-
         sc.getComponent('attribute').buildWith(self.panelControl.configAttribute())
     }
 
@@ -243,8 +234,9 @@ export default class PageConfigControls extends GenControls {
     }
 
     addPanels(images, active) {
+        this.savePanel()
         this.panels.push(...images)
-        this.scene.refreshConfig(images, active)
+        this.switchPanel(active ?? this.panels.length - 1)
         e('.image-active')?.scrollIntoView({block: 'nearest'})
     }
 
@@ -500,10 +492,7 @@ export default class PageConfigControls extends GenControls {
         this.viewport.sync()
         this.setTool('select')
         this.shapeControl.refreshLayers()
-        for (const block of es('.image-block')) {
-            block.classList.toggle('image-active', Number(block.dataset.index) === index)
-        }
-
+        this.scene.getComponent('panelSelector').buildWith()
         return this.panel.image
     }
 

@@ -1,7 +1,6 @@
 import FileSaver from 'file-saver'
 import {snapshot, decodePanels} from '../scene/draft'
 import {readBoard, writeBoard} from '../scene/board_file'
-import {config} from '../config/config'
 
 function isStarter(page) {
     const {image, shapes, paper} = page.panel
@@ -33,8 +32,6 @@ export function bindBoardFiles(page) {
             scene.saveDraft()
             if (isStarter(page)) {
                 page.panels.length = 0
-                document.querySelector('.image-list').replaceChildren()
-                config.index.max = -1
             }
 
             page.addPanels(panels, page.panels.length + data.index)

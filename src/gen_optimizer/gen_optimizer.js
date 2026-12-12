@@ -147,8 +147,7 @@ export default class GenOptimizer {
 
     async runWithScene(scene) {
         this.scene = scene
-        const index = await scene.restore?.()
-        scene.refreshConfig(this.panels, index)
+        await scene.restore?.()
         this.updateAndDraw()
         e('#id-loading-area').classList.add('hide')
     }
