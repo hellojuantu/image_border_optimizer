@@ -1,16 +1,25 @@
-import {e} from "./gen_utils"
-import {config, createFrame, persistedConfig} from "../config/config"
-import {loadSettings} from "../config/settings"
-
 export default class GenOptimizer {
-    constructor(runCallback) {
-        this.runCallback = runCallback
-        this.setup()
+    #lifetime = new AbortController()
+
+    constructor(canvas, {area = canvas.parentElement, wrapper = canvas.parentElement, pixelRatio = () => 1} = {}) {
+        this.canvas = canvas
+        this.canvasArea = area
+        this.canvasWrapper = wrapper
+        this.context = canvas.getContext('2d')
+        this.pixelRatio = pixelRatio
+        this.applyResolution()
+        window.addEventListener('resize', () => this.applyResolution(), {signal: this.#lifetime.signal})
+        this.setupKeys()
+        this.setupMouse()
     }
 
-    static instance(runCallback) {
-        this.i = this.i || new this(runCallback)
-        return this.i
+    destroy() {
+        this.#lifetime.abort()
+        cancelAnimationFrame(this.frame)
+        this.scene?.unmount?.()
+        this.scene = null
+        this.actions.clear()
+        this.mouseActions.length = 0
     }
 
     updateCanvasHW(h, w) {
@@ -26,8 +35,7 @@ export default class GenOptimizer {
     }
 
     applyResolution() {
-        const display = persistedConfig.HIDPI_CANVAS_ENABLED.value === 'true'
-        const ratio = display ? window.devicePixelRatio || 1 : 1
+        const ratio = this.pixelRatio()
         if (ratio === this.ratio) {
             return
         }
@@ -35,7 +43,7 @@ export default class GenOptimizer {
         this.ratio = ratio
         this.context.setTransform(ratio, 0, 0, ratio, 0, 0)
         if (this.scene) {
-            this.scene.getComponent('panelSelector').resizePreviews()
+            this.scene.onResolutionChange?.()
             this.updateAndDraw()
         }
     }
@@ -44,18 +52,7 @@ export default class GenOptimizer {
         this.canvas.style.cursor = cursor
     }
 
-    setup() {
-        loadSettings()
-        this.canvasArea = e("#id-canvas-area")
-        this.canvasWrapper = e("#id-canvas-wrapper")
-        this.canvas = e("#id-canvas")
-        this.context = this.canvas.getContext('2d')
-        this.applyResolution()
-        window.addEventListener('resize', () => this.applyResolution())
-        this.scene = null
-        const board = this.createPanel()
-        board.image.dataset.name = 'Whiteboard.png'
-        this.panels = [board]
+    setupKeys() {
         this.actions = new Map()
         for (const type of ['keydown', 'keyup']) {
             window.addEventListener(type, event => {
@@ -66,37 +63,15 @@ export default class GenOptimizer {
 
                 action(type === 'keydown' ? 'down' : 'up', event)
                 this.requestDraw()
-            })
+            }, {signal: this.#lifetime.signal})
         }
-        this.mouseActions = []
-        this.setupMouse()
-        this.__start()
-    }
-
-    createPanel(image, preset) {
-        if (!image) {
-            image = new Image(config.canvasWidth.default, config.canvasHeight.default)
-            image.dataset.type = 'default_blank'
-            image.dataset.name = `Canvas ${(this.panels?.length || 0) + 1}.png`
-        }
-
-        return {
-            image, width: image.width, height: image.height, frame: createFrame(preset), shapes: [],
-            view: {x: 0, y: 0, zoom: image.file ? null : 100},
-            paper: {color: '#ffffff', grid: false},
-        }
-    }
-
-    coordinates(event) {
-        const view = this.panels[config.index.value].view
-        const zoom = config.zoom.value / 100
-        return {x: view.x + event.offsetX / zoom, y: view.y + event.offsetY / zoom}
     }
 
     setupMouse() {
+        this.mouseActions = []
         let pointerId
         const dispatch = (event, action) => {
-            const point = this.coordinates(event)
+            const point = this.scene?.coordinates?.(event) ?? {x: event.offsetX, y: event.offsetY}
             for (const listener of this.mouseActions) {
                 listener(event, action, point)
             }
@@ -105,8 +80,9 @@ export default class GenOptimizer {
                 this.requestDraw()
             }
         }
-        this.canvas.addEventListener('pointerdown', event => {
-            if (this.drawing || this.scene.page.viewport.pan || !event.isPrimary || event.button !== 0) {
+        const listen = (type, handler) => this.canvas.addEventListener(type, handler, {signal: this.#lifetime.signal})
+        listen('pointerdown', event => {
+            if (this.drawing || this.scene?.blocksDrawing?.() || !event.isPrimary || event.button !== 0) {
                 return
             }
 
@@ -116,7 +92,7 @@ export default class GenOptimizer {
             this.drawing = true
             dispatch(event, 'down')
         })
-        this.canvas.addEventListener('pointermove', event => {
+        listen('pointermove', event => {
             if (event.isPrimary && (!this.drawing || pointerId === event.pointerId)) {
                 dispatch(event, this.drawing ? 'move' : 'overmove')
             }
@@ -129,11 +105,11 @@ export default class GenOptimizer {
             this.drawing = false
             dispatch(event, 'up')
         }
-        this.canvas.addEventListener('pointerup', finish)
-        this.canvas.addEventListener('pointercancel', finish)
-        this.canvas.addEventListener('lostpointercapture', finish)
+        listen('pointerup', finish)
+        listen('pointercancel', finish)
+        listen('lostpointercapture', finish)
         for (const action of ['dblclick', 'mouseenter', 'mouseleave']) {
-            this.canvas.addEventListener(action, event => dispatch(event, action))
+            listen(action, event => dispatch(event, action))
         }
     }
 
@@ -141,21 +117,22 @@ export default class GenOptimizer {
         this.actions.set(key, callback)
     }
 
-    resgisterMouse(callback) {
+    registerPointer(callback) {
         this.mouseActions.push(callback)
     }
 
     async runWithScene(scene) {
         this.scene = scene
         await scene.restore?.()
-        this.updateAndDraw()
-        e('#id-loading-area').classList.add('hide')
+        if (this.scene === scene) {
+            this.updateAndDraw()
+        }
     }
 
     draw() {
         this.scene.draw()
         this.context.setTransform(this.ratio, 0, 0, this.ratio, 0, 0)
-        this.scene.updateActivePanelSnapshot()
+        this.scene.afterDraw?.()
     }
 
     update() {
@@ -163,14 +140,14 @@ export default class GenOptimizer {
     }
 
     requestDraw() {
-        if (this.frame != null) {
+        if (!this.scene || this.frame != null) {
             return
         }
 
         this.frame = requestAnimationFrame(() => {
             this.frame = null
             this.updateAndDraw()
-            this.scene.saveDraft?.()
+            this.scene.afterFrame?.()
         })
     }
 
@@ -179,9 +156,4 @@ export default class GenOptimizer {
         this.context.clearRect(0, 0, this.canvas.width / this.ratio, this.canvas.height / this.ratio)
         this.draw()
     }
-
-    __start() {
-        this.runCallback(this)
-    }
-
 }

@@ -79,7 +79,7 @@ export default class PageConfigControls extends GenControls {
                     },
                     "action.newBlank": function () {
                         self.shapeControl.selection.clear()
-                        self.addPanels([self.optimizer.createPanel()])
+                        self.addPanels([self.scene.createPanel()])
                     },
                     "action.downloadImagesButton": async function () {
                         await self.downloadImages()
@@ -184,13 +184,6 @@ export default class PageConfigControls extends GenControls {
             })
         }
 
-        sc.updateActivePanelSnapshot = () => {
-            const snapshot = e('.image-active .panel-canvas')
-            if (snapshot && !this.optimizer.drawing && !this.viewport.pan) {
-                renderPanel(this.panel, this.ratio, snapshot)
-            }
-        }
-
         sc.getComponent('attribute').buildWith(self.panelControl.configAttribute())
     }
 
@@ -272,7 +265,7 @@ export default class PageConfigControls extends GenControls {
                     this.shapeControl.handleImageEvent(image, x + offset, y + offset)
                 })
             } else {
-                this.addPanels(images.map(image => this.optimizer.createPanel(image, preset)))
+                this.addPanels(images.map(image => this.scene.createPanel(image, preset)))
             }
 
             this.scene.saveDraft?.()
@@ -328,7 +321,7 @@ export default class PageConfigControls extends GenControls {
 
                 const files = dropped.filter(file => file.type.startsWith('image/'))
                 if (files.length) {
-                    const options = destination(event) === rail ? {preset: 'framed'} : {position: this.optimizer.coordinates(event)}
+                    const options = destination(event) === rail ? {preset: 'framed'} : {position: this.scene.coordinates(event)}
                     this.handleImageUpload(files, options)
                 }
             }, true)
@@ -442,7 +435,7 @@ export default class PageConfigControls extends GenControls {
             }
         }
         window.addEventListener('blur', this.cancelGesture)
-        this.optimizer.resgisterMouse((event, action, {x, y}) => {
+        this.optimizer.registerPointer((event, action, {x, y}) => {
             const tool = this.scene.tool
             if (tool === 'hand') {
                 return
