@@ -32,7 +32,10 @@ export default class FileMenu extends GenComponent {
     }
 
     setupEvents() {
-        this.onCleanup(() => this.expand(false))
+        this.onCleanup(() => {
+            this.state = {...this.state, open: false}
+            this.expand(false)
+        })
         this.listen(this.trigger, 'click', () => this.setState({open: !this.state.open, initialIndex: 0}))
         this.listen(this.trigger, 'keydown', event => {
             if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {

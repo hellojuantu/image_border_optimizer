@@ -33,6 +33,7 @@ export default class MobilePanels extends GenComponent {
         this.listen(this.compact, 'change', layout)
         this.listen(matchMedia('(max-width: 549px)'), 'change', () => this.setState({open: null}))
         this.onCleanup(() => {
+            this.state = {open: null}
             this.expand(null)
             this.footer.append(this.size)
         })
