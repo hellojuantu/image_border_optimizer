@@ -103,7 +103,7 @@ export function drawLabel(shape, context, backdrop = false) {
 
     context.font = layout.font
     context.fillStyle = shape.label.color
-    context.globalAlpha = shape.opacity / 100
+    context.globalAlpha *= shape.opacity / 100
     context.textAlign = 'center'
     context.textBaseline = 'middle'
     layout.lines.forEach((line, index) => {

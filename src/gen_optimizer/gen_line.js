@@ -46,18 +46,20 @@ export default class GenLine extends GenShape {
     }
 
     creating(x, y) {
-        this.toX = x
-        this.toY = y
+        this.setEndpoint('to', x, y)
+    }
+
+    setEndpoint(end, x, y) {
+        this[end + 'X'] = x
+        this[end + 'Y'] = y
     }
 
     setupDraggers() {
-        this.draggers.push(
-            new GenDragger(() => ({x: this.fromX, y: this.fromY}), () => (x, y) => {
-                this.fromX = x
-                this.fromY = y
-            }),
-            new GenDragger(() => ({x: this.toX, y: this.toY}), () => (x, y) => this.creating(x, y))
-        )
+        for (const end of ['from', 'to']) {
+            const position = () => ({x: this[end + 'X'], y: this[end + 'Y']})
+            const start = () => (x, y) => this.setEndpoint(end, x, y)
+            this.draggers.push(new GenDragger(position, start))
+        }
     }
 
     checkStatus() {
@@ -75,10 +77,10 @@ export default class GenLine extends GenShape {
         return [[this.fromX, this.fromY, this.toX, this.toY]]
     }
 
-    path() {
+    path(segments = this.segments()) {
         const path = new Path2D()
         let endX, endY
-        for (const [x1, y1, x2, y2] of this.segments()) {
+        for (const [x1, y1, x2, y2] of segments) {
             if (x1 !== endX || y1 !== endY) {
                 path.moveTo(x1, y1)
             }

@@ -208,6 +208,7 @@ export default class PageConfigControls extends GenControls {
 
     setTool(tool) {
         this.savePanel()
+        this.shapeControl.previewConnection()
         this.scene.tool = tool
         this.optimizer.setCursor(tool === 'select' ? 'default' : tool === 'text' ? 'text' : 'crosshair')
         for (const button of es('.gen-switch-drawer')) {
@@ -441,10 +442,27 @@ export default class PageConfigControls extends GenControls {
 
     setupCanvasGestures() {
         let gesture
+        this.cancelGesture = () => {
+            if (gesture) {
+                this.shapeControl.finishGesture(gesture, 'pointercancel')
+                gesture = null
+                this.optimizer.drawing = false
+                this.optimizer.requestDraw()
+            }
+        }
+        window.addEventListener('blur', this.cancelGesture)
         this.optimizer.resgisterMouse((event, action, {x, y}) => {
             const tool = this.scene.tool
             if (tool === 'hand') {
                 return
+            }
+
+            if (tool === 'arrow') {
+                if (action === 'overmove') {
+                    this.shapeControl.previewConnection(x, y)
+                } else if (action === 'down' || action === 'mouseleave') {
+                    this.shapeControl.previewConnection()
+                }
             }
 
             if (action === 'overmove') {
@@ -452,9 +470,9 @@ export default class PageConfigControls extends GenControls {
                 const cursor = tool === 'select' ? 'default' : tool === 'text' ? 'text' : 'crosshair'
                 this.optimizer.setCursor(hit?.target.cursor || cursor)
             } else if (action === 'down') {
-                gesture = this.textControl.inputOpen ? null : this.shapeControl.startGesture(x, y, event.shiftKey)
+                gesture = this.textControl.inputOpen ? null : this.shapeControl.startGesture(x, y, event.shiftKey, event.altKey)
             } else if (action === 'move') {
-                gesture?.move?.(x, y, event.shiftKey)
+                gesture?.move?.(x, y, event.shiftKey, event.altKey)
             } else if (action === 'up') {
                 if (gesture) {
                     this.shapeControl.finishGesture(gesture, event.type)

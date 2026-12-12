@@ -6,6 +6,7 @@ import {applyStroke, strokeFields} from './stroke'
 export default class GenRect extends GenBox {
     constructor(scene, x, y) {
         super(scene, x, y)
+        this.nodeId = crypto.randomUUID()
         this.fill = config.shapeFill.value
         this.pattern = config.pattern.value
         this.opacity = config.opacity.value
