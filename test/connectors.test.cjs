@@ -154,6 +154,15 @@ test('dashed and dotted arrows retain two full solid wings at a normal stroke wi
     for (const name of ['Solid', 'Dashed', 'Dotted']) {
         await page.locator('.layer-label').click()
         await page.getByTitle(name, {exact: true}).click()
-        await verifyInk(page, [[728, 192], [728, 208], [735, 195], [735, 205]], [[718, 188], [718, 212]])
+        await verifyInk(page, [[722, 187], [722, 212], [735, 193], [735, 206]], [[716, 185], [716, 215]])
     }
+})
+
+test('short and elbow connectors keep distinct wings without crossing the bend', async t => {
+    const page = await editor(t)
+    await draw(page, 'a', [450, 210], [480, 210])
+    await verifyInk(page, [[467, 203], [467, 217]], [[461, 201], [461, 219]])
+    await draw(page, 'a', [550, 250], [636, 320])
+    await choose(page, 'Route', 'Elbow')
+    await verifyInk(page, [[616, 310], [616, 329]], [[590, 301], [590, 339]])
 })

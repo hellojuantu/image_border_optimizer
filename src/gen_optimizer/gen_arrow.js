@@ -196,8 +196,8 @@ export default class GenArrow extends GenLine {
         const [fromX, fromY, toX, toY] = shaft.at(-1)
         const angle = Math.atan2(fromY - toY, fromX - toX)
         const distance = Math.hypot(toX - fromX, toY - fromY)
-        const length = Math.min(distance * 0.4, Math.max(25, this.border * 4))
-        const spread = (20 + Math.max(0, 1 - length / 25) * 12) * Math.PI / 180
+        const length = Math.min(distance * 0.55, Math.max(32, this.border * 4))
+        const spread = (24 + Math.max(0, 1 - length / 32) * 10) * Math.PI / 180
         return [
             ...shaft,
             [toX + length * Math.cos(angle + spread), toY + length * Math.sin(angle + spread), toX, toY],
