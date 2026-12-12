@@ -11,7 +11,7 @@ The entry point determines whether an image becomes a canvas background or a mov
 
 ## How to get to it (user POV)
 
-Choose **Main menu → Open images** or **Paste image** for new canvases with the original image dimensions. Drop images anywhere in the left sidebar to add borders, padding and shadows.
+Choose **Main menu → Open images** or **Paste image** for new canvases with the original image dimensions. Drop images in the left sidebar to add borders, padding and shadows. Use **Show panels** to expose the drop target on an empty desktop board or **Canvases and layers** on a phone.
 
 For a layer on the current canvas, choose **Insert image** (I) or paste with Ctrl+V to center the image. Drop an image over the drawing to place it at the pointer. With focus outside text fields, Ctrl+V also accepts copied objects and editable plain text.
 

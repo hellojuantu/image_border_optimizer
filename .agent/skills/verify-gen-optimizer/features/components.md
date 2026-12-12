@@ -19,7 +19,7 @@ Preconditions: Run from the repository root. The menu needs the built editor.
 
 - **Batch.** Run `node --test test/gen_component.test.cjs`. The counter renders A0, A2 and B3 only. Repeating the same value stays idle.
 - **Unmount and retry.** In the same run, double unmount fires cleanup once. Clicks while detached do nothing. Remount and retry each restore exactly one listener.
-- **Check focus.** Run `node --test test/file_menu.test.cjs`. ArrowUp focuses Clear, ArrowDown wraps to Open images and Escape restores Main menu. Opening Settings transfers focus into its dialog.
+- **Check focus.** Run `node --test test/file_menu.test.cjs`. ArrowUp focuses the GitHub link. ArrowDown wraps to Open images. End returns to GitHub and ArrowUp moves to Clear. Escape restores Main menu. Opening Settings transfers focus into its dialog.
 
 ## Gotchas
 
