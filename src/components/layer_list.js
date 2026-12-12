@@ -31,11 +31,10 @@ export default class LayerList {
     }
 
     select(shape) {
-        const {textControl, shapeControl, scene} = this.control
+        const {textControl, shapeControl} = this.control
         if (textControl.inputOpen) textControl.closeInputAndAddText()
         document.querySelector('[data-value="config.defaultPointerEnable"]').click()
-        shapeControl.removeDraggers()
-        scene.getComponent('attribute').buildWith(shape.activateDraggers())
+        shapeControl.select(shape)
         this.highlight(shape)
     }
 

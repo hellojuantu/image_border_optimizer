@@ -1,3 +1,4 @@
+import {decodeImage} from "../scene/images"
 import GenControls from "../gen_optimizer/gen_controls"
 import Attribute from "../components/attribute"
 import LayerList from "../components/layer_list"
@@ -29,9 +30,7 @@ export default class PageConfigControls extends GenControls {
         this.textControl = textControl
         this.shapeControl = shapeControl
         this.setup()
-        this.setupCorsorEvent()
-        this.setupMoveEvent()
-        this.setupDraggerEvent()
+        this.setupCanvasGestures()
         this.setupUploadImageEvent()
     }
 
@@ -204,13 +203,13 @@ export default class PageConfigControls extends GenControls {
             }
         }
 
-        sc.refreshConfig = function (tempPanels) {
+        sc.refreshConfig = function (tempPanels, active) {
             log("refreshConfig")
             sc.getComponent('panelSelector').buildWith(tempPanels)
             let max = self.panels.length - 1
             config.index.max = max
             self.savePanel()
-            self.switchPanel(max)
+            self.switchPanel(active ?? max)
         }
 
         sc.getComponent('attribute').buildWith(self.panelControl.configAttribute())
@@ -234,19 +233,11 @@ export default class PageConfigControls extends GenControls {
             this.scene.message.warning(`${file.name} exceeds the ${uploadConfig.max_size_desc} limit.`)
             return null
         }
-        const image = new Image()
-        const url = URL.createObjectURL(file)
         try {
-            image.src = url
-            await image.decode()
-            image.dataset.type = 'user_upload'
-            image.dataset.name = file.name.replace(/\.[^.]+$/, '') + '.png'
-            return image
+            return await decodeImage(file)
         } catch {
             this.scene.message.warning(`Could not open ${file.name}.`)
             return null
-        } finally {
-            URL.revokeObjectURL(url)
         }
     }
 
@@ -341,6 +332,7 @@ export default class PageConfigControls extends GenControls {
     }
 
     async downloadImages(index) {
+        this.exporting = true
         const current = config.index.value
         const loading = e('#id-loading-area')
         const progress = e('.progress')
@@ -370,91 +362,35 @@ export default class PageConfigControls extends GenControls {
                 this.switchPanel(current)
             }
             loading.classList.add('hide')
+            this.exporting = false
             progress.style.width = '0%'
         }
     }
 
-    setupMoveEvent() {
-        let self = this
-        let draggedShape = null
-        let sc = self.scene
-        self.optimizer.resgisterMouse(function (event, action) {
+    setupCanvasGestures() {
+        let gesture
+        this.optimizer.resgisterMouse((event, action) => {
             if (parseBoolean(config.penEnabled.value)) {
+                this.optimizer.setCursor('crosshair')
                 return
             }
-            let x = event.offsetX
-            let y = event.offsetY
-            let targetShape = self.pointInElement(x, y)
-            if (action == 'down') {
-                log("down", draggedShape)
-                if (targetShape != null && !targetShape.isCreating()) {
-                    self.shapeControl.removeDraggers()
-                    draggedShape = targetShape
-                    draggedShape.calculateOffset(x, y)
-                    let attributeMap = draggedShape.selected()
-                    log("attributeMap", attributeMap)
-                    sc.getComponent('attribute').buildWith(attributeMap)
 
-                }
-            } else if (action == 'move') {
-                if (draggedShape != null && draggedShape.isSelected()) {
-                    log("moving", draggedShape)
-                    draggedShape.moving(x, y)
-                    self.shapeControl.removeDraggers()
-                    draggedShape.activateDraggers()
-                }
-            } else if (action == 'up') {
-                if (draggedShape != null) {
-                    draggedShape = null
-                }
-            }
-        })
-    }
-
-    setupDraggerEvent() {
-        let self = this
-        let sc = this.scene
-        self.optimizer.resgisterMouse(function (event, action) {
-            if (parseBoolean(config.penEnabled.value)) {
-                return
-            }
-            let x = event.offsetX
-            let y = event.offsetY
-            let element = self.pointInElement(x, y)
-
-            self.shapeControl.handleShapeEvent(action, x, y, element)
-
-            if (action == 'up') {
-                if (element != null && element.isDeleted()) {
-                    element = null
-                }
-                if (element == null && (self.textControl.inputOpen || self.shapeControl.allTextIdled())) {
-                    sc.getComponent('attribute').buildWith(self.panelControl.configAttribute())
-                    self.shapeControl.removeDraggers()
-                    self.textControl.handleTextEvents(event, x, y)
+            const {offsetX: x, offsetY: y} = event
+            if (action === 'overmove') {
+                const hit = this.shapeControl.hitTest(x, y)
+                this.optimizer.setCursor(hit?.target.cursor || 'default')
+            } else if (action === 'down') {
+                gesture = this.textControl.inputOpen ? null : this.shapeControl.startGesture(x, y)
+            } else if (action === 'move') {
+                gesture?.move(x, y)
+            } else if (action === 'up') {
+                if (gesture) {
+                    this.shapeControl.finishGesture(gesture.shape)
+                    gesture = null
                 } else {
-                    self.shapeControl.removeDraggers()
-                    element?.activateDraggers()
-                }
-            }
-        })
-    }
-
-    setupCorsorEvent() {
-        let self = this
-        self.optimizer.resgisterMouse(function (event, action) {
-            if (parseBoolean(config.penEnabled.value)) {
-                return
-            }
-            let x = event.offsetX
-            let y = event.offsetY
-            let element = self.pointInElement(x, y)
-            if (action == 'overmove') {
-                if (element != null && !element.isCreating()) {
-                    let cursor = element.cursor || 'move'
-                    self.optimizer.setCursor(cursor)
-                } else {
-                    self.optimizer.setCursor('default')
+                    this.shapeControl.removeDraggers()
+                    this.scene.getComponent('attribute').buildWith(this.panelControl.configAttribute())
+                    this.textControl.handleTextEvents(event, x, y)
                 }
             }
         })
@@ -481,27 +417,5 @@ export default class PageConfigControls extends GenControls {
     movePanel(from, to) {
         const [panel] = this.panels.splice(from, 1)
         this.panels.splice(to, 0, panel)
-    }
-
-    pointInDraggers(x, y) {
-        for (let dragger of this.shapeControl.allDraggers()) {
-            if (dragger.pointInFrame(x, y) && dragger.active) {
-                return dragger
-            }
-        }
-        return null
-    }
-
-    pointInElement(x, y) {
-        let dragger = this.pointInDraggers(x, y)
-        if (dragger != null) {
-            return dragger
-        }
-        let inShape = this.shapeControl.pointInShape(x, y)
-        if (inShape != null) {
-            return inShape
-        }
-
-        return null
     }
 }

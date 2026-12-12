@@ -3,14 +3,14 @@ import GenRect from "../gen_optimizer/gen_rect"
 import GenArrow from "../gen_optimizer/gen_arrow"
 import GenCircle from "../gen_optimizer/gen_circle"
 import GenLine from "../gen_optimizer/gen_line"
-import {log, parseBoolean} from "../gen_optimizer/gen_utils"
+import {parseBoolean} from "../gen_optimizer/gen_utils"
 import {config} from "../config/config"
 import GenImage from "../gen_optimizer/gen_image"
 
 export default class ShapeControls extends GenControls {
     constructor(scene) {
         super(scene)
-        this.setup()
+        this.setupKey()
         this.shapeTypes = {
             'rect': GenRect,
             'arrow': GenArrow,
@@ -19,93 +19,62 @@ export default class ShapeControls extends GenControls {
         }
     }
 
-    allDraggers() {
-        let allDraggers = []
-        for (let shape of this.shapes) {
-            allDraggers.push(...shape.draggers)
-        }
-        return allDraggers
-    }
-
-    shapeChoosed() {
-        return Object.keys(this.shapeTypes).includes(config.shapeSelect.value)
-    }
-
-    setup() {
-        this.buildingShape = null
-        this.setupKey()
-    }
-
     handleImageEvent(image, x, y) {
-        let self = this
-        let sc = self.scene
-        log("handleImageEvent", image, x, y)
-        let uploadImage = GenImage.new(sc, x, y, image)
-        self.addLayer(uploadImage)
-
-        let w = image.width
-        let h = image.height
-        uploadImage.creating(x + w, y + h)
-
-        uploadImage.idle()
-        self.removeDraggers()
-        let att = uploadImage.activateDraggers()
-        sc.getComponent('attribute').buildWith(att)
-        uploadImage.checkStatus()
+        const shape = GenImage.new(this.scene, x, y, image)
+        shape.idle()
+        this.addLayer(shape)
+        this.select(shape)
     }
 
-    handleShapeEvent(action, x, y, targetShape) {
-        let self = this
-        let sc = self.scene
-        if (!parseBoolean(config.shapeEnabled.value)) {
-            return
-        }
-        if (!self.shapeChoosed()) {
-            return
-        }
-        if (action == 'down') {
-            log("shape", action, self.shapes, targetShape)
-            if (targetShape == null) {
-                self.removeDraggers()
-                self.buildingShape = null
-                let shape = self.shapeTypes[config.shapeSelect.value]
-                targetShape = shape.new(sc, x, y)
-                self.addLayer(targetShape)
-                self.buildingShape = targetShape
-                sc.getComponent('attribute').buildWith(shape.defaultConfigAttribute())
-            }
-        } else if (action == 'move') {
-            log("shape", action, self.shapes, self.buildingShape)
-            if (self.buildingShape != null) {
-                self.buildingShape.creating(x, y)
-            }
-        } else if (action == 'up') {
-            log("shape", action, self.shapes, self.buildingShape)
-            if (self.buildingShape != null) {
-                self.buildingShape.idle()
-                let att = self.buildingShape.activateDraggers()
-                sc.getComponent('attribute').buildWith(att)
+    select(shape) {
+        this.removeDraggers()
+        this.scene.getComponent('attribute').buildWith(shape.selected())
+    }
 
-                self.buildingShape.checkStatus()
-                log("+++shapes", self.shapes)
-                self.buildingShape = null
-            }
+    hitTest(x, y) {
+        const selected = this.shapes.find(shape => shape.isSelected())
+        const handle = selected?.draggers.find(dragger => dragger.contains(x, y))
+        if (handle) {
+            return {shape: selected, target: handle}
+        }
+
+        const shape = this.pointInShape(x, y)
+        return shape && {shape, target: shape}
+    }
+
+    startGesture(x, y) {
+        const hit = this.hitTest(x, y)
+        if (hit) {
+            this.select(hit.shape)
+            return {shape: hit.shape, move: hit.target.startDrag(x, y)}
+        }
+
+        this.removeDraggers()
+        if (!parseBoolean(config.shapeEnabled.value)) {
+            return null
+        }
+
+        const Shape = this.shapeTypes[config.shapeSelect.value]
+        const shape = Shape.new(this.scene, x, y)
+        this.addLayer(shape)
+        return {shape, move: (x, y) => shape.creating(x, y)}
+    }
+
+    finishGesture(shape) {
+        shape.checkStatus()
+        if (!shape.isDeleted()) {
+            shape.update()
+            shape.idle()
+            this.select(shape)
         }
     }
 
     removeDraggers() {
         for (let shape of this.shapes) {
-            shape.hideDraggers()
-        }
-    }
-
-    allTextIdled() {
-        for (let shape of this.shapes.filter(s => s.isText)) {
-            if (shape.status == 'selected') {
-                return false
+            if (shape.isSelected()) {
+                shape.idle()
             }
         }
-        return true
     }
 
     setupKey() {
@@ -122,7 +91,7 @@ export default class ShapeControls extends GenControls {
 
     pointInShape(x, y) {
         for (let shape of this.shapes) {
-            if (shape.pointInShapeFrame(x, y) && !shape.isDeleted()) {
+            if (!shape.isDeleted() && !shape.editing && shape.pointInShapeFrame(x, y)) {
                 return shape
             }
         }

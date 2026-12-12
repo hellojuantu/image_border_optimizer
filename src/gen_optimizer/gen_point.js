@@ -1,9 +1,7 @@
-import GenShape from "./gen_shape"
 import {config} from "../config/config"
 
-export default class GenPoint extends GenShape {
+export default class GenPoint {
     constructor(scene, x, y, status) {
-        super(scene)
         this.x = x
         this.y = y
         this.status = status
@@ -11,19 +9,14 @@ export default class GenPoint extends GenShape {
         this.lineWidth = config.penWeight.value
     }
 
-    copyPropertyFrom(other) {
-        this.color = other.color
-        this.lineWidth = other.lineWidth
-    }
-
     static new(...args) {
         return new this(...args)
     }
 
-    static configAttribute() {
+    static defaultConfigAttribute() {
         return {
             "config.penWeight": config.penWeight,
-            "config.penColor": config.penColor, 
+            "config.penColor": config.penColor,
         }
     }
 }

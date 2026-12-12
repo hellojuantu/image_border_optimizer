@@ -1,67 +1,26 @@
-import GenShape from "./gen_shape"
-
-export default class GenDragger extends GenShape {
-    constructor(ownerShape, offsetX, offsetY, cursor='crosshair', name) {
-        super(ownerShape.scene)        
-        this.owner = ownerShape
-        this.w = 12
-        this.h = 12
-        this.offsetX = offsetX
-        this.offsetY = offsetY
-        this.x = offsetX
-        this.y = offsetY
-        this.active = false
+export default class GenDragger {
+    constructor(position, startDrag, cursor = 'crosshair') {
+        this.position = position
+        this.startDrag = startDrag
         this.cursor = cursor
-        this.status = this.enumStatus.idle
-        this.name = name
+        this.radius = 6
     }
 
-    calculateOffset(x, y) {
-        return this.owner.calculateOffset(x, y)
+    contains(x, y) {
+        const center = this.position()
+        return Math.hypot(x - center.x, y - center.y) <= this.radius
     }
 
-    activateDraggers() {
-        this.owner.activateDraggers()
-    }
-
-    selected() {
-        this.status = this.enumStatus.selected
-        return this.owner.selected()
-    }
-
-    moving(x, y) {
-        this.owner.movingByDragger(this, x, y)
-        this.scene.getComponent("attribute").buildWith(this.owner.selected())
-    }
-
-    resetPosition() {
-        let drag = this
-        drag.x = drag.offsetX + this.owner.x - this.w / 2
-        drag.y = drag.offsetY + this.owner.y - this.h / 2
-    }
-
-    pointInShapeFrame(x, y) {
-        let r = this.r
-        let x1 = this.x + this.w / 2
-        let y1 = this.y + this.h / 2
-        let d = Math.sqrt((x - x1) * (x - x1) + (y - y1) * (y - y1))
-        return d < r
-    }
-
-    draw() {
-        this.resetPosition()
-        let ctx = this.context
-        let w2 = this.w / 2
-        let h2 = this.h / 2
-        ctx.save()
-        ctx.beginPath()
-        this.r = 6
-        ctx.arc(this.x + w2, this.y + h2, this.r, 0, 2 * Math.PI)
-        ctx.fillStyle = '#3872c5'
-        ctx.lineWidth = 2
-        ctx.strokeStyle= 'white'
-        ctx.fill()
-        ctx.stroke()
-        ctx.restore()
+    draw(context) {
+        const {x, y} = this.position()
+        context.save()
+        context.beginPath()
+        context.arc(x, y, this.radius, 0, 2 * Math.PI)
+        context.fillStyle = '#3872c5'
+        context.lineWidth = 2
+        context.strokeStyle = 'white'
+        context.fill()
+        context.stroke()
+        context.restore()
     }
 }

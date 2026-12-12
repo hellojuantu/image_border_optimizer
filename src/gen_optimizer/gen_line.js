@@ -1,37 +1,95 @@
-import GenArrow from "./gen_arrow"
-import Vector from "./gen_vector"
+import GenShape from "./gen_shape"
+import {config} from "../config/config"
+import GenDragger from "./gen_dragger"
 
-export default class GenLine extends GenArrow {
-    constructor(scene, fromX, fromY, toX, toY) {
-        super(scene, fromX, fromY, toX, toY)
-        this.isLine = true       
+export default class GenLine extends GenShape {
+    constructor(scene, fromX, fromY, toX = fromX, toY = fromY) {
+        super(scene)
+        this.fromX = fromX
+        this.fromY = fromY
+        this.toX = toX
+        this.toY = toY
+        this.color = config.shapeColor.value
+        this.border = config.shapeBorder.value
+        this.update()
     }
-    
-    draw() {  
-        let ctx = this.context
-        let fromX = this.fromX
-        let fromY = this.fromY
-        let toX = this.toX
-        let toY = this.toY
-        let width = this.border
-        let color = this.color
 
-        let v1 = Vector.new(this.fromX, this.fromY)
-        let v2 = Vector.new(this.toX, this.toY)
-        this.distance = v1.distance(v2)
-        
-        if (this.distance <= 0) {
-            return
+    static configAttribute() {
+        return {
+            "config.shapeBorder": config.shapeBorder,
+            "config.shapeColor": config.shapeColor,
+            "config.shapeX": config.shapeX,
+            "config.shapeY": config.shapeY,
         }
-     
-        ctx.save()
-        ctx.beginPath()
-        ctx.moveTo(fromX, fromY)
-        ctx.lineTo(toX, toY)
-        ctx.strokeStyle = color
-        ctx.lineWidth = width
-        ctx.stroke()
-        ctx.restore()
+    }
 
+    selected() {
+        super.selected()
+        config.shapeBorder.value = this.border
+        config.shapeColor.value = this.color
+        config.shapeX.value = this.x
+        config.shapeY.value = this.y
+        return GenLine.configAttribute()
+    }
+
+    moveTo(x, y) {
+        const dx = x - this.x
+        const dy = y - this.y
+        this.fromX += dx
+        this.fromY += dy
+        this.toX += dx
+        this.toY += dy
+        this.update()
+    }
+
+    creating(x, y) {
+        this.toX = x
+        this.toY = y
+    }
+
+    setupDraggers() {
+        this.draggers.push(
+            new GenDragger(() => ({x: this.fromX, y: this.fromY}), () => (x, y) => {
+                this.fromX = x
+                this.fromY = y
+            }),
+            new GenDragger(() => ({x: this.toX, y: this.toY}), () => (x, y) => this.creating(x, y))
+        )
+    }
+
+    checkStatus() {
+        if (this.fromX === this.toX && this.fromY === this.toY) {
+            this.deleted()
+        }
+    }
+
+    update() {
+        this.x = this.fromX - this.border / 2
+        this.y = this.fromY - this.border / 2
+    }
+
+    path() {
+        const path = new Path2D()
+        path.moveTo(this.fromX, this.fromY)
+        path.lineTo(this.toX, this.toY)
+        return path
+    }
+
+    pointInShapeFrame(x, y) {
+        const {context, ratio} = this
+        context.save()
+        context.lineWidth = Math.max(this.border, 8)
+        const hit = context.isPointInStroke(this.path(), x * ratio, y * ratio)
+        context.restore()
+        return hit
+    }
+
+    draw() {
+        const {context} = this
+        context.save()
+        context.strokeStyle = this.color
+        context.lineWidth = this.border
+        context.stroke(this.path())
+        context.restore()
     }
 }

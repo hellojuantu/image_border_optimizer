@@ -6,77 +6,55 @@ import GenPoint from "../gen_optimizer/gen_point"
 export default class PenControls extends GenControls {
     constructor(scene) {
         super(scene)
-        this.setup()
-    }
-
-    drawLine(beginPoint, controlPoint, endPoint) {
-        let context = this.context
-        context.beginPath()
-        context.moveTo(beginPoint.x, beginPoint.y)
-        context.strokeStyle = beginPoint.color
-        context.lineWidth = beginPoint.lineWidth
-        context.quadraticCurveTo(controlPoint.x, controlPoint.y, endPoint.x, endPoint.y)
-        context.stroke()
-    }
-
-    draw() {
-        let self = this
-        let windowOfPoints = []
-        let beginPoint = null
-        let points = self.points
-        for (let point of points) {
-            windowOfPoints.push(point)
-            let status = point.status
-            if (status == 'down') {
-                beginPoint = point
-            } else if (status == 'move') {
-                if (windowOfPoints.length <= 3) {
-                    continue
-                }
-                const lastTwoPoints = windowOfPoints.slice(-2)
-                const controlPoint = lastTwoPoints[0]
-                const endPoint = GenPoint.new(
-                    this.scene,
-                    (lastTwoPoints[0].x + lastTwoPoints[1].x) / 2,
-                    (lastTwoPoints[0].y + lastTwoPoints[1].y) / 2,
-                    'move'
-                )
-                endPoint.copyPropertyFrom(beginPoint)
-                self.drawLine(beginPoint, controlPoint, endPoint)
-                beginPoint = endPoint
-            } else if (status == 'up') {
-                if (windowOfPoints.length <= 3) {
-                    continue
-                }
-                const lastTwoPoints = windowOfPoints.slice(-2)
-                const controlPoint = lastTwoPoints[0]
-                const endPoint = lastTwoPoints[1]
-                self.drawLine(beginPoint, controlPoint, endPoint)
-                beginPoint = null
-                windowOfPoints = []
-            }
-        }
-    }
-
-    setup() {
-        let self = this
-        self.optimizer.resgisterMouse(function(event, action) {
+        this.optimizer.resgisterMouse((event, action) => {
             if (!parseBoolean(config.penEnabled.value)) {
                 return
             }
-            let x = event.offsetX
-            let y = event.offsetY
-            if (action == 'move' || action == 'down' || action == 'up') {
-                self.addPoint(x, y, action)
+
+            if (action === 'down' || action === 'move' || action === 'up') {
+                this.panel.points.push(GenPoint.new(scene, event.offsetX, event.offsetY, action))
             }
         })
     }
 
-    addPoint(x, y, status) {
-        this.points.push(GenPoint.new(this.scene, x, y, status))
-    }
+    draw() {
+        const {context} = this
+        let previous
+        context.save()
+        context.lineCap = 'round'
+        context.lineJoin = 'round'
+        for (const point of this.panel.points) {
+            if (point.status === 'down') {
+                if (point.lineWidth <= 0) {
+                    previous = null
+                    continue
+                }
 
-    get points() {
-        return this.panel.points
+                context.beginPath()
+                context.arc(point.x, point.y, point.lineWidth / 2, 0, 2 * Math.PI)
+                context.fillStyle = point.color
+                context.fill()
+                context.beginPath()
+                context.moveTo(point.x, point.y)
+                context.strokeStyle = point.color
+                context.lineWidth = point.lineWidth
+            } else if (!previous) {
+                continue
+            } else if (point.status === 'up') {
+                context.quadraticCurveTo(previous.x, previous.y, point.x, point.y)
+                context.stroke()
+            } else {
+                context.quadraticCurveTo(previous.x, previous.y, (previous.x + point.x) / 2, (previous.y + point.y) / 2)
+            }
+
+            previous = point
+        }
+
+        if (previous && previous.status !== 'up') {
+            context.lineTo(previous.x, previous.y)
+            context.stroke()
+        }
+
+        context.restore()
     }
 }
