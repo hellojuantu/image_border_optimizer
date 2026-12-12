@@ -78,3 +78,42 @@ test('a failed mount releases partially bound events and allows retry', () => {
     target.dispatchEvent(new Event('click'))
     assert.equal(handled, 1)
 })
+
+test('a rejected props update keeps queued state and the last successful props', async () => {
+    const renders = []
+    class Label extends GenComponent {
+        builder(label) {
+            if (!label) {
+                throw new Error('missing label')
+            }
+
+            renders.push([label, this.state.count])
+        }
+    }
+
+    const label = new Label().buildWith('Total')
+    label.setState({count: 1})
+    assert.throws(() => label.buildWith(''), /missing label/)
+    await Promise.resolve()
+    assert.deepEqual(renders, [['Total', undefined], ['Total', 1]])
+})
+
+test('a component removed during its first render never sets up events', () => {
+    let setups = 0
+    class Optional extends GenComponent {
+        builder(visible) {
+            if (!visible) {
+                this.unmount()
+            }
+        }
+
+        setupEvents() {
+            setups++
+        }
+    }
+
+    const item = new Optional().buildWith(false)
+    assert.equal(setups, 0)
+    item.buildWith(true)
+    assert.equal(setups, 1)
+})

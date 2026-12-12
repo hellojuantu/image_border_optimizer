@@ -88,3 +88,84 @@ test('explicit keys retain nodes across object replacement and reject duplicate 
     })
     assert.deepEqual(result, {retained: true, error: 'Duplicate list key', names: ['First', 'Published']})
 })
+
+test('input, resize and frame requests wait for the scene to restore', async t => {
+    const page = await openRuntime(t)
+    await page.evaluate(async () => {
+        const {default: GenOptimizer} = await import('/gen_optimizer')
+        const {default: GenScene} = await import('/gen_scene')
+        let ratio = 1
+        const engine = new GenOptimizer(document.querySelector('canvas'), {pixelRatio: () => ratio})
+        const scene = new GenScene(engine)
+        const output = document.querySelector('output')
+        const restored = Promise.withResolvers()
+        scene.restore = () => restored.promise
+        scene.onResolutionChange = () => output.append('resize ')
+        scene.update = () => output.append('update ')
+        scene.draw = () => output.append('draw' + engine.ratio + ' ')
+        scene.afterFrame = () => output.append('frame ')
+        engine.registerAction('k', status => output.append(status + ' '))
+        engine.registerPointer((event, action) => {
+            if (action === 'down') {
+                output.append('click ')
+            }
+        })
+        const started = engine.runWithScene(scene)
+        engine.requestDraw()
+        ratio = 2
+        engine.applyResolution()
+        document.querySelector('button').onclick = async () => {
+            restored.resolve()
+            await started
+            engine.requestDraw()
+            engine.requestDraw()
+        }
+    })
+    const output = page.locator('output')
+    await page.keyboard.press('k')
+    await page.locator('canvas').click()
+    await page.evaluate(() => new Promise(requestAnimationFrame))
+    assert.equal(await output.textContent(), '')
+    await page.getByRole('button').click()
+    await page.evaluate(() => new Promise(requestAnimationFrame))
+    assert.equal(await output.textContent(), 'resize update draw2 update draw2 frame ')
+})
+
+test('resizing the canvas keeps logical pixels on the first high-density draw', async t => {
+    const page = await openRuntime(t)
+    const pixel = await page.evaluate(async () => {
+        const {default: GenOptimizer} = await import('/gen_optimizer')
+        const {default: GenScene} = await import('/gen_scene')
+        const engine = new GenOptimizer(document.querySelector('canvas'), {pixelRatio: () => 2})
+        const scene = new GenScene(engine)
+        engine.updateCanvasHW(100, 100)
+        scene.draw = () => scene.context.fillRect(0, 0, 10, 10)
+        await engine.runWithScene(scene)
+        return scene.context.getImageData(19, 19, 1, 1).data[3]
+    })
+    assert.equal(pixel, 255)
+})
+
+test('destroy during restore cancels the first draw and pending frames', async t => {
+    const page = await openRuntime(t)
+    const events = await page.evaluate(async () => {
+        const {default: GenOptimizer} = await import('/gen_optimizer')
+        const {default: GenScene} = await import('/gen_scene')
+        const engine = new GenOptimizer(document.querySelector('canvas'))
+        const scene = new GenScene(engine)
+        const restored = Promise.withResolvers()
+        const events = []
+        scene.restore = () => restored.promise
+        scene.draw = () => events.push('draw')
+        scene.lifetime.signal.addEventListener('abort', () => events.push('unmount'))
+        const started = engine.runWithScene(scene)
+        engine.requestDraw()
+        await new Promise(requestAnimationFrame)
+        engine.destroy()
+        restored.resolve()
+        await started
+        await new Promise(requestAnimationFrame)
+        return events
+    })
+    assert.deepEqual(events, ['unmount'])
+})
