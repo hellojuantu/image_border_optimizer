@@ -76,10 +76,6 @@
     padding-inline: 2px;
 }
 
-.layer-row button:not(.layer-label) {
-    min-width: 24px;
-}
-
 .layer-row .layer-lock {
     color: #78808d;
 }
@@ -98,4 +94,14 @@
 
 .layer-menu[role=menu] button:only-child:is(:hover, :focus-visible) {
     background: var(--active-bg);
+}
+
+@media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
+    .layer-row button:not(.layer-label) {
+        min-width: 24px;
+    }
+
+    .layer-row:not(.locked, :hover, :focus-within) .layer-lock {
+        display: none;
+    }
 }
