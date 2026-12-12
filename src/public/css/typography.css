@@ -8,7 +8,7 @@
     font-size: 14px;
 }
 
-.font-stepper, .font-presets {
+.font-stepper, .font-presets, .text-alignment {
     display: grid;
     align-items: stretch;
     gap: 4px;
@@ -29,7 +29,7 @@
     border-color: transparent;
 }
 
-.font-stepper button, .font-presets button {
+.font-stepper button, .font-presets button, .text-alignment button {
     min-height: 32px;
     background: var(--control-bg);
     border: 0;
@@ -51,13 +51,13 @@
     cursor: default;
 }
 
-.font-stepper button:enabled:hover, .font-presets button:hover, .font-presets [aria-pressed=true] {
+.typography button:enabled:hover, .typography button[aria-pressed=true] {
     background: var(--active-bg);
     color: var(--accent);
 }
 
 @media (pointer: coarse) {
-    .font-stepper button, .font-presets button {
+    .font-stepper button, .font-presets button, .text-alignment button {
         min-height: 38px;
     }
 }
@@ -66,4 +66,22 @@
     margin-top: 12px;
     padding-top: 12px;
     border-top: 1px solid var(--line);
+}
+
+.font-presets {
+    margin-bottom: 8px;
+}
+
+.text-alignment {
+    grid-template-columns: repeat(3, 1fr);
+}
+
+.text-alignment button {
+    display: grid;
+    place-items: center;
+}
+
+.text-alignment .icon {
+    width: 16px;
+    height: 16px;
 }

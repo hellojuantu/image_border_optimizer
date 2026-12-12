@@ -1,4 +1,4 @@
-import {fontMetrics} from './gen_text'
+import {fontMetrics, textAlignment, textOffset} from './gen_text'
 
 const graphemes = new Intl.Segmenter()
 const measurements = new WeakMap()
@@ -85,34 +85,30 @@ export function labelLayout(shape, label, context = shape.context) {
         measurements.set(shape, cached)
     }
 
-    const layout = {...cached.layout, x, y: y + (h - cached.layout.h) / 2, w}
+    const top = y + textOffset(label.verticalAlign, h - cached.layout.h)
+    const layout = {...cached.layout, x, y: top, w, textAlign: textAlignment(label)}
     return shape.positionLabel?.(layout) ?? layout
 }
 
-export function labelBackdrop({x, y, w, h, width}) {
-    return {x: x + (w - width) / 2 - 6, y: y - 3, w: width + 12, h: h + 6}
+export function labelBackdrop({x, y, w, h, width, textAlign}) {
+    return {x: x + textOffset(textAlign, w - width) - 6, y: y - 3, w: width + 12, h: h + 6}
 }
 
-export function drawLabel(shape, context, backdrop = false) {
-    if (!shape.label || shape.editingLabel) {
+export function drawLabel(shape, context, layout) {
+    if (!shape.label || shape.editingLayout) {
         return
     }
 
-    const layout = labelLayout(shape, shape.label, context)
+    layout ??= labelLayout(shape, shape.label, context)
     context.save()
-    if (backdrop) {
-        const box = labelBackdrop(layout)
-        context.fillStyle = '#ffffff'
-        context.fillRect(box.x, box.y, box.w, box.h)
-    }
-
     context.font = layout.font
     context.fillStyle = shape.label.color
     context.globalAlpha *= shape.opacity / 100
-    context.textAlign = 'center'
+    context.textAlign = layout.textAlign
+    const x = layout.x + textOffset(layout.textAlign, layout.w)
     context.textBaseline = 'alphabetic'
     layout.lines.forEach((line, index) => {
-        context.fillText(line, layout.x + layout.w / 2, layout.y + layout.baseline + index * layout.lineHeight)
+        context.fillText(line, x, layout.y + layout.baseline + index * layout.lineHeight)
     })
     context.restore()
 }

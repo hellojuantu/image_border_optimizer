@@ -45,8 +45,19 @@ function color(value) {
     return value
 }
 
-function textStyle({text, font, color: ink}) {
-    return {text: string(text), font: string(font || config.textFont.default), color: color(ink)}
+function textStyle({text, font, color: ink, textAlign, verticalAlign}, type) {
+    const style = {text: string(text), font: string(font), color: color(ink)}
+    if (textAlign !== undefined) {
+        check(['left', 'center', 'right'].includes(textAlign))
+        style.textAlign = textAlign
+    }
+
+    if (verticalAlign !== undefined) {
+        check(['rect', 'circle', 'diamond'].includes(type) && ['top', 'middle', 'bottom'].includes(verticalAlign))
+        style.verticalAlign = verticalAlign
+    }
+
+    return style
 }
 
 function readLayer(layer, source) {
@@ -69,7 +80,7 @@ function readLayer(layer, source) {
         }
 
         if (type === 'text') {
-            return {...record, ...textStyle(layer)}
+            return {...record, ...textStyle(layer, type)}
         }
 
         record.w = number(layer.w, Number.MIN_VALUE)
@@ -99,7 +110,7 @@ function readLayer(layer, source) {
     record.pattern = layer.pattern
     record.opacity = number(layer.opacity, 1, 100)
     if (label) {
-        record.label = textStyle(label)
+        record.label = textStyle(label, type)
     }
 
     if (type === 'arrow' || type === 'line') {

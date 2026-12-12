@@ -1,3 +1,4 @@
+import {textAlignment} from '../gen_optimizer/gen_text'
 import {createChoice} from './choice'
 import '../public/css/typography.css'
 
@@ -117,16 +118,67 @@ export function createTypography(fonts, onChange) {
     return root
 }
 
+const alignmentIcons = {
+    left: 'M4 5h16M4 10h10M4 15h16M4 20h10',
+    center: 'M4 5h16M7 10h10M4 15h16M7 20h10',
+    right: 'M4 5h16M10 10h10M4 15h16M10 20h10',
+    top: 'M3 4h18M6 9h12M6 13h12',
+    middle: 'M6 10h12M6 14h12M2 12h1M21 12h1',
+    bottom: 'M3 20h18M6 15h12M6 11h12',
+}
+
+export function appendAlignment(root, targets, containers, onChange) {
+    function row(title, key, positions, items, current) {
+        const field = document.createElement('div')
+        field.className = 'property-row'
+        const label = document.createElement('span')
+        label.textContent = title
+        const group = document.createElement('div')
+        group.className = 'text-alignment'
+        group.setAttribute('role', 'group')
+        group.setAttribute('aria-label', title)
+        for (const position of positions) {
+            const button = document.createElement('button')
+            button.type = 'button'
+            button.title = 'Align text ' + position
+            button.setAttribute('aria-label', button.title)
+            button.setAttribute('aria-pressed', String(items.every(item => current(item) === position)))
+            button.innerHTML = `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${alignmentIcons[position]}"/></svg>`
+            button.onclick = () => {
+                for (const item of items) {
+                    item[key] = position
+                }
+
+                for (const choice of group.children) {
+                    choice.setAttribute('aria-pressed', String(choice === button))
+                }
+                onChange()
+            }
+            group.append(button)
+        }
+        field.append(label, group)
+        root.append(field)
+    }
+
+    row('Text align', 'textAlign', ['left', 'center', 'right'], targets, textAlignment)
+    if (containers.length) {
+        row('Vertical align', 'verticalAlign', ['top', 'middle', 'bottom'], containers, item => item.verticalAlign ?? 'middle')
+    }
+}
+
 export function appendSelectionTypography(form, selection, requestDraw) {
     const targets = [...selection.items].map(shape => shape.isText ? shape : shape.label).filter(Boolean)
     if (selection.hasLocked || !targets.length) {
         return
     }
 
-    form.append(createTypography(targets.map(target => target.font), fonts => {
+    const typography = createTypography(targets.map(target => target.font), fonts => {
         targets.forEach((target, index) => {
             target.font = fonts[index]
         })
         requestDraw()
-    }))
+    })
+    const containers = [...selection.items].filter(shape => !shape.segments && shape.label).map(shape => shape.label)
+    appendAlignment(typography, targets, containers, requestDraw)
+    form.append(typography)
 }

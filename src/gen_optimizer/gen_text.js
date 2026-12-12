@@ -1,6 +1,18 @@
 import GenShape from "./gen_shape"
 import {config} from "../config/config"
 
+export function textAlignment(target) {
+    return target.textAlign ?? (target.isText ? 'left' : 'center')
+}
+
+export function textOffset(align, space) {
+    if (align === 'left' || align === 'top') {
+        return 0
+    }
+
+    return align === 'right' || align === 'bottom' ? space : space / 2
+}
+
 export function fontMetrics(context, font) {
     context.save()
     context.font = '20px system-ui'
@@ -66,8 +78,10 @@ export default class GenText extends GenShape {
         context.font = this.font
         context.fillStyle = this.color
         context.textBaseline = 'alphabetic'
+        context.textAlign = textAlignment(this)
+        const x = this.x + textOffset(context.textAlign, this.w)
         this.lines.forEach((line, index) => {
-            context.fillText(line, this.x, this.y + this.ascent + index * this.lineHeight)
+            context.fillText(line, x, this.y + this.ascent + index * this.lineHeight)
         })
         context.restore()
     }

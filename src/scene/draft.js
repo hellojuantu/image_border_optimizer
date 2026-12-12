@@ -32,7 +32,7 @@ function layerData(shape, textControl) {
 
     const {x, y, w, h, color, border, fill, text, font, fromX, fromY, toX, toY, pattern, opacity} = shape
     if (type === 'text') {
-        return {type, x, y, color, text, font, ...rotation(shape)}
+        return {type, x, y, color, text, font, textAlign: shape.textAlign, ...rotation(shape)}
     }
 
     const label = shape === textControl?.container ? textControl.pendingLabel() : shape.label
@@ -136,7 +136,7 @@ export function snapshot(scene) {
         const {x, y, value, font} = input.dataset
         const layer = {
             type: 'text', x: Number(x), y: Number(y), color: config.textColor.value,
-            text: value, font, ...rotation(textControl.editing), groupIds: textControl.editing?.groupIds ?? [],
+            text: value, font, ...textControl.alignment, ...rotation(textControl.editing), groupIds: textControl.editing?.groupIds ?? [],
         }
         const position = scene.panels[index].shapes.indexOf(textControl.editing)
         if (position >= 0) {
