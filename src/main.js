@@ -1,4 +1,5 @@
-import {setupFileMenu} from "./components/file_menu"
+import MobilePanels from './components/mobile'
+import FileMenu from "./components/file_menu"
 import "./public/css/message.css"
 import "./public/css/dialog.css"
 import "./public/css/editor.css"
@@ -18,9 +19,10 @@ function __main() {
             fallback()
         }
     }
-    setupFileMenu()
     GenOptimizer.instance(async optimizer => {
         const scene = MainScene.new(optimizer)
+        scene.bindComponent('menu', new FileMenu(scene)).buildWith()
+        scene.bindComponent('mobile', new MobilePanels(scene)).buildWith()
         await optimizer.runWithScene(scene)
         if (scene.initialSelection) {
             scene.page.shapeControl.select(scene.initialSelection)

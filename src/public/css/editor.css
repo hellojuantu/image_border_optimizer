@@ -83,7 +83,7 @@ input[type=number]::-webkit-outer-spin-button {
     justify-self: start;
 }
 
-.toolbar h1 {
+.mobile-panels, .tools [data-panel], .file-menu .github-badge {
     display: none;
 }
 
@@ -286,7 +286,7 @@ input[type=number]::-webkit-outer-spin-button {
     line-height: 16px;
 }
 
-.gen-input, footer input {
+.gen-input, footer input, .canvas-hw input {
     box-sizing: border-box;
     min-width: 0;
     width: 100%;
@@ -312,7 +312,7 @@ button:focus-visible, a:focus-visible {
     outline-offset: -2px;
 }
 
-.gen-input:focus, footer input:focus {
+.gen-input:focus, footer input:focus, .canvas-hw input:focus {
     border-color: var(--accent);
     box-shadow: inset 0 0 0 .5px var(--accent);
     background-color: white;
@@ -370,7 +370,7 @@ footer button:disabled {
     padding: 3px 6px 3px 10px;
 }
 
-footer input {
+footer input, .canvas-hw input {
     width: 72px;
     height: 30px;
 }
@@ -389,11 +389,6 @@ footer .zoom-input {
 
 .canvas-zoom button[data-value] {
     color: var(--accent);
-}
-
-.center-star-area {
-    text-align: center;
-    display: none;
 }
 
 @media (max-width: 1040px) {
@@ -439,56 +434,6 @@ footer .zoom-input {
 
     .commands {
         gap: 8px;
-    }
-}
-
-@media (max-width: 700px) {
-    .home main {
-        display: block;
-        overflow: auto;
-    }
-
-    .left, .right, .tools, .commands, .content, footer, .menu-trigger {
-        display: none;
-    }
-
-    .toolbar {
-        display: flex;
-        height: auto;
-        justify-content: center;
-        padding-block: 12px;
-    }
-
-    .toolbar h1 {
-        display: flex;
-        align-items: center;
-        margin: 0;
-        font-size: 16px;
-        letter-spacing: -.4px;
-        gap: 10px;
-        font-weight: 650;
-    }
-
-    .center {
-        min-height: 100%;
-        justify-content: center;
-    }
-
-    .center-star-area {
-        display: block;
-        padding: 20px;
-    }
-
-    .demo-img {
-        width: 100%;
-        border-radius: 8px;
-        box-shadow: 0 4px 20px #1b31521c;
-    }
-
-    .notice {
-        margin-bottom: 20px;
-        font-weight: 600;
-        font-size: 16px;
     }
 }
 
