@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+dir=$(dirname "$0")
+case "${1:-}" in
+    doctor)
+        node -e '
+            const GenComponent = require("./src/gen_optimizer/gen_component.js").default
+            const GenList = require("./src/gen_optimizer/gen_list.js").default
+            console.log(process.version, GenComponent.name, GenList.name)
+        '
+        exec "$dir/../verify-image-border-optimizer/check.cjs" doctor
+        ;;
+    proof)
+        mkdir -p .cache/verify
+        output=$(mktemp -d .cache/verify/gen-optimizer-XXXXXXXX)
+        echo "Evidence $output"
+        trap 'echo "Exit $?" >> "$output/run.log"' EXIT
+        (
+            set -x
+            "$0" doctor
+            node --test --test-concurrency=3 --test-reporter=tap test/gen_component.test.cjs test/gen_runtime.test.cjs test/teardown.test.cjs test/file_menu.test.cjs test/keyed_layers.test.cjs
+            "$dir/focus.cjs" "$output"
+        ) 2>&1 | tee "$output/run.log"
+        ;;
+    *)
+        echo "Run $0 doctor or $0 proof from the repository root" >&2
+        exit 2
+        ;;
+esac
