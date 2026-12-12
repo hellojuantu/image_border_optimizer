@@ -382,7 +382,7 @@ export default class PageConfigControls extends GenControls {
                 if (targetShape != null && !targetShape.isCreating()) {
                     self.shapeControl.removeDraggers()
                     draggedShape = targetShape
-                    draggedShape.calcalateOffset(x, y)
+                    draggedShape.calculateOffset(x, y)
                     let attributeMap = draggedShape.selected()
                     log("attributeMap", attributeMap)
                     sc.getComponent('attribute').buildWith(attributeMap)

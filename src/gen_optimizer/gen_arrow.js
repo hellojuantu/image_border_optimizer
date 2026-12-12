@@ -37,19 +37,14 @@ export default class GenArrow extends GenShape {
         return GenArrow.configAttribute()
     }
 
-    calcalateOffset(x, y) {
-        this.ox = this.fromX - x
-        this.oy = this.fromY - y
-        this.ox2 = this.toX - x
-        this.oy2 = this.toY - y
-    }
-
-    moving(x, y) {
-        this.fromX = x + this.ox
-        this.fromY = y + this.oy
-        this.toX = x + this.ox2
-        this.toY = y + this.oy2
-        this.scene.getComponent("attribute").buildWith(this.selected())
+    moveTo(x, y) {
+        const dx = x - this.x
+        const dy = y - this.y
+        this.fromX += dx
+        this.fromY += dy
+        this.toX += dx
+        this.toY += dy
+        this.update()
     }
 
     pointInShapeFrame(x, y) {
@@ -90,13 +85,7 @@ export default class GenArrow extends GenShape {
     }
     
     idle() {
-        this.setupDraggers()
-        
-        this.w = this.distance
-        this.h = this.border
-        this.x = this.fromX - this.border / 2
-        this.y = this.fromY - this.border / 2
-
+        this.update()
         super.idle()
     }
 

@@ -16,8 +16,8 @@ export default class GenDragger extends GenShape {
         this.name = name
     }
 
-    calcalateOffset(x, y) {
-        return this.owner.calcalateOffset(x, y)
+    calculateOffset(x, y) {
+        return this.owner.calculateOffset(x, y)
     }
 
     activateDraggers() {

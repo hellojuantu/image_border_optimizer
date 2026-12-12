@@ -126,6 +126,33 @@ test('editing text keeps its position behind a newer shape', async t => {
     assert.deepEqual(await layers.allInnerTexts(), ['Rectangle', 'Revised'])
 })
 
+async function drawShape(page, tool, from, to) {
+    await page.getByTitle(tool, {exact: true}).click()
+    const box = await page.locator('#id-canvas').boundingBox()
+    await page.mouse.move(box.x + from[0], box.y + from[1])
+    await page.mouse.down()
+    await page.mouse.move(box.x + to[0], box.y + to[1], {steps: 8})
+    await page.mouse.up()
+    await page.locator('.layer-label[aria-pressed=true]').waitFor()
+}
+
+test('reverse drags and property edits agree for rectangles and ellipses', async t => {
+    const page = await editor(t)
+    const field = key => page.locator('input[data-value="config.shape' + key + '"]')
+    for (const [tool, dimension, size] of [['Rectangle', 'Width', '120'], ['Ellipse', 'RadiusX', '60']]) {
+        await drawShape(page, tool, [230, 180], [110, 100])
+        await page.locator('.layer-label').first().click()
+        assert.equal(await field('X').inputValue(), '110')
+        assert.equal(await field(dimension).inputValue(), size)
+        await field('X').fill('50')
+        await field(dimension).fill('40')
+        await page.locator('.layer-label').first().click()
+        assert.equal(await field('X').inputValue(), '50')
+        assert.equal(await field(dimension).inputValue(), '40')
+        await page.getByRole('button', {name: 'Clear'}).click()
+    }
+})
+
 test('English settings retain a saved export rule', async t => {
     const page = await editor(t)
     await page.evaluate(() => localStorage.setItem('EXPORT_IMAGE_RULE', JSON.stringify({value: 'number'})))
