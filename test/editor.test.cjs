@@ -153,6 +153,42 @@ test('reverse drags and property edits agree for rectangles and ellipses', async
     }
 })
 
+test('a resized canvas and its layers survive switching and deletion of a neighbor', async t => {
+    const page = await editor(t)
+    await page.getByLabel('Canvas width').fill('360')
+    await page.getByLabel('Canvas height').fill('240')
+    await drawShape(page, 'Rectangle', [80, 60], [190, 110])
+    await page.getByRole('button', {name: 'New canvas'}).click()
+    await page.locator('.panel-canvas').first().click()
+    assert.equal(await page.getByLabel('Canvas width').inputValue(), '360')
+    assert.equal(await page.getByLabel('Canvas height').inputValue(), '240')
+    await page.locator('.image-block').last().hover()
+    await page.locator('i[data-value="action.delete"]').last().click()
+    await page.locator('.gen-pop-tips [data-value="action.confirm"]').click()
+    assert.deepEqual(await page.locator('.layer-label').allInnerTexts(), ['Rectangle'])
+})
+
+test('a settled editor stops repainting and redraws after a property change', async t => {
+    const page = await editor(t)
+    await page.evaluate(() => {
+        const clear = CanvasRenderingContext2D.prototype.clearRect
+        window.clears = 0
+        CanvasRenderingContext2D.prototype.clearRect = function (...args) {
+            if (this.canvas.id === 'id-canvas') window.clears++
+            return clear.apply(this, args)
+        }
+    })
+    const paints = await page.evaluate(async () => {
+        await new Promise(requestAnimationFrame)
+        window.clears = 0
+        for (let i = 0; i < 10; i++) await new Promise(requestAnimationFrame)
+        return window.clears
+    })
+    assert.equal(paints, 0)
+    await page.getByLabel('Canvas width').fill('960')
+    await page.waitForFunction(() => document.getElementById('id-canvas').width === 960)
+})
+
 test('English settings retain a saved export rule', async t => {
     const page = await editor(t)
     await page.evaluate(() => localStorage.setItem('EXPORT_IMAGE_RULE', JSON.stringify({value: 'number'})))

@@ -60,7 +60,6 @@ export default class PenControls extends GenControls {
 
     setup() {
         let self = this
-        self.points = []
         self.optimizer.resgisterMouse(function(event, action) {
             if (!parseBoolean(config.penEnabled.value)) {
                 return
@@ -77,7 +76,7 @@ export default class PenControls extends GenControls {
         this.points.push(GenPoint.new(this.scene, x, y, status))
     }
 
-    resetAndUpdate(points) {
-        this.points = points
+    get points() {
+        return this.panel.points
     }
 }

@@ -95,6 +95,7 @@ export default class GenScene {
                 before && before(bindVar, target, event)
                 eventFunc && eventFunc(target, event)
                 after && after(bindVar, target, event)
+                self.optimizer.requestDraw()
             }, useCapture)
         }
     }

@@ -148,6 +148,7 @@ export default class PanelSelector extends GenComponent {
                     return e.dataset.index == delId
                 })
                 let bs = es(imageBlock)
+                if (delId === config.index.value) self.control.textControl.closeInput()
                 self.control.panelControl.delete(delId)
                 config.index.max = self.panels.length - 1
                 for (let i = 0; i < bs.length; i++) {
@@ -179,7 +180,7 @@ export default class PanelSelector extends GenComponent {
         let list = e(".image-list")
         let max = config.index.max
         for (let i = 0; i < panelSnapshots.length; i++) {
-            let image = panelSnapshots[i]
+            let image = panelSnapshots[i].image
             image.dataset.index = i + max + 1
             let html = this.template(image)
             appendHtml(list, html)
@@ -188,7 +189,9 @@ export default class PanelSelector extends GenComponent {
             canvas.width = this.w
             canvas.height = this.h
             let ctx = canvas.getContext('2d')
-            ctx.drawImage(image, 0, 0, this.w * this.ratio, this.h * this.ratio)
+            if (image.dataset.type !== 'default_blank') {
+                ctx.drawImage(image, 0, 0, this.w * this.ratio, this.h * this.ratio)
+            }
         }
         removeClassAll('image-active')
         for (let block of es('.image-block')) {
