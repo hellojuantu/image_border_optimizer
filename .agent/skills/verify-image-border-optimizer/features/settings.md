@@ -14,8 +14,9 @@ Open **Main menu** and choose **Settings**. Change **Export mode**, **File names
 
 ## Driving it with Playwright
 
-Preconditions: Use a fresh profile. The saved preference test seeds a previously saved naming choice.
+Start in a fresh profile. The saved preference test seeds a previous naming choice.
 
+- **Keyboard.** Run `node --test test/file_menu.test.cjs test/choice.test.cjs`. Open Settings from the menu. Arrow keys preview a choice. Escape closes the list while keeping Settings open. Enter accepts a choice and Tab moves focus without saving.
 - **Save and cancel.** Run `node --test --test-name-pattern='export mode changes|English settings' test/editor.test.cjs`. Cancel retains ZIP. Save followed by reload retains separate PNGs. The stored naming choice remains selected.
 - **Recover.** Run `node --test --test-name-pattern='settings keep actions|failed settings save' test/editor.test.cjs`. Save remains reachable in a short window. Hiding the API key discards its unsaved draft. A storage failure leaves the dialog open and preserves the previous mode.
 - **Check density.** Run `node --test --test-name-pattern='saving resolution|HiDPI exports|high-resolution preview' test/editor.test.cjs`. Check PNG dimensions at display and image resolution and confirm that the thumbnail stays the same size.

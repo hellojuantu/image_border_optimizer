@@ -1,42 +1,36 @@
 # Layers and drawing
 
-Select or edit an annotation without moving it above another layer. Reorder layers explicitly to change the visible overlap.
+Select an object to edit it. Its position in the stack changes only when you reorder layers.
 
 ## Sub-features
 
-- `draw` creates a selectable shape.
-- `select` targets an exposed or obscured layer.
-- `multi` selects several layers by dragging a marquee or toggling individual objects.
-- `group` keeps objects together across edits and reloads until ungrouped.
-- `delete` removes the current selection.
-- `order` changes which image covers the overlap.
-- `ink` draws freehand strokes.
-- `text` edits a label in place.
+- `draw` creates shapes, text and pen strokes.
+- `connect` binds arrow endpoints and labels to objects.
+- `select` targets one or several objects on the canvas or in **Layers**.
+- `arrange` groups, aligns, distributes and reorders objects.
+- `lock` protects layers and groups from edits.
+- `erase` previews removals before release.
+- `history` undoes and redoes edits.
 
 ## How to get to it (user POV)
 
-Choose **Pen**, **Rectangle**, **Arrow**, **Ellipse** or **Line** and drag on the canvas. Use **Text** to add a label and double-click it to edit. Click with **Select** or choose a row under **Layers**. Use **Move up**, **Move down** or the drag handle to change the order.
+Drag with **Rectangle**, **Diamond**, **Ellipse**, **Arrow** or **Line**. A completed shape switches to **Select**. Press Q to keep the tool active. **Pen** and **Eraser** already stay active. Use **Text** for standalone text. Double-click a shape or arrow, or select it and press Enter, for an attached label.
 
-With **Select** active, drag from empty canvas around multiple objects. Shift-click an object to add or remove it. Press Cmd+G on macOS or Ctrl+G elsewhere to group the selection. Drag a member to move the group. Use Cmd+Shift+G or Ctrl+Shift+G to ungroup. Press Delete to remove the selected objects.
+Drag from empty canvas to select several objects. Shift-click objects or layer names to toggle membership. Group with Ctrl+G and ungroup with Ctrl+Shift+G. Duplicate with Ctrl+D, nudge with arrow keys and remove with Delete. Use **Move up**, **Move down** or the row handle to reorder.
+
+Right-click an object or press Shift+F10 on its layer. Choose **Lock** or use Ctrl+Shift+L. Hover or focus a desktop row to reveal **Lock layer**. On touch screens, tap **Layer actions** to duplicate or delete, or use the visible lock button. **Unlock layer** stays visible on locked rows.
 
 ## Driving it with Playwright
 
-Preconditions: Use the blank canvas at 100% zoom. The overlap tests supply blue and green images.
+Start at 100% zoom on a blank board.
 
-- **Draw and export.** Run `.agent/skills/verify-image-border-optimizer/check.cjs proof`. Inspect the selected rectangle and the graphite stroke in the downloaded PNG. After reload the same layer can be resized from 180 to 120 pixels.
-- **Select and move.** Run `node --test --test-name-pattern='selecting a lower layer|layer controls' test/editor.test.cjs`. Selecting blue keeps green visible on top. Moving blue up changes the exported overlap to blue.
-- **Select several.** Run `node --test --test-name-pattern='marquee selection' test/editor.test.cjs`. Check the marquee selects both objects. Shift-clicking a member twice should remove it and then add it back.
-- **Group and restore.** Follow the same test through grouping, dragging and reload. Both members must move by the same offset and retain their separation. After reload, moving one member must still move both.
-- **Ungroup and delete.** Check that the ungroup shortcut makes members independently selectable. Select one and press Delete. The other object must remain. When several objects are selected, Delete should remove only that selection.
-- **Drag and draw.** Run `node --test --test-name-pattern='releasing a lower|rectangle handle|two-point pen|long strokes' test/editor.test.cjs`. A drag keeps the grabbed layer selected. The opposite corner stays fixed through a reverse resize. Isolated pen clicks leave separate dots. Arrow and line endpoints move independently.
-- **Edit.** Run `node --test --test-name-pattern='editing text|reverse drags' test/editor.test.cjs`. Revised text stays behind the newer rectangle. Reverse drags and inspector edits agree on the displayed bounds.
+- **Draw.** Run `node --test test/tool_lifecycle.test.cjs test/drawing.test.cjs`. Compare one shape with repeated drawing under Q. Test Shift constraints, separate pen marks and cancellation.
+- **Style.** Run `node --test test/board.test.cjs`. Set a custom stroke, independent fill, dashed line and 50% opacity. Reload and check the properties. Incomplete color input and invalid numeric edits should preserve the last valid value.
+- **Selection and order.** Run `node --test --test-name-pattern='selecting a lower layer|layer controls|marquee selection|releasing a lower|rectangle handle|long strokes|editing text|reverse drags' test/editor.test.cjs`. Select blue below green. The overlap stays green until blue moves up. Check the exported pixel. Group and drag two objects, reload, ungroup and delete both. The unrelated line remains.
+- **Layer actions.** Run `node --test test/keyed_layers.test.cjs test/context_menu.test.cjs test/lock.test.cjs`. Relabel and reorder a row, then delete its neighbor. Check the remaining move buttons. Lock a labeled shape and reload. Check that clicks pass through and the PNG stays unchanged. Lock a group, try erasing and pressing Delete, then unlock it via either member.
+- **Labels and arrows.** Run `node --test test/shape_label.test.cjs test/arrow_labels.test.cjs test/connectors.test.cjs test/arrow_gestures.test.cjs`. Connect two shapes, move and resize one, then reload. Check straight, elbow and loopback routes. Drag an endpoint away and press Escape. Move the original node to confirm it still follows. Check short arrows keep labels clear of the wings in the PNG.
+- **Arrange and undo.** Run `node --test test/alignment.test.cjs test/history.test.cjs test/eraser.test.cjs`. Distribute a group and two shapes. Member offsets stay fixed. Sweep over a group with **Eraser** and retrace with Alt to recover it. Ctrl+Z reverses one committed gesture and Ctrl+Shift+Z reapplies it. Pan and zoom stay put.
 
 ## Gotchas
 
-Start a marquee off the objects. Starting on an object moves it. Keep keyboard focus outside text inputs when using shortcuts. The arrow buttons and the drag handle are different entry points. Report drag coverage separately. A selected row alone cannot prove the stacking order. Check the overlap pixel too.
-
-## Diagrams
-
-Run `node --test --test-concurrency=3 test/shape_label.test.cjs test/connectors.test.cjs test/arrow_gestures.test.cjs test/eraser.test.cjs test/alignment.test.cjs test/clipboard.test.cjs test/commit.test.cjs`.
-
-Double-click a shape or press Enter. Move it after entering text and check that its label and attached arrows follow. Try straight, elbow and loopback routes. Drag one endpoint away and press Escape before releasing. Move its original node to verify the binding survived. Copy the whole diagram to a second board and edit one label independently. Sweep across a group with the eraser, retrace it with Alt, then release. A single undo should reverse the entire committed stroke.
+Keep focus outside editable fields for canvas shortcuts. The drag test in `test/keyed_layers.test.cjs` checks the layer handle and thumbnail separately from the move buttons. Use [Import and framing](import.md) for copying editable objects across canvases.

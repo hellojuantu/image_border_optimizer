@@ -59,7 +59,9 @@ async function verify(page, output) {
     const file = path.join(output, 'export.png')
     await download.saveAs(file)
     const png = await readFile(file)
+    assert.equal(download.suggestedFilename(), 'Whiteboard.png')
     assert.equal(png.toString('ascii', 1, 4), 'PNG')
+    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [220, 140])
     const pixel = await page.evaluate(async bytes => {
         const image = await createImageBitmap(new Blob([new Uint8Array(bytes)], {type: 'image/png'}))
         const ctx = new OffscreenCanvas(image.width, image.height).getContext('2d')

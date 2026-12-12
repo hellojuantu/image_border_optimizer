@@ -1,25 +1,26 @@
 # Import and framing
 
-Open an image on its own canvas or drop it onto an existing canvas as a movable layer.
+The entry point determines whether an image becomes a canvas background or a movable layer.
 
 ## Sub-features
 
-- `open` and `paste` import unframed images.
+- `open` creates unframed image canvases.
 - `sidebar` adds framed backgrounds.
-- `overlay` adds layers to the current canvas.
+- `insert` places images on the current canvas.
+- `paste` accepts image files, copied layers and plain text.
 
 ## How to get to it (user POV)
 
-Open **Main menu** and choose **Open images** or **Paste image**. Drop a file anywhere in the left sidebar for a background, or over the canvas for a layer.
+Choose **Main menu → Open images** or **Paste image** for new canvases with the original image dimensions. Drop images anywhere in the left sidebar to add borders, padding and shadows.
+
+For a layer on the current canvas, choose **Insert image** (I) or paste with Ctrl+V to center the image. Drop an image over the drawing to place it at the pointer. With focus outside text fields, Ctrl+V also accepts copied objects and editable plain text.
 
 ## Driving it with Playwright
 
-Preconditions: Use the bundled PNG and a fresh editor.
-
-- **Open and drop.** Run `node --test --test-name-pattern='whole sidebar|bad drop' test/editor.test.cjs`. Opening preserves the image width. A sidebar drop adds a border and padding. A corrupt file leaves valid imports usable.
-- **Paste.** Run `node --test --test-name-pattern='clipboard import' test/editor.test.cjs`. A mixed clipboard yields one image canvas.
-- **Overlay.** Run `node --test --test-name-pattern='a canvas drop' test/editor.test.cjs`. The tile appears on the existing canvas and in the exported pixels.
+- **Open and drop.** Run `node --test --test-name-pattern='whole sidebar|bad drop|a canvas drop' test/editor.test.cjs`. Open the tile, then drop it on the sidebar. Compare original and framed PNG bounds. A canvas drop adds a layer visible in the exported pixels. A corrupt file leaves valid imports usable.
+- **Menu paste.** Run `node --test --test-name-pattern='clipboard import' test/editor.test.cjs`. With an image and text on the clipboard, **Paste image** creates one image canvas.
+- **Layer paste.** Run `node --test test/clipboard.test.cjs`. Insert and paste images and verify the canvas count stays fixed. Cut a grouped diagram, undo and paste it on a second canvas. Check labels and grouping survive. Plain text becomes an editable layer and text fields retain native paste.
 
 ## Gotchas
 
-The clipboard test supplies image and text items through the browser clipboard boundary. It does not prove permission prompts. A file dropped on the sidebar and a file dropped on the canvas have different outcomes.
+The suite supplies clipboard items and paste events at the browser boundary. Native permission prompts require separate checks. For editable workspace imports, see [Canvases](canvases.md).

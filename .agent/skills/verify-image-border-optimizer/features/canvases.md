@@ -1,27 +1,30 @@
 # Canvases
 
-Each thumbnail selects a canvas with its own size, frame and annotations.
+Each canvas has an independent view. Blank boards expand around the drawing. Imported backgrounds keep their own frame and dimensions.
 
 ## Sub-features
 
-- `switch` changes the active canvas.
-- `manage` creates, renames or deletes canvases.
-- `draft` restores editable work after a reload.
-- `fit` changes the viewing scale.
+- `manage` creates, switches, reorders, renames and deletes canvases.
+- `view` pans, zooms and fits the drawing.
+- `touch` exposes tools, panels and gestures on phones.
+- `draft` restores local work after a reload.
+- `board` transfers editable workspaces between profiles.
 
 ## How to get to it (user POV)
 
-Choose **New canvas** from **Main menu** or click a thumbnail. Drag thumbnails to reorder them. To rename, double-click a name or focus it and press F2 or Enter. Choose **Delete canvas** to remove it. Hold Space to pan or choose **Fit** to center the drawing. Only imported backgrounds have width and height controls. Reload the same browser tab to recover its draft.
+Choose **Main menu → New canvas**. Click a thumbnail to switch or drag its preview to reorder it. Double-click the name or focus it and press F2 or Enter to rename it. **Delete canvas** keeps at least one canvas open.
+
+Hold Space and drag or use **Hand** to pan. Choose **Fit** to center the drawing. On a phone, open **More tools**, **Properties** or **Canvases and layers**. Use two fingers to zoom and pan.
+
+Choose **Main menu → Save board** (Ctrl+S) to download all canvases in one `.board` file. Use **Open board** (Ctrl+O) or drop a single board file to reopen it. Opening replaces the untouched starter canvas. Otherwise it appends the imported canvases and selects the saved active canvas.
 
 ## Driving it with Playwright
 
-Preconditions: Start at desktop width with the initial blank canvas.
-
-- **Resize and switch.** Run `node --test --test-name-pattern='a resized canvas' test/editor.test.cjs`. The original size and rectangle survive switching and deleting the neighboring canvas.
-- **Rename.** Run `node --test --test-name-pattern='survive renaming|renaming preserves' test/editor.test.cjs`. The download name is `Review.png`. F2 selects only the base name. Delete initially focuses Cancel and Escape preserves the canvas.
-- **Restore.** Run `node --test --test-name-pattern='reload restores' test/editor.test.cjs`. The draft reopens without a prompt. Check the active canvas, overlapping images, text, ink and frame values. Clear and reload to check that annotations stay deleted.
-- **Fit and zoom.** Run `node --test --test-name-pattern='properties align|switching tools' test/editor.test.cjs`. The fitted canvas stays inside the workspace, labels align and the text editor follows zoom.
+- **Manage.** Run `node --test --test-name-pattern='a resized canvas|survive renaming|renaming preserves|properties align|switching tools|reload restores' test/editor.test.cjs`. Resize an imported background, switch canvases and delete a neighbor. Check the dimensions and layers survive. F2 selects the base name. Delete opens on Cancel and Escape preserves the canvas.
+- **View and drafts.** Run `node --test test/board.test.cjs test/edges.test.cjs test/viewport.test.cjs`. Draw past the inspector and select the exposed part. Check hits and PNG bounds after pan, zoom, focus mode and reload. Verify the example at `?demo=release` saves separately. Upgrading the legacy workspace clears old drafts once and preserves new edits on subsequent reloads.
+- **Touch.** Run `node --test test/mobile.test.cjs test/touch.test.cjs`. At 390 × 844 draw an ellipse, change its color and find its layer. The first tap outside a panel closes it without drawing. Pinch during a drag to cancel the move. Rotate and check the drawing stays centered. A touch during stylus input should leave the stroke intact.
+- **Board files.** Run `node --test test/board_file.test.cjs`. Save a locked diagram and framed image, open in a fresh profile and compare both PNGs. Unlock and move a node to check its connector follows. Append to an existing workspace and undo once. A malformed board or unreadable embedded image must leave the drawing and history intact.
 
 ## Gotchas
 
-Draft recovery requires the same browser profile and origin. Separate verification runs have no shared draft. The mobile view shows an example and a desktop notice. Use a desktop viewport for editing. Width and height change exported dimensions. Zoom only changes the view.
+Draft recovery requires IndexedDB in the same profile and origin. Test the legacy reset only in a disposable profile. Only image backgrounds have canvas width and height controls. On phones these move into **Properties**. Zoom leaves output dimensions unchanged.
