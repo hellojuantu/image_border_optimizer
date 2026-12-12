@@ -111,26 +111,26 @@
                     <canvas class="editor edit canvas-area" id="id-canvas" width="1000" height="800"></canvas>
                 </div>
             </div>
-            <footer>
-                <div class="view-controls">
-                    <div class="canvas-zoom" role="group" aria-label="Zoom">
-                        <button type="button" data-zoom="out" data-icon="minus" title="Zoom out" aria-label="Zoom out"></button>
-                        <label><input value="100" min="1" aria-label="Zoom percentage" class="zoom-input" type="number" data-value="action-zoom">%</label>
-                        <button type="button" data-zoom="in" data-icon="plus" title="Zoom in" aria-label="Zoom in"></button>
-                        <button type="button" class="gen-auto-button" data-value="action.fit">Fit</button>
-                    </div>
-                    <div class="history" role="group" aria-label="History">
-                        <button type="button" data-history="undo" data-icon="undo" title="Undo" aria-label="Undo" aria-keyshortcuts="Control+Z Meta+Z" disabled></button>
-                        <button type="button" data-history="redo" data-icon="redo" title="Redo" aria-label="Redo" aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z Control+Y Meta+Y" disabled></button>
-                    </div>
-                </div>
-                <div class="canvas-hw" hidden>
-                    Size
-                    <input class="canvas-hw-input" type="number" min="1" aria-label="Canvas width" data-prop="width" data-value="action-canvasHW"> ×
-                    <input class="canvas-hw-input" type="number" min="1" aria-label="Canvas height" data-prop="height" data-value="action-canvasHW"> px
-                </div>
-            </footer>
         </section>
+        <footer>
+            <div class="view-controls">
+                <div class="canvas-zoom" role="group" aria-label="Zoom">
+                    <button type="button" data-zoom="out" data-icon="minus" title="Zoom out" aria-label="Zoom out"></button>
+                    <label><input value="100" min="1" aria-label="Zoom percentage" class="zoom-input" type="number" data-value="action-zoom">%</label>
+                    <button type="button" data-zoom="in" data-icon="plus" title="Zoom in" aria-label="Zoom in"></button>
+                    <button type="button" class="gen-auto-button" data-value="action.fit">Fit</button>
+                </div>
+                <div class="history" role="group" aria-label="History">
+                    <button type="button" data-history="undo" data-icon="undo" title="Undo" aria-label="Undo" aria-keyshortcuts="Control+Z Meta+Z" disabled></button>
+                    <button type="button" data-history="redo" data-icon="redo" title="Redo" aria-label="Redo" aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z Control+Y Meta+Y" disabled></button>
+                </div>
+            </div>
+            <div class="canvas-hw" hidden>
+                Size
+                <input class="canvas-hw-input" type="number" min="1" aria-label="Canvas width" data-prop="width" data-value="action-canvasHW"> ×
+                <input class="canvas-hw-input" type="number" min="1" aria-label="Canvas height" data-prop="height" data-value="action-canvasHW"> px
+            </div>
+        </footer>
         <section class="right" id="properties">
             <div class="attr-container">
                 <h2 class="title">Properties</h2>

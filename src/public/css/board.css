@@ -19,10 +19,6 @@
     pointer-events: auto;
 }
 
-.board + footer {
-    margin-top: auto;
-}
-
 .board #id-canvas {
     background: transparent;
 }

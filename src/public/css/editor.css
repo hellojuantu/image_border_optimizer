@@ -215,6 +215,7 @@ input[type=number]::-webkit-outer-spin-button {
 
 .home main {
     display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
     grid-template-columns: 216px minmax(0, 1fr) 268px;
     flex: 1;
     min-height: 0;
@@ -235,10 +236,11 @@ input[type=number]::-webkit-outer-spin-button {
 }
 
 .left {
-    padding: 4px 0 16px 16px;
+    padding: 4px 0 0 16px;
 }
 
 .right {
+    grid-area: 1 / -2 / -1 / -1;
     padding: 4px 16px 0 0;
     gap: 8px;
 }
@@ -338,12 +340,17 @@ button:focus-visible, a:focus-visible {
 }
 
 footer {
+    grid-area: 2 / 1 / -1 / -2;
     justify-content: space-between;
     padding: 12px 16px 16px;
     flex-wrap: wrap;
     gap: 6px;
     color: var(--muted);
     font-size: 13px;
+}
+
+.home.focus-mode footer {
+    grid-column-end: -1;
 }
 
 .view-controls {
@@ -393,7 +400,7 @@ footer .zoom-input {
 
 @media (max-width: 1040px) {
     footer {
-        padding: 8px;
+        padding: 8px 16px 16px;
     }
 
     footer button {
