@@ -3,6 +3,7 @@ import {cloneLayers} from '../scene/draft'
 import {config} from '../config/config'
 import {layerId, layers} from '../scene/layers'
 import {shapeBounds} from './selection'
+import {copyStyle, pasteStyle} from './layer_style'
 import GenText from '../gen_optimizer/gen_text'
 
 const layerFormat = 'application/x-image-border-optimizer'
@@ -10,11 +11,36 @@ const layerFormat = 'application/x-image-border-optimizer'
 export function bindClipboard(page) {
     const {shapeControl, scene} = page
     let copied
-    const ignored = event => event.defaultPrevented || !event.clipboardData || page.exporting || page.optimizer.drawing
-        || event.target.closest('input, textarea, dialog, [contenteditable], [role=dialog], [role=listbox]')
+    let style
+    const ignored = event => event.defaultPrevented || page.exporting || page.optimizer.drawing
+        || event.target.closest('input, textarea, select, dialog, [contenteditable], [role=dialog], [role=listbox]')
+
+    scene.listen(document, 'keydown', event => {
+        if (!(event.ctrlKey || event.metaKey) || !event.altKey || !['KeyC', 'KeyV'].includes(event.code)
+            || event.isComposing || ignored(event) || page.textControl.inputOpen || !shapeControl.selection.items.size) {
+            return
+        }
+
+        event.preventDefault()
+        if (event.repeat) {
+            return
+        }
+
+        if (event.code === 'KeyC') {
+            style = copyStyle(shapeControl.selectedLayers()[0])
+            scene.message.success('Style copied')
+        } else if (style && !shapeControl.selection.hasLocked) {
+            for (const shape of shapeControl.selection.items) {
+                pasteStyle(shape, style)
+                shape.update()
+            }
+            shapeControl.showProperties()
+        }
+    })
 
     function copy(event) {
-        if (ignored(event) || page.textControl.inputOpen || !shapeControl.selection.items.size || !window.getSelection().isCollapsed) {
+        if (!event.clipboardData || ignored(event) || page.textControl.inputOpen
+            || !shapeControl.selection.items.size || !window.getSelection().isCollapsed) {
             return
         }
 
@@ -32,7 +58,7 @@ export function bindClipboard(page) {
     scene.listen(document, 'copy', copy)
     scene.listen(document, 'cut', copy)
     scene.listen(document, 'paste', event => {
-        if (ignored(event)) {
+        if (!event.clipboardData || ignored(event)) {
             return
         }
 

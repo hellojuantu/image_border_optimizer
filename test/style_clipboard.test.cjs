@@ -1,0 +1,113 @@
+const {test} = require('node:test')
+const assert = require('node:assert/strict')
+const {readFile} = require('node:fs/promises')
+const {editor, drag} = require('../test-support/editor.cjs')
+
+const button = (page, name) => page.getByRole('button', {name, exact: true})
+
+async function layers(page) {
+    const [download] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Control+s')])
+    const bytes = await readFile(await download.path())
+    return JSON.parse(bytes.subarray(4, 4 + bytes.readUInt32BE(0))).panels[0].layers
+}
+
+test('paste a style snapshot onto a mixed group as one edit, respecting locks and input focus', async t => {
+    const page = await editor(t)
+    await page.keyboard.press('o')
+    await drag(page, [330, 150], [460, 250])
+    await page.keyboard.press('l')
+    await drag(page, [350, 310], [670, 320])
+    await page.keyboard.press('Control+a')
+    await page.keyboard.press('Control+g')
+    await page.keyboard.press('r')
+    await drag(page, [550, 150], [710, 260])
+    await button(page, 'Red').click()
+    await button(page, 'Fill Mint').click()
+    await page.getByLabel('Stroke width').fill('6')
+    await page.getByLabel('Opacity').fill('50')
+    await button(page, 'Dashed').click()
+    const [{color, fill, border, pattern, opacity}] = await layers(page)
+    await page.keyboard.press('Control+Alt+c')
+    await button(page, 'Blue').click()
+    await page.locator('.layer-label').last().click()
+    await page.keyboard.press('Control+Shift+l')
+    const locked = await layers(page)
+    await page.keyboard.press('Control+Alt+v')
+    assert.deepEqual(await layers(page), locked)
+    await page.keyboard.press('Control+Shift+l')
+    const original = await layers(page)
+    const width = page.getByLabel('Stroke width')
+    await width.press('Control+Alt+v')
+    await page.locator('#id-canvas').focus()
+    assert.deepEqual(await layers(page), original)
+    await page.keyboard.press('Control+Alt+v')
+    const style = {color, border, pattern, opacity}
+    const [source, line, ellipse] = original
+    const pasted = [source, {...line, ...style}, {...ellipse, ...style, fill}]
+    assert.deepEqual(await layers(page), pasted)
+    assert.equal(await width.inputValue(), '6')
+    await page.keyboard.press('Control+z')
+    assert.deepEqual(await layers(page), original)
+    await page.keyboard.press('Control+Shift+z')
+    assert.deepEqual(await layers(page), pasted)
+})
+
+test('copy the first selected label style to existing text without changing content or positions', async t => {
+    const page = await editor(t)
+    const input = page.locator('#id-text')
+    await page.keyboard.press('t')
+    await page.mouse.click(335, 160)
+    await input.fill('Heading')
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('a')
+    await drag(page, [330, 250], [650, 250])
+    await page.keyboard.press('Enter')
+    await input.fill('Arrow')
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('o')
+    await drag(page, [330, 330], [480, 430])
+    await page.keyboard.press('Enter')
+    await input.fill('Target')
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('Control+a')
+    await page.keyboard.press('Control+g')
+    await page.keyboard.press('r')
+    await drag(page, [560, 330], [730, 430])
+    await page.keyboard.press('Enter')
+    await input.fill('Source')
+    await button(page, 'Red').click()
+    await button(page, 'L').click()
+    await button(page, 'Align text right').click()
+    await button(page, 'Align text bottom').click()
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('Control+a')
+    await page.keyboard.press('Meta+Alt+c')
+    await page.locator('.layer-label').last().click()
+    const [source, ellipse, arrow, heading] = await layers(page)
+    await page.keyboard.press('Meta+Alt+v')
+    const style = {color: source.label.color, font: source.label.font, textAlign: 'right'}
+    assert.deepEqual(await layers(page), [
+        source,
+        {...ellipse, label: {...ellipse.label, ...style, verticalAlign: 'bottom'}},
+        {...arrow, label: {...arrow.label, ...style}},
+        {...heading, ...style},
+    ])
+})
+
+test('a borderless image can supply color without hiding strokes on other layers', async t => {
+    const page = await editor(t)
+    await page.keyboard.press('l')
+    await drag(page, [350, 180], [550, 190])
+    const [picker] = await Promise.all([
+        page.waitForEvent('filechooser'),
+        button(page, 'Insert image').click(),
+    ])
+    await picker.setFiles('test/fixtures/tile.png')
+    await page.locator('.layer-label').first().getByText('tile.png').waitFor()
+    await button(page, 'Blue').click()
+    await page.keyboard.press('Control+Alt+c')
+    await page.locator('.layer-label').last().click()
+    const [image, line] = await layers(page)
+    await page.keyboard.press('Control+Alt+v')
+    assert.deepEqual(await layers(page), [image, {...line, color: image.color}])
+})
