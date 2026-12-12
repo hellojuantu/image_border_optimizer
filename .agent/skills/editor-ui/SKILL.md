@@ -1,19 +1,30 @@
 ---
 name: editor-ui
-description: Review the Image Border Optimizer toolbar, panels, dialogs and responsive canvas. Use after changing controls, typography, focus styles, interaction or screenshots.
+description: Review whiteboard controls, canvas interactions, responsive panels and dialogs after UI or component changes in Image Border Optimizer.
 ---
 
 # Review the editor
 
-Start with the [verification skill](../verify-image-border-optimizer/SKILL.md). Compare the blank workspace, a selected annotation and the Settings dialog. Check the live editor at narrow desktop width as well as a wide screen. Use real image content for a replacement demo.
+Start with the [verification skill](../verify-image-border-optimizer/SKILL.md). Use a fresh browser profile and the production build. Compare a blank board, the editable example at `?demo=release` and a real imported image.
 
-- Keep the image visually dominant. Separate commands from drawing tools and use the same icon geometry for a tool and its layer. Check optical alignment, focus and selection together.
-- Inspect the first property with keyboard focus. Its border must survive the scroll container. Check label baselines, color values and long names at the narrowest desktop width.
-- Drag across the toolbar and sidebar. Labels should stay unselected. Confirm that inputs, editable canvas text, error details and values intended for copying remain selectable.
-- Open Settings, rename a canvas and request deletion near the bottom of the sidebar. Check font inheritance, wrapping, destructive action placement, Escape and focus return. Cancel must preserve the current work.
-- Compare single, multiple and grouped selections. Check that the canvas and layer list agree, that the marquee disappears on release and that selected handles stay out of exports.
-- Compare a plain import, a framed sidebar drop and a canvas layer. Inspect an exported PNG for accidental editor shadows, handles or focus rings. At phone width check the demo, desktop notice and repository link.
+## Desktop
 
-Attach the failing view and the corrected view at the same size. Turn repeatable regressions into tests in `test/editor.test.cjs`.
+- Check the workspace at 1440×824 and 701×760. Keep the canvas visible between the controls. Drag a rectangle across the former sidebar boundary and select its far edge below the inspector. Verify that the toolbar and layer list use matching icons.
+- Check the first property with keyboard focus, including the whole focus ring, aligned labels, long layer names and color values. Drag across the toolbar and sidebars. Labels should stay unselected. Text fields, editable canvas text and error details should allow selection.
+- In the example, change the selected rectangle’s stroke color. Click the board and reselect the rectangle to confirm the value. Cancel a second change with Escape. Move a labeled shape and check its arrows, labels and thumbnail. Zoom and pan before exporting.
+- Marquee several objects, group them and drag the group. Check alignment, layer order and lock state against the selection. Cancel an eraser sweep and a connector drag with Escape. The original drawing should remain intact.
+- Use keyboard navigation in **Main menu** and **Settings**. Scroll a short dialog with its list open. Rename a canvas, then request deletion from the bottom of the list. Check wrapping, initial focus on **Cancel**, Escape and focus return.
 
-Open the example with `?demo=release` in a fresh profile. Check that a rectangle is selected and its color controls are visible. Open a color, edit the hex value, click the board and reselect the rectangle. Check that Escape cancels a second edit. Use Tab and the arrow keys in the settings listboxes and scroll a short dialog with a list open.
+## Touch
+
+Use touch emulation at 320×568 and 390×844, then rotate to landscape. Check both the initial load and the transition between layouts.
+
+- Open **More tools**, draw an ellipse and change its color in **Properties**. Open **Canvases and layers** and use **Layer actions** to duplicate, lock and unlock a layer. Check that long names leave the controls reachable.
+- With **Pen** or **Text** active, tap outside an open panel. The first tap must dismiss it without adding ink or opening a text field. The next tap should edit normally.
+- Pinch to zoom and pan with two fingers. Check for stray strokes and verify the drawing stays centered after rotation. Exercise **Undo**, **Redo**, **Fit** and **Focus mode**. Scroll **Main menu** to the GitHub link in landscape.
+
+## Files and evidence
+
+Compare **Open images**, a framed drop on **Canvases** and an image dropped onto the board as a layer. Check image dimensions in **Properties** on phones and in the footer on desktop. Export a PNG and inspect it for stray handles, grid dots or editor shadows. Save a `.board` file and open it in a fresh profile. Check that layers and labels remain editable.
+
+Run the relevant tests in `test/mobile.test.cjs`, `test/touch.test.cjs`, `test/edges.test.cjs` and `test/board_file.test.cjs`. Capture the failing and corrected views at matching sizes. Refresh the README screenshot from the live example when its visible controls or drawing change.
