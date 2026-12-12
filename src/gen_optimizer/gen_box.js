@@ -11,7 +11,6 @@ export default class GenBox extends GenShape {
         this.h = 0
         this.border = config.shapeBorder.value
         this.color = config.shapeColor.value
-        this.numberOfDraggers = 4
     }
 
     selected() {
@@ -39,36 +38,19 @@ export default class GenBox extends GenShape {
 
     setupDraggers() {
         for (const [right, bottom] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
-            const handle = GenDragger.new(this, 0, 0)
-            handle.resetPosition = () => {
-                handle.x = this.x + right * this.w - handle.w / 2
-                handle.y = this.y + bottom * this.h - handle.h / 2
+            const position = () => ({x: this.x + right * this.w, y: this.y + bottom * this.h})
+            const startDrag = () => {
+                const anchorX = this.x + (1 - right) * this.w
+                const anchorY = this.y + (1 - bottom) * this.h
+                return (x, y) => this.resizeFrom(anchorX, anchorY, x, y)
             }
-            handle.calculateOffset = () => {
-                handle.anchorX = this.x + (1 - right) * this.w
-                handle.anchorY = this.y + (1 - bottom) * this.h
-            }
-            this.addDragger(handle)
+            const cursor = right === bottom ? 'nwse-resize' : 'nesw-resize'
+            this.draggers.push(new GenDragger(position, startDrag, cursor))
         }
-    }
-
-    movingByDragger(handle, x, y) {
-        this.resizeFrom(handle.anchorX, handle.anchorY, x, y)
-    }
-
-    pointInShapeFrame(x, y) {
-        return this.isCreating() || this.pointInFrame(x, y)
     }
 
     checkStatus() {
         if (this.w <= 0 || this.h <= 0) this.deleted()
-    }
-
-    connectDraggers() {
-        this.context.moveTo(this.x, this.y)
-        this.context.lineTo(this.x + this.w, this.y)
-        this.context.lineTo(this.x + this.w, this.y + this.h)
-        this.context.lineTo(this.x, this.y + this.h)
     }
 
     drawBox() {

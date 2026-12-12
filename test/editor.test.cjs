@@ -127,7 +127,7 @@ test('editing text keeps its position behind a newer shape', async t => {
 })
 
 async function drawShape(page, tool, from, to) {
-    await page.getByTitle(tool, {exact: true}).click()
+    await page.getByRole('group', {name: 'Drawing tools'}).getByRole('button', {name: tool, exact: true}).click()
     const box = await page.locator('#id-canvas').boundingBox()
     await page.mouse.move(box.x + from[0], box.y + from[1])
     await page.mouse.down()
@@ -241,6 +241,8 @@ test('HiDPI exports use the display scale exactly once and respect the saved set
         if (scale === 1) {
             await page.evaluate(() => localStorage.setItem('HIDPI_CANVAS_ENABLED', JSON.stringify({value: 'false'})))
             await page.reload()
+            await page.locator('.image-block').waitFor()
+            await page.getByRole('button', {name: 'Clear', exact: true}).click()
         }
         await page.getByLabel('Canvas width').fill('320')
         await page.getByLabel('Canvas height').fill('240')
@@ -288,6 +290,177 @@ test('the whole sidebar accepts framed backgrounds while Open keeps the original
     await page.locator('.panel-canvas').last().click()
     assert.equal(await page.getByLabel('Padding').inputValue(), '46')
     assert.equal(await canvas.isVisible(), true)
+})
+
+test('reload restores editable layers, pen strokes and frame settings without prompting', async t => {
+    const page = await editor(t)
+    const dialogs = []
+    page.on('dialog', dialog => {
+        dialogs.push(dialog.type())
+        dialog.accept()
+    })
+    await page.getByLabel('Canvas width').fill('420')
+    await page.getByLabel('Padding').fill('18')
+    await overlapImages(page)
+    await page.locator('.layer-row').last().getByTitle('Move up').click()
+    await drawShape(page, 'Rectangle', [260, 80], [345, 150])
+    await page.getByTitle('Pen', {exact: true}).click()
+    const box = await page.locator('#id-canvas').boundingBox()
+    await page.mouse.move(box.x + 180, box.y + 185)
+    await page.mouse.down()
+    await page.mouse.move(box.x + 235, box.y + 185, {steps: 10})
+    await page.mouse.up()
+    const file = {name: 'background.png', mimeType: 'image/png', buffer: await readFile('test/fixtures/tile.png')}
+    await page.locator('#image-upload-input').setInputFiles(file)
+    await page.locator('.image-block').nth(1).waitFor()
+    await page.locator('.panel-canvas').first().click()
+    await page.getByTitle('Text', {exact: true}).click()
+    await page.locator('#id-canvas').click({position: {x: 155, y: 235}})
+    await page.locator('#id-text').fill('Draft')
+    await page.reload()
+    await page.locator('.image-block').first().waitFor()
+    assert.deepEqual(dialogs, [])
+    assert.equal(await page.locator('.image-block').count(), 2)
+    assert.equal(await page.locator('.image-name').last().innerText(), 'background.png')
+    assert.equal(await page.getByLabel('Canvas width').inputValue(), '420')
+    assert.equal(await page.getByLabel('Padding').inputValue(), '18')
+    assert.deepEqual(await page.locator('.layer-label').allInnerTexts(), ['Draft', 'Rectangle', 'blue.png', 'green.png'])
+    assert.deepEqual(await overlapPixel(page), [0, 0, 255, 255])
+    const ink = await page.locator('#id-canvas').evaluate(canvas => canvas.getContext('2d').getImageData(212, 185, 1, 1).data[3])
+    assert.ok(ink > 0)
+    await page.getByRole('button', {name: 'Rectangle', exact: true}).last().click()
+    assert.equal(await page.getByLabel('Shape width').inputValue(), '85')
+    await page.getByRole('button', {name: 'Clear', exact: true}).click()
+    await page.reload()
+    await page.locator('.image-block').first().waitFor()
+    assert.equal(await page.locator('.layer-label').count(), 0)
+})
+
+test('renaming preserves the extension and deletion starts on Cancel', async t => {
+    const page = await editor(t)
+    const name = page.locator('.image-name').last()
+    await page.getByRole('button', {name: 'New canvas'}).click()
+    await name.press('F2')
+    const field = page.getByRole('textbox', {name: 'File name'})
+    assert.equal(await field.evaluate(input => input.value.slice(input.selectionEnd)), '.png')
+    await field.fill('   ')
+    assert.equal(await page.getByRole('button', {name: 'Rename', exact: true}).isDisabled(), true)
+    await field.fill('Review')
+    await field.press('Enter')
+    assert.equal(await name.textContent(), 'Review.png')
+    await page.getByRole('button', {name: 'Delete canvas'}).last().click()
+    const confirm = page.getByRole('dialog', {name: 'Delete this canvas?'})
+    assert.equal(await confirm.getByText('Review.png').isVisible(), true)
+    assert.equal(await confirm.getByRole('button', {name: 'Cancel'}).evaluate(el => document.activeElement === el), true)
+    await page.keyboard.press('Escape')
+    assert.equal(await page.locator('.image-block').count(), 2)
+})
+
+test('settings keep actions visible and ignore a hidden draft compression key', async t => {
+    const page = await editor(t)
+    const settings = page.getByRole('button', {name: 'Settings', exact: true})
+    await settings.click()
+    const dialog = page.getByRole('dialog', {name: 'Settings'})
+    const compression = dialog.getByRole('combobox', {name: 'Compression'})
+    await compression.selectOption('tinyPng')
+    const key = dialog.getByLabel('TinyPNG API key')
+    assert.equal(await key.getAttribute('type'), 'password')
+    await key.fill('temporary')
+    for (const [width, height] of [[760, 280], [320, 570]]) {
+        await page.setViewportSize({width, height})
+        const box = await dialog.getByRole('button', {name: 'Save'}).boundingBox()
+        assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height)
+    }
+
+    await compression.selectOption('default')
+    await dialog.getByRole('button', {name: 'Save'}).click()
+    assert.equal(await page.evaluate(() => localStorage.getItem('API_VALUE')), null)
+})
+
+test('a failed settings save rolls back earlier changes and leaves the dialog open', async t => {
+    const page = await editor(t)
+    await page.getByRole('button', {name: 'Settings'}).click()
+    const mode = page.getByRole('combobox', {name: 'Export mode'})
+    await mode.selectOption('separate')
+    await page.getByRole('combobox', {name: 'File names'}).selectOption('number')
+    await page.evaluate(() => {
+        const set = Storage.prototype.setItem
+        Storage.prototype.setItem = function (key, value) {
+            if (key === 'EXPORT_IMAGE_RULE') {
+                throw new DOMException('Quota reached', 'QuotaExceededError')
+            }
+
+            return set.call(this, key, value)
+        }
+    })
+    await page.getByRole('button', {name: 'Save'}).click()
+    await page.getByRole('alert').waitFor()
+    assert.equal(await page.evaluate(() => localStorage.getItem('EXPORT_MODE')), null)
+    await page.getByRole('button', {name: 'Close'}).click()
+    await page.getByRole('button', {name: 'Settings'}).click()
+    assert.equal(await mode.inputValue(), 'zip')
+})
+
+
+async function dragOnCanvas(page, from, to, steps = 5) {
+    const box = await page.locator('#id-canvas').boundingBox()
+    await page.mouse.move(box.x + from[0], box.y + from[1])
+    await page.mouse.down()
+    await page.mouse.move(box.x + to[0], box.y + to[1], {steps})
+    await page.mouse.up()
+}
+
+test('releasing a lower layer over another keeps the dragged layer selected', async t => {
+    const page = await editor(t)
+    await overlapImages(page)
+    await dragOnCanvas(page, [32, 70], [70, 70])
+    assert.deepEqual(await overlapPixel(page), [0, 128, 0, 255])
+    assert.equal(await page.locator('.layer-label[aria-pressed=true]').innerText(), 'blue.png')
+    assert.equal(await page.getByLabel('X', {exact: true}).inputValue(), '58')
+    await page.keyboard.press('Delete')
+    await page.getByRole('button', {name: 'blue.png'}).waitFor({state: 'detached'})
+    assert.deepEqual(await page.locator('.layer-label').allInnerTexts(), ['green.png'])
+})
+
+test('a rectangle handle keeps its original anchor across both axes', async t => {
+    const page = await editor(t)
+    await drawShape(page, 'Rectangle', [100, 100], [200, 160])
+    await dragOnCanvas(page, [100, 100], [260, 210])
+    assert.equal(await page.getByLabel('X', {exact: true}).inputValue(), '200')
+    assert.equal(await page.getByLabel('Y', {exact: true}).inputValue(), '160')
+    assert.equal(await page.getByLabel('Shape width').inputValue(), '60')
+    assert.equal(await page.getByLabel('Shape height').inputValue(), '50')
+    assert.deepEqual(await page.locator('.layer-label').allInnerTexts(), ['Rectangle'])
+})
+
+test('single clicks and two-point pen strokes leave separate marks', async t => {
+    const page = await editor(t)
+    const canvas = page.locator('#id-canvas')
+    await page.getByTitle('Pen', {exact: true}).click()
+    await page.getByLabel('Pen width').fill('8')
+    await canvas.click({position: {x: 60, y: 80}})
+    await dragOnCanvas(page, [140, 80], [180, 80], 1)
+    const alpha = await canvas.evaluate(async element => {
+        await new Promise(requestAnimationFrame)
+        const context = element.getContext('2d')
+        return [60, 100, 160].map(x => context.getImageData(x, 80, 1, 1).data[3])
+    })
+    assert.deepEqual(alpha, [255, 0, 255])
+})
+
+test('long strokes have precise hit targets and independent endpoints', async t => {
+    const page = await editor(t)
+    const canvas = page.locator('#id-canvas')
+    for (const tool of ['Line', 'Arrow']) {
+        await drawShape(page, tool, [60, 100], [460, 100])
+        await dragOnCanvas(page, [460, 100], [460, 200])
+        await page.getByTitle('Select', {exact: true}).click()
+        await canvas.click({position: {x: 260, y: 158}})
+        assert.equal(await page.locator('.layer-label[aria-pressed=true]').count(), 0)
+        await canvas.click({position: {x: 260, y: 150}})
+        await page.getByRole('button', {name: tool, exact: true, pressed: true}).waitFor()
+        await page.getByRole('button', {name: 'Clear', exact: true}).click()
+    }
 })
 
 test('English settings retain a saved export rule', async t => {

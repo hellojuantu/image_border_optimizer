@@ -53,7 +53,7 @@ export default class GenOptimizer {
         for (const type of ['keydown', 'keyup']) {
             window.addEventListener(type, event => {
                 const action = this.actions.get(event.key)
-                if (!action || event.target.closest('input, textarea, select, [contenteditable]')) return
+                if (!action || event.target.closest('input, textarea, select, dialog, [contenteditable]')) return
                 action(type === 'keydown' ? 'down' : 'up')
                 this.requestDraw()
             })
@@ -74,26 +74,30 @@ export default class GenOptimizer {
     }
 
     setupMouse() {
-        let moving = false
         const dispatch = (event, action) => {
             for (const listener of this.mouseActions) listener(event, action)
             if (action !== 'overmove') this.requestDraw()
         }
-        for (const type of ['mousedown', 'mousemove', 'mouseup', 'dblclick', 'mouseleave', 'mouseenter']) {
-            this.canvas.addEventListener(type, event => {
-                if (type === 'mousemove') {
-                    dispatch(event, moving ? 'move' : 'overmove')
-                    return
-                }
-                moving = type === 'mousedown'
-                const action = type === 'mousedown' ? 'down' : type === 'mouseup' ? 'up' : type
-                dispatch(event, action)
-            })
-        }
-        window.addEventListener('click', event => {
-            moving = false
-            dispatch(event, event.target === this.canvas ? 'clickinscene' : 'clickoutscene')
+        this.canvas.addEventListener('pointerdown', event => {
+            if (!event.isPrimary || event.button !== 0) return
+            this.canvas.setPointerCapture(event.pointerId)
+            this.drawing = true
+            dispatch(event, 'down')
         })
+        this.canvas.addEventListener('pointermove', event => {
+            if (event.isPrimary) dispatch(event, this.drawing ? 'move' : 'overmove')
+        })
+        const finish = event => {
+            if (!this.drawing || !event.isPrimary) return
+            this.drawing = false
+            dispatch(event, 'up')
+        }
+        this.canvas.addEventListener('pointerup', finish)
+        this.canvas.addEventListener('pointercancel', finish)
+        this.canvas.addEventListener('lostpointercapture', finish)
+        for (const action of ['dblclick', 'mouseenter', 'mouseleave']) {
+            this.canvas.addEventListener(action, event => dispatch(event, action))
+        }
     }
 
     registerAction(key, callback) {
@@ -104,10 +108,12 @@ export default class GenOptimizer {
         this.mouseActions.push(callback)
     }
 
-    runWithScene(scene) {
+    async runWithScene(scene) {
         this.scene = scene
-        this.scene.refreshConfig(this.panels)
+        const index = await scene.restore?.()
+        scene.refreshConfig(this.panels, index)
         this.requestDraw()
+        e('#id-loading-area').classList.add('hide')
     }
 
     draw() {
@@ -124,6 +130,7 @@ export default class GenOptimizer {
         this.frame = requestAnimationFrame(() => {
             this.frame = null
             this.updateAndDraw()
+            this.scene.saveDraft?.()
         })
     }
 

@@ -1,5 +1,5 @@
 import GenScene from "../gen_optimizer/gen_scene"
-import {e, log, toggleClass} from "../gen_optimizer/gen_utils"
+import {restoreDraft} from "./draft"
 import TextControls from "../controls/text_controls"
 import PanelControls from "../controls/panel_controls"
 import PenControls from "../controls/pen_controls"
@@ -17,20 +17,15 @@ export default class MainScene extends GenScene {
         let penControl = PenControls.new(this).addElement()
         let shapeControl = ShapeControls.new(this).addElement()
         let textControl = TextControls.new(this, shapeControl).addElement()
-        PageConfigControls.new(this, imageControl, penControl, textControl, shapeControl)
+        this.page = PageConfigControls.new(this, imageControl, penControl, textControl, shapeControl)
     }
 
-    pageLoading() {
-        window.addEventListener('beforeunload', function (event) {
-            event.preventDefault()
-            event.returnValue = ''
-        })
-
-        document.onreadystatechange = () => {
-            if (document.readyState === "complete") {
-                log('____ complete')
-                toggleClass(e("#id-loading-area"), "hide")
-            }
+    async restore() {
+        try {
+            return await restoreDraft(this)
+        } catch {
+            this.message.warning('Browser storage is unavailable. Export your work before leaving.')
+            return 0
         }
     }
 }
