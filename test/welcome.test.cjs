@@ -127,3 +127,15 @@ test('phone hints leave room to tap the canvas and draw the first dot', async t 
     await page.touchscreen.tap(195, 422)
     assert.deepEqual(await page.locator('.layer-label span').allTextContents(), ['Pen stroke'])
 })
+
+test('empty boards keep readable actions when a custom background is restored', async t => {
+    const page = await starter(t)
+    await page.getByRole('button', {name: 'Background', exact: true}).click()
+    const hex = page.getByLabel('Hex color')
+    await hex.fill('#202124')
+    await hex.press('Enter')
+    const color = () => welcome(page).locator('h1').evaluate(title => getComputedStyle(title).color)
+    assert.equal(await color(), 'rgb(255, 255, 255)')
+    await page.reload()
+    assert.equal(await color(), 'rgb(255, 255, 255)')
+})

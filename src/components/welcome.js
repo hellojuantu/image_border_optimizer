@@ -30,6 +30,16 @@ export default class Welcome extends GenComponent {
             </div>`
         document.querySelector('.center').append(root)
         this.onCleanup(() => root.remove())
+        const contrast = () => {
+            const color = this.scene.panel.paper.color
+            const [r, g, b] = color.slice(1).match(/../g).map(pair => parseInt(pair, 16) / 255)
+            const light = [r, g, b].map(channel => channel <= .04045 ? channel / 12.92 : ((channel + .055) / 1.055) ** 2.4)
+            const luminance = .2126 * light[0] + .7152 * light[1] + .0722 * light[2]
+            root.classList.toggle('dark-paper', luminance < .18)
+            root.classList.toggle('tinted-paper', luminance >= .18 && luminance < .92)
+        }
+        contrast()
+        this.listen(document.querySelector('.gen-attribute'), 'input', contrast)
         const dismiss = () => this.scene.unbindComponent('welcome')
         const [images, board] = root.querySelectorAll('button')
         this.listen(images, 'click', () => document.getElementById('image-upload-input').click())
