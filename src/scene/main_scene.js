@@ -66,8 +66,18 @@ export default class MainScene extends GenScene {
         this.saveDraft?.()
     }
 
+    unmount() {
+        this.saveDraft?.()
+        this.page.textControl.closeInput()
+        super.unmount()
+    }
+
     async restore() {
         const index = await restoreDraft(this)
+        if (this.lifetime.signal.aborted) {
+            return
+        }
+
         this.page.switchPanel(index)
         if (this.initialSelection) {
             this.page.shapeControl.select(this.initialSelection)

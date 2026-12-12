@@ -193,6 +193,12 @@ async function openDraft(scene) {
         db.createObjectStore('workspace')
     }
     const db = await read(request)
+    if (scene.lifetime.signal.aborted) {
+        db.close()
+        return
+    }
+
+    scene.lifetime.signal.addEventListener('abort', () => db.close(), {once: true})
     db.onversionchange = () => db.close()
     const example = new URLSearchParams(location.search).get('demo') === 'release'
     const key = example ? 'example-flow' : 'current'
@@ -234,6 +240,10 @@ export async function restoreDraft(scene) {
         persist = await openDraft(scene)
     } catch {
         scene.message.warning('Browser storage is unavailable. Export your work before leaving.')
+    }
+
+    if (scene.lifetime.signal.aborted) {
+        return
     }
 
     setupHistory(scene, () => snapshot(scene), data => restoreHistory(scene, data), persist)

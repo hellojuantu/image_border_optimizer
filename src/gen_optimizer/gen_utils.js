@@ -1,7 +1,6 @@
 export const e = selector => document.querySelector(selector)
 export const es = selector => document.querySelectorAll(selector)
 export const sel = className => '.' + className
-export const bind = (selector, name, callback) => e(selector).addEventListener(name, callback)
 
 export function removeClassAll(className) {
     for (const element of es(sel(className))) {

@@ -92,9 +92,9 @@ export function setupHistory(scene, capture, restore, persist) {
         persist?.(current)
     }
 
-    undo.addEventListener('click', () => move(past, future))
-    redo.addEventListener('click', () => move(future, past))
-    window.addEventListener('keydown', event => {
+    scene.listen(undo, 'click', () => move(past, future))
+    scene.listen(redo, 'click', () => move(future, past))
+    scene.listen(window, 'keydown', event => {
         if (event.defaultPrevented || event.isComposing || event.altKey || !(event.ctrlKey || event.metaKey)
             || event.target.closest('input, textarea, select, dialog, [contenteditable]')) {
             return
@@ -112,11 +112,17 @@ export function setupHistory(scene, capture, restore, persist) {
     })
 
     scene.saveDraft = save
-    window.addEventListener('pagehide', save)
-    document.addEventListener('focusout', () => {
+    scene.listen(window, 'pagehide', event => {
+        if (event.persisted) {
+            save()
+        } else {
+            scene.optimizer.destroy()
+        }
+    })
+    scene.listen(document, 'focusout', () => {
         editing = null
     })
     for (const type of ['input', 'submit', 'click', 'pointerup', 'dragend', 'keyup']) {
-        document.addEventListener(type, save)
+        scene.listen(document, type, save)
     }
 }

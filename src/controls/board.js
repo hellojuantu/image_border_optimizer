@@ -28,10 +28,11 @@ export function prepareBoard(page) {
 
 export default class Viewport {
     constructor(page) {
+        const {scene} = page
         this.page = page
         this.area = page.canvasArea
         this.area.classList.add('board')
-        e('.toolbar').addEventListener('click', event => {
+        scene.listen(e('.toolbar'), 'click', event => {
             if (event.detail && event.target.closest('button') === document.activeElement) {
                 document.activeElement.blur()
             }
@@ -39,21 +40,23 @@ export default class Viewport {
         this.bindKeys()
         bindTouch(this)
         this.bindPan()
-        this.area.addEventListener('wheel', event => this.wheel(event), {passive: false})
+        this.area.addEventListener('wheel', event => this.wheel(event), {passive: false, signal: scene.lifetime.signal})
         this.observeSize()
         for (const button of document.querySelectorAll('[data-zoom]')) {
-            button.onclick = () => this.zoomAt(Math.round(config.zoom.value * (button.dataset.zoom === 'in' ? 1.25 : 0.8)))
+            scene.listen(button, 'click', () => {
+                this.zoomAt(Math.round(config.zoom.value * (button.dataset.zoom === 'in' ? 1.25 : 0.8)))
+            })
         }
         const focus = e('[data-focus-mode]')
-        focus.onclick = () => {
+        scene.listen(focus, 'click', () => {
             const active = e('#app').classList.toggle('focus-mode')
             focus.setAttribute('aria-pressed', String(active))
-        }
+        })
     }
 
     observeSize() {
         let previous
-        new ResizeObserver(() => {
+        const observer = new ResizeObserver(() => {
             const width = this.area.clientWidth
             const height = this.area.clientHeight
             if (!width || !height) {
@@ -71,7 +74,9 @@ export default class Viewport {
 
             previous = {width, height}
             this.refresh()
-        }).observe(this.area)
+        })
+        observer.observe(this.area)
+        this.page.scene.lifetime.signal.addEventListener('abort', () => observer.disconnect(), {once: true})
     }
 
     sync() {
@@ -163,7 +168,7 @@ export default class Viewport {
     }
 
     bindKeys() {
-        const {optimizer} = this.page
+        const {optimizer, scene} = this.page
         for (const button of document.querySelectorAll('.tools [aria-keyshortcuts]')) {
             const keys = button.getAttribute('aria-keyshortcuts').toLowerCase().split(' ')
             for (const key of keys) {
@@ -188,8 +193,8 @@ export default class Viewport {
             this.space = false
             this.updateCursor()
         }
-        window.addEventListener('blur', reset)
-        window.addEventListener('keyup', event => {
+        scene.listen(window, 'blur', reset)
+        scene.listen(window, 'keyup', event => {
             if (event.key === ' ') {
                 reset()
             }
@@ -202,7 +207,8 @@ export default class Viewport {
     }
 
     bindPan() {
-        this.area.addEventListener('pointerdown', event => {
+        const {scene} = this.page
+        scene.listen(this.area, 'pointerdown', event => {
             const hand = this.space || this.page.scene.tool === 'hand'
             if (this.pan || this.page.optimizer.drawing || !event.isPrimary || !(event.button === 1 || (hand && event.button === 0))) {
                 return
@@ -216,7 +222,7 @@ export default class Viewport {
                 left: view.x, top: view.y}
             this.updateCursor()
         }, true)
-        this.area.addEventListener('pointermove', event => {
+        scene.listen(this.area, 'pointermove', event => {
             if (this.pan?.id !== event.pointerId) {
                 return
             }
@@ -235,7 +241,16 @@ export default class Viewport {
             }
         }
         for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
-            this.area.addEventListener(type, finish)
+            scene.listen(this.area, type, finish)
         }
+        scene.lifetime.signal.addEventListener('abort', () => {
+            if (this.pan?.id != null && this.area.hasPointerCapture(this.pan.id)) {
+                this.area.releasePointerCapture(this.pan.id)
+            }
+
+            this.pan = null
+            this.space = false
+            this.area.classList.remove('hand', 'panning')
+        }, {once: true})
     }
 }

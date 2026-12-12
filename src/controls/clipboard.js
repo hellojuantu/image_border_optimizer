@@ -28,9 +28,9 @@ export function bindClipboard(page) {
         }
     }
 
-    document.addEventListener('copy', copy)
-    document.addEventListener('cut', copy)
-    document.addEventListener('paste', event => {
+    scene.listen(document, 'copy', copy)
+    scene.listen(document, 'cut', copy)
+    scene.listen(document, 'paste', event => {
         if (ignored(event)) {
             return
         }
