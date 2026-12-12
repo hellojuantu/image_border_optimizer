@@ -1,9 +1,29 @@
-#app {
+:root {
     --line: #e0e1e4;
     --accent: #245dd1;
     --muted: #46494f;
     font: 14px system-ui, sans-serif;
     color: #202124;
+}
+
+body {
+    margin: 0;
+    overflow: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+button, input, textarea, select {
+    color: inherit;
+    font: inherit;
+}
+
+input, textarea, [contenteditable], .message-content, .swatch span, dialog p, dialog a {
+    user-select: text;
+    -webkit-user-select: text;
+}
+
+#app {
     height: 100dvh;
     display: flex;
     flex-direction: column;
@@ -131,7 +151,7 @@
 
 .gen-attribute {
     overflow: auto;
-    padding: 0 16px;
+    padding: 3px 16px;
 }
 
 .property-row {
@@ -193,9 +213,21 @@
     margin-top: 16px;
 }
 
-#app :focus-visible {
+button:focus-visible, a:focus-visible {
     outline: 2px solid var(--accent);
-    outline-offset: 1px;
+    outline-offset: -2px;
+}
+
+.gen-input:focus, footer input:focus, .property-row .swatch:focus-within {
+    border-color: var(--accent);
+    box-shadow: inset 0 0 0 .5px var(--accent);
+    background-color: white;
+    outline: none;
+}
+
+.swatch .gen-input:focus {
+    box-shadow: none;
+    background: transparent;
 }
 
 @media (max-width: 930px) {
@@ -605,26 +637,4 @@ footer button {
     z-index: 1000;
     -moz-animation: progressing 2s ease-out;
     -webkit-animation: progressing 2s ease-out;
-}
-
-.gen-pop-tips {
-    width: 60px;
-    transition: opacity .2s;
-}
-
-.gen-table-cell {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: normal;
-    word-break: break-all;
-    box-sizing: border-box;
-}
-
-.gen-table-action-icon {
-    font-size: 15px;
-}
-
-.gen-table-config-desc {
-    text-decoration: none;
-    color: #5cb6ff;
 }

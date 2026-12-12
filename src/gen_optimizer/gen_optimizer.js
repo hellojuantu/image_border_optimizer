@@ -1,6 +1,6 @@
 import {e, genRandomString} from "./gen_utils"
 import {config, persistedConfig} from "../config/config"
-import GenPersistConfigManager from "./gen_persisit_config_manager"
+import {loadSettings} from "../config/settings"
 
 export default class GenOptimizer {
     constructor(runCallback) {
@@ -39,12 +39,13 @@ export default class GenOptimizer {
     }
 
     setup() {
-        GenPersistConfigManager.new().loadPersistConfig()
+        loadSettings()
         this.canvasArea = e("#id-canvas-area")
         this.canvasWrapper = e("#id-canvas-wrapper")
         this.canvas = e("#id-canvas")
         this.context = this.canvas.getContext('2d')
-        this.ratio = persistedConfig.HIDPI_CANVAS_ENABLED.value === 'false' ? 1 : window.devicePixelRatio || 1
+        this.hiDPI = persistedConfig.HIDPI_CANVAS_ENABLED.value === 'true'
+        this.ratio = this.hiDPI ? window.devicePixelRatio || 1 : 1
         this.context.setTransform(this.ratio, 0, 0, this.ratio, 0, 0)
         this.scene = null
         this.panels = [this.createPanel()]

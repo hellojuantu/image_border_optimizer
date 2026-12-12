@@ -5,13 +5,11 @@ import {
     es,
     log,
     removeClassAll,
-    removeWithCondition,
     sel
 } from "../gen_optimizer/gen_utils"
 import {config} from "../config/config"
 import Sortable from "sortablejs"
-import NormalPopTips from "./normal_pop_tips"
-import SettingPopTips from "./setting_pop_tips"
+import {openDialog} from "./dialog"
 
 export default class PanelSelector extends GenComponent {
     constructor(control, w, h) {
@@ -20,8 +18,6 @@ export default class PanelSelector extends GenComponent {
         this.w = w
         this.h = h
         this.ratio = this.scene.optimizer.ratio
-        this.popTips = NormalPopTips.new(this.scene)
-        this.inputPopTips = SettingPopTips.new(this.scene, 'File name', 'width:200px;')
     }
 
     static new(...args) {
@@ -75,15 +71,21 @@ export default class PanelSelector extends GenComponent {
                         control.savePanel()
                         let v = parseInt(index)
                         let img = control.switchPanel(v)
-                        self.inputPopTips.buildWith(target, function (updatedVal) {
-                            updatedVal = updatedVal.trim()
+                        const dialog = openDialog('Rename canvas', 'Rename', () => {
+                            let updatedVal = input.value.trim()
                             if (!updatedVal) return
                             if (!updatedVal.toLowerCase().endsWith('.png')) {
                                 updatedVal += '.png'
                             }
                             img.dataset.name = updatedVal
-                            target.innerText = updatedVal
-                        })
+                            target.textContent = updatedVal
+                        }, {anchor: target})
+                        dialog.fields.innerHTML = '<input class="gen-input" id="pop-tips-input" aria-label="File name" required>'
+                        dialog.submit.dataset.value = 'action.updateConfig'
+                        const input = dialog.fields.firstElementChild
+                        input.value = img.dataset.name
+                        dialog.show()
+                        input.select()
                     },
                 }
             }
@@ -133,41 +135,29 @@ export default class PanelSelector extends GenComponent {
     }
 
     deleteImageWithDialog(target, imageBlock, delId) {
-        let self = this
-        let sc = self.scene
-        this.popTips.buildWith(target, () => {
-            if (es(imageBlock).length <= 1) {
-                sc.message.info('Keep at least one canvas open.')
-            } else {
-                removeWithCondition(imageBlock, (e) => {
-                    return e.dataset.index == delId
-                })
-                let bs = es(imageBlock)
-                if (delId === config.index.value) self.control.textControl.closeInput()
-                self.control.panelControl.delete(delId)
-                config.index.max = self.panels.length - 1
-                for (let i = 0; i < bs.length; i++) {
-                    bs[i].dataset.index = i
-                }
-                if (delId == config.index.value) {
-                    self.control.switchPanel(delId - 1 <= 0 ? 0 : delId - 1)
-                } else if (delId < config.index.value) {
-                    config.index.value -= 1
-                }
-                sc.message.success('Canvas deleted')
+        if (this.panels.length === 1) {
+            this.scene.message.info('Keep at least one canvas open.')
+            return
+        }
+        const dialog = openDialog('Delete this canvas?', 'Delete', () => {
+            target.closest(imageBlock).remove()
+            const active = config.index.value
+            if (delId === active) this.control.textControl.closeInput()
+            this.control.panelControl.delete(delId)
+            config.index.max = this.panels.length - 1
+            es(imageBlock).forEach((block, i) => { block.dataset.index = i })
+            if (delId === active) {
+                this.control.switchPanel(Math.max(0, active - 1))
+            } else if (delId < active) {
+                config.index.value--
             }
-        }, () => {
-        })
-    }
-
-    handleGlobalClickEvent(event) {
-        let target = event.target
-        if (target.dataset.value !== 'action.delete' && this.popTips.show === true) {
-            this.popTips.close()
-        }
-        if (target.dataset.value !== 'action.edit' && this.inputPopTips.show === true) {
-            this.inputPopTips.close()
-        }
+            this.optimizer.requestDraw()
+            this.scene.message.success('Canvas deleted')
+        }, {anchor: target, destructive: true})
+        const name = document.createElement('p')
+        name.textContent = this.panels[delId].image.dataset.name
+        dialog.fields.append(name)
+        dialog.show()
     }
 
     preview(context, image) {

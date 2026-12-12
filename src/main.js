@@ -1,4 +1,3 @@
-import "./public/css/datatable.css"
 import "./public/css/app.css"
 import "./public/css/message.css"
 import "./public/css/element-ui.css"
