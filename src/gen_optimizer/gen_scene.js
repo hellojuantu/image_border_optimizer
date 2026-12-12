@@ -7,7 +7,6 @@ export default class GenScene {
         this.canvas = optimizer.canvas
         this.context = optimizer.context
         this.panels = optimizer.panels
-        this.ratio = optimizer.ratio
         this.elements = []
         this.events = {}
         this.pageClass = {}

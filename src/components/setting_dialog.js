@@ -12,7 +12,7 @@ export function showSettings(scene) {
             return false
         }
 
-        scene.message.success('Settings saved')
+        scene.optimizer.applyResolution()
     })
 
     for (const [key, setting] of Object.entries(persistedConfig)) {
@@ -35,15 +35,7 @@ export function showSettings(scene) {
         fields.append(label)
     }
 
-    const {API_TYPE: compression, API_VALUE: key, HIDPI_CANVAS_ENABLED: resolution} = form.elements
-    const reload = document.createElement('p')
-    reload.textContent = 'Reload the editor to apply this resolution.'
-    resolution.parentElement.after(reload)
-    resolution.onchange = () => {
-        reload.hidden = resolution.value === String(scene.optimizer.hiDPI)
-    }
-    resolution.onchange()
-
+    const {API_TYPE: compression, API_VALUE: key} = form.elements
     const privacy = document.createElement('p')
     privacy.id = 'compression-info'
     privacy.innerHTML = 'The compression server receives your PNG and API key. <a href="https://tinypng.com/developers" target="_blank" rel="noopener">Get a TinyPNG key</a>'

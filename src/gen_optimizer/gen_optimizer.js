@@ -25,6 +25,18 @@ export default class GenOptimizer {
         this.setupWrapper()
     }
 
+    applyResolution() {
+        const display = persistedConfig.HIDPI_CANVAS_ENABLED.value === 'true'
+        const ratio = display ? window.devicePixelRatio || 1 : 1
+        if (ratio === this.ratio) return
+        this.ratio = ratio
+        this.context.setTransform(ratio, 0, 0, ratio, 0, 0)
+        if (this.scene) {
+            this.scene.getComponent('panelSelector').resizePreviews()
+            this.updateAndDraw()
+        }
+    }
+
     setCursor(cursor) {
         this.canvas.style.cursor = cursor
     }
@@ -44,9 +56,8 @@ export default class GenOptimizer {
         this.canvasWrapper = e("#id-canvas-wrapper")
         this.canvas = e("#id-canvas")
         this.context = this.canvas.getContext('2d')
-        this.hiDPI = persistedConfig.HIDPI_CANVAS_ENABLED.value === 'true'
-        this.ratio = this.hiDPI ? window.devicePixelRatio || 1 : 1
-        this.context.setTransform(this.ratio, 0, 0, this.ratio, 0, 0)
+        this.applyResolution()
+        window.addEventListener('resize', () => this.applyResolution())
         this.scene = null
         this.panels = [this.createPanel()]
         this.actions = new Map()

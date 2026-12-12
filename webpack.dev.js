@@ -1,7 +1,6 @@
 const path = require('path')
 const webpack = require("webpack")
 const HtmlWebpackPlugin = require("html-webpack-plugin")
-const {CleanWebpackPlugin} = require("clean-webpack-plugin")
 const MiniCssExtractPlugin = require("mini-css-extract-plugin")
 
 module.exports = (env) => {
@@ -13,7 +12,7 @@ module.exports = (env) => {
         mode: 'development',
         entry: './src/main.js',
         output: {
-            path: path.resolve(__dirname, 'dist'),
+            path: path.resolve(__dirname, '.cache/dev'),
             filename: '[name].bundle.js'
         },
         devServer: {
@@ -31,7 +30,6 @@ module.exports = (env) => {
                 filename: 'index.html',
                 favicon: path.resolve('./src/favicon.ico')
             }),
-            new CleanWebpackPlugin(),
             new webpack.DefinePlugin({
                 "process.env": {
                     MODE_ENV: JSON.stringify('development'),

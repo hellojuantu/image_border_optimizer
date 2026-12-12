@@ -18,7 +18,6 @@ export default class PanelSelector extends GenComponent {
         this.control = control
         this.w = w
         this.h = h
-        this.ratio = this.scene.optimizer.ratio
     }
 
     static new(...args) {
@@ -165,6 +164,24 @@ export default class PanelSelector extends GenComponent {
         dialog.show()
     }
 
+    sizePreview(canvas) {
+        canvas.width = Math.floor(this.w * this.ratio)
+        canvas.height = Math.floor(this.h * this.ratio)
+        canvas.style.width = this.w + 'px'
+        canvas.style.height = this.h + 'px'
+    }
+
+    resizePreviews() {
+        for (const canvas of es('.panel-canvas')) {
+            const old = document.createElement('canvas')
+            old.width = canvas.width
+            old.height = canvas.height
+            old.getContext('2d').drawImage(canvas, 0, 0)
+            this.sizePreview(canvas)
+            this.preview(canvas.getContext('2d'), old)
+        }
+    }
+
     preview(context, image) {
         const {width, height} = context.canvas
         const scale = Math.min(width / image.width, height / image.height)
@@ -185,10 +202,7 @@ export default class PanelSelector extends GenComponent {
             appendHtml(list, html)
             list.lastElementChild.querySelector('.image-name').textContent = image.dataset.name
             let canvas = es('.panel-canvas')[image.dataset.index]
-            canvas.width = Math.floor(this.w * this.ratio)
-            canvas.height = Math.floor(this.h * this.ratio)
-            canvas.style.width = this.w + 'px'
-            canvas.style.height = this.h + 'px'
+            this.sizePreview(canvas)
             const ctx = canvas.getContext('2d')
             if (image.dataset.type !== 'default_blank') {
                 this.preview(ctx, image)
