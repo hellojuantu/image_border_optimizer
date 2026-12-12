@@ -8,13 +8,16 @@ export default class GenControls {
         this.canvas = this.optimizer.canvas
         this.context = this.optimizer.context
         this.panels = this.optimizer.panels
-        this.ratio = this.optimizer.ratio
         this.scene = scene
         this.draggerLineWidth = 1
     }
 
     static new(...args) {
         return new this(...args)
+    }
+
+    get ratio() {
+        return this.optimizer.ratio
     }
 
     get panel() {
