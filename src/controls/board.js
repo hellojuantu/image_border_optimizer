@@ -96,7 +96,7 @@ export default class Viewport {
     visibleArea() {
         const area = this.area.getBoundingClientRect()
         const center = e('.center').getBoundingClientRect()
-        const height = e('footer').getBoundingClientRect().top - center.top
+        const height = center.height
         return {
             x: center.left - area.left + center.width / 2,
             y: center.top - area.top + height / 2,

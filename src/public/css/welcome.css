@@ -5,7 +5,7 @@
 .welcome {
     pointer-events: none;
     position: absolute;
-    inset: 0 8px 64px;
+    inset: 0 8px;
     display: grid;
     place-items: center;
     text-align: center;
@@ -132,7 +132,7 @@
 
 @media (max-width: 700px), (pointer: coarse) and (max-height: 500px) and (max-width: 960px) {
     .welcome {
-        bottom: 110px;
+        bottom: 0;
     }
 
     .welcome-desktop, .welcome kbd {
@@ -173,6 +173,19 @@
     }
 
     .welcome-actions {
+        margin-top: 16px;
+        max-width: none;
+        display: flex;
+        justify-content: center;
+        flex-wrap: wrap;
+    }
+
+    .welcome-actions :is(button, a) {
+        padding: 0 6px;
+        gap: 5px;
+    }
+
+    .welcome kbd {
         display: none;
     }
 }
