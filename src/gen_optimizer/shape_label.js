@@ -1,3 +1,5 @@
+import {fontMetrics} from './gen_text'
+
 const graphemes = new Intl.Segmenter()
 const measurements = new WeakMap()
 
@@ -68,6 +70,8 @@ function measure(context, label, box) {
 
         current = (low + high) / 2
     } while (high - low > 0.5 || !result)
+    const metrics = fontMetrics(context, result.font)
+    result.baseline = metrics.ascent + (result.lineHeight - metrics.lineHeight) / 2
     context.restore()
     return result
 }
@@ -106,9 +110,9 @@ export function drawLabel(shape, context, backdrop = false) {
     context.fillStyle = shape.label.color
     context.globalAlpha *= shape.opacity / 100
     context.textAlign = 'center'
-    context.textBaseline = 'middle'
+    context.textBaseline = 'alphabetic'
     layout.lines.forEach((line, index) => {
-        context.fillText(line, layout.x + layout.w / 2, layout.y + (index + 0.5) * layout.lineHeight)
+        context.fillText(line, layout.x + layout.w / 2, layout.y + layout.baseline + index * layout.lineHeight)
     })
     context.restore()
 }
