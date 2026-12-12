@@ -119,7 +119,12 @@ export default class LayerList extends GenComponent {
         }
 
         if (items.size === 1) {
-            this.buttons.get(items.values().next().value)?.scrollIntoView({block: 'nearest'})
+            const active = this.buttons.get(items.values().next().value)
+            if (this.list.contains(document.activeElement) && document.activeElement.matches('.layer-label')) {
+                active?.focus({preventScroll: true})
+            }
+
+            active?.scrollIntoView({block: 'nearest'})
         }
     }
 
