@@ -1,3 +1,4 @@
+import {renderPanel} from '../scene/render'
 import {icon} from "./icons"
 import GenComponent from "../gen_optimizer/gen_component"
 import {
@@ -179,23 +180,10 @@ export default class PanelSelector extends GenComponent {
     }
 
     resizePreviews() {
-        for (const canvas of es('.panel-canvas')) {
-            const old = document.createElement('canvas')
-            old.width = canvas.width
-            old.height = canvas.height
-            old.getContext('2d').drawImage(canvas, 0, 0)
+        es('.panel-canvas').forEach((canvas, index) => {
             this.sizePreview(canvas)
-            this.preview(canvas.getContext('2d'), old)
-        }
-    }
-
-    preview(context, image) {
-        const {width, height} = context.canvas
-        const scale = Math.min(width / image.width, height / image.height)
-        const w = image.width * scale
-        const h = image.height * scale
-        context.clearRect(0, 0, width, height)
-        context.drawImage(image, (width - w) / 2, (height - h) / 2, w, h)
+            renderPanel(this.panels[index], this.ratio, canvas)
+        })
     }
 
     builder(panelSnapshots) {
@@ -209,10 +197,7 @@ export default class PanelSelector extends GenComponent {
             list.lastElementChild.querySelector('.image-name').textContent = image.dataset.name
             let canvas = es('.panel-canvas')[image.dataset.index]
             this.sizePreview(canvas)
-            const ctx = canvas.getContext('2d')
-            if (image.dataset.type !== 'default_blank') {
-                this.preview(ctx, image)
-            }
+            renderPanel(panelSnapshots[i], this.ratio, canvas)
         }
         removeClassAll('image-active')
         for (let block of es('.image-block')) {

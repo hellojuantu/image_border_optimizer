@@ -1,0 +1,137 @@
+import GenBox from './gen_box'
+import {config} from '../config/config'
+
+export default class GenStroke extends GenBox {
+    constructor(scene, x, y) {
+        super(scene, x, y)
+        this.color = config.penColor.value
+        this.border = config.penWeight.value
+        this.samples = [[x, y]]
+    }
+
+    static defaultConfigAttribute() {
+        return {
+            'config.penWeight': config.penWeight,
+            'config.penColor': config.penColor,
+        }
+    }
+
+    static configAttribute() {
+        return {
+            'config.shapeBorder': config.shapeBorder,
+            'config.shapeColor': config.shapeColor,
+            'config.shapeWidth': config.shapeWidth,
+            'config.shapeHeight': config.shapeHeight,
+            'config.shapeX': config.shapeX,
+            'config.shapeY': config.shapeY,
+        }
+    }
+
+    creating(x, y) {
+        const [px, py] = this.samples.at(-1)
+        if (px !== x || py !== y) {
+            this.samples.push([x, y])
+        }
+    }
+
+    idle() {
+        if (!this.vertices) {
+            let left = this.x, right = this.x, top = this.y, bottom = this.y
+            for (const [x, y] of this.samples) {
+                left = Math.min(left, x)
+                right = Math.max(right, x)
+                top = Math.min(top, y)
+                bottom = Math.max(bottom, y)
+            }
+
+            this.w = Math.max(1, right - left)
+            this.h = Math.max(1, bottom - top)
+            this.x = (left + right - this.w) / 2
+            this.y = (top + bottom - this.h) / 2
+            this.vertices = this.samples.map(([x, y]) => [(x - this.x) / this.w, (y - this.y) / this.h])
+        }
+
+        this.samples = null
+        super.idle()
+    }
+
+    setupDraggers() {
+        if (this.vertices.length > 1) {
+            super.setupDraggers()
+        }
+    }
+
+    checkStatus() {
+        if (this.border <= 0) {
+            this.deleted()
+        } else if (this.isIdle()) {
+            super.checkStatus()
+        }
+    }
+
+    points() {
+        return this.samples || this.vertices.map(([u, v]) => [this.x + u * this.w, this.y + v * this.h])
+    }
+
+    path() {
+        const {x, y, w, h, cache} = this
+        if (cache && x === cache.x && y === cache.y && w === cache.w && h === cache.h) {
+            return cache.path
+        }
+
+        const points = this.points()
+        const path = new Path2D()
+        path.moveTo(...points[0])
+        for (let i = 0; i < points.length - 1; i++) {
+            const [x, y] = points[i]
+            const [nx, ny] = points[i + 1]
+            path.quadraticCurveTo(x, y, (x + nx) / 2, (y + ny) / 2)
+        }
+        path.lineTo(...points.at(-1))
+        if (this.vertices) {
+            this.cache = {x, y, w, h, path}
+        }
+
+        return path
+    }
+
+    pointInShapeFrame(x, y) {
+        const {context} = this
+        const width = Math.max(this.border, 800 / config.zoom.value)
+        if (x < this.x - width || x > this.x + this.w + width || y < this.y - width || y > this.y + this.h + width) {
+            return false
+        }
+
+        if (this.vertices.length === 1) {
+            return Math.hypot(x - this.x - this.w / 2, y - this.y - this.h / 2) <= width / 2
+        }
+
+        context.save()
+        context.resetTransform()
+        context.lineCap = 'round'
+        context.lineJoin = 'round'
+        context.lineWidth = width
+        const hit = context.isPointInStroke(this.path(), x, y)
+        context.restore()
+        return hit
+    }
+
+    draw(context = this.context) {
+        context.save()
+        if ((this.vertices || this.samples).length === 1) {
+            const [[x, y]] = this.points()
+            context.fillStyle = this.color
+            context.beginPath()
+            context.arc(x, y, this.border / 2, 0, 2 * Math.PI)
+            context.fill()
+        } else {
+            context.strokeStyle = this.color
+            context.lineWidth = this.border
+            context.lineCap = 'round'
+            context.lineJoin = 'round'
+            context.stroke(this.path())
+        }
+
+        context.restore()
+    }
+}

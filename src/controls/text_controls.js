@@ -43,12 +43,12 @@ export default class TextControls extends GenControls {
     }
 
     setupChangeText() {
-        this.optimizer.resgisterMouse((event, action) => {
-            if (action !== 'dblclick' || this.inputOpen || this.scene.tool === 'pen') {
+        this.optimizer.resgisterMouse((event, action, {x, y}) => {
+            if (action !== 'dblclick' || this.inputOpen || this.scene.tool !== 'select') {
                 return
             }
 
-            const text = this.shapeControl.pointInShape(event.offsetX, event.offsetY)
+            const text = this.shapeControl.pointInShape(x, y)
             if (!text?.isText) {
                 return
             }
@@ -56,9 +56,8 @@ export default class TextControls extends GenControls {
             this.optimizer.setCursor('default')
             this.editing = text
             text.editing = true
+            this.scene.getComponent('attribute').buildWith(text.selected())
             this.insertInput(text)
-            config.textFont.value = text.font
-            config.textColor.value = text.color
         })
     }
 
@@ -76,8 +75,9 @@ export default class TextControls extends GenControls {
         }
 
         const {x, y, font, value} = input.dataset
-        input.style.left = x * zoom - 1 + 'px'
-        input.style.top = y * zoom - 1 + 'px'
+        const view = this.panel.view || {x: 0, y: 0}
+        input.style.left = (x - view.x) * zoom - 1 + 'px'
+        input.style.top = (y - view.y) * zoom - 1 + 'px'
         input.style.font = this.fixFont(font)
         input.style.lineHeight = calHeightLine(value, font, zoom) + 'px'
     }
@@ -101,6 +101,13 @@ export default class TextControls extends GenControls {
         input.focus()
         selectAll(this.inputId)
 
+        input.addEventListener('keydown', event => {
+            if (event.key === 'Escape' || (event.key === 'Enter' && (event.metaKey || event.ctrlKey))) {
+                event.preventDefault()
+                event.stopPropagation()
+                this.scene.page.setTool('select')
+            }
+        })
         input.addEventListener('keypress', function (event) {
             if (event.keyCode == 13 && event.shiftKey == false) {
                 event.preventDefault()

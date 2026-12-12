@@ -1,0 +1,50 @@
+.content.board {
+    padding: 0;
+    overflow: hidden;
+    background: white;
+}
+
+.board #id-canvas {
+    background: transparent;
+}
+
+#id-canvas-wrapper.grid {
+    background-image: radial-gradient(circle at 1px 1px, #858c9959 1px, transparent 1.15px);
+}
+
+.content.hand, .content.hand #id-canvas {
+    cursor: grab !important;
+}
+
+.content.panning, .content.panning #id-canvas {
+    cursor: grabbing !important;
+}
+
+footer [hidden] {
+    display: none;
+}
+
+.ink-palette {
+    display: flex;
+    justify-content: space-between;
+    gap: 2px;
+    margin: 6px 0 16px;
+}
+
+.ink-palette button {
+    border: 3px solid white;
+    width: 28px;
+    aspect-ratio: 1;
+    cursor: pointer;
+    padding: 0;
+    background: var(--ink);
+    border-radius: 7px;
+}
+
+.ink-palette button[aria-pressed=true], .ink-palette button:hover {
+    box-shadow: 0 0 0 1.5px var(--ink);
+}
+
+.ink-palette button:focus-visible {
+    outline-offset: 1px;
+}

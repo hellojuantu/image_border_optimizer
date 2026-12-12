@@ -88,16 +88,16 @@ export default class GenLine extends GenShape {
     }
 
     pointInShapeFrame(x, y) {
-        const {context, ratio} = this
+        const {context} = this
         context.save()
-        context.lineWidth = Math.max(this.border, 8)
-        const hit = context.isPointInStroke(this.path(), x * ratio, y * ratio)
+        context.resetTransform()
+        context.lineWidth = Math.max(this.border, 800 / config.zoom.value)
+        const hit = context.isPointInStroke(this.path(), x, y)
         context.restore()
         return hit
     }
 
-    draw() {
-        const {context} = this
+    draw(context = this.context) {
         context.save()
         context.strokeStyle = this.color
         context.lineWidth = this.border

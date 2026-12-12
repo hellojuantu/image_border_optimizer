@@ -1,4 +1,6 @@
 import {config} from '../config/config'
+import {legacyStrokes} from '../controls/pen_controls'
+import {setupHistory} from './history'
 import {decodeImage} from './images'
 import {layerId, layers} from './layers'
 
@@ -9,8 +11,12 @@ function read(request) {
     })
 }
 
+const images = new WeakMap()
+
 function imageData(image) {
-    return {name: image.dataset.name, file: image.file}
+    const source = {name: image.dataset.name, file: image.file}
+    images.set(source, image)
+    return source
 }
 
 function layerData(shape) {
@@ -24,7 +30,7 @@ function layerData(shape) {
         return {type, fromX, fromY, toX, toY, color, border}
     }
 
-    const layer = {type, x, y, w, h, color, border, fill}
+    const layer = {type, x, y, w, h, color, border, fill, vertices: shape.vertices}
     if (shape.image) {
         layer.source = imageData(shape.image)
     }
@@ -32,11 +38,11 @@ function layerData(shape) {
     return layer
 }
 
-async function restoreLayer(scene, {type, source, ...data}) {
+function restoreLayer(scene, {type, source, ...data}) {
     const Shape = layers[type].type
     let shape
     if (type === 'image') {
-        shape = new Shape(scene, data.x, data.y, await decodeImage(source.file, source.name))
+        shape = new Shape(scene, data.x, data.y, images.get(source))
     } else if (type === 'text') {
         shape = new Shape(scene, data.text, data.x, data.y)
     } else if (type === 'line' || type === 'arrow') {
@@ -51,13 +57,18 @@ async function restoreLayer(scene, {type, source, ...data}) {
     return shape
 }
 
+export function cloneLayer(scene, shape) {
+    return restoreLayer(scene, layerData(shape))
+}
+
 function snapshot(scene) {
-    const panels = scene.panels.map(({image, width, height, frame, shapes, points}) => ({
+    const panels = scene.panels.map(({image, width, height, frame, shapes, view, paper}) => ({
         source: imageData(image),
         width,
         height,
         frame: Object.fromEntries(Object.entries(frame).map(([key, field]) => [key, field.value])),
-        points: points.map(({x, y, status, color, lineWidth}) => ({x, y, status, color, lineWidth})),
+        view: view && {...view},
+        paper: paper && {...paper},
         layers: shapes.filter(shape => !shape.isDeleted() && !shape.isCreating()).map(shape => ({...layerData(shape), groupId: shape.groupId})),
     }))
     const index = config.index.value
@@ -66,7 +77,10 @@ function snapshot(scene) {
         const layers = panels[index].layers
         const input = document.getElementById(textControl.inputId)
         const {x, y, value, font} = input.dataset
-        const layer = {type: 'text', groupId: textControl.editing?.groupId, text: value, x: Number(x), y: Number(y), font, color: config.textColor.value}
+        const layer = {
+            type: 'text', x: Number(x), y: Number(y), color: config.textColor.value,
+            text: value, font, groupId: textControl.editing?.groupId,
+        }
         const position = scene.panels[index].shapes.indexOf(textControl.editing)
         if (position >= 0) {
             layers.splice(position, 1)
@@ -80,68 +94,95 @@ function snapshot(scene) {
     return {panels, index, zoom: config.zoom.value}
 }
 
-async function restorePanel(scene, {source, width, height, frame, points, layers}) {
-    const image = source.file ? await decodeImage(source.file, source.name) : undefined
+function restorePanel(scene, {source, width, height, frame, points, layers, view, paper}) {
+    const image = images.get(source)
     const panel = scene.optimizer.createPanel(image)
     panel.image.dataset.name = source.name
     panel.width = width
     panel.height = height
-    panel.points = points
+    if (view) {
+        panel.view = {...view}
+    }
+
+    if (paper) {
+        panel.paper = {...paper}
+    }
+
     for (const [key, value] of Object.entries(frame)) {
         if (panel.frame[key]) {
             panel.frame[key].value = value
         }
     }
-    panel.shapes = await Promise.all(layers.map(layer => restoreLayer(scene, layer)))
+    panel.shapes = layers.map(layer => restoreLayer(scene, layer))
+    panel.shapes.push(...legacyStrokes(scene, points))
     return panel
 }
 
-export async function restoreDraft(scene) {
+function restoreHistory(scene, data) {
+    scene.page.textControl.closeInput()
+    const {tool} = scene
+    const active = scene.page.panel.image
+    const views = new Map(scene.panels.map(panel => [panel.image, panel.view]))
+    const panels = data.panels.map(panel => restorePanel(scene, panel))
+    for (const panel of panels) {
+        if (panel.view && views.has(panel.image)) {
+            panel.view = views.get(panel.image) ?? panel.view
+        }
+    }
+    const index = panels.findIndex(panel => panel.image === active)
+    scene.panels.splice(0, scene.panels.length, ...panels)
+    document.querySelector('.image-list').replaceChildren()
+    config.index.max = -1
+    scene.refreshConfig(scene.panels, index < 0 ? data.index : index)
+    if (tool !== 'select') {
+        scene.page.setTool(tool)
+    }
+}
+
+async function openDraft(scene) {
     const request = indexedDB.open('image-border-optimizer', 1)
     request.onupgradeneeded = () => request.result.createObjectStore('workspace')
     const db = await read(request)
     db.onversionchange = () => db.close()
     const draft = await read(db.transaction('workspace').objectStore('workspace').get('current'))
     if (draft) {
-        const panels = await Promise.all(draft.panels.map(panel => restorePanel(scene, panel)))
+        const sources = draft.panels.flatMap(panel => [panel.source, ...panel.layers.map(layer => layer.source)])
+        await Promise.all(sources.filter(source => source?.file).map(async source => {
+            images.set(source, await decodeImage(source.file, source.name))
+        }))
+        const panels = draft.panels.map(panel => restorePanel(scene, panel))
         scene.panels.splice(0, scene.panels.length, ...panels)
+        config.index.value = draft.index
         scene.page.setZoom(draft.zoom)
     }
 
-    let last = draft && JSON.stringify(draft)
-    const save = () => {
-        if (scene.page.exporting || scene.optimizer.drawing) {
-            return
-        }
-
-        const data = snapshot(scene)
-        const signature = JSON.stringify(data)
-        if (signature === last) {
-            return
-        }
-
-        const failed = () => {
-            if (last === null) {
-                return
-            }
-
-            last = null
+    let warned = false
+    const failed = () => {
+        if (!warned) {
+            warned = true
             scene.message.error('Could not save this draft in the browser. Export your images before leaving.')
         }
+    }
+    return data => {
         try {
             const transaction = db.transaction('workspace', 'readwrite')
             transaction.onabort = failed
             transaction.objectStore('workspace').put(data, 'current')
             transaction.commit?.()
-            last = signature
         } catch {
             failed()
         }
     }
-    scene.saveDraft = save
-    window.addEventListener('pagehide', save)
-    for (const type of ['input', 'submit', 'click', 'pointerup', 'dragend', 'keyup']) {
-        document.addEventListener(type, save)
+}
+
+export async function restoreDraft(scene) {
+    let persist
+    try {
+        persist = await openDraft(scene)
+    } catch {
+        scene.message.warning('Browser storage is unavailable. Export your work before leaving.')
     }
-    return draft?.index ?? 0
+
+    setupHistory(scene, () => snapshot(scene), data => restoreHistory(scene, data), persist)
+    return config.index.value
 }

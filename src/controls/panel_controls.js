@@ -1,3 +1,5 @@
+import {prepareBoard} from './board'
+import {drawingBounds, drawBackground} from '../scene/render'
 import GenControls from "../gen_optimizer/gen_controls"
 
 export default class PanelControls extends GenControls {
@@ -6,39 +8,38 @@ export default class PanelControls extends GenControls {
     }
 
     draw() {
-        const {image, width, height, frame} = this.panel
-        const blank = image.dataset.type === 'default_blank'
-        const padding = blank ? 0 : frame.imageOffset.value
-        this.optimizer.updateCanvasHW(Math.max(1, height + padding), Math.max(1, width + padding))
-        if (blank) {
+        if (this.panel.view) {
+            prepareBoard(this.scene.page)
             return
         }
 
-        const {context, canvas, ratio} = this
-        const offset = frame.shadowColorAlpha.value > 0 ? frame.shadowOffset.value : 0
-        const x = (canvas.width / ratio - image.width - offset) / 2
-        const y = (canvas.height / ratio - image.height - offset) / 2
-        context.save()
-        if (frame.shadowColorAlpha.value > 0) {
-            const alpha = Math.round(frame.shadowColorAlpha.value * 25.5)
-            context.shadowColor = frame.shadowColor.value + alpha.toString(16).padStart(2, '0')
-            context.shadowOffsetX = context.shadowOffsetY = offset * ratio
-            context.shadowBlur = frame.shadowBlur.value * ratio
-        }
-
-        context.drawImage(image, x, y)
-        context.restore()
-
-        if (frame.borderLength.value > 0) {
-            context.save()
-            context.lineWidth = frame.borderLength.value
-            context.strokeStyle = frame.borderColor.value
-            context.strokeRect(x, y, image.width, image.height)
-            context.restore()
-        }
+        const bounds = drawingBounds(this.panel)
+        this.optimizer.updateCanvasHW(bounds.h, bounds.w)
+        drawBackground(this.context, this.panel, bounds, this.ratio)
     }
 
     configAttribute() {
-        return Object.fromEntries(Object.entries(this.panel.frame).map(([key, field]) => ['config.' + key, field]))
+        const {image, frame, view} = this.panel
+        if (image.file) {
+            return Object.fromEntries(Object.entries(frame).map(([key, field]) => ['config.' + key, field]))
+        }
+
+        const paper = this.panel.paper ??= {color: '#ffffff', transparent: true, grid: false}
+        const background = {label: 'Background', type: 'color', value: paper.color}
+        if (view) {
+            return {
+                'board.color': background,
+                'board.grid': {label: 'Grid', options: ['Off', 'Dots'], value: paper.grid ? 'Dots' : 'Off'},
+            }
+        }
+
+        const fields = {
+            'board.transparent': {label: 'Canvas fill', options: ['Transparent', 'Solid'], value: paper.transparent ? 'Transparent' : 'Solid'},
+        }
+        if (!paper.transparent) {
+            fields['board.color'] = background
+        }
+
+        return fields
     }
 }
