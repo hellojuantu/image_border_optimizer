@@ -94,6 +94,7 @@ export default class GenOptimizer {
     }
 
     setupMouse() {
+        let pointerId
         const dispatch = (event, action) => {
             const point = this.coordinates(event)
             for (const listener of this.mouseActions) {
@@ -105,22 +106,23 @@ export default class GenOptimizer {
             }
         }
         this.canvas.addEventListener('pointerdown', event => {
-            if (!event.isPrimary || event.button !== 0) {
+            if (this.drawing || this.scene.page.viewport.pan || !event.isPrimary || event.button !== 0) {
                 return
             }
 
             document.activeElement?.blur()
             this.canvas.setPointerCapture(event.pointerId)
+            pointerId = event.pointerId
             this.drawing = true
             dispatch(event, 'down')
         })
         this.canvas.addEventListener('pointermove', event => {
-            if (event.isPrimary) {
+            if (event.isPrimary && (!this.drawing || pointerId === event.pointerId)) {
                 dispatch(event, this.drawing ? 'move' : 'overmove')
             }
         })
         const finish = event => {
-            if (!this.drawing || !event.isPrimary) {
+            if (!this.drawing || event.pointerId !== pointerId) {
                 return
             }
 

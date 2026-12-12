@@ -1,5 +1,6 @@
 import {drawingBounds} from '../scene/render'
 import {shapeBounds} from './selection'
+import {bindTouch} from './touch'
 import {config} from '../config/config'
 import {e} from '../gen_optimizer/gen_utils'
 import '../public/css/board.css'
@@ -36,9 +37,10 @@ export default class Viewport {
             }
         })
         this.bindKeys()
+        bindTouch(this)
         this.bindPan()
         this.area.addEventListener('wheel', event => this.wheel(event), {passive: false})
-        new ResizeObserver(() => page.optimizer.requestDraw()).observe(this.area)
+        this.observeSize()
         for (const button of document.querySelectorAll('[data-zoom]')) {
             button.onclick = () => this.zoomAt(Math.round(config.zoom.value * (button.dataset.zoom === 'in' ? 1.25 : 0.8)))
         }
@@ -47,6 +49,29 @@ export default class Viewport {
             const active = e('#app').classList.toggle('focus-mode')
             focus.setAttribute('aria-pressed', String(active))
         }
+    }
+
+    observeSize() {
+        let previous
+        new ResizeObserver(() => {
+            const width = this.area.clientWidth
+            const height = this.area.clientHeight
+            if (!width || !height) {
+                return
+            }
+
+            if (previous && navigator.maxTouchPoints && !this.pan && !this.page.optimizer.drawing) {
+                for (const panel of this.page.panels) {
+                    if (panel.view.zoom && (panel.image.file || panel.shapes.length)) {
+                        panel.view.x += (previous.width - width) * 50 / panel.view.zoom
+                        panel.view.y += (previous.height - height) * 50 / panel.view.zoom
+                    }
+                }
+            }
+
+            previous = {width, height}
+            this.refresh()
+        }).observe(this.area)
     }
 
     sync() {
@@ -179,7 +204,7 @@ export default class Viewport {
     bindPan() {
         this.area.addEventListener('pointerdown', event => {
             const hand = this.space || this.page.scene.tool === 'hand'
-            if (!event.isPrimary || !(event.button === 1 || (hand && event.button === 0))) {
+            if (this.pan || this.page.optimizer.drawing || !event.isPrimary || !(event.button === 1 || (hand && event.button === 0))) {
                 return
             }
 
