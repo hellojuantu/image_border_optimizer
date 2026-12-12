@@ -14,7 +14,7 @@
     .home .toolbar {
         grid-template-columns: auto 1fr auto;
         height: var(--top);
-        padding: var(--safe-top) var(--side) 0;
+        padding: var(--safe-top) var(--side) 10px;
         gap: 8px;
     }
 
