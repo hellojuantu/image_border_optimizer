@@ -14,7 +14,7 @@ function place(list, button) {
     list.style.top = (flip ? rect.top - list.offsetHeight - 4 : rect.bottom + 4) + 'px'
 }
 
-export function createChoice({label, name, options, value, onChange}) {
+export function createChoice({label, name, options, value, onChange, placeholder}) {
     const root = document.createElement('div')
     root.className = 'choice'
     root.innerHTML = `
@@ -67,7 +67,7 @@ export function createChoice({label, name, options, value, onChange}) {
         list.showPopover()
         button.setAttribute('aria-expanded', 'true')
         place(list, button)
-        highlight(selected)
+        highlight(Math.max(selected, 0))
         listeners = new AbortController()
         const {signal} = listeners
         document.addEventListener('pointerdown', event => {
@@ -92,8 +92,8 @@ export function createChoice({label, name, options, value, onChange}) {
 
     function select(index) {
         selected = index
-        button.value = input.value = options[index][0]
-        button.firstElementChild.textContent = options[index][1]
+        button.value = input.value = options[index]?.[0] ?? ''
+        button.firstElementChild.textContent = options[index]?.[1] ?? placeholder
         items.forEach((item, i) => item.setAttribute('aria-selected', String(i === index)))
     }
 
@@ -121,7 +121,8 @@ export function createChoice({label, name, options, value, onChange}) {
         return item
     })
     let selected
-    select(Math.max(0, options.findIndex(([id]) => id === String(value))))
+    const initial = options.findIndex(([id]) => id === String(value))
+    select(initial < 0 && !placeholder ? 0 : initial)
     list.onmousedown = event => event.preventDefault()
     button.onblur = close
     button.onclick = event => {
@@ -155,7 +156,7 @@ export function createChoice({label, name, options, value, onChange}) {
         const confirm = key === 'Enter' || key === ' '
         if (!listeners) {
             open()
-            if (confirm) {
+            if (confirm || (selected < 0 && key === 'ArrowDown')) {
                 return
             }
         } else if (confirm) {
