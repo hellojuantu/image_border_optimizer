@@ -1,0 +1,204 @@
+const {test} = require('node:test')
+const assert = require('node:assert/strict')
+const {readFile} = require('node:fs/promises')
+const {editor, command, choose, drag} = require('../test-support/editor.cjs')
+
+async function download(page, action) {
+    const [file] = await Promise.all([page.waitForEvent('download'), action()])
+    return {name: file.suggestedFilename(), buffer: await readFile(await file.path())}
+}
+
+function png(page, index = 0) {
+    return download(page, () => page.getByTitle('Export PNG').nth(index).click())
+}
+
+async function save(page, shortcut = false) {
+    const file = await download(page, () => shortcut ? page.keyboard.press('Control+s') : command(page, 'Save board'))
+    assert.match(file.name, /\.board$/)
+    return {...file, mimeType: 'application/octet-stream'}
+}
+
+async function open(page, file, shortcut = false) {
+    const [chooser] = await Promise.all([
+        page.waitForEvent('filechooser'),
+        shortcut ? page.keyboard.press('Control+o') : command(page, 'Open board'),
+    ])
+    assert.equal(await chooser.element().getAttribute('accept'), '.board')
+    await chooser.setFiles(file)
+}
+
+async function drop(target, {name, buffer, mimeType}) {
+    await target.evaluate((element, {name, bytes, type}) => {
+        const dataTransfer = new DataTransfer()
+        dataTransfer.items.add(new File([Uint8Array.from(bytes)], name, {type}))
+        const box = element.getBoundingClientRect()
+        element.dispatchEvent(new DragEvent('drop', {
+            dataTransfer, bubbles: true, clientX: box.x + box.width / 2, clientY: box.y + box.height / 2,
+        }))
+    }, {name, bytes: [...buffer], type: mimeType})
+}
+
+async function draw(page, key, from, to, label) {
+    await page.keyboard.press(key)
+    await drag(page, from, to)
+    if (label) {
+        await page.keyboard.press('Enter')
+        await page.locator('#id-text').fill(label)
+        await page.keyboard.press('Escape')
+    }
+}
+
+test('the menu saves and reopens editable grouped connectors and framed images in a fresh workspace', async t => {
+    const source = await editor(t)
+    await choose(source, 'Grid', 'Dots')
+    await draw(source, 'r', [300, 160], [400, 240], 'Start')
+    await draw(source, 'd', [700, 160], [800, 240], 'End')
+    await draw(source, 'a', [350, 200], [750, 200], 'Next')
+    await source.keyboard.press('Control+a')
+    await source.keyboard.press('Control+g')
+    await source.keyboard.press('Control+Shift+l')
+    assert.equal(await source.getByTitle('Unlock layer').count(), 3)
+    await drop(source.locator('.left'), {
+        name: 'map.png', buffer: await readFile('test/fixtures/tile.png'), mimeType: 'image/png',
+    })
+    await source.locator('.image-block').nth(1).waitFor()
+    await source.getByLabel('Padding').fill('42')
+    await source.locator('.panel-canvas').first().click()
+    const first = await png(source)
+    const second = await png(source, 1)
+    const board = await save(source)
+    assert.equal(board.name, 'Whiteboard.board')
+
+    const page = await editor(t)
+    await open(page, board)
+    await page.locator('.image-block').nth(1).waitFor()
+    assert.deepEqual(await page.locator('.image-name').allInnerTexts(), ['Whiteboard.png', 'map.png'])
+    assert.equal(await page.locator('.image-active').getAttribute('data-index'), '0')
+    assert.equal(await page.getByRole('combobox', {name: 'Grid'}).getAttribute('value'), 'Dots')
+    assert.deepEqual(await png(page), first)
+    assert.deepEqual(await png(page, 1), second)
+    await page.locator('.panel-canvas').last().click()
+    assert.equal(await page.getByLabel('Padding').inputValue(), '42')
+    assert.equal(await page.getByLabel('Border width').inputValue(), '1')
+    await page.locator('.panel-canvas').first().click()
+    const labels = page.locator('.layer-label')
+    assert.deepEqual(await labels.allInnerTexts(), ['Next', 'End', 'Start'])
+    const unlock = page.getByTitle('Unlock layer')
+    assert.equal(await unlock.count(), 3)
+    await unlock.first().click()
+    assert.equal(await page.locator('.layer-label[aria-pressed=true]').count(), 3)
+    await page.getByRole('button', {name: 'Ungroup', exact: true}).click()
+    const x = page.getByLabel('X', {exact: true})
+    await labels.first().click()
+    const original = Number(await x.inputValue())
+    await labels.last().click()
+    await x.fill('340')
+    await labels.first().click()
+    assert.equal(Number(await x.inputValue()), original + 40)
+    await page.keyboard.press('Enter')
+    assert.equal(await page.locator('#id-text').innerText(), 'Next')
+    await page.locator('#id-text').fill('Proceed')
+    await page.keyboard.press('Escape')
+    assert.equal(await labels.first().innerText(), 'Proceed')
+})
+
+test('Ctrl+S captures live text and image layers, Ctrl+O appends and one undo restores existing work', async t => {
+    const source = await editor(t)
+    await source.locator('#layer-upload').setInputFiles('test/fixtures/tile.png')
+    await source.locator('.layer-label').waitFor()
+    await source.keyboard.press('Control+d')
+    await draw(source, 'p', [380, 200], [520, 320])
+    await source.keyboard.press('t')
+    await source.mouse.click(420, 250)
+    await source.locator('#id-text').fill('Draft')
+    const board = await save(source, true)
+    assert.equal(await source.locator('#id-text').innerText(), 'Draft')
+    const expected = await png(source)
+
+    const page = await editor(t)
+    await draw(page, 'o', [300, 160], [480, 240], 'Keep')
+    const original = await png(page)
+    await open(page, board, true)
+    const panels = page.locator('.image-block')
+    await panels.nth(1).waitFor()
+    assert.equal(await page.locator('.image-active').getAttribute('data-index'), '1')
+    assert.deepEqual(await page.locator('.layer-label').allInnerTexts(), ['Draft', 'Pen stroke', 'tile.png', 'tile.png'])
+    assert.deepEqual(await png(page, 1), expected)
+    await page.keyboard.press('Control+z')
+    assert.equal(await panels.count(), 1)
+    assert.deepEqual(await page.locator('.layer-label').allInnerTexts(), ['Keep'])
+    assert.deepEqual(await png(page), original)
+    await page.keyboard.press('Control+Shift+z')
+    await panels.nth(1).waitFor()
+    assert.deepEqual(await png(page, 1), expected)
+})
+
+test('dropping a board restores its active canvas and both canvases survive a reload', async t => {
+    const source = await editor(t)
+    await draw(source, 'r', [320, 200], [500, 300], 'One')
+    await command(source, 'New canvas')
+    await draw(source, 'o', [350, 200], [510, 300], 'Two')
+    const board = await save(source)
+    const page = await editor(t)
+    await drop(page.locator('#id-canvas'), board)
+    await page.locator('.image-block').nth(1).waitFor()
+    assert.deepEqual(await page.locator('.layer-label').allInnerTexts(), ['Two'])
+    await page.reload()
+    await page.locator('.image-block').nth(1).waitFor()
+    assert.equal(await page.locator('.image-active').getAttribute('data-index'), '1')
+    await page.locator('.panel-canvas').first().click()
+    assert.deepEqual(await page.locator('.layer-label').allInnerTexts(), ['One'])
+})
+
+test('malformed board files cannot replace a drawing or add an undo step', async t => {
+    const page = await editor(t)
+    await draw(page, 'r', [340, 220], [550, 350], 'Keep')
+    const before = await save(page)
+    await drop(page.locator('#id-canvas'), {...before, buffer: before.buffer.subarray(0, -1)})
+    await page.getByText('Could not open this board.', {exact: false}).waitFor()
+    assert.deepEqual(await save(page), before)
+    await page.keyboard.press('Control+z')
+    assert.deepEqual(await page.locator('.layer-label').allInnerTexts(), ['Rectangle'])
+})
+
+test('an unreadable image in a board rejects all panels before touching the current drawing', async t => {
+    const source = await editor(t)
+    const tile = await readFile('test/fixtures/tile.png')
+    await draw(source, 'r', [300, 160], [460, 240], 'Imported')
+    await source.locator('#image-upload-input').setInputFiles({name: 'tile.png', mimeType: 'image/png', buffer: tile})
+    await source.locator('.image-block').nth(1).waitFor()
+    const board = await save(source)
+    const offset = board.buffer.indexOf(tile)
+    assert.ok(offset >= 0)
+    board.buffer.fill(0, offset, offset + tile.length)
+
+    const page = await editor(t)
+    await draw(page, 'o', [340, 220], [550, 350], 'Keep')
+    const before = await save(page)
+    await open(page, board)
+    await page.getByText('Could not open this board.', {exact: false}).waitFor()
+    assert.deepEqual(await save(page), before)
+    assert.equal(await page.locator('.image-block').count(), 1)
+})
+
+test('a cleared font and a decodable image with a generic MIME type can round-trip', async t => {
+    const source = await editor(t)
+    await draw(source, 'r', [320, 180], [480, 260], 'Review')
+    await source.keyboard.press('Enter')
+    await source.getByLabel('Text font').fill('')
+    await source.locator('#id-text').press('Escape')
+    await source.locator('#image-upload-input').setInputFiles({
+        name: 'tile.bin', mimeType: 'application/octet-stream', buffer: await readFile('test/fixtures/tile.png'),
+    })
+    await source.locator('.image-block').nth(1).waitFor()
+    const image = await png(source, 1)
+    const page = await editor(t)
+    await open(page, await save(source))
+    await page.locator('.image-block').nth(1).waitFor()
+    assert.deepEqual(await png(page, 1), image)
+    await page.locator('.panel-canvas').first().click()
+    assert.equal(await page.locator('.layer-label').innerText(), 'Review')
+    await page.locator('.layer-label').click()
+    await page.keyboard.press('Enter')
+    assert.ok(await page.getByLabel('Text font').inputValue())
+})
