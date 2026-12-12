@@ -164,6 +164,41 @@ export default class ShapeControls extends GenControls {
         return this.eraser
     }
 
+    dragSelection(x, y) {
+        const originals = this.selection.items
+        const transform = startTransform(this.selection, this.single, x, y)
+        let copies
+        let move = transform.move
+        return {
+            move: (nx, ny, shift, alt) => {
+                if (alt && !copies) {
+                    if (Math.hypot(nx - x, ny - y) * config.zoom.value / 100 < 3) {
+                        return
+                    }
+
+                    transform.finish('pointercancel')
+                    copies = cloneLayers(this.scene, this.selectedLayers())
+                    this.insertLayers(copies, 0, 0)
+                    move = this.selection.startMove(x, y)
+                }
+
+                move(nx, ny)
+            },
+            finish: type => {
+                if (!copies) {
+                    transform.finish(type)
+                } else if (type !== 'pointerup') {
+                    for (const copy of copies) {
+                        copy.deleted()
+                    }
+                    this.selection.items = originals
+                }
+
+                this.showProperties()
+            },
+        }
+    }
+
     startGesture(x, y, additive, altKey, skipBinding) {
         const {tool} = this.scene
         if (tool === 'eraser') {
@@ -189,8 +224,11 @@ export default class ShapeControls extends GenControls {
                 this.select(hit.shape)
             }
 
-            const target = this.single ? hit.target : null
-            return {shape: this.single, ...startTransform(this.selection, target, x, y)}
+            if (hit.target === hit.shape) {
+                return this.dragSelection(x, y)
+            }
+
+            return {shape: this.single, ...startTransform(this.selection, hit.target, x, y)}
         }
 
         if (tool === 'text') {
