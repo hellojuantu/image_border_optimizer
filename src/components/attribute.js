@@ -1,13 +1,13 @@
 import {normalizeAngle} from '../gen_optimizer/rotation'
 import {createChoice} from './choice'
-import {createTypography} from './typography'
+import {styleProperties} from '../controls/layer_style'
+import {appendAlignment, appendSelectionTypography, createTypography} from './typography'
 import {colorControl} from './color_picker'
 import {layerId, layers} from '../scene/layers'
 import {config} from '../config/config'
 import GenComponent from "../gen_optimizer/gen_component"
 import {e} from "../gen_optimizer/gen_utils"
 
-const styleProperties = {shapeColor: 'color', shapeFill: 'fill', shapeBorder: 'border', pattern: 'pattern', opacity: 'opacity'}
 const inkFields = new Set(['shapeColor', 'penColor', 'textColor'])
 
 function displayValue(field) {
@@ -154,6 +154,10 @@ export default class Attribute extends GenComponent {
         }
 
         this.appendFields(form, attributeMap)
+        if (shape?.label && !container) {
+            appendSelectionTypography(form, this.control.shapeControl.selection, () => this.control.optimizer.requestDraw())
+        }
+
         const mobile = this.scene.getComponent('mobile')
         if (!form.childElementCount && mobile?.state.open === 'properties') {
             mobile.setState({open: null})
@@ -201,7 +205,15 @@ export default class Attribute extends GenComponent {
             }
 
             if (key === 'config.textFont') {
-                form.append(createTypography([field.value], ([font]) => this.setFont(font)))
+                const {textControl, shapeControl, optimizer} = this.control
+                const target = shapeControl.single ?? textControl.alignment
+                const typography = createTypography([field.value], ([font]) => this.setFont(font))
+                appendAlignment(typography, [target], textControl.container && !textControl.container.segments ? [target] : [], () => {
+                    textControl.updateFloatTextPosition()
+                    textControl.focusInput()
+                    optimizer.requestDraw()
+                })
+                form.append(typography)
                 continue
             }
 

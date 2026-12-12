@@ -206,7 +206,20 @@ export default class GenArrow extends GenLine {
         }
 
         const segments = this.segments()
+        const layout = this.editingLayout ?? (this.label && labelLayout(this, this.label, context))
         context.save()
+        if (layout) {
+            // Clip only this arrow, leaving paper, the grid and lower layers visible.
+            const box = labelBackdrop(layout)
+            context.beginPath()
+            context.save()
+            context.resetTransform()
+            context.rect(0, 0, context.canvas.width, context.canvas.height)
+            context.restore()
+            context.rect(box.x, box.y, box.w, box.h)
+            context.clip('evenodd')
+        }
+
         applyStroke(context, this)
         const [x1, y1, x2, y2] = segments.at(-3)
         context.lineWidth = Math.min(this.border, Math.max(1, Math.hypot(x2 - x1, y2 - y1) / 6))
@@ -221,7 +234,7 @@ export default class GenArrow extends GenLine {
         }
 
         context.restore()
-        drawLabel(this, context, true)
+        drawLabel(this, context, layout)
     }
 
     segments() {

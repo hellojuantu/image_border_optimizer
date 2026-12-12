@@ -1,8 +1,9 @@
 import GenControls from "../gen_optimizer/gen_controls"
 import {e, selectAll} from "../gen_optimizer/gen_utils"
 import {config} from "../config/config"
-import GenText, {fontMetrics} from "../gen_optimizer/gen_text"
-import {labelBackdrop, labelLayout} from '../gen_optimizer/shape_label'
+import GenText, {fontMetrics, textAlignment} from "../gen_optimizer/gen_text"
+import {worldPoint} from '../gen_optimizer/rotation'
+import {labelLayout} from '../gen_optimizer/shape_label'
 import '../public/css/text_edit.css'
 
 export default class TextControls extends GenControls {
@@ -11,6 +12,7 @@ export default class TextControls extends GenControls {
         this.shapeControl = shapeControl
         this.inputOpen = false
         this.inputId = 'id-text'
+        this.freeAlignment = {textAlign: 'left'}
         this.setupChangeText()
     }
 
@@ -80,13 +82,18 @@ export default class TextControls extends GenControls {
         const attribute = this.scene.getComponent('attribute')
         if (shape.labelBox) {
             this.container = shape
-            shape.editingLabel = true
             const label = shape.label || {text: '', font: config.textFont.default, color: config.textColor.default}
+            this.editAlignment = {textAlign: textAlignment(label)}
+            if (!shape.segments) {
+                this.editAlignment.verticalAlign = label.verticalAlign ?? 'middle'
+            }
+
             config.textFont.value = label.font
             config.textColor.value = label.color
             attribute.buildWith({'config.textFont': config.textFont, 'config.textColor': config.textColor})
             this.insertInput(label)
         } else {
+            this.editAlignment = {textAlign: textAlignment(shape)}
             this.editing = shape
             shape.editing = true
             attribute.buildWith(shape.selected())
@@ -94,6 +101,10 @@ export default class TextControls extends GenControls {
         }
 
         this.optimizer.requestDraw()
+    }
+
+    get alignment() {
+        return this.editAlignment ?? this.freeAlignment
     }
 
     focusInput() {
@@ -117,20 +128,26 @@ export default class TextControls extends GenControls {
         }
 
         const {value, font} = input.dataset
-        const layout = this.container && labelLayout(this.container, {text: value, font}, this.context)
-        const {x, y} = layout || input.dataset
+        const layout = this.container && labelLayout(this.container, {text: value, font, ...this.alignment}, this.context)
+        let {x, y} = layout || input.dataset
+        if (layout && this.container.angle) {
+            const center = worldPoint(this.container, x + layout.w / 2, y + layout.h / 2)
+            x = center.x - layout.w / 2
+            y = center.y - layout.h / 2
+        }
+
         const {view} = this.panel
         const metrics = layout || fontMetrics(this.context, font)
         const angle = (this.container || this.editing)?.angle
         const rotation = angle ? ` translate(50%, 50%) rotate(${angle}rad) translate(-50%, -50%)` : ''
         input.style.transform = `translate(${(x - view.x) * zoom}px, ${(y - view.y) * zoom}px) scale(${zoom})${rotation}`
+        input.style.textAlign = this.alignment.textAlign
         input.style.font = metrics.font
         input.style.lineHeight = metrics.lineHeight + 'px'
         if (layout) {
             input.style.width = layout.w + 'px'
-            if (this.container.labelBounds) {
-                input.style.setProperty('--backdrop-width', labelBackdrop(layout).w + 'px')
-            }
+            this.container.editingLayout = layout
+            this.optimizer.requestDraw()
         }
     }
 
@@ -189,7 +206,7 @@ export default class TextControls extends GenControls {
         }
 
         const {value, font} = input.dataset
-        return {text: value, font, color: config.textColor.value}
+        return {text: value, font, color: config.textColor.value, ...this.alignment}
     }
 
     closeInputAndAddText() {
@@ -209,6 +226,7 @@ export default class TextControls extends GenControls {
         }
 
         const editing = this.editing
+        const {textAlign} = this.alignment
         const {value, font, x, y} = this.closeInput().dataset
         if (!value.trim()) {
             editing?.deleted()
@@ -219,6 +237,7 @@ export default class TextControls extends GenControls {
         text.moveTo(Number(x), Number(y))
         text.text = value
         text.font = font
+        text.textAlign = textAlign
         text.color = config.textColor.value
         text.update()
         if (editing) {
@@ -233,8 +252,9 @@ export default class TextControls extends GenControls {
 
     closeInput() {
         this.inputOpen = false
+        this.editAlignment = null
         if (this.container) {
-            delete this.container.editingLabel
+            delete this.container.editingLayout
             this.container = null
         }
 
