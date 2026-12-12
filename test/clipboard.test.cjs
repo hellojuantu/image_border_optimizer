@@ -59,3 +59,31 @@ test('plain text paste creates an editable layer while inputs retain native clip
     assert.equal(await clipboard(page, 'cut'), false)
     assert.equal(await page.locator('.layer-label').count(), 1)
 })
+
+test('Insert image and an image paste add editable layers to the current canvas', async t => {
+    const page = await editor(t)
+    const [picker] = await Promise.all([
+        page.waitForEvent('filechooser'),
+        page.getByRole('button', {name: 'Insert image'}).click(),
+    ])
+    await picker.setFiles('test/fixtures/tile.png')
+    const rows = page.locator('.layer-label')
+    await rows.first().waitFor()
+    const x = page.getByLabel('X', {exact: true})
+    await x.fill('305')
+    await page.locator('#id-canvas').focus()
+    await page.evaluate(async () => {
+        const canvas = document.createElement('canvas')
+        const image = await new Promise(resolve => canvas.toBlob(resolve))
+        const data = new DataTransfer()
+        data.items.add(new File([image], 'pasted.png', {type: 'image/png'}))
+        document.activeElement.dispatchEvent(new ClipboardEvent('paste', {bubbles: true, clipboardData: data}))
+    })
+    await rows.nth(1).waitFor()
+    assert.equal(await page.locator('.image-block').count(), 1)
+    assert.deepEqual(await rows.allInnerTexts(), ['pasted.png', 'tile.png'])
+    await page.keyboard.press('Control+z')
+    await rows.nth(1).waitFor({state: 'detached'})
+    await rows.first().click()
+    assert.equal(await x.inputValue(), '305')
+})
