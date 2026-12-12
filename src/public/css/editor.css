@@ -256,7 +256,6 @@ button:focus-visible, a:focus-visible {
     margin: auto;
     position: relative;
     overflow: hidden;
-    box-shadow: 0 2px 5px #1b315217, 0 8px 24px #1b31520d;
 }
 
 footer {
@@ -637,4 +636,13 @@ footer button {
     z-index: 1000;
     -moz-animation: progressing 2s ease-out;
     -webkit-animation: progressing 2s ease-out;
+}
+
+.file-drop {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+}
+
+.left.file-drop {
+    background: #eef4ff;
 }

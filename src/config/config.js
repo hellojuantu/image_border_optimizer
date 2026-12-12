@@ -24,62 +24,6 @@ export var config = {
         max: -1,
         type: "number",
     },
-    imageOffset: {
-        label: "Padding",
-        value: 24,
-        default: 24,
-        valueType: 'number',
-        min: -100,
-        max: 100,
-        type: "number",
-    },
-    shadowOffset: {
-        label: "Shadow offset",
-        value: 5,
-        default: 5,
-        valueType: 'number',
-        min: -50,
-        max: 50,
-        type: "number",
-    },
-    shadowBlur: {
-        label: "Shadow blur",
-        value: 8,
-        default: 8,
-        valueType: 'number',
-        min: 0,
-        max: 30,
-        type: "number",
-    },
-    shadowColorAlpha: {
-        label: "Shadow opacity",
-        value: 3,
-        default: 3,
-        valueType: 'number',
-        min: 0,
-        max: 10,
-        type: "number",
-    },
-    shadowColor: {
-        label: "Shadow color",
-        value: '#000000',
-        default: '#000000',
-        valueType: 'string',
-        type: "color",
-    },
-    borderLength: {
-        label: "Border width",
-        value: 1,
-        default: 1,
-        valueType: 'number',
-    },
-    borderColor: {
-        label: "Border color",
-        value: '#000000',
-        default: '#000000',
-        valueType: 'string',
-        type: "color",
-    },
     penEnabled: {
         label: "Pen enabled",
         value: 'false',
@@ -278,3 +222,75 @@ export const persistedConfig = {
 }
 
 export var API_SERVER = process.env.API_SERVER
+
+
+const frameFields = {
+    imageOffset: {
+        label: "Padding",
+        value: 0,
+        default: 0,
+        valueType: 'number',
+        min: -100,
+        max: 100,
+        type: "number",
+    },
+    borderLength: {
+        label: "Border width",
+        value: 0,
+        default: 0,
+        valueType: 'number',
+    },
+    borderColor: {
+        label: "Border color",
+        value: '#000000',
+        default: '#000000',
+        valueType: 'string',
+        type: "color",
+    },
+    shadowOffset: {
+        label: "Shadow offset",
+        value: 0,
+        default: 0,
+        valueType: 'number',
+        min: -50,
+        max: 50,
+        type: "number",
+    },
+    shadowColorAlpha: {
+        label: "Shadow opacity",
+        value: 0,
+        default: 0,
+        valueType: 'number',
+        min: 0,
+        max: 10,
+        type: "number",
+    },
+    shadowColor: {
+        label: "Shadow color",
+        value: '#000000',
+        default: '#000000',
+        valueType: 'string',
+        type: "color",
+    },
+    shadowBlur: {
+        label: "Shadow blur",
+        value: 0,
+        default: 0,
+        valueType: 'number',
+        min: 0,
+        max: 30,
+        type: "number",
+    },
+}
+
+export function createFrame(preset) {
+    const frame = structuredClone(frameFields)
+    if (preset === 'framed') {
+        frame.imageOffset.value = 24
+        frame.borderLength.value = 1
+        frame.shadowOffset.value = 5
+        frame.shadowColorAlpha.value = 3
+        frame.shadowBlur.value = 8
+    }
+    return frame
+}

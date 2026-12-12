@@ -1,5 +1,4 @@
 import GenControls from "../gen_optimizer/gen_controls"
-import {config} from "../config/config"
 
 export default class PanelControls extends GenControls {
     delete(index) {
@@ -7,60 +6,36 @@ export default class PanelControls extends GenControls {
     }
 
     draw() {
-        const {image: img, width, height} = this.panel
-        const {canvas, context} = this
-        const blank = img.dataset.type === 'default_blank'
-        const offset = blank ? 0 : config.imageOffset.value
-        this.optimizer.updateCanvasHW(Math.max(1, height + offset), Math.max(1, width + offset))
+        const {image, width, height, frame} = this.panel
+        const blank = image.dataset.type === 'default_blank'
+        const padding = blank ? 0 : frame.imageOffset.value
+        this.optimizer.updateCanvasHW(Math.max(1, height + padding), Math.max(1, width + padding))
         if (blank) return
-        const shadow = config.shadowOffset.value
-        const x = (canvas.width / this.ratio - img.width - shadow) / 2
-        const y = (canvas.height / this.ratio - img.height - shadow) / 2
-        this.drawShadow(img, x, y)
-        this.drawWhiteBg(img, x, y)
-        context.drawImage(img, x, y)
-        this.drawBorder(img, x, y)
-    }
 
-    drawWhiteBg(img, x, y) {
-        let context = this.context
+        const {context, canvas, ratio} = this
+        const offset = frame.shadowColorAlpha.value > 0 ? frame.shadowOffset.value : 0
+        const x = (canvas.width / ratio - image.width - offset) / 2
+        const y = (canvas.height / ratio - image.height - offset) / 2
         context.save()
-        context.fillStyle = "#fff"
-        context.fillRect(x, y, img.width, img.height)
-        context.restore()
-    }
-    
-    drawShadow(img, ox, oy) {
-        let shadowOffset = config.shadowOffset.value
-        this.context.save()
-        this.context.globalAlpha = config.shadowColorAlpha.value / 10
-        this.context.shadowOffsetX = shadowOffset * this.ratio
-        this.context.shadowOffsetY = shadowOffset * this.ratio
-        this.context.shadowColor = config.shadowColor.value
-        this.context.shadowBlur = config.shadowBlur.value * this.ratio
-        this.context.fillRect(ox, oy, img.width, img.height)
-        this.context.restore()
-    }
-
-    drawBorder(img, ox, oy) {
-        this.context.save()
-        this.context.lineWidth = config.borderLength.value
-        this.context.strokeStyle = config.borderColor.value
-        if (config.borderLength.value > 0) {
-            this.context.strokeRect(ox, oy, img.width, img.height)
+        if (frame.shadowColorAlpha.value > 0) {
+            const alpha = Math.round(frame.shadowColorAlpha.value * 25.5)
+            context.shadowColor = frame.shadowColor.value + alpha.toString(16).padStart(2, '0')
+            context.shadowOffsetX = context.shadowOffsetY = offset * ratio
+            context.shadowBlur = frame.shadowBlur.value * ratio
         }
-        this.context.restore()
+        context.drawImage(image, x, y)
+        context.restore()
+
+        if (frame.borderLength.value > 0) {
+            context.save()
+            context.lineWidth = frame.borderLength.value
+            context.strokeStyle = frame.borderColor.value
+            context.strokeRect(x, y, image.width, image.height)
+            context.restore()
+        }
     }
 
     configAttribute() {
-        return {
-            "config.imageOffset": config.imageOffset,
-            "config.borderLength": config.borderLength,
-            "config.borderColor": config.borderColor,
-            "config.shadowOffset": config.shadowOffset,
-            "config.shadowColorAlpha": config.shadowColorAlpha,
-            "config.shadowColor": config.shadowColor,
-            "config.shadowBlur": config.shadowBlur,
-        }
+        return Object.fromEntries(Object.entries(this.panel.frame).map(([key, field]) => ['config.' + key, field]))
     }
 }

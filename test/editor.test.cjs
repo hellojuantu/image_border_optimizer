@@ -260,6 +260,36 @@ test('HiDPI exports use the display scale exactly once and respect the saved set
     }
 })
 
+test('the whole sidebar accepts framed backgrounds while Open keeps the original PNG', async t => {
+    const page = await editor(t)
+    const input = page.locator('#image-upload-input')
+    const canvas = page.locator('#id-canvas')
+    const buffer = await readFile('test/fixtures/tile.png')
+    const width = buffer.readUInt32BE(16)
+    await input.setInputFiles({name: 'original.png', mimeType: 'image/png', buffer})
+    await page.locator('.image-block').nth(1).waitFor()
+    assert.equal(await page.getByLabel('Padding').inputValue(), '0')
+    await page.waitForFunction(width => document.querySelector('#id-canvas').width === width, width)
+    await page.locator('.left').evaluate((sidebar, data) => {
+        const bytes = Uint8Array.from(atob(data), value => value.charCodeAt(0))
+        const dataTransfer = new DataTransfer()
+        dataTransfer.items.add(new File([bytes], 'framed.png', {type: 'image/png'}))
+        const box = sidebar.getBoundingClientRect()
+        const target = document.elementFromPoint(box.x + 10, box.bottom - 30)
+        target.dispatchEvent(new DragEvent('drop', {dataTransfer, bubbles: true}))
+    }, buffer.toString('base64'))
+    await page.locator('.image-block').nth(2).waitFor()
+    assert.equal(await page.getByLabel('Padding').inputValue(), '24')
+    assert.equal(await page.getByLabel('Border width').inputValue(), '1')
+    await page.waitForFunction(width => document.querySelector('#id-canvas').width === width + 24, width)
+    await page.getByLabel('Padding').fill('46')
+    await page.locator('.panel-canvas').nth(1).click()
+    assert.equal(await page.getByLabel('Padding').inputValue(), '0')
+    await page.locator('.panel-canvas').last().click()
+    assert.equal(await page.getByLabel('Padding').inputValue(), '46')
+    assert.equal(await canvas.isVisible(), true)
+})
+
 test('English settings retain a saved export rule', async t => {
     const page = await editor(t)
     await page.evaluate(() => localStorage.setItem('EXPORT_IMAGE_RULE', JSON.stringify({value: 'number'})))
