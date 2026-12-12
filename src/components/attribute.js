@@ -17,7 +17,6 @@ export default class Attribute extends GenComponent {
         let self = this
         let sc = self.scene
         sc.registerGlobalEvents([
-            // 属性的事件       
             {
                 eventName: "input",
                 className: sc.pageClass.attribute,
@@ -39,7 +38,6 @@ export default class Attribute extends GenComponent {
                             input.style.font = control.textControl.fixFont(target.value)
                             let zoom = self.parseValueWithType(e(".zoom-input").value, 'number') / 100
                             input.style.lineHight = zoom * calTextWH(input.value, input.style.font).w + "px"
-                            // input.style.width = calTextWH(input.value, input.style.font).w + "px"
                         }
                     },
                     "config.textColor": function (target) {
@@ -102,7 +100,6 @@ export default class Attribute extends GenComponent {
                                     continue
                                 }
                                 let offset = x - shape.x
-                                // 遍历 4 个点, 都移动
                                 for (let d of shape.draggers) {
                                     let dx = d.w / 2 + d.x + offset
                                     let dy = d.h / 2 + d.y
@@ -120,7 +117,6 @@ export default class Attribute extends GenComponent {
                                     continue
                                 }
                                 let offset = y - shape.y
-                                // 遍历 4 个点, 都移动
                                 for (let d of shape.draggers) {
                                     let dx = d.w / 2 + d.x
                                     let dy = d.h / 2 + d.y + offset
@@ -174,7 +170,6 @@ export default class Attribute extends GenComponent {
                         control.updateControls("config.shapeFill.value", v)
                     }
                 },
-                // useCapture: true,
             },
             {
                 eventName: "focusout",
@@ -186,7 +181,6 @@ export default class Attribute extends GenComponent {
                         toggleClass(e('#id-select-config-shapeFill'), "hide")
                     },
                 },
-                // useCapture: true,
             },
         ])
     }
@@ -198,7 +192,6 @@ export default class Attribute extends GenComponent {
         });
         let form = e(".gen-attribute")
         for (let bindVar of Object.keys(attributeMap)) {
-            // log("bindVar", bindVar)
             let attribute = attributeMap[bindVar]
             if (attribute.default == null && attribute.value == null) {
                 continue

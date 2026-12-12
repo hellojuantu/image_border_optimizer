@@ -32,29 +32,23 @@ export default class PanelControls extends GenControls {
         let self = this
         let canvas = self.canvas
         let context = self.context
-        // log("image draw", self.images)
         let img = self.panels[config.index.value]
         if (img == null) {
             return
         }
-        // 空白页面, 不加阴影
         if (img.dataset.type == 'default_blank') {
-            // 实时更新画布大小
             let w = config.canvasWidth.value
             let h = config.canvasHeight.value
             self.optimizer.updateCanvasHW(h, w)
             context.drawImage(img, 0, 0)
             return
         }
-        // 实时更新画布大小
         let offset = config.imageOffset.value
         let w = config.canvasWidth.value + offset
         let h = config.canvasHeight.value + offset
         self.optimizer.updateCanvasHW(h, w)
-        //
         let c_w = canvas.width / this.ratio
         let c_h = canvas.height / this.ratio
-        // temp fix, other version will kill
         let otherOffset = config.shadowOffset.value
         let centerOffsetX = (c_w - img.width - otherOffset) / 2
         let centerOffsetY = (c_h - img.height - otherOffset) / 2

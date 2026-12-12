@@ -14,7 +14,6 @@ export default class GenRect extends GenShape {
         this.fill = parseBoolean(config.shapeFill.value)
         this.status = this.enumStatus.creating
         this.numberOfDraggers = 4
-        // 四个定点坐标
         this.position = {
             'leftTop': Vector.new(x, y),
             'leftBottom': Vector.new(x, y),
@@ -70,14 +69,11 @@ export default class GenRect extends GenShape {
         let w = Math.abs(this.position.rightBottom.x - this.position.leftTop.x)
         let h = Math.abs(this.position.rightBottom.y - this.position.leftTop.y) 
         let border = this.border || null
-        // log("check status", w, h, border)
-        // 无效图形直接删除
         if (w <= 0 || h <= 0 || border == null) {
             log("rect delete")
             super.deleted()
             return
         }
-        // log("rect create")
     }
 
     creating(x, y) {
@@ -142,14 +138,9 @@ export default class GenRect extends GenShape {
             return true
         }
         return this.pointInFrame(x, y)
-        // if (this.fill) {
-        //     return this.pointInFrame(x, y)
-        // }
-        // return this.pointInHollowFrame(x, y, this.border)
     }
 
     leftTopPosition() {
-        // 遍历寻找 x 相加 y 最小的点, 就是 leftTop
         let leftTop = this.position.leftTop
         for (let p of Object.keys(this.position)) {
             let v = this.position[p]
@@ -161,7 +152,6 @@ export default class GenRect extends GenShape {
     }
 
     rightBottomDragger() {
-        // 遍历寻找 x 相加 y 最大的点, 就是右下角的
         let rightBottom = this.draggers[0]
         for (let d of this.draggers) {
             if (d.x + d.y > rightBottom.x + rightBottom.y) {
@@ -172,7 +162,6 @@ export default class GenRect extends GenShape {
     }
     
     connectDraggers() {
-        // 连接四个拖拽点
         let leftTop = this.position.leftTop
         let rightTop = this.position.rightTop
         let leftBottom = this.position.leftBottom
@@ -209,7 +198,6 @@ export default class GenRect extends GenShape {
                 }
             }
             this.context.restore()   
-            // 绘制拖拽点
             super.draw() 
         }
     }

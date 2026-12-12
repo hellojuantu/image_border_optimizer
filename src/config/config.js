@@ -72,9 +72,6 @@ export var config = {
         value: 1,
         default: 1,
         valueType: 'number',
-        // min: 0,
-        // max: 30,
-        // type: "number",
     },
     borderColor: {
         _comment: "border color",
@@ -278,12 +275,6 @@ export const persistedConfig = {
         desc: "<div>true（开启高清画布）</div> <div>false（关闭高清画布）</div>",
         range: ['true', 'false'],
     }
-    // LOCALE_LAN: {
-    //     defaultValue: "zh",
-    //     value: "zh",
-    //     desc: "zh / en",
-    //     range: ['zh', 'en'],
-    // }
 }
 
 export var API_SERVER = process.env.API_SERVER

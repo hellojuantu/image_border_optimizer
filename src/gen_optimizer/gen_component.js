@@ -7,22 +7,13 @@ export default class GenComponent extends GenControls {
         this.eventInited = false
     }
 
-    /**
-     * 初始化组件的事件
-     */
     setupEvents() {
         this.eventInited = true
     }
 
-    /**
-     * 组件模板
-     */
     template(...datas) {
     }
 
-    /**
-     * 组件构建器
-     */
     builder(...datas) {
     }
 

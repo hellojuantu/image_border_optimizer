@@ -65,7 +65,6 @@ body {
     border: 1px #29a1ff solid;
     outline-style: none;
     text-align: left;
-    /* border-radius: 0.4pc; */
 }
 
 .shape {
@@ -98,16 +97,12 @@ body {
     top: -34px;
     left: 50%;
     transform: translateX(-50%);
-    /* cursor: -webkit-grab;
-    cursor: grab; */
     color: #59c7f9;
     font-size: 20px;
     font-weight: 600
 }
 
 .icon-xiangyouxuanzhuan:active {
-    /* cursor: -webkit-grabbing;
-    cursor: grabbing */
 }
 
 .icon-suo {
@@ -183,7 +178,6 @@ body {
 .editor {
     position: relative;
     background: #fff;
-    /* margin: auto */
 }
 
 .editor .lock {
@@ -213,8 +207,6 @@ body {
     width: 80px;
     height: 40px;
     border: 1px solid #ddd;
-    /* cursor: -webkit-grab; */
-    /* cursor: grab; */
     text-align: center;
     color: #333;
     padding: 2px 5px;
@@ -224,8 +216,6 @@ body {
 }
 
 .component-list .list:active {
-    /* cursor: -webkit-grabbing;
-    cursor: grabbing */
 }
 
 .component-list .list .iconfont {
@@ -432,8 +422,6 @@ body {
 
 .real-time-component-list .list {
     height: 30px;
-    /* cursor: -webkit-grab; */
-    /* cursor: grab; */
     text-align: center;
     color: #333;
     display: flex;
@@ -447,8 +435,6 @@ body {
 }
 
 .real-time-component-list .list:active {
-    /* cursor: -webkit-grabbing;
-    cursor: grabbing */
 }
 
 .real-time-component-list .list:hover {
@@ -544,7 +530,6 @@ body {
 }
 
 .home main .left > div {
-    /* border-bottom: 1px solid #ddd */
 }
 
 .image-block {
@@ -801,9 +786,3 @@ body {
     text-decoration: none;
     color: #5cb6ff;
 }
-
-
-/*!* CSS *!*/
-/*::selection {*/
-/*    background-color: transparent;*/
-/*}*/

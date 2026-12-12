@@ -12,7 +12,6 @@ export default class GenCircle extends GenShape {
         this.fill = parseBoolean(config.shapeFill.value)
         this.status = this.enumStatus.creating
         this.numberOfDraggers = 4
-        // 四个定点坐标
         this.position = {
             'leftTop': Vector.new(x, y),
             'leftBottom': Vector.new(x, y),
@@ -68,14 +67,11 @@ export default class GenCircle extends GenShape {
         let w = Math.abs(this.position.rightBottom.x - this.position.leftTop.x)
         let h = Math.abs(this.position.rightBottom.y - this.position.leftTop.y) 
         let border = this.border || null
-        // log("check status", w, h, border)
-        // 无效图形直接删除
         if (w <= 0 || h <= 0 || border == null) {
             log("rect delete")
             super.deleted()
             return
         }
-        // log("rect create")
     }
 
     creating(x, y) {
@@ -140,14 +136,6 @@ export default class GenCircle extends GenShape {
             return true
         }
         return super.pointInFrame(px, py)
-        // let pointInRectDraggerLine = false
-        // if (this.isSelected()) {
-        //     pointInRectDraggerLine = super.pointInRectLineFrame(px, py)
-        // }
-        // if (this.fill) {
-        //     return this.pointInFrame(px, py) || pointInRectDraggerLine
-        // }
-        // return this.pointInHollowFrame(px, py, this.border) || pointInRectDraggerLine
     }
 
     pointInFrame(px, py) {
@@ -171,13 +159,11 @@ export default class GenCircle extends GenShape {
         let normalized = Vector.new(px - center.x, py - center.y)
         let halfBorder = border / 2
         let inner = Math.pow(normalized.x / (xRadius + halfBorder), 2) + Math.pow(normalized.y / (yRadius + halfBorder), 2) <= 1
-        // 去除椭圆边框
         let outer = Math.pow(normalized.x / (xRadius - halfBorder), 2) + Math.pow(normalized.y / (yRadius - halfBorder), 2) >= 1
         return inner && outer
     }
 
     leftTopPosition() {
-        // 遍历寻找 x 相加 y 最小的点, 就是 leftTop
         let leftTop = this.position.leftTop
         for (let p of Object.keys(this.position)) {
             let v = this.position[p]
@@ -189,7 +175,6 @@ export default class GenCircle extends GenShape {
     }
 
     connectDraggers() {
-        // 连接四个拖拽点
         let leftTop = this.position.leftTop
         let rightTop = this.position.rightTop
         let leftBottom = this.position.leftBottom
@@ -202,7 +187,6 @@ export default class GenCircle extends GenShape {
     }
 
     rightBottomDragger() {
-        // 遍历寻找 x 相加 y 最大的点, 就是右下角的
         let rightBottom = this.draggers[0]
         for (let d of this.draggers) {
             if (d.x + d.y > rightBottom.x + rightBottom.y) {
@@ -244,7 +228,6 @@ export default class GenCircle extends GenShape {
             }
             this.context.closePath()
             this.context.restore()
-            // 绘制拖拽点
             super.draw()             
         }
     }

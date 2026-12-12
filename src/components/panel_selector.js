@@ -37,7 +37,6 @@ export default class PanelSelector extends GenComponent {
         let self = this
         let sc = self.scene
         sc.registerGlobalEvents([
-            // 左边图片列表事件
             {
                 eventName: 'click',
                 className: sc.pageClass.images,
@@ -155,7 +154,6 @@ export default class PanelSelector extends GenComponent {
         let self = this
         let sc = self.scene
         this.popTips.buildWith(target, () => {
-            // only one can't delete
             if (es(imageBlock).length <= 1) {
                 sc.message.info('这是最后一个 panel 了, 留下 ta 好吗')
             } else {
@@ -198,14 +196,12 @@ export default class PanelSelector extends GenComponent {
             image.dataset.index = i + max + 1
             let html = this.template(image)
             appendHtml(list, html)
-            // render panel canvas
             let canvas = es('.panel-canvas')[image.dataset.index]
             canvas.width = this.w
             canvas.height = this.h
             let ctx = canvas.getContext('2d')
             ctx.drawImage(image, 0, 0, this.w * this.ratio, this.h * this.ratio)
         }
-        //
         removeClassAll('image-active')
         for (let block of es('.image-block')) {
             let v = config.index.value

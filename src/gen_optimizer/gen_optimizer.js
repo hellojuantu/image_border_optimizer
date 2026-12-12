@@ -16,9 +16,7 @@ export default class GenOptimizer {
     }
 
     updateCanvasHW(h, w) {
-        // wrapper 大小
         this.setupWrapper()
-        //
         let canvas = this.canvas
         canvas.height = h * this.ratio
         canvas.width = w * this.ratio
@@ -64,27 +62,21 @@ export default class GenOptimizer {
             canvasRenderToHiDpi(CanvasRenderingContext2D.prototype)
             htmlCanvasToHiDpi2(HTMLCanvasElement.prototype)
         }
-        // canvas
         this.canvasArea = e("#id-canvas-area")
         this.canvasWrapper = e("#id-canvas-wrapper")
         this.canvas = e("#id-canvas")
         this.context = this.canvas.getContext('2d')
         this.ratio = this.getPixelRatio()
-        // blank image
         this.blankPanel = {
             src: this.canvas.toDataURL("image/png"),
             w: this.canvas.width,
             h: this.canvas.height,
         }
-        // 
         this.scene = null
-        // image and upload
         this.panels = []
         this.panelSnapshots = []
         this.setupBlankPanel()
-        //
         this.bindUploadEvents()
-        // key
         this.actions = {}
         this.keydowns = {}
         window.addEventListener('keydown', event => {
@@ -94,10 +86,8 @@ export default class GenOptimizer {
         window.addEventListener('keyup', event => {
             this.keydowns[event.key] = 'up'
         })
-        // mouse
         this.mouseActions = []
         this.setupMouse()
-        // setup wrapper width and height
         this.setupWrapper()
         this.__start()
     }
@@ -187,15 +177,12 @@ export default class GenOptimizer {
     runWithScene(scene) {
         let self = this
         this.scene = scene
-        // 第一次加载需要刷新的配置
         this.scene.refreshConfig(this.panels)
-        // 开始运行程序
         self.runloop()
     }
 
     draw() {
         this.scene.draw()
-        // update snapshot
         this.scene.updateActivePanelSnapshot()
     }
 
@@ -205,24 +192,17 @@ export default class GenOptimizer {
 
     updateAndDraw() {
         let g = this
-        // update
         g.update()
-        // clear
         g.context.clearRect(0, 0, g.canvas.width, g.canvas.height)
-        // draw
         g.draw()
     }
 
     runloop() {
-        // log(window.fps)
-        // events
         let g = this
         let actions = Object.keys(g.actions)
-        // log("actions", g.actions)
         for (let i = 0; i < actions.length; i++) {
             let key = actions[i]
             let status = g.keydowns[key]
-            // log("status", status)
             if (status == 'down') {
                 g.actions[key]('down')
             } else if (status == 'up') {
@@ -230,9 +210,7 @@ export default class GenOptimizer {
                 g.keydowns[key] = null
             }
         }
-        // update
         g.updateAndDraw()
-        // next run loop
         setTimeout(function () {
             g.runloop()
         }, 1000 / window.fps)
@@ -280,7 +258,6 @@ export default class GenOptimizer {
                         tempPanels.push(img)
                         self.panels.push(img)
                         log("tempPanels len, file len", self.panels.length, files.length)
-                        // 上传图片, 刷新配置
                         if (tempPanels.length == files.length) {
                             log("__start")
                             self.scene && self.scene.refreshConfig(tempPanels)

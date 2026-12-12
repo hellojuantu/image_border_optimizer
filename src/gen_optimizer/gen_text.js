@@ -25,23 +25,6 @@ export default class GenText extends GenShape {
         }
     }
 
-    // setupDraggers() {
-    //     // 左右两个拖拽点
-    //     let left = GenDragger.new(this, 0, 0, 'crosshair', 'left')
-    //     left.resetPosition = function() {
-    //         this.x = this.offsetX + this.owner.x - this.w / 2
-    //         this.y = this.offsetY + this.owner.y - this.h / 2 + this.owner.h / 2
-    //     }
-    //     this.addDragger(left)
-
-    //     let right = GenDragger.new(this, 0, 0, 'crosshair', 'right')
-    //     right.resetPosition = function() {
-    //         this.x = this.offsetX + this.owner.x - this.w / 2 + this.owner.w
-    //         this.y = this.offsetY + this.owner.y - this.h / 2 + this.owner.h / 2
-    //     }
-    //     this.addDragger(right)
-    // }
-
     moving(x, y) {
         super.moving(x, y)
         config.shapeX.value = this.x
@@ -74,7 +57,6 @@ export default class GenText extends GenShape {
     }
 
     connectDraggers() {
-        // 连接四个拖拽点
         this.position = {
             'leftTop': Vector.new(this.x, this.y),
             'leftBottom': Vector.new(this.x, this.y + this.h),
@@ -101,14 +83,11 @@ export default class GenText extends GenShape {
                 max = line
             }
         }
-        // 如果是多行文本, 向后遍历到第一个不为 0 的宽度就是字体框的宽度
         this.w = calTextWH(max, this.font).w
-        // 单行文本
         let rows = getRows(this.text, this.w, this.font)
         for(let b = 0; b < rows.length; b++){
             this.context.fillText(rows[b], this.x, this.y + (b + 1) * this.h)
         }
-        // 更新高度
         this.h = rows.length * this.h
     }
 
@@ -124,9 +103,7 @@ export default class GenText extends GenShape {
         this.context.fillStyle = this.color
         this.context.textBaseline = "bottom"
         this.drawtext()
-        // this.context.wrapText(this.text, this.x, this.y, 100, this.h)
         this.context.restore()
-        // log("this.dragger", this)
         super.draw()
     }
 }

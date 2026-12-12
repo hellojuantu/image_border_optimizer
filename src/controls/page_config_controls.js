@@ -39,14 +39,10 @@ export default class PageConfigControls extends GenControls {
         this.setupUploadImageEvent()
     }
 
-    /**
-     * 初始化所有页面配置
-     */
     setup() {
         let self = this
         let sc = self.scene
 
-        // 注册页面 class, 全局可用
         sc.registerPageClass({
             "button": 'gen-auto-button',
             "canvas": 'content',
@@ -61,26 +57,20 @@ export default class PageConfigControls extends GenControls {
             'canvasHW': 'canvas-hw',
         })
 
-        // 绑定组件, 全局可用
-        // 右边属性组件
         sc.bindComponent('attribute', Attribute.new(this))
-        // 左边图片选择组件
         let panelWidth = 188
         let panelHeight = 100
         sc.bindComponent('panelSelector', PanelSelector.new(this, panelWidth, panelHeight))
         sc.bindComponent('settingDialog', SettingDialog.new(sc))
 
-        // global document
         bind('#app', 'click', function (event) {
             sc.getComponent('panelSelector').handleGlobalClickEvent(event)
         })
 
-        // Bind image upload button click to trigger file input
         bind('[data-value="action.uploadImageButton"]', 'click', function () {
             e("#image-upload-input").click();
         });
 
-        // Handle image upload input change event
         bind('#image-upload-input', 'change', function (event) {
             let files = event.target.files;
             if (files.length > 0) {
@@ -89,15 +79,12 @@ export default class PageConfigControls extends GenControls {
             event.target.value = ''; // Reset input value to allow re-uploading the same file
         });
 
-        // 注册全局场景事件
         sc.registerGlobalEvents([
-            // 左上按钮事件
             {
                 eventName: "click",
                 className: sc.pageClass.button,
                 configToEvents: {
                     "config.preButton": function () {
-                        // log("preButton", config.index.value)
                         if (config.index.value > 0) {
                             self.savePanel()
                             let v = config.index.value - 1
@@ -105,17 +92,13 @@ export default class PageConfigControls extends GenControls {
                         }
                     },
                     "config.nextButton": function () {
-                        // log("nextButton", config.index.value, self.images.length)
                         if (config.index.value < self.panels.length - 1) {
-                            // 保存当前图片的修改
                             self.savePanel()
-                            // 更新画笔和文字
                             let v = config.index.value + 1
                             self.switchPanel(v)
                         }
                     },
                     "config.penClearButton": function () {
-                        // log("penClearButton")
                         self.penControl.resetAndUpdate([])
                         self.textControl.resetAndUpdate([])
                         self.shapeControl.resetAndUpdate([])
@@ -128,7 +111,6 @@ export default class PageConfigControls extends GenControls {
                         tempPanels.push(b)
                         sc.getComponent('panelSelector').buildWith(tempPanels)
                         config.index.max = self.panels.length - 1
-                        // switch to newBlank
                         self.shapeControl.removeDraggers()
                         self.savePanel()
                         let v = config.index.max
@@ -189,7 +171,6 @@ export default class PageConfigControls extends GenControls {
                     },
                 },
             },
-            // 右上角按钮事件
             {
                 eventName: "click",
                 className: sc.pageClass.drawer,
@@ -198,11 +179,9 @@ export default class PageConfigControls extends GenControls {
                     let shapeActive = sc.pageClass.shapeActive
                     removeClassAllWithCallback(shapeActive, (e) => {
                         let bindVar = e.dataset.value
-                        // eval(bindVar + '.value=false')
                         config[bindVar.split('.')[1]].value = false
                     })
                     target.classList.add(shapeActive)
-                    // eval(bindVar + '.value=' + parseBoolean(target.classList.contains(shapeActive)))
                     config[bindVar.split('.')[1]].value = parseBoolean(target.classList.contains(shapeActive))
                     self.shapeControl.removeDraggers()
                 },
@@ -215,7 +194,6 @@ export default class PageConfigControls extends GenControls {
                     },
                     "config.shapeEnabled": function (target) {
                         let shape = config.shapeSelect.value = target.dataset.shape
-                        // 显示右边属性
                         let att = self.shapeControl.shapeTypes[shape].defaultConfigAttribute()
                         sc.getComponent('attribute').buildWith(att)
                     },
@@ -235,7 +213,6 @@ export default class PageConfigControls extends GenControls {
                         wrapper.style.height = (self.canvas.height * zoom) / self.ratio + "px"
                         wrapper.style.width = (self.canvas.width * zoom) / self.ratio + "px"
                         self.canvas.style.transform = `scale(${zoom})`
-                        // 需要更新输入框的位置
                         self.textControl.updateFloatTextPosition(zoom)
                     },
                 },
@@ -257,12 +234,10 @@ export default class PageConfigControls extends GenControls {
             }
         ])
 
-        // 更新图片快照
         sc.updateActivePanelSnapshot = function () {
             if (this.panels[config.index.value].dataset.type == 'default_blank' && this.canvas.width > 0 && this.canvas.height > 0) {
                 let ps = sc.getComponent('panelSelector')
                 let snapshot = e(`[data-index="${config.index.value}"] > div > canvas`)
-                // let snapshot = e('.image-active > div > canvas')
                 snapshot.width = ps.w
                 snapshot.height = ps.h
                 let ctx = snapshot.getContext('2d')
@@ -270,8 +245,6 @@ export default class PageConfigControls extends GenControls {
             }
         }
 
-        // 上传图片需要刷新的配置
-        // 每次上传图片都会调用
         sc.refreshConfig = function (tempPanels) {
             log("refreshConfig")
             sc.getComponent('panelSelector').buildWith(tempPanels)
@@ -281,7 +254,6 @@ export default class PageConfigControls extends GenControls {
             self.switchPanel(max)
         }
 
-        // 使用组件构建属性
         sc.getComponent('attribute').buildWith(self.panelControl.configAttribute())
     }
 
@@ -490,9 +462,6 @@ export default class PageConfigControls extends GenControls {
         })
     }
 
-    /**
-     * 全局对象移动事件
-     */
     setupMoveEvent() {
         let self = this
         let draggedShape = null
@@ -504,7 +473,6 @@ export default class PageConfigControls extends GenControls {
             let x = event.offsetX
             let y = event.offsetY
             let targetShape = self.pointInElement(x, y)
-            // log("targetShape", targetShape, self.shapeControl.shapes, action)
             if (action == 'down') {
                 log("down", draggedShape)
                 if (targetShape != null && !targetShape.isCreating()) {
@@ -519,7 +487,6 @@ export default class PageConfigControls extends GenControls {
                 if (draggedShape != null && draggedShape.isSelected()) {
                     log("moving", draggedShape)
                     draggedShape.moving(x, y)
-                    // 移动时激活 draggers
                     self.shapeControl.removeDraggers()
                     draggedShape.activateDraggers()
                 }
@@ -531,9 +498,6 @@ export default class PageConfigControls extends GenControls {
         })
     }
 
-    /**
-     * 点击对象显示 dragger 事件
-     */
     setupDraggerEvent() {
         let self = this
         let sc = this.scene
@@ -545,15 +509,12 @@ export default class PageConfigControls extends GenControls {
             let y = event.offsetY
             let element = self.pointInElement(x, y)
 
-            // 先处理 shape 的事件
             self.shapeControl.handleShapeEvent(action, x, y, element)
 
             if (action == 'up') {
-                // element 创建的不符合要求会被删除
                 if (element != null && element.isDeleted()) {
                     element = null
                 }
-                // 点击到空白的地方, 并且所以 text 是 idle 状态
                 if (element == null && self.shapeControl.allTextIdled()) {
                     log("点击到空白的地方")
                     sc.getComponent('attribute').buildWith(self.panelControl.configAttribute())
@@ -567,12 +528,8 @@ export default class PageConfigControls extends GenControls {
         })
     }
 
-    /**
-     * 变换鼠标 cursor 样式
-     */
     setupCorsorEvent() {
         let self = this
-        // 遍历所有的元素，设置鼠标样式
         self.optimizer.resgisterMouse(function (event, action) {
             if (parseBoolean(config.penEnabled.value)) {
                 return
@@ -580,10 +537,8 @@ export default class PageConfigControls extends GenControls {
             let x = event.offsetX
             let y = event.offsetY
             let element = self.pointInElement(x, y)
-            // log("element", element)
             if (action == 'overmove') {
                 if (element != null && !element.isCreating()) {
-                    // log("cursor", element.cursor)
                     let cursor = element.cursor || 'move'
                     self.optimizer.setCursor(cursor)
                 } else {
@@ -593,9 +548,6 @@ export default class PageConfigControls extends GenControls {
         })
     }
 
-    /**
-     * 切换时, 需要保存图片的修改
-     */
     savePanel() {
         let points = this.penControl.points
         let texts = this.textControl.texts
@@ -603,9 +555,6 @@ export default class PageConfigControls extends GenControls {
         this.panelControl.save(points, texts, shapes)
     }
 
-    /**
-     * 切换图片, 恢复图片的修改
-     */
     switchPanel(imageIndex) {
         let self = this
         let v = imageIndex
@@ -613,7 +562,6 @@ export default class PageConfigControls extends GenControls {
         self.penControl.resetAndUpdate(self.panelControl.getChanges(v).points)
         self.textControl.resetAndUpdate(self.panelControl.getChanges(v).texts)
         self.shapeControl.resetAndUpdate(self.panelControl.getChanges(v).shapes)
-        // css
         removeClassAll('image-active')
         for (let block of es('.image-block')) {
             if (block.dataset.index == v) {
@@ -627,7 +575,6 @@ export default class PageConfigControls extends GenControls {
             ratio = 1
         }
 
-        // 重置属性
         for (let input of es('.canvas-hw-input')) {
             let prop = input.dataset.prop
             if (prop == 'width') {
@@ -661,7 +608,6 @@ export default class PageConfigControls extends GenControls {
         self.panelControl.imageChanges.splice(to, 0, tempImageChanges)
     }
 
-    // -------- 鼠标点击对象范围函数 --------
     pointInDraggers(x, y) {
         for (let dragger of this.shapeControl.allDraggers()) {
             if (dragger.pointInFrame(x, y) && dragger.active) {

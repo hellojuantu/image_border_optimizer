@@ -23,7 +23,6 @@ export default class ShapeControls extends GenControls {
     allDraggers() {
         let allDraggers = []
         for (let shape of this.shapes) {
-            // addAll()
             allDraggers.push(...shape.draggers)
         }
         return allDraggers
@@ -42,7 +41,6 @@ export default class ShapeControls extends GenControls {
         let self = this
         let sc = self.scene
         log("handleImageEvent", image, x, y)
-        // 直接生成图片
         let uploadImage = GenImage.new(sc, x, y, image)
         self.shapes.unshift(uploadImage)
 
@@ -68,16 +66,13 @@ export default class ShapeControls extends GenControls {
         }
         if (action == 'down') {
             log("shape", action, self.shapes, targetShape)
-            // 鼠标没有点到其他 shape
             if (targetShape == null) {
                 self.removeDraggers()
-                //            
                 self.buildingShape = null
                 let shape = self.shapeTypes[config.shapeSelect.value]
                 targetShape = shape.new(sc, x, y)
                 self.shapes.unshift(targetShape)
                 self.buildingShape = targetShape
-                //      
                 sc.getComponent('attribute').buildWith(shape.defaultConfigAttribute())
             }
         } else if (action == 'move') {
@@ -91,7 +86,6 @@ export default class ShapeControls extends GenControls {
                 self.buildingShape.idle()
                 let att = self.buildingShape.activateDraggers()
                 sc.getComponent('attribute').buildWith(att)
-                // TODO 切换到选择状态
 
                 self.buildingShape.checkStatus()
                 log("+++shapes", self.shapes)
@@ -139,23 +133,6 @@ export default class ShapeControls extends GenControls {
                 }
             }
         })
-
-        // TODO
-        // this.optimizer.registerAction("Shift", status => {
-        //     if (!this.scene.pointInScene) {
-        //         return
-        //     }
-        //     log("Shift", status)
-        //     for (let shape of this.shapes) {
-        //         if (shape.isCreating()) {
-        //             if (status == 'down') {
-        //                 shape.makeSpecial()
-        //             } else if (status == 'up') {
-        //                 shape.makeNormal()
-        //             }
-        //         }
-        //     }
-        // })
     }
 
     pointInShape(x, y) {
@@ -180,7 +157,6 @@ export default class ShapeControls extends GenControls {
             s.checkStatus()
             return !s.isDeleted()
         })
-        // 遍历 shapes 把 selected shape 的移到末尾, 其他顺序不变
         let selectedShape = null
         for (let i = self.shapes.length - 1; i >= 0; i--) {
             let shape = self.shapes[i]
@@ -208,7 +184,6 @@ export default class ShapeControls extends GenControls {
             s.checkStatus()
             return !s.isDeleted()
         })
-        // 遍历 shapes 把 selected shape 的移到末尾, 其他顺序不变
         let selectedShape = null
         for (let i = self.shapes.length - 1; i >= 0; i--) {
             let shape = self.shapes[i]
