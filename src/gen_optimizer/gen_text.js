@@ -99,6 +99,5 @@ export default class GenText extends GenShape {
             this.context.fillText(line, this.x, this.y + (index + 1) * this.lineHeight)
         })
         this.context.restore()
-        super.draw()
     }
 }

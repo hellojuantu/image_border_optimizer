@@ -172,7 +172,6 @@ export default class GenImage extends GenShape {
         this.context.drawImage(this.image, this.x * this.ratio, this.y * this.ratio, this.w * this.ratio, this.h * this.ratio)
         this.drawBorder()
         this.context.restore()
-        super.draw() 
     }
 
     drawBorder() {

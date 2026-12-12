@@ -171,10 +171,6 @@ export default class GenArrow extends GenShape {
         ctx.stroke()
         ctx.restore()
 
-        this.drawDraggers()
     }
 
-    drawDraggers() {
-        super.draw()
-    }
 }

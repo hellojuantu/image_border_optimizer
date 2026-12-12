@@ -12,7 +12,6 @@ export default class TextControls extends GenControls {
     }
 
     setup() {
-        this.texts = []
         this.setupInput()
         this.setupChangeText()
         this.setupScrollEvent()
@@ -62,29 +61,16 @@ export default class TextControls extends GenControls {
     }
 
     setupChangeText() {
-        let self = this
-        self.optimizer.resgisterMouse(function (event, action) {
-            if (parseBoolean(config.penEnabled.value)) {
-                return
-            }
-            let x = event.offsetX
-            let y = event.offsetY
-            let targetText = self.pointInText(x, y)
-            if (targetText != null && self.inputOpen) {
-                self.closeInputAndAddText()
-                return
-            }
-            if (targetText != null && action == 'dblclick') {
-                self.optimizer.setCursor('default')
-                self.closeInput()
-                self.textX = targetText.x
-                self.textY = targetText.y
-                log("targetText", targetText)
-                self.insertInput(GenText.new(self.scene, targetText.text, self.textX, self.textY))
-                self.updateControls("config.textFont.value", targetText.font)
-                self.updateControls("config.textColor.value", targetText.color)
-                targetText.deleted()
-            }
+        this.optimizer.resgisterMouse((event, action) => {
+            if (action !== 'dblclick' || this.inputOpen || parseBoolean(config.penEnabled.value)) return
+            const text = this.shapeControl.pointInShape(event.offsetX, event.offsetY)
+            if (!text?.isText) return
+            this.optimizer.setCursor('default')
+            this.editing = text
+            text.editing = true
+            this.insertInput(text)
+            this.updateControls("config.textFont.value", text.font)
+            this.updateControls("config.textColor.value", text.color)
         })
     }
 
@@ -170,53 +156,32 @@ export default class TextControls extends GenControls {
     }
 
     closeInputAndAddText() {
-        let self = this
-        let closeInput = self.closeInput()
-        let textContent = closeInput.dataset.value
-        log("textContent", textContent)
-        if (textContent.trim().length <= 0) {
+        const editing = this.editing
+        const input = this.closeInput()
+        const content = input.dataset.value
+        if (!content.trim()) {
+            editing?.deleted()
             return
         }
-        self.addText(textContent, self.textX, self.textY)
+        if (editing) {
+            editing.text = content
+            editing.font = input.dataset.font
+            editing.color = config.textColor.value
+            this.shapeControl.refreshLayers()
+        } else {
+            const text = GenText.new(this.scene, content, this.textX, this.textY)
+            text.idle()
+            this.shapeControl.addLayer(text)
+        }
     }
 
     closeInput() {
         this.inputOpen = false
-        let selector = "#" + this.inputId
-        let inputFloat = e(selector)
-        if (inputFloat != null && inputFloat.closest('div') != null) {
-            inputFloat.closest('div').remove()
-        }
-        return inputFloat
-    }
-
-    removeFloatInputText() {
-        let selector = "#" + this.inputId
-        let inputFloat = e(selector)
-        if (inputFloat != null) {
-            inputFloat.closest('div').remove()
-        }
-        return inputFloat
-    }
-
-    pointInText(x, y) {
-        for (let text of this.texts) {
-            if (text.pointInFrame(x, y) && !text.isDeleted()) {
-                return text
-            }
-        }
-        return null
-    }
-
-    addText(content, x, y) {
-        let text = GenText.new(this.scene, content, x, y)
-        text.idle()
-        this.shapeControl.shapes.unshift(text)
-        this.texts.unshift(text)
-    }
-
-    resetAndUpdate(texts) {
-        this.texts = texts
+        if (this.editing) this.editing.editing = false
+        this.editing = null
+        const input = e("#" + this.inputId)
+        input?.closest('div')?.remove()
+        return input
     }
 
     fixFont(font) {

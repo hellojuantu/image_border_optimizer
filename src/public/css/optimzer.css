@@ -525,11 +525,90 @@ body {
     top: 0
 }
 
-.home main .left > div {
-    overflow: auto
+@media (min-width: 701px) {
+    .home main .left {
+        display: flex;
+        flex-direction: column;
+    }
 }
 
-.home main .left > div {
+.layers {
+    border-top: 1px solid #dcdfe6;
+    max-height: 45%;
+    flex: none;
+    overflow: auto;
+    padding: 0 8px 8px;
+}
+
+.layers h2 {
+    position: sticky;
+    top: 0;
+    background: white;
+    margin: 0;
+    padding: 12px 6px;
+    font-size: 14px;
+    font-weight: 500;
+    text-align: left;
+}
+
+.layer-row {
+    display: flex;
+    align-items: center;
+    border-radius: 5px;
+    padding: 2px;
+    color: #606266;
+}
+
+.layer-row:hover {
+    background: #f5f7fa;
+}
+
+.layer-row:has([aria-pressed=true]) {
+    background: #ecf5ff;
+    color: #1666b3;
+}
+
+.layer-row button {
+    border: 0;
+    padding: 0;
+    border-radius: 4px;
+    background: transparent;
+    font-size: 13px;
+    color: inherit;
+    cursor: pointer;
+    height: 30px;
+    min-width: 26px;
+}
+
+.layer-row button:disabled {
+    color: #b8bfc8;
+    cursor: default;
+}
+
+.layer-row button:enabled:hover {
+    background: #d9ecff;
+    color: #1666b3;
+}
+
+.layer-row .layer-label {
+    flex: 1;
+    display: flex;
+    gap: 7px;
+    padding: 0 5px;
+    align-items: center;
+    text-align: left;
+}
+
+.layer-label span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.layer-handle {
+    cursor: grab;
+    padding: 6px 2px;
+    color: #909399;
 }
 
 .image-block {
@@ -554,7 +633,7 @@ body {
 }
 
 .image-list {
-    height: calc(100% - 55px);
+    flex: 1;
     overflow: auto;
 }
 

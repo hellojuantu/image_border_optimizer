@@ -33,6 +33,5 @@ export default class GenLine extends GenArrow {
         ctx.stroke()
         ctx.restore()
 
-        super.drawDraggers()
     }
 }

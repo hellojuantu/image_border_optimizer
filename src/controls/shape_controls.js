@@ -42,7 +42,7 @@ export default class ShapeControls extends GenControls {
         let sc = self.scene
         log("handleImageEvent", image, x, y)
         let uploadImage = GenImage.new(sc, x, y, image)
-        self.shapes.unshift(uploadImage)
+        self.addLayer(uploadImage)
 
         let w = image.width
         let h = image.height
@@ -71,7 +71,7 @@ export default class ShapeControls extends GenControls {
                 self.buildingShape = null
                 let shape = self.shapeTypes[config.shapeSelect.value]
                 targetShape = shape.new(sc, x, y)
-                self.shapes.unshift(targetShape)
+                self.addLayer(targetShape)
                 self.buildingShape = targetShape
                 sc.getComponent('attribute').buildWith(shape.defaultConfigAttribute())
             }
@@ -144,40 +144,52 @@ export default class ShapeControls extends GenControls {
         return null
     }
 
+    addLayer(shape) {
+        this.shapes.unshift(shape)
+        this.refreshLayers()
+    }
+
+    moveLayer(shape, target) {
+        const index = this.shapes.indexOf(shape)
+        if (index < 0 || index === target || target < 0 || target >= this.shapes.length) return
+        this.shapes.splice(index, 1)
+        this.shapes.splice(target, 0, shape)
+        this.refreshLayers()
+    }
+
     resetAndUpdate(shapes) {
         this.shapes = shapes
+        this.refreshLayers()
+    }
+
+    refreshLayers() {
+        this.scene.getComponent('layers').render(this.shapes)
     }
 
     update() {
-        let self = this
-        self.shapes = self.shapes.filter((s) => {
-            if (s.isCreating() || s.isSelected()) {
-                return true
-            }
-            s.checkStatus()
-            return !s.isDeleted()
-        })
-        let selectedShape = null
-        for (let i = self.shapes.length - 1; i >= 0; i--) {
-            let shape = self.shapes[i]
-            if (shape.isSelected()) {
-                selectedShape = shape
-                self.shapes.splice(i, 1)
-                break
+        let changed = false
+        for (let i = this.shapes.length - 1; i >= 0; i--) {
+            const shape = this.shapes[i]
+            if (shape.isIdle()) shape.checkStatus()
+            if (shape.isDeleted()) {
+                this.shapes.splice(i, 1)
+                changed = true
+            } else {
+                shape.update()
             }
         }
-        if (selectedShape != null) {
-            self.shapes.unshift(selectedShape)
-        }
-        for (let i = self.shapes.length - 1; i >= 0; i--) {
-            let shape = self.shapes[i]
-            shape.update()
-        }
+        if (changed) this.refreshLayers()
     }
 
     draw() {
+        let selected
         for (let i = this.shapes.length - 1; i >= 0; i--) {
-            this.shapes[i].draw()
+            const shape = this.shapes[i]
+            if (shape.editing) continue
+            shape.draw()
+            if (shape.isSelected()) selected = shape
         }
+        selected?.drawSelection()
+        this.scene.getComponent('layers').highlight(selected)
     }
 }

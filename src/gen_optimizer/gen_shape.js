@@ -55,6 +55,7 @@ export default class GenShape extends GenControls {
     }
 
     hideDraggers() {
+        if (!this.isSelected()) return
         for (let drag of this.draggers) {
             drag.active = false
         }
@@ -136,7 +137,7 @@ export default class GenShape extends GenControls {
         return {}
     }
     
-    draw() {
+    drawSelection() {
         if (this.isSelected()) {
             this.context.save()
             this.context.beginPath()
