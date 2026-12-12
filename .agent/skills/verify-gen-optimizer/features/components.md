@@ -1,0 +1,26 @@
+# Component lifecycle and state
+
+Component authors can render new props immediately, batch state changes and release event handlers when the view closes.
+
+## Sub-features
+
+- `batch` combines state changes and respects an explicit render.
+- `mount` binds events once and clears pending work on unmount.
+- `retry` releases listeners after a failed mount.
+- `menu` checks focus through a real component.
+
+## How to get to it (user POV)
+
+Build a `GenComponent` subclass with `buildWith`, update it with `setState`, then call `unmount`. In the editor, click **Main menu** or press ArrowUp on its trigger.
+
+## Driving it with Node and Playwright
+
+Preconditions: Run from the repository root. The menu needs the built editor.
+
+- **Batch.** Run `node --test test/gen_component.test.cjs`. The counter renders A0, A2 and B3 only. Repeating the same value stays idle.
+- **Unmount and retry.** In the same run, double unmount fires cleanup once. Clicks while detached do nothing. Remount and retry each restore exactly one listener.
+- **Check focus.** Run `node --test test/file_menu.test.cjs`. ArrowUp focuses Clear, ArrowDown wraps to Open images and Escape restores Main menu. Opening Settings transfers focus into its dialog.
+
+## Gotchas
+
+State changes immediately. Wait one microtask to count scheduled renders. A successful remount must also discard work queued before teardown.
