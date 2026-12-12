@@ -13,6 +13,7 @@ import {
     genRandomString,
 } from "../gen_optimizer/gen_utils"
 import Viewport from './board'
+import {bindBoardFiles} from './board_files'
 import {bindClipboard} from './clipboard'
 import {renderPanel} from '../scene/render'
 import {layers} from '../scene/layers'
@@ -241,9 +242,9 @@ export default class PageConfigControls extends GenControls {
         this.optimizer.requestDraw()
     }
 
-    addPanels(images) {
+    addPanels(images, active) {
         this.panels.push(...images)
-        this.scene.refreshConfig(images)
+        this.scene.refreshConfig(images, active)
         e('.image-active')?.scrollIntoView({block: 'nearest'})
     }
 
@@ -291,6 +292,7 @@ export default class PageConfigControls extends GenControls {
 
     setupUploadImageEvent() {
         bindClipboard(this)
+        const openBoard = bindBoardFiles(this)
         const rail = e('.left')
         const destination = event => {
             const rect = rail.getBoundingClientRect()
@@ -326,7 +328,13 @@ export default class PageConfigControls extends GenControls {
                 }
 
                 event.preventDefault()
-                const files = Array.from(event.dataTransfer.files).filter(file => file.type.startsWith('image/'))
+                const dropped = Array.from(event.dataTransfer.files)
+                if (dropped.length === 1 && /\.board$/i.test(dropped[0].name)) {
+                    openBoard(dropped[0])
+                    return
+                }
+
+                const files = dropped.filter(file => file.type.startsWith('image/'))
                 if (files.length) {
                     const options = destination(event) === rail ? {preset: 'framed'} : {position: this.optimizer.coordinates(event)}
                     this.handleImageUpload(files, options)

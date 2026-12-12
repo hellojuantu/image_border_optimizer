@@ -104,7 +104,7 @@ export function cloneLayers(scene, shapes) {
     return copies
 }
 
-function snapshot(scene) {
+export function snapshot(scene) {
     const {textControl} = scene.page
     const panels = scene.panels.map(({image, width, height, frame, shapes, view, paper}) => ({
         source: imageData(image),
@@ -113,7 +113,9 @@ function snapshot(scene) {
         frame: Object.fromEntries(Object.entries(frame).map(([key, field]) => [key, field.value])),
         view: {...view},
         paper: {...paper},
-        layers: shapes.filter(shape => !shape.isDeleted() && !shape.isCreating()).map(shape => ({...layerData(shape, textControl), groupId: shape.groupId, locked: shape.locked || undefined})),
+        layers: shapes.filter(shape => !shape.isDeleted() && !shape.isCreating()).map(shape => ({
+            ...layerData(shape, textControl), groupId: shape.groupId, locked: shape.locked || undefined,
+        })),
     }))
     const index = config.index.value
     if (textControl.inputOpen && !textControl.container) {
@@ -174,6 +176,14 @@ function restoreHistory(scene, data) {
     }
 }
 
+export async function decodePanels(scene, panels) {
+    const sources = panels.flatMap(panel => [panel.source, ...panel.layers.map(layer => layer.source)])
+    await Promise.all(sources.filter(source => source?.file).map(async source => {
+        images.set(source, await decodeImage(source.file, source.name))
+    }))
+    return panels.map(panel => restorePanel(scene, panel))
+}
+
 async function openDraft(scene) {
     const request = indexedDB.open('image-border-optimizer', 2)
     request.onupgradeneeded = ({oldVersion}) => {
@@ -190,11 +200,7 @@ async function openDraft(scene) {
     const key = example ? 'example-flow' : 'current'
     const draft = await read(db.transaction('workspace').objectStore('workspace').get(key))
     if (draft) {
-        const sources = draft.panels.flatMap(panel => [panel.source, ...panel.layers.map(layer => layer.source)])
-        await Promise.all(sources.filter(source => source?.file).map(async source => {
-            images.set(source, await decodeImage(source.file, source.name))
-        }))
-        const panels = draft.panels.map(panel => restorePanel(scene, panel))
+        const panels = await decodePanels(scene, draft.panels)
         scene.panels.splice(0, scene.panels.length, ...panels)
         config.index.value = draft.index
     } else if (example) {

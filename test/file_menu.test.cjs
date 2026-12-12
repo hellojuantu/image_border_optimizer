@@ -52,7 +52,7 @@ test('file actions remain readable on narrow screens and outside clicks dismiss 
     const menu = page.locator('#file-menu')
     await trigger.click()
     const labels = menu.locator('.command span:visible')
-    assert.deepEqual(await labels.allInnerTexts(), ['Open images', 'New canvas', 'Paste image', 'Settings', 'Clear'])
+    assert.deepEqual(await labels.allInnerTexts(), ['Open images', 'New canvas', 'Paste image', 'Open board', 'Save board', 'Settings', 'Clear'])
     await page.getByTitle('Pen', {exact: true}).click()
     assert.ok(await menu.isHidden())
     await trigger.click()
