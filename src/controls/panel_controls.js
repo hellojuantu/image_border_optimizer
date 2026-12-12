@@ -15,15 +15,13 @@ export default class PanelControls extends GenControls {
     getChanges(index) { 
         return this.imageChanges[index] || {
             points: [],
-            texts: [],
             shapes: [],
         }
     }
 
-    save(points, texts, shapes) {
+    save(points, shapes) {
         this.imageChanges[config.index.value] = {
             points: points,
-            texts: texts,
             shapes: shapes,
         }
     }

@@ -198,7 +198,6 @@ export default class GenRect extends GenShape {
                 }
             }
             this.context.restore()   
-            super.draw() 
         }
     }
 }

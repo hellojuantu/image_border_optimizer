@@ -228,7 +228,6 @@ export default class GenCircle extends GenShape {
             }
             this.context.closePath()
             this.context.restore()
-            super.draw()             
         }
     }
 }

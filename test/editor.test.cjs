@@ -31,6 +31,101 @@ async function editor(t) {
     return page
 }
 
+async function overlapImages(page) {
+    await page.locator('#id-canvas').evaluate(async canvas => {
+        const tile = document.createElement('canvas')
+        tile.width = tile.height = 100
+        const context = tile.getContext('2d')
+        const dataTransfer = new DataTransfer()
+        for (const color of ['blue', 'green']) {
+            context.fillStyle = color
+            context.fillRect(0, 0, 100, 100)
+            const blob = await new Promise(resolve => tile.toBlob(resolve))
+            dataTransfer.items.add(new File([blob], color + '.png', {type: 'image/png'}))
+        }
+        const box = canvas.getBoundingClientRect()
+        canvas.dispatchEvent(new DragEvent('drop', {dataTransfer, clientX: box.left + 20, clientY: box.top + 20}))
+    })
+    await page.getByText('2 images imported').waitFor()
+}
+
+async function overlapPixel(page) {
+    return page.locator('#id-canvas').evaluate(async canvas => {
+        await new Promise(requestAnimationFrame)
+        await new Promise(requestAnimationFrame)
+        return Array.from(canvas.getContext('2d').getImageData(70, 70, 1, 1).data)
+    })
+}
+
+test('selecting a lower layer keeps the top image visible and hit-testable', async t => {
+    const page = await editor(t)
+    await overlapImages(page)
+    const canvas = page.locator('#id-canvas')
+    assert.deepEqual(await overlapPixel(page), [0, 128, 0, 255])
+    await canvas.click({position: {x: 32, y: 70}})
+    await page.waitForFunction(() => document.querySelector('#id-canvas').getContext('2d').getImageData(20, 20, 1, 1).data[2] > 150)
+    assert.deepEqual(await overlapPixel(page), [0, 128, 0, 255])
+    const selected = page.locator('.layer-list [aria-pressed=true]')
+    assert.equal(await selected.innerText(), 'blue.png')
+    await canvas.click({position: {x: 70, y: 70}})
+    await page.getByRole('button', {name: 'green.png', pressed: true}).waitFor()
+})
+
+test('layer controls change the exported order and keep it on its own canvas', async t => {
+    const page = await editor(t)
+    await overlapImages(page)
+    const layers = page.locator('.layer-label')
+    assert.deepEqual(await layers.allInnerTexts(), ['green.png', 'blue.png'])
+    await layers.last().click()
+    await page.locator('.layer-row').last().getByTitle('Move up').click()
+    assert.deepEqual(await layers.allInnerTexts(), ['blue.png', 'green.png'])
+    assert.equal(await page.locator('.layer-row').first().getByTitle('Move up').isDisabled(), true)
+    await page.getByRole('button', {name: 'New canvas'}).click()
+    assert.equal(await layers.count(), 0)
+    await page.locator('.panel-canvas').first().click()
+    assert.deepEqual(await layers.allInnerTexts(), ['blue.png', 'green.png'])
+    const [download] = await Promise.all([
+        page.waitForEvent('download'),
+        page.locator('i[data-value="action.download"]').first().click(),
+    ])
+    const pixel = await page.evaluate(async data => {
+        const image = new Image()
+        image.src = 'data:image/png;base64,' + data
+        await image.decode()
+        const ctx = new OffscreenCanvas(image.width, image.height).getContext('2d')
+        ctx.drawImage(image, 0, 0)
+        return Array.from(ctx.getImageData(70, 70, 1, 1).data)
+    }, (await readFile(await download.path())).toString('base64'))
+    assert.deepEqual(pixel, [0, 0, 255, 255])
+    await page.locator('.layer-row').first().getByTitle('Move down').click()
+    assert.deepEqual(await layers.allInnerTexts(), ['green.png', 'blue.png'])
+    await page.getByRole('button', {name: 'Clear'}).click()
+    assert.equal(await page.locator('.layers').isVisible(), false)
+})
+
+test('editing text keeps its position behind a newer shape', async t => {
+    const page = await editor(t)
+    const canvas = page.locator('#id-canvas')
+    const entry = page.locator('#id-text')
+    await page.getByTitle('Text', {exact: true}).click()
+    await canvas.click({position: {x: 100, y: 60}})
+    await entry.fill('Original')
+    await canvas.click({position: {x: 200, y: 200}})
+    await page.getByTitle('Rectangle', {exact: true}).click()
+    const box = await canvas.boundingBox()
+    await page.mouse.move(box.x + 290, box.y + 80)
+    await page.mouse.down()
+    await page.mouse.move(box.x + 340, box.y + 140, {steps: 5})
+    await page.mouse.up()
+    const layers = page.locator('.layer-label')
+    assert.deepEqual(await layers.allInnerTexts(), ['Rectangle', 'Original'])
+    await page.getByTitle('Select', {exact: true}).click()
+    await canvas.dblclick({position: {x: 112, y: 70}})
+    await entry.fill('Revised')
+    await canvas.click({position: {x: 200, y: 200}})
+    assert.deepEqual(await layers.allInnerTexts(), ['Rectangle', 'Revised'])
+})
+
 test('English settings retain a saved export rule', async t => {
     const page = await editor(t)
     await page.evaluate(() => localStorage.setItem('EXPORT_IMAGE_RULE', JSON.stringify({value: 'number'})))

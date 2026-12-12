@@ -1,5 +1,6 @@
 import GenControls from "../gen_optimizer/gen_controls";
 import Attribute from "../components/attribute";
+import LayerList from "../components/layer_list";
 import PanelSelector from "../components/panel_selector";
 import {API_SERVER, config, persistedConfig, uploadConfig} from "../config/config";
 import {
@@ -54,6 +55,7 @@ export default class PageConfigControls extends GenControls {
         })
 
         sc.bindComponent('attribute', Attribute.new(this))
+        sc.bindComponent('layers', new LayerList(this))
         let panelWidth = 188
         let panelHeight = 100
         sc.bindComponent('panelSelector', PanelSelector.new(this, panelWidth, panelHeight))
@@ -96,7 +98,7 @@ export default class PageConfigControls extends GenControls {
                     },
                     "config.penClearButton": function () {
                         self.penControl.resetAndUpdate([])
-                        self.textControl.resetAndUpdate([])
+                        self.textControl.closeInput()
                         self.shapeControl.resetAndUpdate([])
                         self.scene.message.success('Canvas cleared')
                     },
@@ -378,6 +380,7 @@ export default class PageConfigControls extends GenControls {
             if (action == 'down') {
                 log("down", draggedShape)
                 if (targetShape != null && !targetShape.isCreating()) {
+                    self.shapeControl.removeDraggers()
                     draggedShape = targetShape
                     draggedShape.calcalateOffset(x, y)
                     let attributeMap = draggedShape.selected()
@@ -417,7 +420,7 @@ export default class PageConfigControls extends GenControls {
                 if (element != null && element.isDeleted()) {
                     element = null
                 }
-                if (element == null && self.shapeControl.allTextIdled()) {
+                if (element == null && (self.textControl.inputOpen || self.shapeControl.allTextIdled())) {
                     sc.getComponent('attribute').buildWith(self.panelControl.configAttribute())
                     self.shapeControl.removeDraggers()
                     self.textControl.handleTextEvents(event, x, y)
@@ -451,9 +454,9 @@ export default class PageConfigControls extends GenControls {
 
     savePanel() {
         let points = this.penControl.points
-        let texts = this.textControl.texts
+        if (this.textControl.inputOpen) this.textControl.closeInputAndAddText()
         let shapes = this.shapeControl.shapes
-        this.panelControl.save(points, texts, shapes)
+        this.panelControl.save(points, shapes)
     }
 
     switchPanel(imageIndex) {
@@ -461,7 +464,6 @@ export default class PageConfigControls extends GenControls {
         let v = imageIndex
         config.index.value = v
         self.penControl.resetAndUpdate(self.panelControl.getChanges(v).points)
-        self.textControl.resetAndUpdate(self.panelControl.getChanges(v).texts)
         self.shapeControl.resetAndUpdate(self.panelControl.getChanges(v).shapes)
         removeClassAll('image-active')
         for (let block of es('.image-block')) {
