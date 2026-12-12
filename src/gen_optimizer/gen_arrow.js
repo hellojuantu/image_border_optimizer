@@ -102,11 +102,20 @@ export default class GenArrow extends GenLine {
         super.update()
     }
 
+    get loopbackOnRight() {
+        const {fromTarget: from, toTarget: to} = this
+        const x1 = from ? from.x + from.w / 2 : this.fromX
+        const y1 = from ? from.y + from.h / 2 : this.fromY
+        const x2 = to ? to.x + to.w / 2 : this.toX
+        const y2 = to ? to.y + to.h / 2 : this.toY
+        return Math.abs(y2 - y1) > Math.abs(x2 - x1)
+    }
+
     anchorToward(node, x, y) {
         const cx = node.x + node.w / 2
         const cy = node.y + node.h / 2
         if (this.route === 'Loopback') {
-            return anchor(node, cx, cy + 1)
+            return this.loopbackOnRight ? anchor(node, cx + 1, cy) : anchor(node, cx, cy + 1)
         }
 
         if (this.route !== 'Elbow') {
@@ -119,6 +128,11 @@ export default class GenArrow extends GenLine {
     shaft() {
         const {fromX, fromY, toX, toY} = this
         if (this.route === 'Loopback' && !this.inside) {
+            if (this.loopbackOnRight) {
+                const x = Math.max(fromX, toX) + 90
+                return [[fromX, fromY, x, fromY], [x, fromY, x, toY], [x, toY, toX, toY]]
+            }
+
             const y = Math.max(fromY, toY) + 90
             return [[fromX, fromY, fromX, y], [fromX, y, toX, y], [toX, y, toX, toY]]
         }

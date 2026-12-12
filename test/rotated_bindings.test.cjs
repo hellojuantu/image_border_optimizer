@@ -51,6 +51,23 @@ test('a rotated node highlights and binds on its visible edge for straight and l
     await verifyInk(page, [[615, 496]], [[615, 436]])
 })
 
+test('rotating a group routes its loopback beside the stacked boxes without crossing either one', async t => {
+    const page = await editor(t)
+    await draw(page, 'r', [350, 260], [450, 340])
+    await draw(page, 'r', [750, 260], [850, 340])
+    await draw(page, 'a', [400, 300], [800, 300])
+    await choose(page, 'Route', 'Loopback')
+    await page.keyboard.press('Control+a')
+    await page.keyboard.press('Control+g')
+    await quarterTurn(page, 600, 348.5, 260)
+    const ink = [[700, 148], [784, 348], [700, 548]]
+    const blank = [[648, 148], [648, 348], [648, 548], [691, 548]]
+    await verifyInk(page, ink, blank)
+    await page.reload()
+    await page.locator('.layer-label').nth(2).waitFor()
+    await verifyInk(page, ink, blank)
+})
+
 test('an arrow within a rotated box follows the box while its label stays horizontal', async t => {
     const page = await editor(t)
     await draw(page, 'r', [350, 220], [650, 380])
