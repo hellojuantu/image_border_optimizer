@@ -1,4 +1,5 @@
 import {createChoice} from './choice'
+import {createTypography} from './typography'
 import {colorControl} from './color_picker'
 import {layerId, layers} from '../scene/layers'
 import {config} from '../config/config'
@@ -16,9 +17,6 @@ export default class Attribute extends GenComponent {
 
     setupEvents() {
         const edits = {
-            textFont: (shape, font) => {
-                shape.font = font
-            },
             textColor: (shape, color) => {
                 shape.color = color
             },
@@ -58,9 +56,16 @@ export default class Attribute extends GenComponent {
         }
         const form = e('.gen-attribute')
         this.listen(form, 'submit', event => event.preventDefault())
+        this.listen(form, 'keydown', event => {
+            if (event.key === 'Escape' && !event.isComposing && this.control.textControl.inputOpen) {
+                event.preventDefault()
+                event.stopPropagation()
+                this.control.textControl.focusInput()
+            }
+        })
         this.listen(form, 'focusout', ({target}) => {
             const field = this.fields[target.dataset.value]
-            if (field && (target.type === 'number' || target.name === 'textFont')) {
+            if (field && target.type === 'number') {
                 target.value = displayValue(field)
             }
         })
@@ -75,10 +80,6 @@ export default class Attribute extends GenComponent {
                 return
             }
 
-            if (key === 'textFont' && !target.value.trim()) {
-                return
-            }
-
             const value = field.valueType === 'number' ? Number(target.value) : target.value
             field.value = value
             if (target.dataset.value === 'board.color') {
@@ -89,7 +90,7 @@ export default class Attribute extends GenComponent {
                 for (const ink of [config.shapeColor, config.textColor, config.penColor]) {
                     ink.default = value
                 }
-            } else if (['shapeFill', 'pattern', 'opacity', 'textFont', 'route'].includes(key)) {
+            } else if (['shapeFill', 'pattern', 'opacity', 'route'].includes(key)) {
                 field.default = value
             } else if ((key === 'shapeBorder' || key === 'penWeight') && value > 0) {
                 config.shapeBorder.default = config.penWeight.default = value
@@ -104,26 +105,53 @@ export default class Attribute extends GenComponent {
             if (input && (key === 'shapeX' || key === 'shapeY')) {
                 input.dataset[key === 'shapeX' ? 'x' : 'y'] = value
                 this.control.textControl.updateFloatTextPosition()
-            } else if (input && key === 'textFont') {
-                input.dataset.font = value
-                this.control.textControl.updateFloatTextPosition()
             } else if (input && key === 'textColor') {
                 input.style.color = value
+                if (document.activeElement.closest('.ink-palette')) {
+                    this.control.textControl.focusInput()
+                }
             }
 
             this.control.optimizer.requestDraw()
         })
     }
 
+    setFont(font) {
+        const {shapeControl, textControl, optimizer} = this.control
+        if (shapeControl.selection.hasLocked) {
+            return
+        }
+
+        config.textFont.value = config.textFont.default = font
+        const input = e('#id-text')
+        if (input) {
+            input.dataset.font = font
+            textControl.updateFloatTextPosition()
+            if (document.activeElement.type !== 'number') {
+                textControl.focusInput()
+            }
+        } else if (shapeControl.single?.isText) {
+            shapeControl.single.font = font
+        }
+
+        optimizer.requestDraw()
+    }
+
     builder(attributeMap) {
         this.fields = attributeMap
         const shape = this.control.shapeControl.single
-        const tool = this.control.textControl.container ? 'text' : shape ? layerId(shape) : this.scene.tool
+        const {editing, container} = this.control.textControl
+        const tool = editing || container ? 'text' : shape ? layerId(shape) : this.scene.tool
         e('.attr-container .title').textContent = layers[tool]?.name || (this.control.panel.image.file ? 'Frame' : 'Board')
         const form = e('.gen-attribute')
         form.replaceChildren()
         for (const [key, field] of Object.entries(attributeMap)) {
             if (field.value == null && field.default == null) {
+                continue
+            }
+
+            if (key === 'config.textFont') {
+                form.append(createTypography([field.value], ([font]) => this.setFont(font)))
                 continue
             }
 

@@ -54,7 +54,7 @@ test('plain text paste creates an editable layer while inputs retain native clip
     await page.keyboard.press('Enter')
     assert.equal(await page.locator('#id-text').innerText(), 'Roadmap')
     await page.keyboard.press('Escape')
-    await page.getByLabel('Text font').focus()
+    await page.getByLabel('Font size', {exact: true}).focus()
     assert.equal(await clipboard(page, 'paste', '24px Arial'), false)
     assert.equal(await clipboard(page, 'cut'), false)
     assert.equal(await page.locator('.layer-label').count(), 1)

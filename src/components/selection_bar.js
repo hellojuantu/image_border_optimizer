@@ -1,3 +1,4 @@
+import {appendSelectionTypography} from './typography'
 import '../public/css/selection.css'
 
 const arrangement = [
@@ -63,4 +64,5 @@ export function showSelection(selection, actions) {
     }
 
     form.replaceChildren(bar)
+    appendSelectionTypography(form, selection, actions.requestDraw)
 }

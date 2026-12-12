@@ -1,0 +1,74 @@
+.typography {
+    margin-bottom: 12px;
+}
+
+.typography .choice-list [role=option] {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    font-size: 14px;
+}
+
+.font-stepper, .font-presets {
+    display: grid;
+    align-items: stretch;
+    gap: 4px;
+    grid-template-columns: repeat(4, 1fr);
+}
+
+.font-stepper {
+    grid-template-columns: minmax(22px, 1fr) minmax(40px, 1.8fr) minmax(22px, 1fr);
+    gap: 0;
+    background: var(--control-bg);
+    border-radius: 6px;
+}
+
+.font-stepper .gen-input {
+    text-align: center;
+    padding-inline: 0;
+    background: transparent;
+    border-color: transparent;
+}
+
+.typography .gen-input:focus {
+    border-color: var(--accent);
+    background: white;
+}
+
+.font-stepper button, .font-presets button {
+    min-height: 32px;
+    background: var(--control-bg);
+    border: 0;
+    border-radius: 6px;
+    color: var(--muted);
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 500;
+    padding: 0;
+}
+
+.font-stepper button {
+    font-size: 17px;
+    font-weight: 400;
+}
+
+.font-stepper button:disabled {
+    opacity: .4;
+    cursor: default;
+}
+
+.font-stepper button:enabled:hover, .font-presets button:hover, .font-presets [aria-pressed=true] {
+    background: var(--active-bg);
+    color: var(--accent);
+}
+
+@media (pointer: coarse) {
+    .font-stepper button, .font-presets button {
+        min-height: 38px;
+    }
+}
+
+.selection-bar ~ .typography {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+}

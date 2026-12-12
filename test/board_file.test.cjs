@@ -185,7 +185,7 @@ test('a cleared font and a decodable image with a generic MIME type can round-tr
     const source = await editor(t)
     await draw(source, 'r', [320, 180], [480, 260], 'Review')
     await source.keyboard.press('Enter')
-    await source.getByLabel('Text font').fill('')
+    await source.getByLabel('Font size', {exact: true}).fill('')
     await source.locator('#id-text').press('Escape')
     await source.locator('#image-upload-input').setInputFiles({
         name: 'tile.bin', mimeType: 'application/octet-stream', buffer: await readFile('test/fixtures/tile.png'),
@@ -200,5 +200,5 @@ test('a cleared font and a decodable image with a generic MIME type can round-tr
     assert.equal(await page.locator('.layer-label').innerText(), 'Review')
     await page.locator('.layer-label').click()
     await page.keyboard.press('Enter')
-    assert.ok(await page.getByLabel('Text font').inputValue())
+    assert.equal(await page.getByLabel('Font size', {exact: true}).inputValue(), '20')
 })
