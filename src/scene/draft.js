@@ -21,6 +21,10 @@ function imageData(image) {
 
 function layerData(shape, textControl) {
     const type = layerId(shape)
+    if (shape.fromTarget || shape.toTarget) {
+        shape.update()
+    }
+
     const {x, y, w, h, color, border, fill, text, font, fromX, fromY, toX, toY, pattern, opacity} = shape
     if (type === 'text') {
         return {type, x, y, color, text, font}
@@ -29,10 +33,13 @@ function layerData(shape, textControl) {
     const label = shape === textControl?.container ? textControl.pendingLabel() : shape.label
     const style = {color, border, pattern, opacity, label: label ? {...label} : undefined}
     if (type === 'line' || type === 'arrow') {
-        return {type, fromX, fromY, toX, toY, ...style}
+        return {
+            type, fromX, fromY, toX, toY, ...style,
+            fromId: shape.fromTarget?.nodeId, toId: shape.toTarget?.nodeId, inside: shape.inside,
+        }
     }
 
-    const layer = {type, x, y, w, h, ...style, fill, vertices: shape.vertices}
+    const layer = {type, x, y, w, h, ...style, fill, vertices: shape.vertices, nodeId: shape.nodeId}
     if (shape.image) {
         layer.source = imageData(shape.image)
     }
@@ -40,7 +47,7 @@ function layerData(shape, textControl) {
     return layer
 }
 
-function restoreLayer(scene, {type, source, label, ...data}) {
+function restoreLayer(scene, {type, source, label, fromId, toId, ...data}) {
     const Shape = layers[type].type
     let shape
     if (type === 'image') {
@@ -59,12 +66,42 @@ function restoreLayer(scene, {type, source, label, ...data}) {
 
     Object.assign(shape, data)
     shape.idle()
-    shape.update()
     return shape
 }
 
-export function cloneLayer(scene, shape) {
-    return restoreLayer(scene, layerData(shape))
+function restoreLayers(scene, records) {
+    const shapes = records.map(record => restoreLayer(scene, record))
+    const nodes = new Map(shapes.filter(shape => shape.nodeId).map(shape => [shape.nodeId, shape]))
+    records.forEach(({fromId, toId}, index) => {
+        if (fromId || toId) {
+            const arrow = shapes[index]
+            arrow.fromTarget = nodes.get(fromId)
+            arrow.toTarget = nodes.get(toId)
+        }
+
+        shapes[index].update()
+    })
+    return shapes
+}
+
+export function cloneLayers(scene, shapes) {
+    const groups = new Map()
+    const copies = restoreLayers(scene, shapes.map(shape => layerData(shape)))
+    copies.forEach((copy, index) => {
+        const {groupId} = shapes[index]
+        if (groupId) {
+            if (!groups.has(groupId)) {
+                groups.set(groupId, crypto.randomUUID())
+            }
+
+            copy.groupId = groups.get(groupId)
+        }
+
+        if (copy.nodeId) {
+            copy.nodeId = crypto.randomUUID()
+        }
+    })
+    return copies
 }
 
 function snapshot(scene) {
@@ -114,7 +151,7 @@ function restorePanel(scene, {source, width, height, frame, layers, view, paper}
             panel.frame[key].value = value
         }
     }
-    panel.shapes = layers.map(layer => restoreLayer(scene, layer))
+    panel.shapes = restoreLayers(scene, layers)
     return panel
 }
 
@@ -162,7 +199,7 @@ async function openDraft(scene) {
         config.index.value = draft.index
     } else if (example) {
         const panel = scene.panels[0]
-        panel.shapes = releaseFlow.map(layer => restoreLayer(scene, layer))
+        panel.shapes = restoreLayers(scene, releaseFlow)
         panel.paper.grid = true
         panel.view.zoom = null
         scene.initialSelection = panel.shapes.at(-1)

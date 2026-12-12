@@ -1,4 +1,6 @@
-import {cloneLayer} from '../scene/draft'
+import {startErasing} from './eraser'
+import {drawTarget, findTarget} from '../gen_optimizer/connector'
+import {cloneLayers} from '../scene/draft'
 import Selection from './selection'
 import {showSelection} from '../components/selection_bar'
 import GenControls from "../gen_optimizer/gen_controls"
@@ -110,36 +112,23 @@ export default class ShapeControls extends GenControls {
         return shape && {shape, target: shape}
     }
 
-    eraseGesture(x, y) {
-        const erase = (px, py) => {
-            const target = this.pointInShape(px, py)
-            if (!target) {
-                return
-            }
-
-            this.selection.select(target)
-            for (const item of this.selection.items) {
-                item.deleted()
-            }
-            this.selection.clear()
-        }
-        erase(x, y)
-        return {
-            move: (nx, ny) => {
-                const steps = Math.ceil(Math.hypot(nx - x, ny - y) * config.zoom.value / 300)
-                for (let i = 1; i <= steps; i++) {
-                    erase(x + (nx - x) * i / steps, y + (ny - y) * i / steps)
-                }
-                x = nx
-                y = ny
-            },
+    previewConnection(x, y) {
+        const target = x == null ? null : findTarget(this.shapes, x, y)
+        if (this.hoverTarget !== target) {
+            this.hoverTarget = target
+            this.optimizer.requestDraw()
         }
     }
 
-    startGesture(x, y, additive) {
+    eraseGesture(x, y, altKey) {
+        this.eraser = startErasing(this, x, y, altKey)
+        return this.eraser
+    }
+
+    startGesture(x, y, additive, altKey) {
         const {tool} = this.scene
         if (tool === 'eraser') {
-            return this.eraseGesture(x, y)
+            return this.eraseGesture(x, y, altKey)
         }
 
         const hit = this.hitTest(x, y, additive)
@@ -153,11 +142,23 @@ export default class ShapeControls extends GenControls {
                 this.select(hit.shape)
             }
 
-            if (!this.single) {
-                return {move: this.selection.startMove(x, y)}
+            const before = Array.from(this.selection.items, shape => {
+                const {x, y, w, h, fromX, fromY, toX, toY, fromTarget, toTarget, inside} = shape
+                const position = shape.segments ? {fromX, fromY, toX, toY, fromTarget, toTarget, inside} : {x, y, w, h}
+                return {shape, position}
+            })
+            const move = this.single ? hit.target.startDrag(x, y) : this.selection.startMove(x, y)
+            return {
+                shape: this.single, move,
+                finish: type => {
+                    if (type !== 'pointerup') {
+                        for (const {shape, position} of before) {
+                            Object.assign(shape, position)
+                            shape.update()
+                        }
+                    }
+                },
             }
-
-            return {shape: hit.shape, move: hit.target.startDrag(x, y)}
         }
 
         if (tool === 'text') {
@@ -173,12 +174,12 @@ export default class ShapeControls extends GenControls {
                 move: (nx, ny) => {
                     this.marquee = {x, y, w: nx - x, h: ny - y}
                 },
-                finish: () => {
-                    if (this.marquee) {
+                finish: type => {
+                    if (this.marquee && type === 'pointerup') {
                         this.selection.marquee(x, y, x + this.marquee.w, y + this.marquee.h, additive)
-                        this.marquee = null
                     }
 
+                    this.marquee = null
                     this.showProperties()
                 },
             }
@@ -187,6 +188,7 @@ export default class ShapeControls extends GenControls {
         this.selection.clear()
         const Shape = layers[tool].type
         const shape = Shape.new(this.scene, x, y)
+        shape.beginConnection?.()
         this.addLayer(shape)
         return {
             shape,
@@ -201,7 +203,7 @@ export default class ShapeControls extends GenControls {
     }
 
     finishGesture({shape, finish}, eventType = 'pointerup') {
-        finish?.()
+        finish?.(eventType)
         if (!shape) {
             return
         }
@@ -244,24 +246,11 @@ export default class ShapeControls extends GenControls {
     }
 
     duplicateSelection() {
-        const groups = new Map()
-        const copies = []
-        for (const shape of this.shapes) {
-            if (!this.selection.items.has(shape)) {
-                continue
-            }
-
-            const copy = cloneLayer(this.scene, shape)
-            if (shape.groupId) {
-                if (!groups.has(shape.groupId)) {
-                    groups.set(shape.groupId, crypto.randomUUID())
-                }
-
-                copy.groupId = groups.get(shape.groupId)
-            }
-
-            copy.moveTo(shape.x + 16, shape.y + 16)
-            copies.push(copy)
+        const originals = this.shapes.filter(shape => this.selection.items.has(shape))
+        const copies = cloneLayers(this.scene, originals)
+        const moving = new Set(copies)
+        for (const shape of copies) {
+            shape.moveTo(shape.x + 16, shape.y + 16, moving)
         }
         this.shapes.unshift(...copies)
         this.selection.items = new Set(copies)
@@ -308,7 +297,9 @@ export default class ShapeControls extends GenControls {
                 return
             }
 
-            if (!this.optimizer.drawing) {
+            if (this.optimizer.drawing) {
+                this.scene.page.cancelGesture()
+            } else {
                 this.scene.page.exitTool()
             }
         })
@@ -397,9 +388,15 @@ export default class ShapeControls extends GenControls {
     draw() {
         for (let i = this.shapes.length - 1; i >= 0; i--) {
             const shape = this.shapes[i]
-            if (!shape.editing) {
+            if (this.eraser) {
+                this.eraser.draw(shape)
+            } else if (!shape.editing) {
                 shape.draw()
             }
+        }
+        this.eraser?.drawTrail()
+        if (this.scene.tool === 'arrow') {
+            drawTarget(this.context, this.hoverTarget)
         }
 
         if (this.single) {

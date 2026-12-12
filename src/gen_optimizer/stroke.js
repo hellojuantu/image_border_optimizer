@@ -14,7 +14,7 @@ export function applyStroke(context, shape) {
     const {color, border, pattern, opacity} = shape
     context.strokeStyle = color
     context.lineWidth = border
-    context.globalAlpha = opacity / 100
+    context.globalAlpha *= opacity / 100
     if (pattern === 'Dashed') {
         context.setLineDash([border * 4, border * 3])
     } else if (pattern === 'Dotted') {

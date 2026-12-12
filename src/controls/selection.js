@@ -140,7 +140,7 @@ export default class Selection {
         const offsets = Array.from(this.items, shape => [shape, shape.x - x, shape.y - y])
         return (nx, ny) => {
             for (const [shape, dx, dy] of offsets) {
-                shape.moveTo(nx + dx, ny + dy)
+                shape.moveTo(nx + dx, ny + dy, this.items)
             }
         }
     }
@@ -170,7 +170,7 @@ export default class Selection {
         groups.forEach(({members, start}, index) => {
             const delta = targets[index] - start
             for (const shape of members) {
-                shape.moveTo(shape.x + (axis === 'x' ? delta : 0), shape.y + (axis === 'y' ? delta : 0))
+                shape.moveTo(shape.x + (axis === 'x' ? delta : 0), shape.y + (axis === 'y' ? delta : 0), this.items)
             }
         })
     }
