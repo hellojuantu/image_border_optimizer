@@ -49,6 +49,10 @@ test('the page, welcome and file menu share the InkTack identity', async t => {
 test('Show panels reveals desktop controls without creating an edit', async t => {
     const page = await starter(t)
     await showPanels(page)
+    await page.mouse.click(340, 160)
+    await page.keyboard.down('Space')
+    await drag(page, [340, 160], [440, 250])
+    await page.keyboard.up('Space')
     await checkPanels(page)
     assert.ok(await page.getByRole('button', {name: 'Focus mode'}).isVisible())
     assert.ok(await page.getByRole('button', {name: 'Undo'}).isDisabled())
@@ -144,6 +148,50 @@ test('an empty board keeps its guide through menus, blank clicks and cancelled a
     const chooser = await openFromWelcome(page, 'Open images', 'image/*')
     await chooser.setFiles([])
     await checkEmpty()
+})
+
+for (const tool of ['Rectangle', 'Text']) {
+    test(`Escape during the first ${tool} drag restores the guide without an edit`, async t => {
+        const page = await starter(t)
+        await page.getByTitle(tool, {exact: true}).click()
+        await page.mouse.move(340, 160)
+        await page.mouse.down()
+        await page.mouse.move(440, 250)
+        assert.ok(await welcome(page).isHidden())
+        await page.keyboard.press('Escape')
+        await page.mouse.up()
+        await page.locator('.layer-label').waitFor({state: 'detached'})
+        assert.ok(await page.locator('#id-text').isHidden())
+        assert.ok(await welcome(page).isVisible())
+        assert.ok(await page.getByTitle('Undo', {exact: true}).isDisabled())
+    })
+}
+
+test('returning to Select during a pan restores the guide when the pointer is released', async t => {
+    const page = await starter(t)
+    await page.keyboard.press('h')
+    await page.mouse.move(340, 160)
+    await page.mouse.down()
+    await page.mouse.move(440, 250)
+    await page.keyboard.press('v')
+    assert.ok(await welcome(page).isHidden())
+    await page.mouse.up()
+    assert.ok(await welcome(page).isVisible())
+})
+
+test('undo to an empty canvas restores the guide only after leaving a continuous drawing tool', async t => {
+    const page = await starter(t)
+    await page.keyboard.press('p')
+    await drag(page, [340, 160], [440, 250])
+    await page.keyboard.press('Control+z')
+    assert.equal(await page.locator('.layer-label').count(), 0)
+    assert.ok(await welcome(page).isHidden())
+    await page.keyboard.press('Escape')
+    assert.ok(await welcome(page).isVisible())
+    await page.keyboard.press('Control+Shift+z')
+    assert.ok(await welcome(page).isHidden())
+    await page.keyboard.press('Control+z')
+    assert.ok(await welcome(page).isVisible())
 })
 
 test('empty drafts, new canvases and removing the last layer bring back the guide', async t => {

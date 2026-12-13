@@ -362,9 +362,10 @@ export default class PageConfigControls extends GenControls {
             if (gesture) {
                 this.shapeControl.finishGesture(gesture, 'pointercancel')
                 gesture = null
-                this.optimizer.drawing = false
                 this.optimizer.requestDraw()
             }
+
+            this.optimizer.drawing = false
         }
 
         this.scene.listen(window, 'blur', this.cancelGesture)

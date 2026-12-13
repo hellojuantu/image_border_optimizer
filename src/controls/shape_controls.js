@@ -357,6 +357,11 @@ export default class ShapeControls extends GenControls {
         }
     }
 
+    get singleUseTool() {
+        const {tool, page} = this.scene
+        return !!layers[tool] && tool !== 'pen' && !page.toolLocked
+    }
+
     finishGesture({shape, finish, resizing}, eventType = 'pointerup') {
         this.rotation = null
         finish?.(eventType)
@@ -387,7 +392,7 @@ export default class ShapeControls extends GenControls {
         shape.update()
         shape.idle()
         if (creating) {
-            if (this.scene.tool === 'pen' || this.scene.page.toolLocked) {
+            if (!this.singleUseTool) {
                 return
             }
 
@@ -498,6 +503,9 @@ export default class ShapeControls extends GenControls {
                 this.finishCrop(false)
             } else if (this.optimizer.drawing) {
                 this.scene.page.cancelGesture()
+                if (this.singleUseTool) {
+                    this.scene.page.exitTool()
+                }
             } else {
                 this.scene.page.exitTool()
             }

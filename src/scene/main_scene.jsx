@@ -56,6 +56,8 @@ export default class MainScene extends GenScene {
         const empty = !this.panel.shapes.length
         if (!empty || this.tool !== 'select' || this.page.textControl.inputOpen) {
             this.unbindComponent('welcome')
+        } else if (this.page.viewport.pan) {
+            this.page.viewport.pan.restoreWelcome = true
         } else if (!this.getComponent('welcome')) {
             this.bindComponent('welcome', new Welcome(this)).mount(document.getElementById('onboarding'))
         }

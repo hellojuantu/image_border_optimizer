@@ -60,7 +60,6 @@ export function bindTouch(viewport) {
             viewport.pan = {pinch: true}
             viewport.updateCursor()
             page.cancelGesture()
-            optimizer.drawing = false
             if (!page.textControl.inputOpen) {
                 Object.assign(shapeControl.selection, selection)
                 shapeControl.showProperties()
@@ -104,8 +103,7 @@ export function bindTouch(viewport) {
         touches.clear()
         selection = null
         anchor = null
-        viewport.pan = null
-        viewport.updateCursor()
+        viewport.endPan()
         optimizer.requestDraw()
     }
 
