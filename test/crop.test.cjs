@@ -27,6 +27,32 @@ async function layer(page) {
     return JSON.parse(bytes.subarray(4, 4 + bytes.readUInt32BE(0))).panels[0].layers.find(item => item.type === 'image')
 }
 
+test('compact crop actions stay reachable with Properties closed and survive a return to content', async t => {
+    const page = await fixture(t)
+    const before = await layer(page)
+    await page.setViewportSize({width: 320, height: 568})
+    const button = name => page.getByRole('button', {name, exact: true})
+    await button('Fit').click()
+    const center = await page.locator('.center').boundingBox()
+    const y = Math.round(center.y + center.height / 2)
+    for (const action of ['Cancel crop', 'Apply crop']) {
+        await button('Properties').click()
+        await button('Crop image').click()
+        assert.ok(await page.locator('.attr-container').isHidden())
+        await drag(page, [100, y], [160, y])
+        await page.locator('#id-canvas').dispatchEvent('wheel', {deltaX: 5000})
+        await button('Return to content').click()
+        await button(action).click()
+        await page.getByRole('group', {name: 'Drawing tools'}).waitFor()
+        const image = await layer(page)
+        if (action === 'Cancel crop') {
+            assert.deepEqual(image, before)
+        } else {
+            assert.equal(image.w, 60)
+        }
+    }
+})
+
 test('several crop drags commit as one edit and re-opening can recover the entire source', async t => {
     const page = await fixture(t)
     const initial = await layer(page)

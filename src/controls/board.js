@@ -1,6 +1,6 @@
 import {showShortcuts} from '../components/shortcuts.jsx'
 import {applyCanvasTheme} from '../components/theme'
-import {shapeBounds} from './selection'
+import {intersects, shapeBounds} from './selection'
 import {bindTouch} from './touch'
 import {config} from '../config/config'
 import {e} from '../gen_optimizer/gen_utils'
@@ -44,6 +44,8 @@ export function prepareBoard(page) {
 }
 
 export default class Viewport {
+    covers = []
+
     constructor(page) {
         const {scene} = page
         this.page = page
@@ -68,10 +70,20 @@ export default class Viewport {
 
     observeSize() {
         let previous
+        const controls = Array.from(document.querySelectorAll(
+            '.canvas-panel, .attr-container, .tools, .menu-trigger, .commands button, .mobile-panels button, .canvas-zoom, .history, .minimap'
+        ))
+
         const observer = new ResizeObserver(() => {
             const width = this.area.clientWidth
             const height = this.area.clientHeight
             if (!width || !height) {
+                return
+            }
+
+            this.covers = controls.map(control => control.getBoundingClientRect()).filter(rect => rect.width && rect.height)
+            if (previous && width === previous.width && height === previous.height) {
+                this.page.scene.getComponent('footer').updateVisibility()
                 return
             }
 
@@ -102,7 +114,26 @@ export default class Viewport {
         })
 
         observer.observe(this.area)
+        controls.forEach(control => observer.observe(control))
         this.page.scene.lifetime.signal.addEventListener('abort', () => observer.disconnect(), {once: true})
+    }
+
+    hasVisibleContent(view) {
+        const scale = this.page.panel.view.zoom / 100
+        return this.page.panel.shapes.some(shape => {
+            if (!intersects(shape, view)) {
+                return false
+            }
+
+            if (!this.covers.length) {
+                return true
+            }
+
+            const {x, y, w, h} = shapeBounds([shape])
+            const left = (x - view.x) * scale, top = (y - view.y) * scale
+            return !this.covers.some(rect => left >= rect.left && top >= rect.top
+                && left + w * scale <= rect.right && top + h * scale <= rect.bottom)
+        })
     }
 
     sync() {
@@ -133,20 +164,25 @@ export default class Viewport {
             return
         }
 
-        const {view} = panel
         if (!bounds) {
-            view.x = view.y = 0
+            panel.view.x = panel.view.y = 0
             this.page.setZoom(100)
             return
         }
 
-        Object.assign(view, fitView(bounds, this.visibleArea(), selectionOnly ? 1600 : 100))
+        this.fitBounds(bounds, selectionOnly ? 1600 : 100)
+    }
+
+    fitBounds(bounds, limit = 100, area = this.visibleArea()) {
+        const {view} = this.page.panel
+        Object.assign(view, fitView(bounds, area, limit))
         this.page.setZoom(view.zoom)
         this.refresh()
     }
 
     refresh() {
         this.page.textControl.updateFloatTextPosition()
+        this.area.dispatchEvent(new Event('viewchange'))
         this.page.optimizer.requestDraw()
     }
 

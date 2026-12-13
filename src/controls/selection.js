@@ -105,14 +105,14 @@ function rotatedIntersection(shape, area) {
     })
 }
 
-function intersects(shape, area) {
+export function intersects(shape, area) {
     if (shape.segments) {
         const label = shape.labelBounds?.()
         return (label && overlaps(label, area)) || shape.segments().some(segment => crosses(segment, shape.border / 2, area))
     }
 
     if (shape.vertices) {
-        if (!shape.angle && !overlaps(layerBounds(shape)[0], area)) {
+        if (!shape.angle && !shape.overflow && !overlaps(layerBounds(shape)[0], area)) {
             return false
         }
 

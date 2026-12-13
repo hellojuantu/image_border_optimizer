@@ -44,7 +44,7 @@ export default class ShapeControls extends GenControls {
         this.setupKey()
         scene.listen(document, 'click', event => {
             if (this.crop && !this.optimizer.drawing && !this.canvasArea.contains(event.target)
-                && !event.target.closest('.image-crop, [data-panel=properties], .canvas-zoom, .minimap')) {
+                && !event.target.closest('.image-crop, [data-panel=properties], .canvas-zoom, .minimap, .return-to-content')) {
                 this.finishCrop(true)
             }
         }, true)

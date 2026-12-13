@@ -21,6 +21,28 @@
     margin-top: 6px;
 }
 
+.image-actions small {
+    font-size: 12px;
+}
+
+.home:has(> .image-crop) .tools {
+    display: none;
+}
+
+.home > .image-crop {
+    position: fixed;
+    bottom: var(--safe-bottom);
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 2;
+    width: min(280px, 100vw - 2 * var(--side));
+    padding: 4px;
+    background: var(--surface, white);
+    box-shadow: var(--panel-shadow);
+    border-radius: 12px;
+    --control-height: 40px;
+}
+
 .image-buttons :is(button, a) {
     display: flex;
     align-items: center;

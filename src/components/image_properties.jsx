@@ -1,6 +1,8 @@
+import {createPortal} from '@inktack/gen-optimizer'
 import {parseImageLink} from '../scene/image_link'
 import {openDialog} from './dialog'
 import {icon} from './icons'
+import {compact} from './mobile'
 import '../public/css/image_properties.css'
 
 function ImageButton({label, symbol, ...props}) {
@@ -94,18 +96,27 @@ export function ImageActions({control, onChange}) {
                     </div>
                 )}
             </div>
+            {!compact.matches && <small>Double-click or press Enter to crop.</small>}
         </section>
     )
 }
 
 export function ImageCrop({control}) {
+    const buttons = (
+        <div className="image-buttons">
+            <button type="button" onClick={() => control.finishCrop(false)}>Cancel crop</button>
+            <button type="button" onClick={() => control.finishCrop(true)}>Apply crop</button>
+        </div>
+    )
+
+    if (compact.matches) {
+        return createPortal(<div className="image-crop">{buttons}</div>, document.getElementById('app'))
+    }
+
     return (
         <div className="image-crop">
             Drag the handles to crop the image.
-            <div className="image-buttons">
-                <button type="button" onClick={() => control.finishCrop(false)}>Cancel crop</button>
-                <button type="button" onClick={() => control.finishCrop(true)}>Apply crop</button>
-            </div>
+            {buttons}
         </div>
     )
 }

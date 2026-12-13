@@ -12,6 +12,57 @@ async function exportPng(page) {
     return readFile(await download.path())
 }
 
+test('return to content fits distant group members only on request, including the empty space between them', async t => {
+    const page = await editor(t)
+    const back = page.getByRole('button', {name: 'Return to content'})
+    const pan = deltaX => page.locator('#id-canvas').dispatchEvent('wheel', {deltaX})
+    assert.ok(await back.isHidden())
+    await page.keyboard.press('r')
+    await drag(page, [400, 220], [520, 320])
+    await pan(5000)
+    await back.waitFor()
+    await page.keyboard.press('r')
+    await drag(page, [400, 220], [520, 320])
+    await back.waitFor({state: 'hidden'})
+    await page.keyboard.press('Control+a')
+    await page.keyboard.press('Control+g')
+    await pan(-2500)
+    await back.waitFor()
+    assert.equal(await zoomPercent(page), '100')
+    await back.click()
+    await back.waitFor({state: 'hidden'})
+    assert.ok(Number(await zoomPercent(page)) < 100)
+    assert.equal(await page.locator('.layer-row.grouped').count(), 2)
+    await page.getByTitle('Undo').click()
+    assert.equal(await page.locator('.layer-row.grouped').count(), 0)
+})
+
+test('return to content accounts for the visible panels without treating the entire side columns as covered', async t => {
+    const page = await editor(t)
+    const back = page.getByRole('button', {name: 'Return to content'})
+    const pan = (deltaX, deltaY = 0) => page.locator('#id-canvas').dispatchEvent('wheel', {deltaX, deltaY})
+    await page.keyboard.press('r')
+    await drag(page, [400, 110], [460, 170])
+    await page.keyboard.press('Escape')
+    await pan(350)
+    await back.waitFor()
+    await pan(0, -120)
+    await back.waitFor({state: 'hidden'})
+    await pan(0, 120)
+    await back.waitFor()
+    await page.getByTitle('Focus mode').click()
+    await back.waitFor({state: 'hidden'})
+    await page.getByTitle('Focus mode').click()
+    await back.waitFor()
+    await page.locator('.layer-label').click()
+    await pan(-950)
+    await back.waitFor({state: 'hidden'})
+    await pan(-100)
+    await back.waitFor()
+    await page.keyboard.press('Escape')
+    await back.waitFor({state: 'hidden'})
+})
+
 test('an image fits on import and keeps independent zoom and PNG bounds after navigation', async t => {
     const page = await editor(t)
     const canvas = page.locator('#id-canvas')
@@ -169,4 +220,26 @@ test('resizing a fitted desktop board keeps the drawing visible without overridi
     await page.setViewportSize({width: 800, height: 610})
     await settled()
     assert.equal(await zoomPercent(page), '125')
+})
+
+test('return to content notices a label behind either the tools or zoom controls', async t => {
+    const page = await editor(t)
+    const back = page.getByRole('button', {name: 'Return to content'})
+    await page.keyboard.press('t')
+    await page.mouse.click(400, 400)
+    await page.locator('#id-text').fill('Hi')
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('Escape')
+    let x = 410, y = 400
+    for (const name of ['Drawing tools', 'Zoom']) {
+        const box = await page.getByRole('group', {name, exact: true}).boundingBox()
+        const cx = box.x + box.width / 2, cy = box.y + box.height / 2
+        await page.locator('#id-canvas').dispatchEvent('wheel', {deltaX: x - cx, deltaY: y - cy})
+        await back.waitFor()
+        await back.click()
+        await back.waitFor({state: 'hidden'})
+        const center = await page.locator('.center').boundingBox()
+        x = center.x + center.width / 2
+        y = center.y + center.height / 2
+    }
 })
