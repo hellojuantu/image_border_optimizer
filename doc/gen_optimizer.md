@@ -3,7 +3,7 @@
 GenOptimizer renders HTML and SVG components and schedules drawing on a 2D canvas. You can use either part on its own. In InkTack, [App](../src/components/app.jsx) defines the page and [MainScene](../src/scene/main_scene.jsx) connects the editor to the canvas.
 
 - **Start here** · [Run the examples](#run-the-examples) · [Write a component](#write-a-component) · [Build a drawing app](#build-a-drawing-app)
-- **UI reference** · [Package exports](#package-exports) · [JSX and DOM updates](#jsx-and-dom-updates) · [Component lifetime](#component-lifetime) · [State scheduling](#state-scheduling) · [Manual bindings](#manual-bindings)
+- **UI reference** · [Package exports](#package-exports) · [JSX and DOM updates](#jsx-and-dom-updates) · [Component lifetime](#component-lifetime) · [State scheduling](#state-scheduling) · [React comparison](#react-comparison) · [Manual bindings](#manual-bindings)
 - **Canvas reference** · [Scenes and frames](#scenes-and-frames) · [Sizing and coordinates](#sizing-and-coordinates) · [Keyboard and gestures](#keyboard-and-gestures)
 - **Maintenance** · [Avoid redundant work](#avoid-redundant-work) · [Troubleshooting](#troubleshooting) · [Verify a change](#verify-a-change)
 
@@ -215,16 +215,21 @@ A host `ref` is a callback. The renderer calls it with the node after the tree u
 ### Attributes, styles, and events
 
 - `className` and `htmlFor` map to `class` and `for`. Use native SVG names such as `viewBox` and `stroke-width`.
-- Nullish attributes disappear. Boolean attributes such as `disabled` use presence or absence. Boolean `aria-*` and `data-*` values become the strings `"true"` or `"false"`.
+- Nullish attributes disappear. Boolean attributes such as `disabled` use presence or absence. Boolean `aria-*`, `data-*`, `draggable`, `spellCheck`, and `contentEditable` values become the strings `"true"` or `"false"`.
 - Pass a style object with explicit length units, such as `style={{width: '12px', '--accent': color}}`. Replace changed objects so the renderer can compare old and new fields.
-- Handlers receive native browser events. The renderer strips `on` and lowercases the rest. `onDoubleClick` maps to `dblclick`. Use `this.listen` for capture or other listener options.
+- Handlers receive native browser events. Append `Capture` to run before the target handler. [CommandMenu](../src/components/command_menu.js) uses `onClickCapture` to return focus to the trigger before a command opens a dialog. The dialog can then restore focus when it closes.
+- `onDoubleClick` maps to `dblclick`. The names `onGotPointerCapture` and `onLostPointerCapture` refer to pointer events. Append a second `Capture` for their capture phase. Use `this.listen` when you need options such as `passive` or a target outside the rendered tree.
 - Use `onInput` for each edit and `onChange` for the browser's change event. Read `event.currentTarget.value` or `.checked` inside the handler, before a queued updater runs.
 
 ### Controlled fields
 
 A non-null `value` or `checked` controls the corresponding DOM property. Each render restores that property if the browser value differs, even when the prop stayed the same. For a focused number input, the renderer keeps a nonempty edit if its numeric value matches the prop.
 
-Omit the prop from the first render to let the browser own the field. Removing a previously supplied value clears it. Removing `checked` resets it to false. To start a fresh uncontrolled edit when a record changes, key the input by record ID. See the [form and identity tests](../test/gen_dom.test.cjs).
+For a multiple select, pass an array of strings or numbers as `value`. Read the selected values from `Array.from(event.currentTarget.selectedOptions, option => option.value)`. The renderer updates selected options after reconciling the option list.
+
+For a browser-managed field, set `defaultValue` or `defaultChecked` on mount. Changing that default later keeps both the edit and the original reset value. This lets the system theme radio in [FileMenu](../src/components/app.jsx) supply an initial choice while [the theme binding](../src/components/theme.js) restores the saved preference. The [form tests](../test/gen_forms.test.cjs) exercise typing, multiple selections, rerendering, and native reset.
+
+Omit both the value and its default to use the browser's initial state. Removing a previously supplied value clears it. Removing `checked` resets it to false. To start a fresh uncontrolled edit when a record changes, key the input by record ID. See the [form and identity tests](../test/gen_dom.test.cjs).
 
 ## Component lifetime
 
@@ -232,9 +237,9 @@ Choose one owner for each part of the DOM.
 
 | Owner | How to start | How to update and stop |
 | --- | --- | --- |
-| A JSX parent | Return `<Picker/>`. The renderer constructs the class without arguments. Pass a scene as a prop if needed. | Render with new props. Removing the child unmounts it. |
+| A JSX parent | Return `<Picker/>`. The renderer constructs the class without arguments. See [BoardSettings](../src/components/board_settings.jsx). Pass a scene as a prop if needed. | Render with new props. Removing the child unmounts it. |
 | A standalone instance | Call `new Controls(scene).mount(host, props)`. The constructor stores `scene` on the instance. | Call `instance.buildWith(nextProps)`, then `instance.unmount()` when finished. |
-| An existing DOM widget | Call `instance.buildWith(props)` directly. The instance manages existing nodes or a separate root. | Later `buildWith` calls reuse the lifetime. Release any separate root in cleanup. See [CommandMenu](../src/components/command_menu.js) and [BoardSettings](../src/components/board_settings.jsx). |
+| An existing DOM widget | Call `instance.buildWith(props)` directly. The instance manages existing nodes or a separate root. | Later `buildWith` calls reuse the lifetime. Release any separate root in cleanup. See the [manual parent test](../test/gen_batch.test.cjs). |
 
 Both `mount` and `buildWith` run synchronously and return the instance. A first call to `buildWith` starts a lifetime without a rendering target. In that mode the framework ignores the return value of `render`. Calling `mount` on an active instance throws.
 
@@ -243,7 +248,7 @@ Both `mount` and `buildWith` run synchronously and return the instance. A first 
 1. **First render.** Initialize `state` on the instance. The framework assigns props and calls `render(props)`. Keep render logic free of side effects when returning JSX.
 2. **Mount.** After the tree update and the component's host refs, `componentDidMount()` runs once per lifetime. Attach listeners or start observers here.
 3. **Update.** During `shouldComponentUpdate(nextProps, nextState)`, `this.props` and `this.state` still hold the previous values. Returning `false` commits the new values and skips both `render` and `componentDidUpdate`. Otherwise, the framework assigns the new values, renders, then calls `componentDidUpdate(previousProps, previousState)`.
-4. **Unmount.** The framework cancels pending work and calls `componentWillUnmount()` if the mount hook stage began. It clears props, aborts listeners, runs registered cleanup callbacks in order, and unmounts the owned view. A parent may already have removed the host from the document.
+4. **Unmount.** The framework cancels pending work and calls `componentWillUnmount()` if the mount hook stage began. It clears props, aborts listeners, runs registered cleanup callbacks in order, and unmounts the owned view. For a renderer-owned tree the hook runs before the host is removed. Releasing a ref calls it with `null` only if it received a node. A ref scheduled for a discarded mount never attaches. The [cleanup tests](../test/gen_cleanup.test.cjs) cover these cases.
 
 Use `this.listen(target, type, handler, options?)` to scope a native listener to the active lifetime. The component supplies its own abort signal. Register other cleanup with `this.onCleanup(callback)`, as the [gallery](../src/components/examples.jsx) does for an observer. Capture `const signal = this.signal` before asynchronous work and check `signal.aborted` after awaiting it. A remounted instance has a different signal.
 
@@ -262,7 +267,9 @@ Use `this.listen(target, type, handler, options?)` to scope a native listener to
 
 Within a batch, jobs run in mount order. A parent normally precedes its children even if the child queued work first. A synchronous `buildWith(nextProps)`, including one caused by a parent render, consumes the child's pending patches with the new props. Its original queued job then does nothing. A child removed before its turn runs neither its updaters nor its callbacks.
 
-Callbacks run in enqueue order with the instance as `this`, after any update hook. They also run for skipped renders. Work queued by a callback starts a later batch. Unmount cancels outstanding callbacks, including any remaining in that commit. See the [scheduler tests](../test/gen_component.test.cjs) and [parent and child tests](../test/gen_children.test.cjs).
+For a JSX tree, the scheduler applies sibling DOM changes before running update hooks and callbacks. A parent that skips rendering still allows queued descendants to update. When the parent has a callback, descendant effects run first. Only the current batch is eligible. An imperative component started with `buildWith` and no root has an isolated commit so it can read its own refs before supplying props to a queued child. See [batch tests](../test/gen_batch.test.cjs).
+
+A regular function updater receives the component instance as `this`. Callbacks on a given component run in enqueue order with the instance as `this`, after any update hook. They also run for skipped renders. Work queued by a callback starts a later batch. Unmount cancels outstanding callbacks, including any remaining in that commit. See the [scheduler tests](../test/gen_component.test.cjs) and [parent and child tests](../test/gen_children.test.cjs).
 
 ### Error handling
 
@@ -272,13 +279,37 @@ Callbacks run in enqueue order with the instance as `this`, after any update hoo
 - Completed sibling updates and post-render effects can still run after another component fails. There is no tree-wide rollback. A throwing post-commit callback does not undo the commit.
 - The [callback runner](../packages/gen-optimizer/run_all.js) attempts the remaining callbacks and cleanup steps. One failure propagates directly. Multiple failures produce an `AggregateError` with an `errors` array. A `try` around `setState` cannot catch a later microtask failure.
 
+## React comparison
+
+The closest model is a [React class component](https://react.dev/reference/react/Component). GenOptimizer has its own renderer. Import its own JSX runtime and mount into a browser DOM container. The following boundaries matter when moving a component from React.
+
+| Task | GenOptimizer behavior |
+| --- | --- |
+| Initialize a tree | `root.render(view)` patches the DOM synchronously. The comparison uses React's `flushSync` only to establish its initial tree. |
+| Update state | `setState` batches work in a microtask. The scheduler uses mount order and has no priorities or interruptible rendering. |
+| Preserve a field during sorting | Match key and type. A keyed function must resolve to one element when it renders content. A nested class needs one host element. |
+| Share state between siblings | Pass data and callbacks from a parent. A function is a view computed from props. State and lifecycle methods live on a class. There are no React Hooks or Context providers. |
+| Handle a form | Listeners run on the element with native event timing. Use `onInput` for live text, `onChange` for browser commits, and [capture handlers](https://react.dev/learn/responding-to-events#capture-phase-events) for early dispatch. |
+| Recover from an error | A component can show a fallback for a rejected operation. There is no React error boundary, hydration, server renderer, or Suspense protocol. |
+| Draw on a canvas | Keep the scene and bitmap outside the JSX update queue. Use `requestDraw()` for frame scheduling and reserve component state for controls and visible UI. |
+
+Run the [React comparison](../.agent/skills/verify-gen-optimizer/SKILL.md#react-comparison) to check 13 browser scenarios against React DOM 18.3.1. The [probe](../.agent/skills/verify-gen-optimizer/compare.cjs) uses the same parent and two keyed children for each renderer. It compares ordered traces of state, DOM text, update callbacks, and removal. Matching these scenarios establishes the tested class behavior only.
+
+### How InkTack divides work
+
+- [Workspace](../src/main.jsx) owns the stable editor shell, startup status and pending operations. Each task has an identity. Completing a second import cannot hide progress for the first. A CSS delay avoids flashing an indicator on quick operations. A failed startup exposes a reload action.
+- [Toolbar](../src/components/app.jsx) renders the active tool and mobile panels. FileMenu shares command behavior with the zoom menu. Changing the active paper keys a fresh settings component. The [welcome view](../src/components/welcome.jsx) derives its contrast directly from that paper.
+- [Footer](../src/components/footer.jsx) owns zoom, the map toggle, its pointer events, and overview canvas. [CanvasSize](../src/components/canvas_size.jsx) renders in the inspector on compact displays and in the footer on wider displays. Each reads dimensions from the active panel.
+- [History](../src/scene/history.jsx) owns the undo and redo stacks and their buttons. Edits and panel switches persist immediately. Continuous viewport changes share a pending write for up to 120 ms. Page exit flushes it. An abrupt browser crash can lose the last fraction of a second of navigation.
+- [MainScene](../src/scene/main_scene.jsx) connects these views with the canvas engine. The engine owns input, pixel ratio, and drawing. Browser APIs such as pointer capture, file pickers, and modal focus still need explicit calls.
+
 ## Manual bindings
 
 Use JSX for a tree the renderer owns. These helpers work with existing nodes or components managed outside that tree.
 
 | Helper | Contract | Example |
 | --- | --- | --- |
-| [`childSlot(parent, create)`](../packages/gen-optimizer/gen_children.js) | Create the slot during the parent's active lifetime. The returned `slot(key, props)` calls `create(key)` for a new key and returns the child's `buildWith(props)` result. Equal keys use `Object.is`. A different key unmounts the previous child first. A nullish key or parent cleanup clears the slot. | [Board settings by active paper](../src/scene/main_scene.jsx) |
+| [`childSlot(parent, create)`](../packages/gen-optimizer/gen_children.js) | Create the slot during the parent's active lifetime. The returned `slot(key, props)` calls `create(key)` for a new key and returns the child's `buildWith(props)` result. Equal keys use `Object.is`. A different key unmounts the previous child first. A nullish key or parent cleanup clears the slot. | [Child slot tests](../test/gen_children.test.cjs) |
 | [`new GenList(parent, {key, create, update})`](../packages/gen-optimizer/gen_list.js) | Give the list its own container. `render(items)` computes `key(item, index, items)`, defaulting to the item itself. Duplicate keys fail before DOM changes. The list removes missing nodes, calls `create(item)` for new keys, and calls `update(node, item, index, items)` for every current item. `get(key)` and `entries()` expose the node map. | [Keyed list tests](../test/gen_runtime.test.cjs) |
 | [`bindView(bindings)`](../packages/gen-optimizer/gen_view.js) | Supply one setter per field. The returned function takes partial values and calls each supplied field's setter on first use or when `Object.is` detects a change. Omitted fields keep their last values. | [Field update tests](../test/gen_view.test.cjs) |
 

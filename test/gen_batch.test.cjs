@@ -148,3 +148,81 @@ test('failed scheduled jobs still report errors and flush successful updates', a
 
     assert.deepEqual(events, ['updated', '1', 'updater'])
 })
+
+test('skipping a parent still commits its queued descendants before its callback', async t => {
+    const page = await openRuntime(t)
+    const events = await page.evaluate(async () => {
+        const {createRoot, h, GenComponent} = await import('/index.js')
+        const host = document.querySelector('output')
+        const root = createRoot(host)
+        const events = []
+        let parent, middle, child
+
+        class Row extends GenComponent {
+            componentDidMount() {
+                child = this
+            }
+
+            componentDidUpdate() {
+                events.push('child updated')
+            }
+
+            render() {
+                return h('span', null, this.state.value)
+            }
+        }
+
+        class List extends GenComponent {
+            componentDidMount() {
+                parent = this
+            }
+
+            shouldComponentUpdate() {
+                return false
+            }
+
+            render() {
+                return h('section', null, h('div', null, h(Row)))
+            }
+        }
+
+        class Outer extends List {
+            componentDidMount() {
+                middle = parent
+                parent = this
+            }
+
+            render() {
+                return h('section', null, h(List))
+            }
+        }
+
+        root.render(h(Outer))
+        middle.setState({active: true})
+        child.setState({value: 'new'}, () => events.push('child callback'))
+        parent.setState({}, () => events.push('parent sees ' + host.textContent))
+        await Promise.resolve()
+        parent.forceUpdate(() => events.push('outer sees ' + host.textContent))
+        child.setState({value: 'next'}, () => events.push('child callback'))
+        await Promise.resolve()
+        const failure = new Promise(resolve => window.addEventListener('error', event => {
+            event.preventDefault()
+            resolve(event.error.message)
+        }, {once: true}))
+
+        parent.setState({value: 'accepted'}, () => events.push(parent.state.value))
+        child.setState(() => {
+            throw new Error('child failed')
+        })
+
+        events.push(await failure)
+        root.unmount()
+        return events
+    })
+
+    assert.deepEqual(events, [
+        'child updated', 'child callback', 'parent sees new',
+        'child updated', 'child callback', 'outer sees next',
+        'accepted', 'child failed',
+    ])
+})

@@ -2,6 +2,7 @@ import {moveNode} from './gen_list.js'
 import {runAll} from './run_all.js'
 
 export const mountView = Symbol('mountView')
+export const visitChildren = Symbol('visitChildren')
 
 let effects
 
@@ -213,9 +214,9 @@ function setRef(item, ref) {
 }
 
 // Finish transferring ownership of the new tree before surfacing cleanup failures.
-function cleanupDuringRender(cleanup) {
+export function deferError(action) {
     try {
-        cleanup()
+        action()
     } catch (error) {
         afterRender(() => {
             throw error
@@ -238,6 +239,24 @@ function release(item) {
     }
 }
 
+function remove(item) {
+    try {
+        release(item)
+    } finally {
+        item.node.remove()
+    }
+}
+
+function visit(item, callback) {
+    if (item.component) {
+        callback(item.component)
+    } else if (item.live) {
+        for (const child of item.children) {
+            visit(child, callback)
+        }
+    }
+}
+
 function patchComponent(parent, previous, view) {
     if (previous) {
         previous.component.buildWith(view.props)
@@ -249,6 +268,9 @@ function patchComponent(parent, previous, view) {
     const item = {view, component}
     let child
     component[mountView]({
+        [visitChildren](callback) {
+            visit(child, callback)
+        },
         render(output) {
             commit(() => {
                 const [next, ...rest] = normalize([output])
@@ -259,8 +281,8 @@ function patchComponent(parent, previous, view) {
                 if (child && (child.view.type !== next.type || child.view.key !== next.key)) {
                     const old = child
                     child = patch(parent, null, next)
+                    deferError(() => release(old))
                     old.node.replaceWith(child.node)
-                    cleanupDuringRender(() => release(old))
                 } else {
                     child = patch(parent, child, next)
                 }
@@ -270,8 +292,7 @@ function patchComponent(parent, previous, view) {
         },
         unmount() {
             if (child) {
-                child.node.remove()
-                release(child)
+                remove(child)
             }
         },
     }, view.props)
@@ -349,7 +370,7 @@ function patch(parent, previous, view) {
     item.children = children
     item.live = props.value != null || props.checked != null || children.some(child => child.component || child.live)
     if (oldRef !== props.ref) {
-        cleanupDuringRender(() => setRef(item, props.ref))
+        deferError(() => setRef(item, props.ref))
     }
 
     return item
@@ -389,14 +410,11 @@ function reconcile(parent, previous, views) {
             }
         }
     } catch (error) {
-        cleanupDuringRender(() => runAll(added, release))
+        deferError(() => runAll(added, release))
         throw error
     }
 
-    cleanupDuringRender(() => runAll(removed, item => {
-        item.node.remove()
-        release(item)
-    }))
+    deferError(() => runAll(removed, remove))
 
     let cursor = parent.firstChild
     for (const {node} of next) {
@@ -413,6 +431,11 @@ function reconcile(parent, previous, views) {
 export function createRoot(container) {
     let items
     return {
+        [visitChildren](callback) {
+            for (const item of items) {
+                visit(item, callback)
+            }
+        },
         render(view) {
             if (items === null) {
                 throw new Error('Cannot render an unmounted root')
@@ -436,8 +459,7 @@ export function createRoot(container) {
             const mounted = items
             items = null
             if (mounted) {
-                container.replaceChildren()
-                runAll(mounted, release)
+                runAll(mounted, remove)
             }
         },
     }
