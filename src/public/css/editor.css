@@ -706,11 +706,6 @@ footer button:disabled {
     background: #eef4ffdb;
 }
 
-.layer-row.grouped {
-    border-left: 2px solid var(--accent);
-    border-radius: 0 4px 4px 0;
-}
-
 #id-canvas {
     touch-action: none;
 }

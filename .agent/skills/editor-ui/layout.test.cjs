@@ -27,6 +27,12 @@ test('grouping nonadjacent layers keeps selection controls aligned and undo rest
 
     await button('Group').click()
     assert.deepEqual(await labels.allInnerTexts(), ['Diamond', 'Rectangle', 'Ellipse'])
+    const rows = await page.locator('.layer-row').evaluateAll(nodes => nodes.map(node => {
+        const style = getComputedStyle(node)
+        return [style.borderLeftWidth, style.borderRadius, node.querySelector('i').getBoundingClientRect().left]
+    }))
+    assert.deepEqual(rows[0], rows[2])
+    assert.deepEqual(rows[1], rows[2])
     await button('Undo').click()
     assert.deepEqual(await labels.allInnerTexts(), original)
 })
