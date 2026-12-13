@@ -1,12 +1,12 @@
-.starting .right, .starting .left:not(.file-drop):not(:has(.image-block ~ .image-block)) .canvas-panel {
+.home:has([data-focus-mode=welcome]) .right, .home:has([data-focus-mode=welcome]) .left:not(.file-drop):not(:has(.image-block ~ .image-block)) .canvas-panel {
     display: none;
 }
 
-.starting .center {
+.home:has([data-focus-mode=welcome]) .center {
     grid-column: 2 / -1;
 }
 
-.starting:not(:has(.image-block ~ .image-block)) .welcome {
+.home:has([data-focus-mode=welcome]):not(:has(.image-block ~ .image-block)) .welcome {
     position: fixed;
     inset: 72px 8px 64px;
 }
@@ -25,7 +25,7 @@
     color: #686e79;
 }
 
-.focus-mode .welcome, .welcome-touch {
+.home:has([data-focus-mode=focused]) .welcome, .welcome-touch {
     display: none;
 }
 

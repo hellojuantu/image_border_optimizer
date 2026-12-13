@@ -1,6 +1,6 @@
 import CommandMenu from './command_menu'
 import BoardSettings from './board_settings'
-import MobilePanels from './mobile'
+import MobilePanels, {compact} from './mobile'
 import Footer from './footer'
 import {icon} from './icons'
 import {showSettings} from './setting_dialog'
@@ -163,8 +163,27 @@ export function App({surface}) {
 }
 
 class Toolbar extends MobilePanels {
+    get panelMode() {
+        if (this.state.focused) {
+            return 'focused'
+        }
+
+        return !compact.matches && this.scene.getComponent('welcome') ? 'welcome' : 'normal'
+    }
+
+    togglePanels = () => {
+        if (this.panelMode === 'welcome') {
+            this.scene.unbindComponent('welcome')
+        } else {
+            this.setState(({focused}) => ({focused: !focused}))
+        }
+    }
+
     render({page}) {
         const {open} = this.state
+        const mode = this.panelMode
+        const label = mode === 'welcome' ? 'Show panels' : 'Focus mode'
+
         return (
             <>
                 <FileMenu page={page} panel={page.panel}/>
@@ -183,7 +202,8 @@ class Toolbar extends MobilePanels {
                     <button type="button" onClick={() => page.downloadImages()} data-value="action.downloadImagesButton" className="primary" aria-label="Export all" title="Export all">
                         <i data-icon="download">{icon('download')}</i><span>Export all</span>
                     </button>
-                    <button type="button" data-focus-mode onClick={event => page.toggleFocus(event.currentTarget)} data-icon="focus" className="command" aria-label="Focus mode" title="Focus mode" aria-pressed="false">{icon('focus')}</button>
+                    <button type="button" data-focus-mode={mode} onClick={this.togglePanels} data-icon="focus"
+                        className="command" aria-label={label} title={label} aria-pressed={mode === 'focused'}>{icon('focus')}</button>
                 </div>
             </>
         )

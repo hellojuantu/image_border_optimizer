@@ -88,16 +88,6 @@ export default class PageConfigControls extends GenControls {
         await this.handleImageUpload(files)
     }
 
-    toggleFocus(button) {
-        const app = e('#app')
-        if (app.classList.contains('starting')) {
-            this.scene.unbindComponent('welcome')
-            return
-        }
-
-        button.setAttribute('aria-pressed', String(app.classList.toggle('focus-mode')))
-    }
-
     chooseTool(tool) {
         if (temporaryTools.has(tool)) {
             if (tool === this.scene.tool) {
