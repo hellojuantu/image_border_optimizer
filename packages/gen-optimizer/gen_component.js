@@ -1,4 +1,4 @@
-import {afterRender, commit, createRoot, deferError, mountView, visitChildren} from './dom.js'
+import {afterRender, commit, createRoot, deferError, mountView, skipPatch, visitChildren} from './dom.js'
 import {runAll} from './run_all.js'
 
 let nextOrder = 0
@@ -123,8 +123,13 @@ export default class GenComponent {
                     return this
                 }
 
-                lifetime.root?.render(view)
-            } else if (activeBatch) {
+                repaint = view !== skipPatch
+                if (repaint) {
+                    lifetime.root?.render(view)
+                }
+            }
+
+            if (!repaint && activeBatch) {
                 this.#flushChildren()
             }
 

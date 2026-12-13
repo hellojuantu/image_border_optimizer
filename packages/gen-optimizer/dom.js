@@ -190,6 +190,10 @@ function patchProps(node, previous, next) {
                 }
             })
         } else if ((name === 'value' || name === 'checked') && name in node) {
+            if (old == null) {
+                return
+            }
+
             if (value == null && node.localName === 'select' && node.multiple) {
                 node.selectedIndex = -1
             } else if (value == null) {
@@ -245,6 +249,8 @@ export function deferError(action) {
 
 function release(item) {
     if (item.component) {
+        item.removing = true
+        item.anchor?.remove()
         item.component.unmount()
     } else if (item.view.type) {
         for (const name of Object.keys(handlers.get(item.node) ?? {})) {
@@ -289,7 +295,7 @@ function patchComponent(parent, previous, view) {
     const item = {
         view, component, children: [],
         get node() {
-            return this.children[0]?.node
+            return this.anchor ?? this.children[0]?.node
         },
     }
 
@@ -300,10 +306,6 @@ function patchComponent(parent, previous, view) {
             }
         },
         render(output) {
-            if (output === skipPatch) {
-                return
-            }
-
             const views = normalize([output])
             if (!views.length) {
                 views.push({type: null, text: ''})
@@ -313,6 +315,12 @@ function patchComponent(parent, previous, view) {
             component[didPatch]?.()
         },
         unmount() {
+            const first = item.node
+            if (!item.removing && first?.parentNode && (first.previousSibling || first.nextSibling)) {
+                item.anchor = parent.ownerDocument.createTextNode('')
+                first.before(item.anchor)
+            }
+
             runAll(item.children, remove)
         },
     }, view.props)
@@ -332,12 +340,12 @@ function selectOptions(node, value, initial) {
     }
 }
 
-function patch(parent, previous, view) {
+function patch(parent, previous, view, transfers) {
     if (typeof view.type === 'function') {
         return patchComponent(parent, previous, view)
     }
 
-    if (previous?.view === view && !previous.live) {
+    if (previous?.view === view && !previous.live && previous.ref?.ref === view.props?.ref) {
         return previous
     }
 
@@ -355,8 +363,8 @@ function patch(parent, previous, view) {
     const isSvg = view.type === 'svg' || (parent.namespaceURI === svg && parent.localName !== 'foreignObject')
     const node = previous?.node ?? (isSvg ? doc.createElementNS(svg, view.type) : doc.createElement(view.type))
     const {props} = view
-    patchProps(node, previous?.view.props ?? {}, props)
     const children = reconcile(node, previous?.children ?? [], view.children)
+    patchProps(node, previous?.view.props ?? {}, props)
     if (!previous && props.defaultValue != null) {
         if (node.localName === 'select') {
             selectOptions(node, props.defaultValue, true)
@@ -385,12 +393,16 @@ function patch(parent, previous, view) {
     }
 
     const item = previous ?? {node}
-    const oldRef = item.view?.props.ref
+    const oldRef = item.ref?.ref
     item.view = view
     item.children = children
     item.live = props.value != null || props.checked != null || children.some(child => child.component || child.live)
     if (oldRef !== props.ref) {
-        deferError(() => setRef(item, props.ref))
+        if (transfers) {
+            transfers.push(item)
+        } else {
+            deferError(() => setRef(item, props.ref))
+        }
     }
 
     return item
@@ -431,6 +443,7 @@ function reconcile(parent, previous, views, nested = false) {
         }
     }
 
+    const transfers = []
     const removed = new Set(previous)
     const next = []
     const added = []
@@ -439,7 +452,7 @@ function reconcile(parent, previous, views, nested = false) {
             const item = view.key != null ? keyed.get(view.key) : previous[index]
             if (item && item.view.type === view.type && (view.key != null || item.view.key == null) && !item.component?.signal.aborted) {
                 removed.delete(item)
-                next.push(patch(parent, item, view))
+                next.push(patch(parent, item, view, transfers))
             } else {
                 const created = patch(parent, null, view)
                 added.push(created)
@@ -452,6 +465,9 @@ function reconcile(parent, previous, views, nested = false) {
     }
 
     deferError(() => runAll(removed, remove))
+    for (const item of transfers) {
+        deferError(() => setRef(item, item.view.props.ref))
+    }
 
     if (!nested || previous.length) {
         let cursor = anchor ? anchor.nextSibling : parent.firstChild
@@ -472,16 +488,16 @@ export function createRoot(container) {
             }
         },
         render(view) {
-            if (items === null) {
-                throw new Error('Cannot render an unmounted root')
-            }
-
-            const children = normalize([view])
-            if (!items) {
-                container.replaceChildren()
-            }
-
             commit(() => {
+                if (items === null) {
+                    throw new Error('Cannot render an unmounted root')
+                }
+
+                const children = normalize([view])
+                if (!items) {
+                    container.replaceChildren()
+                }
+
                 items = reconcile(container, items ?? [], children)
             })
         },

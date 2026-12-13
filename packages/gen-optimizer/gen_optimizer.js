@@ -29,8 +29,8 @@ export default class GenOptimizer {
     }
 
     updateCanvasHW(h, w) {
-        const width = Math.floor(w * this.ratio)
-        const height = Math.floor(h * this.ratio)
+        const width = Math.round(w * this.ratio)
+        const height = Math.round(h * this.ratio)
         if (this.canvas.width !== width || this.canvas.height !== height) {
             this.canvas.width = width
             this.canvas.height = height
