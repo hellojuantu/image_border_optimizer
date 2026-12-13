@@ -3,7 +3,7 @@
 GenOptimizer renders HTML and SVG components and schedules drawing on a 2D canvas. You can use either part on its own. In InkTack, [App](../src/components/app.jsx) defines the page and [MainScene](../src/scene/main_scene.jsx) connects the editor to the canvas.
 
 - **Start here** · [Run the examples](#run-the-examples) · [Write a component](#write-a-component) · [Build a drawing app](#build-a-drawing-app)
-- **UI reference** · [Package exports](#package-exports) · [JSX and DOM updates](#jsx-and-dom-updates) · [Component lifetime](#component-lifetime) · [State scheduling](#state-scheduling) · [React comparison](#react-comparison) · [Manual bindings](#manual-bindings)
+- **UI reference** · [Package exports](#package-exports) · [Function components and Hooks](#function-components-and-hooks) · [JSX and DOM updates](#jsx-and-dom-updates) · [Component lifetime](#component-lifetime) · [State scheduling](#state-scheduling) · [React comparison](#react-comparison) · [Manual bindings](#manual-bindings)
 - **Canvas reference** · [Scenes and frames](#scenes-and-frames) · [Sizing and coordinates](#sizing-and-coordinates) · [Keyboard and gestures](#keyboard-and-gestures)
 - **Maintenance** · [Avoid redundant work](#avoid-redundant-work) · [Troubleshooting](#troubleshooting) · [Verify a change](#verify-a-change)
 
@@ -41,7 +41,7 @@ Build a color picker in a separate page. The editor keeps its own entry point. T
 3. Save this module as `.cache/gen-demo/main.jsx`.
 
 ```jsx
-import {createRoot, GenComponent} from '@inktack/gen-optimizer'
+import {createRoot, useState} from '@inktack/gen-optimizer'
 
 function ColorField({color, onColor}) {
 	return (
@@ -55,12 +55,9 @@ function ColorField({color, onColor}) {
 	)
 }
 
-class Picker extends GenComponent {
-	state = {color: '#096c63'}
-
-	render() {
-		return <ColorField color={this.state.color} onColor={color => this.setState({color})}/>
-	}
+function Picker() {
+	const [color, setColor] = useState('#096c63')
+	return <ColorField color={color} onColor={setColor}/>
 }
 
 const root = createRoot(document.querySelector('main'))
@@ -77,7 +74,7 @@ root.render(<Picker/>)
 
 5. Open `.cache/gen-demo/index.html` in a browser. Choose a color. The output next to the picker shows the new hex value.
 
-`ColorField` is a function that turns props into a view. The class owns the color. An input event queues a change to that state, and the next render puts the same value in both controls.
+`ColorField` is a function that turns props into a view. `Picker` owns the color through `useState`. An input event queues a change to that state, and the next render puts the same value in both controls.
 
 ## Build a drawing app
 
@@ -191,7 +188,8 @@ The [manifest](../packages/gen-optimizer/package.json) exposes two import paths.
 | `createRef()` | Keep a reference to a mounted HTML or SVG element. |
 | `h(type, props, ...children)`, `createElement` | Construct a view in JavaScript. Both names refer to the same function. |
 | `element(view)` | Create a detached DOM element from one host view using the current document. Use a root if the view needs updates or managed teardown. |
-| `GenComponent` | Own state, render a view, and release resources. |
+| `GenComponent` | Own state, render a view, and release resources in a class. |
+| `useState`, `useReducer`, `useRef`, `useMemo`, `useCallback`, `useLayoutEffect`, `useEffect` | [Manage values and resources in function components](#function-components-and-hooks). |
 | `childSlot`, `GenList`, `bindView` | [Manage a child, a list, or individual fields](#manual-bindings) outside a JSX tree. |
 | `GenOptimizer` | Own input listeners, the 2D context, and frame scheduling for a canvas. |
 | `GenScene` | Group drawing elements, named components, and scene listeners. |
@@ -205,12 +203,12 @@ A **host element** is a native HTML or SVG tag such as `<section>` or `<path>`. 
 - `root.render(view)` runs synchronously. The first render replaces existing container contents. Later calls reconcile the children. Render `null` to empty a reusable root.
 - `root.unmount()` releases the tree and its listeners. Repeated calls are safe. Create a new root before rendering there again.
 - Strings and numbers become text nodes. The renderer flattens arrays and ignores booleans, `null`, and `undefined`. For a host tag, pass children after the props in `h('p', null, 'Hello')`.
-- Functions run when the view is constructed and receive a props object, including supplied children. A function can return an array or an unkeyed fragment. A keyed function must return one element when it renders content.
-- A class used as `<Picker/>`, even directly inside `root.render`, must resolve to **one host element**. Use a wrapper for several siblings. An instance mounted with `instance.mount(container, props)` owns a root and can return several siblings.
+- JSX constructs a description. The renderer calls each function with its props and any supplied children when it reaches the component. Render `<Picker/>` to give the picker its own state. Calling `Picker()` directly skips that boundary.
+- A component can return one host element, another component, text, an array, a fragment or empty output. The renderer moves the entire output of a keyed component together. Empty component output keeps its place with an empty text node.
 
 ### Identity and refs
 
-Use a stable `key` on each sibling that can move. A matching key and type preserve the DOM node or class instance across reorders. Unkeyed children match by position and type. Changing the key or type replaces the child. Duplicate non-null sibling keys throw. Keys belong to the renderer and are absent from component props.
+Use a stable `key` on each sibling that can move. A matching key and type preserve the DOM node, function state or class instance across reorders. Unkeyed children match by position and type. Changing the key or type replaces the child. Duplicate non-null sibling keys throw. Keys belong to the renderer and are absent from component props.
 
 For example, [LayerList](../src/components/layer_list.jsx) uses `<LayerRow key={shape} .../>` because each shape keeps its object identity. Use `key={record.id}` when a data refresh creates new objects for the same records.
 
@@ -237,6 +235,30 @@ For a browser-managed field, set `defaultValue` or `defaultChecked` on mount. Ch
 
 Omit both the value and its default to use the browser's initial state. Removing a previously supplied value clears it. Removing `checked` resets it to false. To start a fresh uncontrolled edit when a record changes, key the input by record ID. See the [form and identity tests](../test/gen_dom.test.cjs).
 
+## Function components and Hooks
+
+Import Hooks from `@inktack/gen-optimizer`. Use the [picker](#write-a-component) to try a local edit. For a complete example, open [Gallery](../src/components/examples.jsx) and follow the filter button through a render. The active section lives in state. The grid ref survives filter changes. An observer paints visible previews and disconnects when the dialog closes.
+
+Call Hooks at the top level in the same order on each render. A helper such as `usePreviewGrid` can call Hooks and share logic between components. Each invocation gets its own slots. Keep conditional work inside the effect or split it into a separate component. The runtime rejects changes to the count or kind of Hooks. It cannot detect two calls of the same kind trading places.
+
+| Hook | Contract |
+| --- | --- |
+| `useState(initial)` | Returns a value and a stable setter. A function initializer runs on mount. A setter replaces the whole value. Use `setInfo(old => ({...old, name}))` to keep other fields. Store a function with `setFormatter(() => formatter)`. |
+| `useReducer(reduce, initial, init?)` | Returns state and a stable dispatch function. The optional initializer receives the initial argument once. Each action goes through `reduce(state, action)` in dispatch order using the reducer from the new render. |
+| `useRef(initial)` | Returns the same mutable object across renders. Changing `current` does not schedule a render. Use `useRef<HTMLDivElement>(null)` for a grid in TSX. Read the element from an event or layout effect. |
+| `useMemo(create, deps)` | Cache a computed value such as the available gallery sections. Keep the computation pure. |
+| `useCallback(fn, deps)` | Keep the same function while its dependencies match. Include every value it reads from the render. |
+| `useLayoutEffect(setup, deps?)` | Run setup during commit after the component's DOM and refs are ready. Use it for measurement or observers that need live nodes during cleanup. |
+| `useEffect(setup, deps?)` | Queue work in a microtask after the synchronous commit. A new commit may flush pending work early. Browser paint timing is unspecified. |
+
+### Update and cleanup rules
+
+Setters and dispatchers share the class scheduler. The handler that queues an update sees its existing snapshot. Two calls to `setCount(count + 1)` use the same number. Two calls to `setCount(n => n + 1)` add two. A batch that leaves all local values equal under `Object.is` and has unchanged props skips the DOM commit and new effects. State updates during function rendering throw. Updates sent to an unmounted component are ignored.
+
+For effects, omit the dependency list to run after each commit or pass `[]` for one mounted lifetime. Memo and callback calls take an explicit list. Dependencies compare positionally with `Object.is`. Replace changed objects and arrays. Mutating an existing object leaves its identity unchanged.
+
+Return a cleanup function from setup to release the resource it acquired. Capture the actual node or subscription in that closure. A ref can already be null during passive cleanup. On a dependency change, old cleanup runs before new setup. Avoid relying on the order of different siblings' effects. Keep a shared subscription with their common parent. The [Hooks tests](../test/gen_hooks.test.cjs) exercise cleanups, keyed ranges, retries and state batching.
+
 ## Component lifetime
 
 Choose one owner for each part of the DOM.
@@ -249,14 +271,14 @@ Choose one owner for each part of the DOM.
 
 Both `mount` and `buildWith` run synchronously and return the instance. A first call to `buildWith` starts a lifetime without a rendering target. In that mode the framework ignores the return value of `render`. Calling `mount` on an active instance throws.
 
-### Hooks and cleanup
+### Class lifecycle and cleanup
 
 1. **First render.** Initialize `state` on the instance. The framework assigns props and calls `render(props)`. Keep render logic free of side effects when returning JSX.
 2. **Mount.** After the tree update and the component's host refs, `componentDidMount()` runs once per lifetime. Attach listeners or start observers here.
 3. **Update.** During `shouldComponentUpdate(nextProps, nextState)`, `this.props` and `this.state` still hold the previous values. Returning `false` commits the new values and skips both `render` and `componentDidUpdate`. Otherwise, the framework assigns the new values, renders, then calls `componentDidUpdate(previousProps, previousState)`.
 4. **Unmount.** The framework cancels pending work and calls `componentWillUnmount()` if the mount hook stage began. It clears props, aborts listeners, runs registered cleanup callbacks in order, and unmounts the owned view. For a renderer-owned tree the hook runs before the host is removed. Releasing a callback ref calls it with `null` only if it received a node. A ref scheduled for a discarded mount never attaches. The [cleanup tests](../test/gen_cleanup.test.cjs) cover these cases.
 
-Use `this.listen(target, type, handler, options?)` to scope a native listener to the active lifetime. The component supplies its own abort signal. Register other cleanup with `this.onCleanup(callback)`, as the [gallery](../src/components/examples.jsx) does for an observer. Capture `const signal = this.signal` before asynchronous work and check `signal.aborted` after awaiting it. A remounted instance has a different signal.
+Use `this.listen(target, type, handler, options?)` to scope a native listener to the active lifetime. The component supplies its own abort signal. Register other cleanup with `this.onCleanup(callback)` when you acquire the resource. Capture `const signal = this.signal` before asynchronous work and check `signal.aborted` after awaiting it. A remounted instance has a different signal.
 
 `unmount()` is safe to repeat. Remounting the same instance retains its state. Create a new instance for fresh state. The [component implementation](../packages/gen-optimizer/gen_component.js) ignores calls to `setState` and `forceUpdate` outside an active lifetime.
 
@@ -287,19 +309,19 @@ A regular function updater receives the component instance as `this`. Callbacks 
 
 ## React comparison
 
-The closest model is a [React class component](https://react.dev/reference/react/Component). GenOptimizer has its own renderer. Import its own JSX runtime and mount into a browser DOM container. The following boundaries matter when moving a component from React.
+GenOptimizer supports function components with Hooks and [class components](https://react.dev/reference/react/Component) in the same tree. Import its own JSX runtime and mount into a browser DOM container. The following boundaries matter when moving a component from React.
 
 | Task | GenOptimizer behavior |
 | --- | --- |
 | Initialize a tree | `root.render(view)` patches the DOM synchronously. The comparison uses React's `flushSync` only to establish its initial tree. |
 | Update state | `setState` batches work in a microtask. The scheduler uses mount order and has no priorities or interruptible rendering. |
-| Preserve a field during sorting | Match key and type. A keyed function must resolve to one element when it renders content. A nested class needs one host element. |
-| Share state between siblings | Pass data and callbacks from a parent. A function is a view computed from props. State and lifecycle methods live on a class. There are no React Hooks or Context providers. |
+| Preserve a field during sorting | Match key and type. A keyed row retains its state and can own several adjacent DOM nodes. |
+| Share state between siblings | Pass data and callbacks from a parent. Use local Hooks or class state. The runtime has no Context providers. |
 | Handle a form | Listeners run on the element with native event timing. Use `onInput` for live text, `onChange` for browser commits, and [capture handlers](https://react.dev/learn/responding-to-events#capture-phase-events) for early dispatch. |
 | Recover from an error | A component can show a fallback for a rejected operation. There is no React error boundary, hydration, server renderer, or Suspense protocol. |
 | Draw on a canvas | Keep the scene and bitmap outside the JSX update queue. Use `requestDraw()` for frame scheduling and reserve component state for controls and visible UI. |
 
-Run the [React comparison](../.agent/skills/verify-gen-optimizer/SKILL.md#react-comparison) to check 13 browser scenarios against React DOM 18.3.1. The [probe](../.agent/skills/verify-gen-optimizer/compare.cjs) uses the same parent and two keyed children for each renderer. It compares ordered traces of state, DOM text, update callbacks, and removal. Matching these scenarios establishes the tested class behavior only.
+Run the [React comparison](../.agent/skills/verify-gen-optimizer/SKILL.md#react-comparison) to check 13 class scenarios and 9 function scenarios against React DOM 18.3.1. The [probe](../.agent/skills/verify-gen-optimizer/compare.cjs) uses the same parent and two keyed children for each renderer. It compares ordered traces of state, DOM text, update callbacks, and removal. The [Hooks probe](../.agent/skills/verify-gen-optimizer/compare-hooks.cjs) compares batched updates, identity, effect phases and keyed remounts. The two schedulers can differ after reordering siblings. GenOptimizer schedules local updates in mount order. The comparison covers production rendering without Strict Mode.
 
 ### How InkTack divides work
 
@@ -402,7 +424,7 @@ See the [performance measurements](performance.md) for editor and Canvas results
 | Symptom | What to check |
 | --- | --- |
 | JSX imports React or fails to find a runtime | Check the automatic runtime's `importSource` and the local package installation. Use the [repository transform](../babel.config.json). |
-| `A nested class component must return one host element` | Wrap sibling content in one HTML or SVG tag, or mount the instance directly into a dedicated container. |
+| `Hook order changed` or `Rendered fewer hooks than expected` | Check for early returns, loops and conditions around Hook calls. Give each dynamic row its own keyed component. |
 | A field loses edits or focus | Check for a stale controlled value, a changing key or type, or an ancestor that replaces the root. |
 | An update appears one event late | Read the committed value in a callback or use a functional updater for changes that depend on previous state. |
 | The canvas stays blank | Await startup, check the startup error, inspect bitmap dimensions, and request a frame after external changes. |

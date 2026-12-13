@@ -1,4 +1,4 @@
-import {GenComponent} from '@inktack/gen-optimizer'
+import {useLayoutEffect, useMemo, useRef, useState} from '@inktack/gen-optimizer'
 import {createDialog} from './dialog.jsx'
 import {restoreLayers} from '../scene/draft'
 import {renderPanel} from '../scene/render'
@@ -50,14 +50,15 @@ export async function bindExamples(scene) {
     }
 }
 
-class Gallery extends GenComponent {
-    state = {section: 'All'}
+function Gallery({scene, examples}) {
+    const [section, setSection] = useState('All')
+    const sections = useMemo(() => ['All', ...new Set(examples.map(entry => entry.section))], [examples])
+    const grid = useRef(null)
 
-    componentDidMount() {
-        const {scene, examples} = this.props
+    useLayoutEffect(() => {
         const previews = new IntersectionObserver(entries => {
             for (const {target, isIntersecting} of entries) {
-                if (!isIntersecting || this.signal.aborted) {
+                if (!isIntersecting) {
                     continue
                 }
 
@@ -66,39 +67,40 @@ class Gallery extends GenComponent {
                 panel.shapes = restoreLayers(scene, examples[target.dataset.index].layers)
                 renderPanel(panel, .75, target.firstElementChild)
             }
-        }, {root: this.grid, rootMargin: '240px'})
+        }, {root: grid.current, rootMargin: '240px'})
 
-        this.onCleanup(() => previews.disconnect())
-        for (const frame of this.grid.querySelectorAll('[data-index]')) {
+        for (const frame of grid.current.querySelectorAll('[data-index]')) {
             previews.observe(frame)
         }
+
+        return () => {
+            previews.disconnect()
+            previews.takeRecords()
+        }
+    }, [scene, examples])
+
+    function filter(name) {
+        grid.current.scrollTop = 0
+        setSection(name)
     }
 
-    componentDidUpdate() {
-        this.grid.scrollTop = 0
-    }
-
-    render({examples}) {
-        const {section} = this.state
-        const sections = ['All', ...new Set(examples.map(entry => entry.section))]
-        return (
-            <div className="gallery">
-                <div className="example-filters">
-                    {sections.map(name => (
-                        <button key={name} type="button" aria-pressed={section === name}
-                            onClick={() => this.setState({section: name})}>{name}</button>
-                    ))}
-                </div>
-                <div className="example-grid" ref={grid => this.grid = grid}>
-                    {examples.map((entry, index) => (
-                        <a key={entry.slug} href={'?demo=' + entry.slug} hidden={section !== 'All' && entry.section !== section}>
-                            <span data-index={index}><canvas aria-hidden="true"/></span>{entry.title}
-                        </a>
-                    ))}
-                </div>
+    return (
+        <div className="gallery">
+            <div className="example-filters">
+                {sections.map(name => (
+                    <button key={name} type="button" aria-pressed={section === name}
+                        onClick={() => filter(name)}>{name}</button>
+                ))}
             </div>
-        )
-    }
+            <div className="example-grid" ref={grid}>
+                {examples.map((entry, index) => (
+                    <a key={entry.slug} href={'?demo=' + entry.slug} hidden={section !== 'All' && entry.section !== section}>
+                        <span data-index={index}><canvas aria-hidden="true"/></span>{entry.title}
+                    </a>
+                ))}
+            </div>
+        </div>
+    )
 }
 
 function showExamples(scene, examples) {

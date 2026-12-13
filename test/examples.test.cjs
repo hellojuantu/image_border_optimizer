@@ -21,8 +21,20 @@ test('browsing examples and closing with Escape preserves the active demo and un
     assert.equal(await layers.count(), 8)
 })
 
-test('all gallery previews render, fit on a phone and filter by category', async t => {
-    const page = await editor(t)
+test('gallery previews fit on a phone, survive filtering and disconnect on close', async t => {
+    const page = await editor(t, () => {
+        window.previewCleanups = []
+        window.IntersectionObserver = class extends IntersectionObserver {
+            disconnect() {
+                if (this.root?.classList?.contains('example-grid')) {
+                    window.previewCleanups.push(this.root.isConnected)
+                }
+
+                super.disconnect()
+            }
+        }
+    })
+
     await page.setViewportSize({width: 320, height: 568})
     await page.goto('https://editor.test/?examples')
     const gallery = page.getByRole('dialog', {name: 'Examples'})
@@ -49,8 +61,10 @@ test('all gallery previews render, fit on a phone and filter by category', async
 
     await gallery.getByRole('button', {name: 'All', exact: true}).click()
     assert.ok(await links.first().locator('canvas').evaluate((node, original) => node === original, preview))
+    assert.deepEqual(await page.evaluate(() => window.previewCleanups), [])
     await gallery.getByRole('button', {name: 'Close'}).click()
     await page.waitForURL('https://editor.test/')
+    assert.deepEqual(await page.evaluate(() => window.previewCleanups), [true])
     await page.locator('.welcome').waitFor()
 })
 
