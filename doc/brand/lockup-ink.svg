@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1010 250" width="1010" height="250">
     <title>InkTack</title>
     <g transform="translate(0 7.5) scale(2.35)" fill="#141517" id="pin">
-        <path transform="translate(46 54) rotate(34) translate(-50 -52)" d="M30 5 H70 A7 7 0 0 1 70 19 H68 L70 35 C78 38 83 44 83 51 Q83 53 81 53 H74 L52.25 101.3 V73.63 A7 7 0 1 0 47.75 73.63 V101.3 L26 53 H19 Q17 53 17 51 C17 44 22 38 30 35 L32 19 H30 A7 7 0 0 1 30 5 Z" />
+        <path transform="translate(46 54) rotate(34) translate(-50 -52)" d="M32 5 H68 A7 7 0 0 1 68 19 L70 35 C78 38 83 44 83 51 Q83 53 81 53 H74 L52.25 101.3 V73.63 A7 7 0 1 0 47.75 73.63 V101.3 L26 53 H19 Q17 53 17 51 C17 44 22 38 30 35 L32 19 A7 7 0 0 1 32 5 Z" />
     </g>
     <g transform="translate(247.5 40) scale(2.5)" fill="#141517" id="lettering">
         <path d="M0 4 H13 V66 H0 Z" id="letter-I" />

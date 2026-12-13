@@ -1,7 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1320 970" width="1320" height="970">
     <title>InkTack — symbol, lettering and scale studies</title>
     <defs>
-        <path transform="translate(46 54) rotate(34) translate(-50 -52)" d="M30 5 H70 A7 7 0 0 1 70 19 H68 L70 35 C78 38 83 44 83 51 Q83 53 81 53 H74 L52.25 101.3 V73.63 A7 7 0 1 0 47.75 73.63 V101.3 L26 53 H19 Q17 53 17 51 C17 44 22 38 30 35 L32 19 H30 A7 7 0 0 1 30 5 Z" id="symbol" />
+        <path transform="translate(46 54) rotate(34) translate(-50 -52)" d="M32 5 H68 A7 7 0 0 1 68 19 L70 35 C78 38 83 44 83 51 Q83 53 81 53 H74 L52.25 101.3 V73.63 A7 7 0 1 0 47.75 73.63 V101.3 L26 53 H19 Q17 53 17 51 C17 44 22 38 30 35 L32 19 A7 7 0 0 1 32 5 Z" id="symbol" />
+        <path transform="translate(46 54) rotate(34) translate(-50 -52)" d="M31 5 H69 A7 7 0 0 1 69 19 L69 35 C78 38 83 44 83 51 Q83 53 81 53 H76 L53.2 100 V74.45 A8.6 8.6 0 1 0 46.8 74.45 V100 L24 53 H19 Q17 53 17 51 C17 44 22 38 31 35 L31 19 A7 7 0 0 1 31 5 Z" id="small-symbol" />
         <g id="wordmark">
             <path d="M0 4 H13 V66 H0 Z" />
             <path d="M21 20 H33 V26 C36 21 41 19 47 19 C57 19 63 26 63 37 V66 H50.5 V39 C50.5 33 48 30 43 30 C37.5 30 33.5 34 33.5 40 V66 H21 Z" />
@@ -70,8 +71,8 @@
         </g>
     </g>
     <g id="reduction">
-        <use href="#symbol" transform="translate(176 884) scale(0.16)" fill="#141517" />
-        <use href="#symbol" transform="translate(284 880) scale(0.24)" fill="#141517" />
+        <use href="#small-symbol" transform="translate(176 884) scale(0.16)" fill="#141517" />
+        <use href="#small-symbol" transform="translate(284 880) scale(0.24)" fill="#141517" />
         <use href="#symbol" transform="translate(392 876) scale(0.32)" fill="#141517" />
         <use href="#symbol" transform="translate(496 868) scale(0.48)" fill="#141517" />
         <use href="#symbol" transform="translate(600 860) scale(0.64)" fill="#141517" />

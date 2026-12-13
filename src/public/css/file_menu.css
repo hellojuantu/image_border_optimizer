@@ -25,13 +25,17 @@
 }
 
 @supports (mask: url('') no-repeat) {
+    .file-menu .ink-logo {
+        --ink-symbol: url('../img/inktack-small.svg');
+    }
+
     .ink-logo {
         display: block;
         height: 24px;
         aspect-ratio: 4.04;
         font-size: 0;
         background: currentColor;
-        mask: url('../img/inktack.svg') left center / auto 94% no-repeat,
+        mask: var(--ink-symbol, url('../img/inktack.svg')) left center / auto 94% no-repeat,
             url('../img/wordmark.svg') right center / auto 68% no-repeat;
     }
 }
