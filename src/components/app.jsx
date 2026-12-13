@@ -90,11 +90,11 @@ function Tools({page, open}) {
             <span aria-hidden="true"></span>
             <Tool name="hand" label="Hand" keys="H"/>
             <Tool name="select" label="Select" keys="V 1"/>
-            <Tool name="rect" label="Rectangle" keys="R 2" shape/>
-            <Tool name="diamond" label="Diamond" keys="D 3" shape extra/>
-            <Tool name="circle" label="Ellipse" keys="O 4" shape extra/>
-            <Tool name="arrow" label="Arrow" keys="A 5" shape/>
-            <Tool name="line" label="Line" keys="L 6" shape extra/>
+            <Tool name="rect" label="Rectangle" keys="R 2" shape extra={active === 'diamond' || active === 'circle'}/>
+            <Tool name="diamond" label="Diamond" keys="D 3" shape extra={active !== 'diamond'}/>
+            <Tool name="circle" label="Ellipse" keys="O 4" shape extra={active !== 'circle'}/>
+            <Tool name="arrow" label="Arrow" keys="A 5" shape extra={active === 'line'}/>
+            <Tool name="line" label="Line" keys="L 6" shape extra={active !== 'line'}/>
             <Tool name="pen" label="Pen" keys="P X 7"/>
             <Tool name="text" label="Text" keys="T 8"/>
             <button type="button" data-extra data-insert onClick={() => images.current.click()} data-icon="insert" aria-label="Insert image" title="Insert image" data-key="I" aria-keyshortcuts="I 9">{icon('insert')}</button>
@@ -141,9 +141,7 @@ export function App({surface}) {
                     <div id="onboarding"/>
                 </section>
                 <footer/>
-                <section className="right" id="properties">
-                    <div className="attr-container"/>
-                </section>
+                <section className="right" id="properties"/>
             </main>
         </>
     )

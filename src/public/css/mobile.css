@@ -29,7 +29,7 @@
     }
 
     .home .menu-trigger, .home .commands button, .home footer button, .mobile-panels button {
-        width: 40px;
+        width: var(--mobile-action, 40px);
         height: 40px;
         padding: 0;
     }
@@ -108,7 +108,7 @@
     }
 
     .home #zoom-options .command {
-        width: 40px;
+        width: var(--mobile-action, 40px);
         height: 40px;
         justify-content: center;
         padding: 0;
@@ -136,7 +136,6 @@
     }
 
     .home .left, .home .right {
-        display: none;
         position: fixed;
         top: var(--top);
         padding: 0;
@@ -152,8 +151,12 @@
         right: var(--side);
     }
 
+    .home .left, .home .attr-container, .home:has(.toolbar [aria-expanded=true]) .quick-colors {
+        display: none;
+    }
+
     .home:has([data-panel=canvases][aria-expanded=true]) .left,
-    .home:has([data-panel=properties][aria-expanded=true]) .right {
+    .home:has([data-panel=properties][aria-expanded=true]) .attr-container {
         display: flex;
     }
 
@@ -182,6 +185,54 @@
 
     .home .ink-palette button {
         width: 36px;
+    }
+
+    .quick-colors {
+        position: fixed;
+        bottom: max(var(--bottom) + var(--quick-offset, 0px), var(--keyboard-inset, 0px));
+        left: 50%;
+        transform: translateX(-50%);
+        display: flex;
+        align-items: center;
+        gap: 2px;
+        padding: 4px 6px;
+        width: min(370px, 100vw - 2 * var(--side));
+        color: var(--muted);
+        font-size: 12px;
+        background: var(--surface, white);
+        box-shadow: var(--panel-shadow);
+        border-radius: 12px;
+        pointer-events: auto;
+    }
+
+    .quick-colors > button, .quick-colors > span {
+        padding-inline: 4px;
+    }
+
+    .quick-colors > button {
+        min-width: var(--control-height);
+        height: var(--control-height);
+        border: 0;
+        border-radius: 7px;
+        background: none;
+        cursor: pointer;
+    }
+
+    .quick-colors > button[aria-pressed=true] {
+        color: var(--accent);
+        background: var(--active-bg);
+    }
+
+    .quick-colors .ink-palette {
+        flex: 1;
+        margin: 0 0 0 4px;
+        min-width: 0;
+    }
+
+    .quick-colors .ink-palette button {
+        min-width: 0;
+        width: var(--control-height);
+        height: var(--control-height);
     }
 
     .home .canvas-panel {
@@ -214,6 +265,11 @@
 }
 
 @media (max-width: 549px) {
+    .quick-colors {
+        width: calc(100vw - 2 * var(--side));
+        --quick-offset: 50px;
+    }
+
     .home .tools {
         display: grid;
         grid-template-columns: repeat(16, minmax(0, 1fr));
@@ -253,11 +309,15 @@
 
 @media (min-width: 550px) and (max-width: 700px),
        (min-width: 550px) and (pointer: coarse) and (max-height: 500px) and (max-width: 960px) {
+    .home {
+        --mobile-action: clamp(32px, (100vw - 2 * var(--side) - 110px) / 10, 40px);
+    }
+
     .home .view-controls {
         position: fixed;
         width: auto;
         top: var(--safe-top);
-        left: calc(50% + 20px);
+        left: calc(50% + var(--mobile-action) / 2);
         transform: translateX(-50%);
     }
 

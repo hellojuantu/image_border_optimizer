@@ -6,7 +6,8 @@ import {styleProperties} from '../controls/layer_style'
 import {SelectionTypography, Typography} from './typography'
 import {SelectionBar} from './selection_bar'
 import {ImageActions, ImageCrop, ImageEdges} from './image_properties'
-import {ColorControl} from './color_picker'
+import {ColorControl, QuickColors} from './color_picker'
+import {compact} from './mobile'
 import {layerId, layers} from '../scene/layers'
 import {config} from '../config/config'
 import {e} from '../gen_optimizer/gen_utils'
@@ -315,10 +316,11 @@ export default class Attribute extends GenComponent {
         const {editing, container} = this.control.textControl
         const tool = editing || container ? 'text' : shape ? layerId(shape) : this.scene.tool
         const title = selection ? selection.items.size + ' selected' : layers[tool]?.name || ''
+        const fields = selection && !selection.hasLocked ? selectionFields(selection) : props
         const content = selection ? (
             <>
                 <SelectionBar selection={selection} actions={actions}/>
-                {!selection.hasLocked && <section className="selection-style">{this.fields(selectionFields(selection))}</section>}
+                {!selection.hasLocked && <section className="selection-style">{this.fields(fields)}</section>}
                 <SelectionTypography selection={selection} onChange={this.refresh}/>
             </>
         ) : (
@@ -333,13 +335,16 @@ export default class Attribute extends GenComponent {
 
         return (
             <>
-                <h2 className="title" aria-live="polite">{title}</h2>
-                <div className="gen-attribute-list">
-                    <form className="gen-attribute" ref={node => this.form = node}
-                        onSubmit={event => event.preventDefault()} onKeyDown={this.keyDown}>
-                        {shapeControl.crop ? <ImageCrop control={shapeControl}/> : content}
-                    </form>
+                <div className="attr-container">
+                    <h2 className="title" aria-live="polite">{title}</h2>
+                    <div className="gen-attribute-list">
+                        <form className="gen-attribute" ref={node => this.form = node}
+                            onSubmit={event => event.preventDefault()} onKeyDown={this.keyDown}>
+                            {shapeControl.crop ? <ImageCrop control={shapeControl}/> : content}
+                        </form>
+                    </div>
                 </div>
+                {compact.matches && tool !== 'image' && !shapeControl.crop && <QuickColors key={tool} fields={fields} change={this.change}/>}
             </>
         )
     }

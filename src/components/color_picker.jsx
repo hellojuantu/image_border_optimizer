@@ -1,4 +1,4 @@
-import {GenComponent} from '@inktack/gen-optimizer'
+import {GenComponent, useLayoutEffect, useRef, useState} from '@inktack/gen-optimizer'
 import {inks} from '../config/config'
 import '../public/css/color_picker.css'
 
@@ -184,6 +184,72 @@ function swatch(field) {
     return field.value === 'none' ? 'transparent' : field.value
 }
 
+function Palette({fill, value, onChange}) {
+    return (
+        <div className="ink-palette">
+            {Object.entries(fill ? fills : inks).map(([label, color]) => (
+                <button key={label} type="button" title={label} value={color}
+                    aria-label={fill ? 'Fill ' + label : label} style={{'--ink': color}}
+                    aria-pressed={value === color} onClick={() => onChange(color)}/>
+            ))}
+        </div>
+    )
+}
+
+export function QuickColors({fields, change}) {
+    const [showFill, setShowFill] = useState(false)
+    const ink = ['shapeColor', 'textColor', 'penColor'].find(key => fields['config.' + key])
+    const bar = useRef(null)
+
+    useLayoutEffect(() => {
+        const view = window.visualViewport
+        if (!view || ink !== 'textColor') {
+            return
+        }
+
+        const node = bar.current
+        const place = () => {
+            const input = document.getElementById('id-text')
+            const bottom = view.offsetTop + view.height
+            if (!input || view.scale !== 1 || bottom >= innerHeight) {
+                node.style.removeProperty('--keyboard-inset')
+                return
+            }
+
+            const text = input.getBoundingClientRect()
+            const space = node.offsetHeight + 8
+            const above = text.top < bottom && text.bottom > bottom - space && text.top >= view.offsetTop + space
+            node.style.setProperty('--keyboard-inset', innerHeight - (above ? text.top : bottom) + 8 + 'px')
+        }
+
+        place()
+        view.addEventListener('resize', place)
+        view.addEventListener('scroll', place)
+        return () => {
+            view.removeEventListener('resize', place)
+            view.removeEventListener('scroll', place)
+        }
+    }, [ink])
+
+    if (!ink) {
+        return null
+    }
+
+    const hasFill = fields['config.shapeFill'] != null
+    const fill = hasFill && showFill
+    const name = fill ? 'shapeFill' : ink
+    const field = fields['config.' + name]
+    return (
+        <div className="quick-colors" ref={bar} role="group" aria-label="Quick colors" onPointerDown={event => event.preventDefault()}>
+            {hasFill ? <>
+                <button type="button" aria-pressed={!fill} onClick={() => setShowFill(false)}>Stroke</button>
+                <button type="button" aria-pressed={fill} onClick={() => setShowFill(true)}>Fill</button>
+            </> : <span>{field.label}</span>}
+            <Palette fill={fill} value={field.mixed ? '' : field.value} onChange={color => change(name, field, color)}/>
+        </div>
+    )
+}
+
 export class ColorControl extends GenComponent {
     state = {open: false}
 
@@ -217,15 +283,7 @@ export class ColorControl extends GenComponent {
                     aria-label={field.label} aria-description={field.mixed ? 'Mixed' : null}
                     aria-haspopup="dialog" aria-expanded={this.state.open}>{text}</button>
                 {this.state.open && <ColorPicker trigger={this.trigger} initial={field.value} onClose={this.close}/>}
-                {palette && (
-                    <div className="ink-palette" key="palette">
-                        {Object.entries(fill ? fills : inks).map(([label, color]) => (
-                            <button key={label} type="button" title={label} value={color}
-                                aria-label={fill ? 'Fill ' + label : label} style={{'--ink': color}}
-                                aria-pressed={value === color} onClick={() => this.set(color)}/>
-                        ))}
-                    </div>
-                )}
+                {palette && <Palette key="palette" fill={fill} value={value} onChange={color => this.set(color)}/>}
             </div>
         )
     }
