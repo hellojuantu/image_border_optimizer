@@ -55,6 +55,7 @@ export default class PanelSelector extends GenComponent {
                 }
 
                 this.buildWith()
+                this.control.views.toolbar()
             }
 
             this.control.optimizer.requestDraw()

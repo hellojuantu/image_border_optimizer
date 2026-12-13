@@ -1,6 +1,6 @@
 # Canvases
 
-Start in a disposable profile. Keep the origin and profile unchanged across draft reloads. The welcome guide hides the canvas list on a single blank desktop board. Use `showPanels(page)` from the [browser helper](../../../../test-support/editor.cjs) to reach it.
+Start in a disposable profile. Keep the origin and profile unchanged across draft reloads. On a single blank canvas, choosing a tool can reveal its properties. The canvas list and Focus mode stay hidden until a layer appears. With multiple canvases, keep the switcher available even when the current canvas is blank.
 
 For example isolation, open **Browse examples**, choose **Release flow** and return through **My board**. Check cancelled gestures before reloading. A refresh can conceal a stale guide.
 

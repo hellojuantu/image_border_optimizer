@@ -128,6 +128,7 @@ export default class LayerList extends GenComponent {
         const empty = shapes.length === 0
         if (this.list.parentElement.hidden !== empty) {
             this.list.parentElement.hidden = empty
+            this.control.views.toolbar()
         }
 
         if (selection.items.size === 1) {
@@ -189,7 +190,7 @@ class LayerRow extends PureComponent {
         const showName = event => {
             const button = event.currentTarget
             const label = button.querySelector('span')
-            button.title = label.scrollWidth > label.clientWidth ? name : ''
+            button.title = name.includes('\n') || label.scrollWidth > label.clientWidth ? name : ''
         }
 
         const toggle = event => {

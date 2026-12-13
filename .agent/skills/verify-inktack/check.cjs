@@ -124,15 +124,8 @@ async function verify(page, scheme, output) {
     await checkTheme(page, scheme)
     assert.ok(await row.isHidden())
     assert.ok(await page.locator('.attr-container').isHidden())
-    await button('Show panels').click()
-    await guide.waitFor({state: 'hidden'})
-    await row.waitFor()
-    await button('Focus mode').waitFor()
+    assert.ok(await page.locator('[data-focus-mode]').isHidden())
     assert.ok(await button('Undo').isDisabled())
-    assert.ok(await page.locator('.attr-container').isHidden())
-    assert.equal(await row.locator('canvas').count(), 0)
-    assert.equal(await button('Whiteboard.png').getAttribute('aria-current'), 'true')
-    await capture('panels')
     const menu = page.locator('#file-menu')
     const grid = menu.getByRole('switch', {name: 'Grid'})
     const paper = menu.getByRole('button', {name: 'Background'})
@@ -143,6 +136,8 @@ async function verify(page, scheme, output) {
     await page.keyboard.press('Escape')
     await menu.waitFor({state: 'hidden'})
     await draw.click()
+    assert.ok(await row.isHidden())
+    assert.ok(await page.locator('[data-focus-mode]').isHidden())
     const box = await canvas.boundingBox()
     const drag = async (x, y, endX, endY) => {
         await page.mouse.move(box.x + x, box.y + y)
@@ -157,6 +152,12 @@ async function verify(page, scheme, output) {
     await page.reload()
     await page.locator('#app[aria-busy=false]').waitFor({state: 'attached'})
     assert.equal(await rectangle.count(), 1, 'New rectangle missing on immediate reload')
+    await guide.waitFor({state: 'hidden'})
+    await row.waitFor()
+    await button('Focus mode').waitFor()
+    assert.equal(await row.locator('canvas').count(), 0)
+    assert.equal(await button('Whiteboard.png').getAttribute('aria-current'), 'true')
+    await capture('panels')
     await rectangle.click()
     const selected = rectangle.and(page.getByRole('button', {pressed: true}))
     await selected.waitFor()
@@ -363,7 +364,7 @@ async function main(mode) {
         execFileSync(process.execPath, [
             '--test', '--test-concurrency=2',
             path.join(__dirname, '../editor-ui/layout.test.cjs'),
-            'test/mobile.test.cjs', 'test/crop.test.cjs', 'test/viewport.test.cjs', 'test/minimap.test.cjs',
+            'test/welcome.test.cjs', 'test/mobile.test.cjs', 'test/crop.test.cjs', 'test/viewport.test.cjs', 'test/minimap.test.cjs',
             'test/find.test.cjs', 'test/export_image.test.cjs', 'test/image_entry.test.cjs',
             'test/export_svg.test.cjs', 'test/export_svg_image.test.cjs', 'test/export_svg_paths.test.cjs',
         ], {stdio: 'inherit'})

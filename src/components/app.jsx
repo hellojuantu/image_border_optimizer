@@ -155,33 +155,32 @@ export function App({surface}) {
 }
 
 class Toolbar extends MobilePanels {
-    get panelMode() {
-        if (this.state.focused) {
-            return 'focused'
-        }
+    get hasPanels() {
+        return this.scene.panels.length > 1 || this.scene.panel.shapes.some(shape => shape.isIdle())
+    }
 
-        return !compact.matches && this.scene.getComponent('welcome') ? 'welcome' : 'normal'
+    componentDidUpdate() {
+        const {focused, open} = this.state
+        if (!this.hasPanels && (focused || open === 'canvases')) {
+            this.setState({focused: false, open: open === 'canvases' ? null : open})
+        }
     }
 
     togglePanels = () => {
-        if (this.panelMode === 'welcome') {
-            this.scene.unbindComponent('welcome')
-        } else {
-            this.setState(({focused}) => ({focused: !focused}))
-        }
+        this.setState(({focused}) => ({focused: !focused}))
     }
 
     render({page}) {
-        const {open} = this.state
-        const mode = this.panelMode
-        const label = mode === 'welcome' ? 'Show panels' : 'Focus mode'
+        const {open, focused} = this.state
+        const guide = !compact.matches && this.scene.getComponent('welcome')
+        const mode = focused ? 'focused' : guide ? 'welcome' : 'normal'
 
         return (
             <>
                 <FileMenu page={page} panel={page.panel}/>
                 <Find page={page} onOpen={this.closePanels}/>
                 <div className="mobile-panels" role="group" aria-label="Panels">
-                    <button type="button" data-panel="canvases" aria-controls="canvases" aria-expanded={open === 'canvases'} aria-label="Canvases and layers" title="Canvases and layers">
+                    <button type="button" data-panel="canvases" hidden={!this.hasPanels} aria-controls="canvases" aria-expanded={open === 'canvases'} aria-label="Canvases and layers" title="Canvases and layers">
                         <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">
                             <path d="M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/>
                         </svg>
@@ -195,8 +194,8 @@ class Toolbar extends MobilePanels {
                     <button type="button" onClick={() => page.downloadImages()} data-value="action.downloadImagesButton" className="primary" aria-label="Export all" title="Export all">
                         <i data-icon="download">{icon('download')}</i><span>Export all</span>
                     </button>
-                    <button type="button" data-focus-mode={mode} onClick={this.togglePanels} data-icon="focus"
-                        className="command" aria-label={label} title={label} aria-pressed={mode === 'focused'}>{icon('focus')}</button>
+                    <button type="button" data-focus-mode={mode} hidden={!this.hasPanels} onClick={this.togglePanels} data-icon="focus"
+                        className="command" aria-label="Focus mode" title="Focus mode" aria-pressed={!!focused}>{icon('focus')}</button>
                 </div>
             </>
         )

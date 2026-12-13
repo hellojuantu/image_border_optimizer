@@ -1,4 +1,6 @@
-.home:has([data-focus-mode=welcome]) .right, .home:has([data-focus-mode=welcome]) .left:not(.file-drop):not(:has(.image-block ~ .image-block)) .canvas-panel {
+.home:has([data-focus-mode=welcome]) .right,
+.home:has([data-focus-mode][hidden]) .canvas-panel,
+.home .toolbar :is([data-panel], [data-focus-mode])[hidden] {
     display: none;
 }
 

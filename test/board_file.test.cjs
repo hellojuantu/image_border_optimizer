@@ -1,7 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
-const {openTransform, editor, showPanels, command, setGrid, drag, zoomAction, zoomPercent} = require('../test-support/editor.cjs')
+const {openTransform, editor, command, setGrid, drag, zoomAction, zoomPercent} = require('../test-support/editor.cjs')
 
 async function download(page, action) {
     const [file] = await Promise.all([page.waitForEvent('download'), action()])
@@ -51,7 +51,6 @@ async function draw(page, key, from, to, label) {
 
 test('the menu saves and reopens editable grouped connectors and image layers in a fresh workspace', async t => {
     const source = await editor(t)
-    await showPanels(source)
     await setGrid(source, 'Dots')
     await draw(source, 'r', [300, 160], [400, 240], 'Start')
     await draw(source, 'd', [700, 160], [800, 240], 'End')

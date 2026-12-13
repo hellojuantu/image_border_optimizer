@@ -1,10 +1,10 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
-const {editor, showPanels} = require('../test-support/editor.cjs')
+const {editor, command} = require('../test-support/editor.cjs')
 
 test('empty space around floating controls remains drawable on narrow and wide boards', async t => {
     const page = await editor(t)
-    await showPanels(page)
+    await command(page, 'New canvas')
     for (const [width, height] of [[701, 450], [1470, 830]]) {
         await page.setViewportSize({width, height})
         await page.waitForFunction(() => {
@@ -47,7 +47,7 @@ test('a rectangle crossing the inspector edge renders and can be selected below 
 
 test('zoom and history share the menu gutter below the canvas list', async t => {
     const page = await editor(t)
-    await showPanels(page)
+    await command(page, 'New canvas')
     for (const [width, height] of [[1470, 830], [701, 450], [701, 499], [701, 500], [1024, 660]]) {
         await page.setViewportSize({width, height})
         const [menu, zoom, history, panel, trigger, minimap] = await Promise.all(

@@ -1,7 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
-const {zoomPercent, openTransform, editor, zoomAction, showPanels, drag, setGrid} = require('../test-support/editor.cjs')
+const {zoomPercent, openTransform, editor, zoomAction, drag, setGrid} = require('../test-support/editor.cjs')
 
 async function png(page) {
     const [file] = await Promise.all([
@@ -23,7 +23,6 @@ async function pixel(page, bytes, x, y) {
 
 test('pan, zoom and focus change the viewport without cropping exports or displacing hits', async t => {
     const page = await editor(t)
-    await showPanels(page)
     const canvas = page.locator('#id-canvas')
     await setGrid(page, 'Dots')
     await page.getByTitle('Rectangle', {exact: true}).click()
@@ -85,7 +84,6 @@ test('ink choices follow drawing tools and invalid numeric edits preserve the or
 
 test('an edited text position and dark paper survive reload in both the minimap and PNG', async t => {
     const page = await editor(t)
-    await showPanels(page)
     await page.getByRole('button', {name: 'Main menu'}).click()
     await page.getByRole('button', {name: 'Background', exact: true}).click()
     const code = page.getByRole('textbox', {name: 'Hex color'})

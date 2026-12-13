@@ -1,6 +1,6 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
-const {editor, showPanels, command} = require('../test-support/editor.cjs')
+const {editor, command} = require('../test-support/editor.cjs')
 
 const choice = (page, name) => page.getByRole('combobox', {name, exact: true})
 
@@ -62,7 +62,6 @@ test('a listbox near the bottom of a small dialog stays visible and clickable', 
 
 test('the grid switch updates the board without triggering canvas keyboard commands', async t => {
     const page = await editor(t)
-    await showPanels(page)
     await page.getByRole('button', {name: 'Main menu'}).click()
     const grid = page.getByRole('switch', {name: 'Grid'})
     assert.equal(await page.locator('select').count(), 0)

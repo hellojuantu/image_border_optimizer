@@ -2,7 +2,7 @@ const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const path = require('node:path')
 const {readFile} = require('node:fs/promises')
-const {editor, showPanels, command, drag, getBrowser} = require('../test-support/editor.cjs')
+const {editor, command, drag, getBrowser} = require('../test-support/editor.cjs')
 
 const welcome = page => page.locator('[aria-label="Getting started"]')
 
@@ -12,12 +12,6 @@ async function starter(t) {
     assert.ok(await page.locator('.canvas-panel').isHidden())
     assert.ok(await page.locator('.attr-container').isHidden())
     return page
-}
-
-async function checkPanels(page) {
-    assert.ok(await welcome(page).isHidden())
-    assert.ok(await page.locator('.canvas-panel').isVisible())
-    assert.ok(await page.locator('.attr-container').isHidden())
 }
 
 test('brand artwork renders from local vector paths without font files', async () => {
@@ -46,26 +40,43 @@ test('the page, welcome and file menu share the InkTack identity', async t => {
     assert.ok(await page.getByRole('group', {name: 'InkTack', exact: true}).isVisible())
 })
 
-test('Show panels reveals desktop controls without creating an edit', async t => {
+test('an empty board keeps the guide and hides panel controls until there is something to manage', async t => {
     const page = await starter(t)
-    await showPanels(page)
+    const checkEmpty = async () => {
+        assert.ok(await welcome(page).isVisible())
+        assert.ok(await page.locator('.canvas-panel').isHidden())
+        assert.ok(await page.locator('[data-focus-mode]').isHidden())
+        assert.ok(await page.getByRole('button', {name: 'Show panels'}).isHidden())
+    }
+
+    await checkEmpty()
+    const canvas = page.locator('#id-canvas')
+    await canvas.evaluate(element => {
+        const files = new DataTransfer()
+        files.items.add(new File(['image'], 'tile.png', {type: 'image/png'}))
+        element.dispatchEvent(new DragEvent('dragover', {dataTransfer: files, clientX: 56, clientY: 180}))
+    })
+
+    await page.locator('.left.file-drop').waitFor()
+    await checkEmpty()
+    await canvas.dispatchEvent('dragleave')
     await page.mouse.click(340, 160)
     await page.keyboard.down('Space')
     await drag(page, [340, 160], [440, 250])
     await page.keyboard.up('Space')
-    await checkPanels(page)
-    assert.ok(await page.getByRole('button', {name: 'Focus mode'}).isVisible())
+    await checkEmpty()
     assert.ok(await page.getByRole('button', {name: 'Undo'}).isDisabled())
     await page.getByRole('button', {name: 'Main menu'}).click()
-    assert.ok(await page.getByRole('switch', {name: 'Grid'}).isVisible())
+    await page.getByRole('switch', {name: 'Grid'}).click()
     await page.keyboard.press('Escape')
+    await checkEmpty()
     await command(page, 'New canvas')
     await welcome(page).waitFor()
     assert.ok(await page.locator('.attr-container').isHidden())
-    assert.ok(await page.locator('.canvas-panel').isVisible())
     assert.equal(await page.locator('.image-block:visible').count(), 2)
-    await showPanels(page)
-    await checkPanels(page)
+    await page.getByRole('button', {name: 'Delete canvas'}).first().click()
+    await page.getByRole('button', {name: 'Delete', exact: true}).click()
+    await checkEmpty()
 })
 
 async function openFromWelcome(page, name, accept) {
@@ -114,7 +125,8 @@ test('selecting a drawing tool clears hints before the first stroke and restored
     const start = [box.x + box.width / 2, box.y + box.height / 2]
     await page.keyboard.press('p')
     assert.ok(await welcome(page).isHidden())
-    assert.ok(await page.locator('.canvas-panel').isVisible())
+    assert.ok(await page.locator('.canvas-panel').isHidden())
+    assert.ok(await page.locator('[data-focus-mode]').isHidden())
     assert.ok(await page.locator('.attr-container').isVisible())
     await drag(page, start, [start[0] + 90, start[1] + 60])
     const layers = page.locator('.layer-label')
@@ -262,21 +274,52 @@ test('empty boards keep readable actions when a custom background is restored', 
     assert.equal(await color(), 'rgb(255, 255, 255)')
 })
 
-test('the panel button and the welcome layout follow focus mode across viewport changes', async t => {
+test('deleting the last layer exits focus mode and undo restores the panels across viewport changes', async t => {
     const page = await starter(t)
-    const toggle = page.locator('[data-focus-mode]')
+    const toggle = page.getByRole('button', {name: 'Focus mode'})
+    await page.keyboard.press('r')
+    await drag(page, [370, 140], [500, 280])
     await page.setViewportSize({width: 390, height: 760})
-    await page.getByTitle('Focus mode').click()
-    assert.ok(await welcome(page).isHidden())
+    await toggle.click()
     await page.setViewportSize({width: 1150, height: 760})
-    await page.getByTitle('Focus mode').waitFor()
     assert.equal(await toggle.getAttribute('aria-pressed'), 'true')
-    assert.ok(await welcome(page).isHidden())
-    await toggle.click()
+    assert.ok(await page.locator('.canvas-panel').isHidden())
+    await page.keyboard.press('Delete')
     await welcome(page).waitFor()
-    assert.equal(await toggle.getAttribute('aria-label'), 'Show panels')
+    assert.ok(await toggle.isHidden())
+    assert.ok(await page.locator('.canvas-panel').isHidden())
+    await page.keyboard.press('Control+z')
+    await page.locator('.layer-label').waitFor()
     assert.equal(await toggle.getAttribute('aria-pressed'), 'false')
-    await toggle.click()
-    await checkPanels(page)
-    assert.equal(await toggle.getAttribute('aria-label'), 'Focus mode')
+    assert.ok(await page.locator('.canvas-panel').isVisible())
+})
+
+test('the canvas panel waits until the first stroke is committed before covering its origin', async t => {
+    const page = await starter(t)
+    const panel = page.locator('.canvas-panel')
+    const focus = page.getByRole('button', {name: 'Focus mode'})
+    const back = page.getByRole('button', {name: 'Return to content'})
+    await page.keyboard.press('r')
+    await page.mouse.move(65, 100)
+    await page.mouse.down()
+    assert.ok(await panel.isHidden())
+    assert.ok(await focus.isHidden())
+    await page.mouse.move(130, 150)
+    assert.ok(await panel.isHidden())
+    assert.ok(await back.isHidden())
+    await page.keyboard.press('Escape')
+    await page.mouse.up()
+    await welcome(page).waitFor()
+    assert.ok(await panel.isHidden())
+
+    await page.keyboard.press('p')
+    await page.mouse.move(65, 100)
+    await page.mouse.down()
+    await page.mouse.move(130, 150)
+    assert.ok(await panel.isHidden())
+    await page.mouse.up()
+    await panel.waitFor()
+    await focus.waitFor()
+    await back.click()
+    await back.waitFor({state: 'hidden'})
 })

@@ -13,8 +13,10 @@ for (const colorScheme of ['light', 'dark']) {
     test(colorScheme + ' keeps the panel button selected while hovered and after a toolbar update', async t => {
         const page = await editor(t)
         await page.emulateMedia({colorScheme})
-        await page.getByTitle('Show panels').click()
+        await page.keyboard.press('r')
+        await drag(page, [330, 210], [450, 320])
         const button = page.getByTitle('Focus mode')
+        await button.hover()
         const hover = await style(button)
         await button.click()
         assert.equal(await button.getAttribute('aria-pressed'), 'true')

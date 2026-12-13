@@ -393,6 +393,7 @@ export default class ShapeControls extends GenControls {
         shape.idle()
         if (creating) {
             if (!this.singleUseTool) {
+                this.refreshLayers()
                 return
             }
 
@@ -542,7 +543,9 @@ export default class ShapeControls extends GenControls {
 
     addLayer(shape) {
         this.shapes.unshift(shape)
-        this.refreshLayers()
+        if (shape.isIdle()) {
+            this.refreshLayers()
+        }
     }
 
     canMoveSelection(step) {
