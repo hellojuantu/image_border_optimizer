@@ -163,3 +163,43 @@ test('context paste uses the plain text of copied layers from another tab', asyn
     await layer.or(page.getByText('Nothing to paste.')).waitFor()
     assert.deepEqual(await layer.allInnerTexts(), ['Roadmap'])
 })
+
+test('only canvas Paste falls back to text when the advertised image is unavailable', async t => {
+    const page = await editor(t, () => {
+        navigator.clipboard.read = async () => [{
+            types: ['image/png', 'text/plain'],
+            async getType(type) {
+                if (type === 'image/png') {
+                    throw new DOMException('Unavailable', 'NotFoundError')
+                }
+
+                return new Blob(['Roadmap'], {type})
+            },
+        }]
+    })
+
+    const rows = page.locator('.layer-label')
+    await command(page, 'Paste image')
+    await page.getByText('The clipboard contains no images.').waitFor()
+    assert.equal(await rows.count(), 0)
+
+    await page.locator('#id-canvas').click({position: {x: 350, y: 180}, button: 'right'})
+    await page.getByRole('menuitem', {name: 'Paste', exact: true}).click()
+    await rows.first().waitFor()
+    assert.deepEqual(await rows.allInnerTexts(), ['Roadmap'])
+    await page.keyboard.press('Enter')
+    assert.equal(await page.locator('#id-text').innerText(), 'Roadmap')
+})
+
+test('returning to the original canvas during image decoding still cancels the import', async t => {
+    const page = await editor(t)
+    await command(page, 'New canvas')
+    await startImageDecode(page)
+    const canvases = page.locator('.image-name')
+    await canvases.first().press('Space')
+    await canvases.last().press('Space')
+    assert.equal(await canvases.last().getAttribute('aria-current'), 'true')
+    await page.evaluate(() => window.finishDecode())
+    await page.getByText('Canvas changed. Try importing again.').waitFor()
+    assert.equal(await page.locator('.layer-label').count(), 0)
+})

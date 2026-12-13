@@ -441,10 +441,22 @@ export default class ShapeControls extends GenControls {
         this.insertLayers(this.copySelection(), 16, 16)
     }
 
-    insertLayers(shapes, dx, dy) {
+    insertLayers(shapes, dx, dy, select = true) {
         const moving = new Set(shapes)
         for (const shape of shapes) {
             shape.moveTo(shape.x + dx, shape.y + dy, moving)
+        }
+
+        if (!select) {
+            this.scene.saveDraft?.()
+            this.shapes.unshift(...shapes)
+            this.scene.saveDraft?.({separate: true})
+            this.refreshLayers()
+            if (this.single?.image) {
+                this.scene.getComponent('attribute').refresh()
+            }
+
+            return
         }
 
         this.selection.insert(moving)

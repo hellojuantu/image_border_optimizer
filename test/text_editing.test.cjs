@@ -67,6 +67,23 @@ test('double-click replaces all text, preserves blank lines and commits a single
     assert.equal(await row.textContent(), 'First\n\nLast\n')
 })
 
+test('a hovered layer updates its multiline title without moving the pointer', async t => {
+    const page = await editor(t)
+    const text = page.getByRole('textbox', {name: 'Text', exact: true})
+    const row = page.locator('.layer-label')
+    await page.mouse.dblclick(440, 210)
+    await text.fill('Old\nName')
+    await text.press('Escape')
+    await row.hover()
+    assert.equal(await row.getAttribute('title'), 'Old\nName')
+    await page.keyboard.press('Enter')
+    await text.fill('New\nName')
+    await text.press('Escape')
+    assert.ok(await row.evaluate(node => node.matches(':hover')))
+    assert.equal(await row.textContent(), 'New\nName')
+    assert.equal(await row.getAttribute('title'), 'New\nName')
+})
+
 test('the text tool edits a bound label while Alt-click creates separate text', async t => {
     const page = await editor(t)
     const rows = page.locator('.layer-label')

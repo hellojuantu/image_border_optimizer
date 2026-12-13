@@ -139,6 +139,14 @@ export default class TextControls extends GenControls {
         }
     }
 
+    updateHint(input) {
+        const text = input.getBoundingClientRect()
+        const hint = e('#text-edit-hint')
+        const box = hint.getBoundingClientRect()
+        hint.toggleAttribute('data-overlap', text.top < box.bottom && text.bottom > box.top
+            && text.left < box.right && text.right > box.left)
+    }
+
     updateFloatTextPosition(zoom = config.zoom.value / 100) {
         const input = e('#' + this.inputId)
         if (!input) {
@@ -146,7 +154,7 @@ export default class TextControls extends GenControls {
         }
 
         const {value, font, anchorY} = input.dataset
-        const layout = this.container && labelLayout(this.container, {text: value, font, ...this.alignment}, this.context)
+        const layout = this.container && labelLayout(this.container, {text: value, font, ...this.alignment})
         const metrics = layout || fontMetrics(this.context, font)
         if (anchorY != null) {
             input.dataset.y = anchorY - metrics.lineHeight / 2
@@ -173,6 +181,8 @@ export default class TextControls extends GenControls {
             this.container.editingLayout = layout
             this.optimizer.requestDraw()
         }
+
+        this.updateHint(input)
     }
 
     insertInput(text) {
@@ -201,6 +211,8 @@ export default class TextControls extends GenControls {
             currentTarget.dataset.value = currentTarget.innerText.replace(/\n$/, '')
             if (this.container) {
                 this.updateFloatTextPosition()
+            } else {
+                this.updateHint(currentTarget)
             }
         }
 

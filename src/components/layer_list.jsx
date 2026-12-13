@@ -33,9 +33,11 @@ export default class LayerList extends GenComponent {
 
         const sortable = Sortable.create(this.list, {
             handle: '.layer-handle',
-            onEnd: ({oldIndex, newIndex}) => {
-                if (oldIndex !== newIndex) {
-                    this.move(shapeControl.shapes[oldIndex], newIndex)
+            onEnd: ({item, newIndex}) => {
+                const {shapes} = shapeControl
+                const index = shapes.findIndex(layer => this.labelFor(layer)?.parentElement === item)
+                if (index >= 0 && index !== newIndex) {
+                    this.move(shapes[index], newIndex)
                 }
             },
         })
@@ -185,15 +187,26 @@ export default class LayerList extends GenComponent {
 }
 
 class LayerRow extends PureComponent {
+    componentDidUpdate(previous) {
+        const {list, shape, name} = this.props
+        if (previous.name !== name) {
+            const button = list.labelFor(shape)
+            if (button?.matches(':hover')) {
+                this.updateTitle(button)
+            }
+        }
+    }
+
+    updateTitle(button) {
+        const {name} = this.props
+        const label = button.querySelector('span')
+        button.title = name.includes('\n') || label.scrollWidth > label.clientWidth ? name : ''
+    }
+
     render({list, shape, name, symbol, locked, grouped, selected, above, below}) {
         const lockTitle = locked ? 'Unlock layer' : 'Lock layer'
         const className = 'panel-row layer-row' + (grouped ? ' grouped' : '') + (locked ? ' locked' : '')
         const open = event => list.openMenu(event, shape, list.labelFor(shape))
-        const showName = event => {
-            const button = event.currentTarget
-            const label = button.querySelector('span')
-            button.title = name.includes('\n') || label.scrollWidth > label.clientWidth ? name : ''
-        }
 
         const toggle = event => {
             if (list.select(shape)) {
@@ -206,7 +219,8 @@ class LayerRow extends PureComponent {
             <div className={className} onContextMenu={open} onKeyDown={open}>
                 <i className={locked ? null : 'layer-handle'} aria-hidden="true">{icon('grip')}</i>
                 <button type="button" className="layer-label" aria-haspopup="menu"
-                    ref={node => list.labels.set(shape, node)} onMouseEnter={showName} aria-pressed={selected}
+                    ref={node => list.labels.set(shape, node)} onMouseEnter={event => this.updateTitle(event.currentTarget)}
+                    aria-pressed={selected}
                     onClick={event => list.select(shape, {additive: event.shiftKey})}>
                     {icon(symbol)}<span>{name}</span>
                 </button>

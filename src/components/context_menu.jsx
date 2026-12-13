@@ -17,9 +17,15 @@ export function showContextMenu(page, trigger, x, y, position) {
         trigger.focus({preventScroll: true})
     }
 
-    const selected = selection.items.size > 0
+    const openedSelection = Array.from(selection.items)
+    const selected = openedSelection.length > 0
     const run = action => {
         if (signal.aborted) {
+            return
+        }
+
+        if (openedSelection.length !== selection.items.size || !openedSelection.every(shape => selection.items.has(shape))) {
+            close()
             return
         }
 
@@ -46,7 +52,7 @@ export function showContextMenu(page, trigger, x, y, position) {
 
         if ((event.metaKey || event.ctrlKey) && (['a', 'd', 'g', 'l', 'z', 'y'].includes(event.key.toLowerCase())
             || ['KeyC', 'KeyV', 'KeyX'].includes(event.code))) {
-            close()
+            dismiss()
             return
         }
 
@@ -115,8 +121,15 @@ export function showContextMenu(page, trigger, x, y, position) {
     )
 
     document.body.append(menu)
-    menu.style.left = Math.max(6, Math.min(x, innerWidth - menu.offsetWidth - 6)) + 'px'
-    menu.style.top = Math.max(6, Math.min(y, innerHeight - menu.offsetHeight - 6)) + 'px'
+    const view = window.visualViewport
+    const left = (view?.offsetLeft ?? 0) + 6
+    const top = (view?.offsetTop ?? 0) + 6
+    const width = (view?.width ?? innerWidth) - 12
+    const height = (view?.height ?? innerHeight) - 12
+    menu.style.maxWidth = width + 'px'
+    menu.style.maxHeight = height + 'px'
+    menu.style.left = Math.max(left, Math.min(x, left + width - menu.offsetWidth)) + 'px'
+    menu.style.top = Math.max(top, Math.min(y, top + height - menu.offsetHeight)) + 'px'
     const buttons = Array.from(menu.querySelectorAll('button:enabled'))
     buttons[0].focus({preventScroll: true})
 
@@ -130,6 +143,8 @@ export function showContextMenu(page, trigger, x, y, position) {
     document.addEventListener('focusin', outside, {signal})
     window.addEventListener('blur', close, {signal})
     window.addEventListener('resize', close, {signal})
+    view?.addEventListener('resize', close, {signal})
+    view?.addEventListener('scroll', close, {signal})
     window.addEventListener('wheel', outside, {signal, capture: true, passive: true})
     return close
 }

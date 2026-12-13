@@ -359,3 +359,51 @@ test('file shortcuts dismiss context menus and use the board commands', async t 
     assert.ok(await menu.isHidden())
     await chooser.setFiles([])
 })
+
+test('a keyboard menu fits the visual viewport and style shortcuts return focus to its row', async t => {
+    const page = await editor(t)
+    const session = await page.context().newCDPSession(page)
+    await session.send('Emulation.setPageScaleFactor', {pageScaleFactor: 2})
+    await page.evaluate(() => new Promise(requestAnimationFrame))
+    await page.locator('#id-canvas').press('Shift+F10')
+    const menu = page.getByRole('menu')
+    assert.ok(await menu.evaluate(node => {
+        const {offsetLeft, offsetTop, width, height} = visualViewport
+        const box = node.getBoundingClientRect()
+        return node.contains(document.activeElement) && box.left >= offsetLeft && box.top >= offsetTop
+            && box.right <= offsetLeft + width && box.bottom <= offsetTop + height
+    }))
+
+    await page.keyboard.press('Escape')
+    await session.send('Emulation.setPageScaleFactor', {pageScaleFactor: 1})
+    await draw(page, 'Rectangle', [320, 140], [500, 260])
+    const row = page.locator('.layer-label')
+    for (const key of ['Control+Alt+c', 'Control+Alt+v']) {
+        await row.press('Shift+F10')
+        await action(page, 'Copy style').focus()
+        await page.keyboard.press(key)
+        await menu.waitFor({state: 'hidden'})
+        assert.ok(await row.evaluate(node => node === document.activeElement))
+    }
+})
+
+test('the export shortcut works with a focused theme radio', async t => {
+    const page = await editor(t)
+    for (const key of ['Control', 'Meta']) {
+        await page.getByRole('button', {name: 'Main menu'}).click()
+        await page.getByRole('radio', {name: 'Dark', exact: true}).press(key + '+Shift+e')
+        await page.getByRole('dialog', {name: 'Export image'}).waitFor()
+        assert.equal(await page.locator('.menu-trigger').getAttribute('aria-expanded'), 'false')
+        await page.keyboard.press('Escape')
+    }
+})
+
+test('history shortcuts from a theme radio undo and redo canvas edits', async t => {
+    const page = await editor(t)
+    await draw(page, 'Rectangle', [320, 140], [500, 260])
+    for (const [key, count] of [['z', 0], ['y', 1]]) {
+        await page.getByRole('button', {name: 'Main menu'}).click()
+        await page.getByRole('radio', {name: 'Dark', exact: true}).press('Control+' + key)
+        assert.equal(await page.locator('.layer-label').count(), count)
+    }
+})

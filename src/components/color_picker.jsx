@@ -247,7 +247,7 @@ export class ColorControl extends GenComponent {
                 <span>{field.label}</span>
                 {custom && <span className="property-value">{text}</span>}
                 {palette && <Palette key="palette" fill={fill} value={value} onChange={color => this.set(color)}/>}
-                <button id={id} type="button" className="color-trigger" name={name} value={value} data-value={fieldKey}
+                <button key="trigger" id={id} type="button" className="color-trigger" name={name} value={value} data-value={fieldKey}
                     ref={node => this.trigger = node} style={{'--chosen': swatch(field)}} onClick={this.state.open ? null : this.open}
                     aria-label={field.label} aria-description={text} title={palette ? 'Custom color · ' + text : null}
                     aria-haspopup="dialog" aria-expanded={this.state.open}>{!palette && text}</button>

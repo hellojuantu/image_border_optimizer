@@ -142,26 +142,46 @@ export default class PageConfigControls extends GenControls {
         }
     }
 
+    canInsert(visit) {
+        if (this.scene.lifetime.signal.aborted) {
+            return false
+        }
+
+        if (visit !== this.canvasVisit) {
+            this.scene.message.warning('Canvas changed. Try importing again.')
+            return false
+        }
+
+        if (this.exporting || this.optimizer.drawing || this.viewport.pan) {
+            this.scene.message.warning('Finish the current action and try again.')
+            return false
+        }
+
+        return true
+    }
+
     prepareInsertion() {
+        e('#canvas-find:popover-open')?.hidePopover()
+        if (this.textControl.inputOpen || this.shapeControl.crop
+            || document.activeElement.closest('#properties input, .stroke-options:has(input:not([hidden])), .color-picker, [role=menu]')) {
+            return false
+        }
+
         this.setTool('select')
         this.scene.unbindComponent('welcome')
+        return true
     }
 
     importImages(files, position) {
-        const panelId = this.panel.id
+        const visit = this.canvasVisit
         return this.scene.run('Importing images', async () => {
             const results = await Promise.all(Array.from(files, file => this.readImage(file)))
             const images = results.filter(Boolean)
-            if (this.scene.lifetime.signal.aborted || !images.length) {
+            if (!images.length || !this.canInsert(visit)) {
                 return
             }
 
-            if (this.panel.id !== panelId) {
-                this.scene.message.warning('Canvas changed. Try importing again.')
-                return
-            }
-
-            this.prepareInsertion()
+            const select = this.prepareInsertion()
             const shapes = images.map((image, index) => {
                 const offset = index * 20
                 const shape = new GenImage(this.scene, offset, offset, image)
@@ -171,8 +191,8 @@ export default class PageConfigControls extends GenControls {
 
             const {w, h} = shapeBounds(shapes)
             const {x, y} = position ?? this.viewport.centerItem(w, h)
-            this.shapeControl.insertLayers(shapes, x, y)
-            if (!position) {
+            this.shapeControl.insertLayers(shapes, x, y, select)
+            if (select && !position) {
                 const {width, height} = this.viewport.visibleArea()
                 const zoom = config.zoom.value / 100
                 if (w * zoom > width || h * zoom > height) {
@@ -180,7 +200,7 @@ export default class PageConfigControls extends GenControls {
                 }
             }
 
-            if (shapes.length > 1) {
+            if (select && shapes.length > 1) {
                 this.shapeControl.select(shapes[0])
             }
 
@@ -402,6 +422,11 @@ export default class PageConfigControls extends GenControls {
 
     switchPanel(index) {
         config.index.value = index
+        if (this.canvasVisit?.id !== this.panel.id) {
+            this.canvasVisit = {id: this.panel.id}
+            e('#canvas-find:popover-open')?.hidePopover()
+        }
+
         this.scene.unbindComponent('welcome')
         this.shapeControl.selection.clear()
         this.setTool('select')

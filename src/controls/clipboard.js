@@ -8,6 +8,16 @@ import GenText from '../gen_optimizer/gen_text'
 
 const layerFormat = 'application/x-inktack'
 
+async function readType(item, type) {
+    try {
+        return await item.getType(type)
+    } catch (error) {
+        if (error.name !== 'NotFoundError') {
+            throw error
+        }
+    }
+}
+
 export function bindClipboard(page) {
     const {shapeControl, scene} = page
     let copied
@@ -69,10 +79,10 @@ export function bindClipboard(page) {
     }
 
     function insert(shapes, position) {
-        page.prepareInsertion()
+        const select = page.prepareInsertion()
         const bounds = shapeBounds(shapes)
         const {x, y} = position ?? page.viewport.centerItem(bounds.w, bounds.h)
-        shapeControl.insertLayers(shapes, x - bounds.x, y - bounds.y)
+        shapeControl.insertLayers(shapes, x - bounds.x, y - bounds.y, select)
     }
 
     function pasteLayers(position) {
@@ -103,16 +113,18 @@ export function bindClipboard(page) {
     }
 
     async function readClipboard(position, imagesOnly = false) {
-        const panelId = page.panel.id
+        const visit = page.canvasVisit
         const images = []
         let text, id
         try {
             const items = await navigator.clipboard.read()
             for (const item of items) {
-                const type = item.types.find(type => type.startsWith('image/'))
-                if (type) {
-                    const blob = await item.getType(type)
-                    images.push(new File([blob], `clipboard_${genRandomString(5)}.png`, {type}))
+                for (const type of item.types.filter(type => type.startsWith('image/'))) {
+                    const blob = await readType(item, type)
+                    if (blob) {
+                        images.push(new File([blob], `clipboard_${genRandomString(5)}.png`, {type}))
+                        break
+                    }
                 }
             }
 
@@ -120,11 +132,11 @@ export function bindClipboard(page) {
                 const layers = items.find(item => item.types.includes(layerFormat))
                 const plain = items.find(item => item.types.includes('text/plain'))
                 if (layers) {
-                    id = await (await layers.getType(layerFormat)).text()
+                    id = await (await readType(layers, layerFormat))?.text()
                 }
 
                 if (plain && !hasCopiedLayers(id)) {
-                    text = await (await plain.getType('text/plain')).text()
+                    text = await (await readType(plain, 'text/plain'))?.text()
                 }
             }
         } catch {
@@ -132,7 +144,7 @@ export function bindClipboard(page) {
             return
         }
 
-        if (scene.lifetime.signal.aborted || page.panel.id !== panelId || page.exporting || page.optimizer.drawing) {
+        if (!page.canInsert(visit)) {
             return
         }
 
