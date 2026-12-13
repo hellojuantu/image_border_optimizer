@@ -115,3 +115,45 @@ test('a framed image keeps its pixels when the surrounding workspace goes dark',
     assert.equal(await frame(), before)
     assert.notEqual(await surface(), light)
 })
+
+test('scrollable panels share a slim thumb without covering layer actions', async t => {
+    const page = await editor(t)
+    await page.goto('https://editor.test/?demo=sprint-retrospective')
+    const layers = page.locator('.layers')
+    await layers.waitFor()
+    const thumbs = []
+    for (const colorScheme of ['light', 'dark']) {
+        await page.emulateMedia({colorScheme})
+        await appearance(page, colorScheme)
+        const result = await layers.evaluate(panel => {
+            const bar = getComputedStyle(panel, '::-webkit-scrollbar')
+            const thumb = getComputedStyle(panel, '::-webkit-scrollbar-thumb')
+            panel.scrollTop = panel.scrollHeight
+            const last = panel.querySelector('.layer-row:nth-last-child(2) [aria-label="Move down"]')
+            const bounds = last.getBoundingClientRect()
+            return {
+                width: bar.width,
+                height: bar.height,
+                ink: thumb.backgroundColor,
+                scroll: panel.scrollTop,
+                fits: panel.scrollWidth === panel.clientWidth && bounds.width > 0
+                    && bounds.right <= panel.getBoundingClientRect().left + panel.clientWidth,
+                reachable: last.contains(document.elementFromPoint(bounds.right - 2, bounds.y + bounds.height / 2)),
+            }
+        })
+
+        assert.equal(result.width, '4px')
+        assert.equal(result.height, '3px')
+        assert.ok(result.scroll > 0 && result.fits && result.reachable)
+        thumbs.push(result.ink)
+    }
+
+    assert.notEqual(thumbs[0], thumbs[1])
+    await page.goto('https://editor.test/?examples')
+    const grid = page.locator('.example-grid')
+    await grid.waitFor()
+    const width = () => grid.evaluate(el => getComputedStyle(el, '::-webkit-scrollbar').width)
+    assert.equal(await width(), '4px')
+    await page.emulateMedia({forcedColors: 'active'})
+    assert.equal(await width(), 'auto')
+})

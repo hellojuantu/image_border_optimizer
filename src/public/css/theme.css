@@ -66,6 +66,8 @@
     --line: #46464f;
     --accent: #b2aeff;
     --muted: #c6c6d0;
+    --scroll-thumb: #c6c6d054;
+    --scroll-thumb-hover: #c6c6d093;
     --control-bg: #30303b;
     --active-bg: #403e6a;
     --hover-bg: #3c3b49;

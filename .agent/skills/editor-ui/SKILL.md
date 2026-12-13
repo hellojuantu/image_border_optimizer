@@ -18,6 +18,7 @@ On an empty board, including a restored blank draft, check that **Open images**,
 
 - Start from **System** in **Main menu → Theme**. Check the toolbar, paper, guide, property fields, minimap and dialogs in each OS mode. Choose **Light** on a dark OS and **Dark** on a light OS. Reload and check the manual choice. Return to **System** and change the OS preference while the editor stays open. Run `node --test test/theme.test.cjs`.
 - On a whiteboard, use **Main menu → Background** and **Grid**. Try custom paper and dots with a layer selected. Verify focus and Escape in the color picker. Press Space on **Grid** to toggle dots without opening a list. Check that paper color survives export and dots stay out. On an imported image, check the frame controls and verify that the menu omits the paper controls. Compare the source image with its on-screen colors and decoded export.
+- Open `?demo=sprint-retrospective` and scroll **Layers** to the last rows. In both themes, check that the slim thumb stays clear of **Move down**. In **Examples**, check keyboard scrolling and the system scrollbar in forced colors. Run `node --test test/theme.test.cjs`.
 
 ## Desktop
 

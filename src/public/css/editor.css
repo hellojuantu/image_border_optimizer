@@ -2,6 +2,8 @@
     --line: #e0e1e4;
     --accent: #245dd1;
     --muted: #46494f;
+    --scroll-thumb: #46494f52;
+    --scroll-thumb-hover: #46494f94;
     --control-bg: #eff0f4;
     --active-bg: #e4edff;
     --panel-shadow: 0 0 0 1px #1c243014, 0 1px 4px #1c24300f, 0 6px 16px #1c24300d;
@@ -11,6 +13,36 @@
 
 *, *::before, *::after {
     box-sizing: border-box;
+}
+
+@media (forced-colors: none) {
+    @supports selector(::-webkit-scrollbar) {
+        ::-webkit-scrollbar {
+            width: 4px;
+            height: 3px;
+            background: transparent;
+        }
+
+        ::-webkit-scrollbar-corner, ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: var(--scroll-thumb);
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover, ::-webkit-scrollbar-thumb:active {
+            background: var(--scroll-thumb-hover);
+        }
+    }
+
+    @supports not selector(::-webkit-scrollbar) {
+        * {
+            scrollbar-width: thin;
+            scrollbar-color: var(--scroll-thumb) transparent;
+        }
+    }
 }
 
 body {
