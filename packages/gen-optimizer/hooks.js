@@ -1,4 +1,4 @@
-import GenComponent from './gen_component.js'
+import GenComponent, {discardUpdate} from './gen_component.js'
 import {didPatch, scheduleEffect, scheduleLayout, skipPatch} from './dom.js'
 import {runAll} from './run_all.js'
 
@@ -154,17 +154,19 @@ export class FunctionView extends GenComponent {
             }
 
             return view
-        } catch (error) {
-            for (const hook of this.slots ?? []) {
-                if (hook.queue) {
-                    hook.queue.actions.length = 0
-                }
-            }
-
-            throw error
         } finally {
             current = outer
         }
+    }
+
+    [discardUpdate]() {
+        for (const hook of this.slots) {
+            if (hook.queue) {
+                hook.queue.actions.length = 0
+            }
+        }
+
+        this.next = null
     }
 
     consumeActions() {

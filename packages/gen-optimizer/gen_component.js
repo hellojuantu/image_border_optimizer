@@ -1,6 +1,8 @@
 import {afterRender, commit, createRoot, deferError, mountView, skipPatch, visitChildren} from './dom.js'
 import {runAll} from './run_all.js'
 
+export const discardUpdate = Symbol('discardUpdate')
+
 let nextOrder = 0
 let updates = []
 let activeBatch
@@ -168,6 +170,8 @@ export default class GenComponent {
                     this.#props = oldProps
                     if (explicit && pending) {
                         this.#restore(pending)
+                    } else {
+                        this[discardUpdate]?.()
                     }
                 }
             }
