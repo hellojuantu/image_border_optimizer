@@ -16,13 +16,18 @@
 }
 
 .export-image output {
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    text-align: center;
+    display: flex;
+    justify-content: center;
+    min-width: 0;
+    white-space: pre;
     font: 12px/16px system-ui;
     font-variant-numeric: tabular-nums;
     color: var(--muted);
+}
+
+.export-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .export-options {

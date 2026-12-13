@@ -1,4 +1,4 @@
-import {imageRadius} from '../gen_optimizer/gen_image'
+import {imageRadius, imageSource} from '../gen_optimizer/gen_image'
 import {exportSize} from './render'
 import {svg} from './svg_element'
 
@@ -9,10 +9,11 @@ function embeddedSize(shape) {
         return null
     }
 
-    const {image, crop} = shape
-    return exportSize({
-        w: image.width * (crop?.w ?? 1), h: image.height * (crop?.h ?? 1),
-    }, 1)
+    // Integer-aligned bitmaps can be scaled by the SVG viewer. Vector detail
+    // and fractional pixel offsets must be resolved before encoding the PNG.
+    const {x, y, w, h, vector} = imageSource(shape)
+    const resample = vector || ![x, y, w, h].every(Number.isInteger)
+    return exportSize(resample ? {w: Math.max(w, shape.w), h: Math.max(h, shape.h)} : {w, h}, 1)
 }
 
 export function svgSizeError(panel) {
@@ -43,7 +44,7 @@ function embeddedPixels(shape, {width, height, tooLarge}) {
     return url
 }
 
-export function svgImage(shape, id) {
+export function svgImage(shape, id, images) {
     const {x, y, w, h, border, color} = shape
     const bounds = {x, y, width: w, height: h}
     const frame = {...bounds, rx: imageRadius(shape)}
@@ -52,7 +53,13 @@ export function svgImage(shape, id) {
         return svg('rect', {...frame, fill: color})
     }
 
-    const image = svg('image', {...bounds, preserveAspectRatio: 'none', href: embeddedPixels(shape, size)})
+    let href = images?.get(shape)
+    if (!href) {
+        href = embeddedPixels(shape, size)
+        images?.set(shape, href)
+    }
+
+    const image = svg('image', {...bounds, preserveAspectRatio: 'none', href})
     if (!frame.rx && !border) {
         return image
     }

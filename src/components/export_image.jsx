@@ -1,4 +1,5 @@
 import {useLayoutEffect, useMemo, useRef, useState} from '@inktack/gen-optimizer'
+import {cloneLayers} from '../scene/draft'
 import {drawingBounds, exportSize, renderPanel} from '../scene/render'
 import {renderSvg} from '../scene/svg'
 import {svgSizeError} from '../scene/svg_image'
@@ -19,14 +20,14 @@ function Options({label, choices, value, change}) {
     )
 }
 
-function vectorFile(drawing) {
-    const source = renderSvg(drawing)
+function vectorFile(drawing, images) {
+    const source = renderSvg(drawing, images)
     return {source, blob: new Blob([source], {type: 'image/svg+xml;charset=utf-8'})}
 }
 
-function previewVector(drawing) {
+function previewVector(drawing, images) {
     try {
-        return vectorFile(drawing)
+        return vectorFile(drawing, images)
     } catch (error) {
         return {error: error.message || 'Could not create an SVG.'}
     }
@@ -63,12 +64,14 @@ function ExportImage({page, panels, index, selection, initialArea, displayScale}
     }
 
     const all = area === 'all'
+    const showName = panels.length > 1 && area !== 'selection'
     const destination = all ? (page.separateFiles ? 'files' : 'ZIP') : format
     const shapes = area === 'selection' ? selection : panel.shapes
     const drawingFor = (target, layers = target.shapes) => ({shapes: layers, paper: {color: background ? target.paper.color : null}})
     const drawing = drawingFor(panel, shapes)
     const bounds = drawingBounds(drawing)
-    const vector = useMemo(() => format === 'SVG' ? previewVector(drawing) : null, [format, shapes, background])
+    const images = useMemo(() => new WeakMap(), [])
+    const vector = useMemo(() => format === 'SVG' ? previewVector(drawing, images) : null, [format, shapes, background])
     const {width, height, tooLarge} = exportSize(bounds, vector ? 1 : scale)
     const previewError = vector ? vector.error : tooLarge && pngSizeError
     const blocked = previewError || (all && batchError(panels, panel, vector, scale))
@@ -99,6 +102,7 @@ function ExportImage({page, panels, index, selection, initialArea, displayScale}
             return
         }
 
+        const dialog = preview.current.closest('dialog')
         setPending(true)
         setError('')
         try {
@@ -120,10 +124,15 @@ function ExportImage({page, panels, index, selection, initialArea, displayScale}
                 page.saveDrawing(await encode(panel), name)
             }
 
-            preview.current?.closest('dialog')?.close()
+            dialog.close()
         } catch (error) {
-            setError(error.message || 'Export failed.')
-            setPending(false)
+            const message = error?.message || 'Export failed.'
+            if (dialog.open) {
+                setError(message)
+                setPending(false)
+            } else {
+                page.scene.message.error(message)
+            }
         }
     }
 
@@ -134,12 +143,15 @@ function ExportImage({page, panels, index, selection, initialArea, displayScale}
                     {!vector && <canvas ref={preview} aria-label="PNG preview"/>}
                     {vector?.blob && <img ref={preview} alt="SVG preview"/>}
                 </div>
-                <output>{panels.length > 1 && area !== 'selection' && panel.name.replace(/\.png$/i, '') + ' · '}{width} × {height} px</output>
+                <output>
+                    {showName && <span className="export-name">{panel.name.replace(/\.png$/i, '')}</span>}
+                    <span>{showName && ' · '}{width} × {height} px</span>
+                </output>
                 <Options label="Format" choices={[['PNG', 'PNG'], ['SVG', 'SVG']]} value={format} change={setFormat}/>
                 <Options label="Area" choices={areas} value={area} change={setArea}/>
                 <Options label="Background" choices={[[true, 'Paper'], [false, 'Transparent']]}
                     value={background} change={setBackground}/>
-                {!vector && <Options label="Scale" choices={scales.map(n => [n, Number(n.toFixed(2)) + '×'])}
+                {!vector && <Options label="Scale" choices={scales.map(n => [n, n + '×'])}
                     value={scale} change={setScale}/>}
             </div>
             <div className="actions" aria-busy={pending}>
@@ -155,14 +167,23 @@ function ExportImage({page, panels, index, selection, initialArea, displayScale}
 }
 
 export function showExportImage(page, target) {
-    const panels = page.panels.map(panel => ({...panel, shapes: panel.shapes.slice()}))
     const index = page.panels.indexOf(target ?? page.panel)
-    const selection = target && target !== page.panel ? [] : page.shapeControl.selectedLayers()
+    let selection = []
+    const panels = page.panels.map((panel, i) => {
+        const originals = panel.shapes.filter(shape => shape.isIdle())
+        const shapes = cloneLayers(page.scene, originals)
+        if (i === index) {
+            selection = shapes.filter((_, j) => page.shapeControl.selection.items.has(originals[j]))
+        }
+
+        return {name: panel.name, paper: {...panel.paper}, shapes}
+    })
+
     const initialArea = !target && selection.length ? 'selection' : 'canvas'
 
     createDialog('Export image', 'export-image', {
         signal: page.scene.lifetime.signal,
         children: <ExportImage page={page} panels={panels} index={index} selection={selection}
-            initialArea={initialArea} displayScale={page.ratio}/>,
+            initialArea={initialArea} displayScale={Number(page.ratio.toFixed(3))}/>,
     }).show()
 }

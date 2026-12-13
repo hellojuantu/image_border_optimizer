@@ -60,6 +60,11 @@ function pen(shape) {
         return svg('circle', {cx, cy, r: shape.border / 2, fill: shape.color})
     }
 
+    // SVG draws a round cap on a zero-length path, while canvas leaves it empty.
+    if (points.every(([x, y]) => x === points[0][0] && y === points[0][1])) {
+        return svg('path')
+    }
+
     const {d} = shape.trace(new SvgPath(), points)
     return svg('path', {...stroke(shape), ...round, d})
 }

@@ -212,7 +212,7 @@ export default class GenArrow extends GenLine {
         }
 
         const segments = this.segments()
-        const layout = this.editingLayout ?? (this.label && labelLayout(this, this.label, context))
+        const layout = this.editingLayout ?? (this.label && labelLayout(this, this.label))
         context.save()
         if (layout) {
             // Clip only this arrow, leaving paper, the grid and lower layers visible.

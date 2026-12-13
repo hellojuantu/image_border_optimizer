@@ -5,20 +5,59 @@ import {svg} from './svg_element'
 import {svgGeometry} from './svg_geometry'
 import {svgImage} from './svg_image'
 
-function appendLine(span, line, context, font) {
-    const text = line.replace(/[\t\v\f\r]/g, ' ')
-    let start = 0
-    for (const match of text.matchAll(/[^\u0020-\ud7ff\ue000-\ufffd\u{10000}-\u{10ffff}]+/gu)) {
-        const invalid = match[0]
-        context.save()
-        context.font = font
-        const textLength = context.measureText(invalid).width
-        context.restore()
-        const replacement = textLength
-            ? svg('tspan', {textLength, lengthAdjust: 'spacingAndGlyphs'}, '\ufffd'.repeat(invalid.length))
-            : '\u200b'
+const invalidXml = /[^\u0020-\ud7ff\ue000-\ufffd\u{10000}-\u{10ffff}]+/gu
 
-        span.append(text.slice(start, match.index), replacement)
+// Canvas resolves bidi before converting tabs to spaces. Keep the boundary
+// and the surrounding direction for punctuation and numbers on either side.
+function bidiSegments(line) {
+    const parts = line.split(/([\t\v\r\u001c-\u001f]+)/u)
+    if (parts.length === 1) {
+        return line
+    }
+
+    const direction = document.createElement('bdi')
+    const ltr = '\u200e', rtl = '\u200f'
+    for (let i = 1; i < parts.length; i += 2) {
+        // Auto direction uses the first strong character. Look backwards for the last one.
+        direction.textContent = [...parts[i - 1]].reverse().join('')
+        if (!direction.matches(':dir(rtl)')) {
+            continue
+        }
+
+        if (/[\r\u001c-\u001e]/.test(parts[i])) {
+            parts[i] += ltr
+            continue
+        }
+
+        direction.textContent = parts[i + 1].replace(/\p{Nd}/gu, rtl)
+        if (direction.matches(':dir(rtl)')) {
+            const before = parts[i - 1].trimEnd()
+            parts[i - 1] = before + rtl + parts[i - 1].slice(before.length)
+        }
+
+        parts[i + 1] = ltr + rtl + parts[i + 1]
+    }
+
+    return parts.join('')
+}
+
+function appendLine(span, line, context) {
+    const text = bidiSegments(line).replace(/[\t\v\f\r]/g, ' ')
+    let start = 0
+    for (const match of text.matchAll(invalidXml)) {
+        const invalid = match[0]
+        const metrics = context.measureText(invalid)
+        span.append(text.slice(start, match.index))
+        if (metrics.width) {
+            // Nested textLength can displace the surrounding RTL run. Adjust only the replacement glyphs.
+            const replacement = '\ufffd'.repeat(invalid.length)
+            const spacing = (metrics.width - context.measureText(replacement).width) / invalid.length
+            const fill = metrics.actualBoundingBoxAscent || metrics.actualBoundingBoxDescent ? null : 'none'
+            span.append(svg('tspan', {'letter-spacing': spacing, fill}, replacement))
+        } else {
+            span.append('\u200b')
+        }
+
         start = match.index + invalid.length
     }
 
@@ -26,38 +65,42 @@ function appendLine(span, line, context, font) {
 }
 
 function textNode(shape) {
+    const {context} = shape
     const {lines, x, y, w, lineHeight, baseline, font} = shape.isText ? shape : labelLayout(shape, shape.label)
     const style = shape.isText ? shape : shape.label
     const align = textAlignment(style)
     const anchor = {left: 'start', center: 'middle', right: 'end'}[align]
     const node = svg('text', {fill: style.color, 'text-anchor': anchor})
-    node.style.font = font
+    context.save()
+    context.font = shape.resolvedFont ?? font
+    node.style.font = context.font.replace(invalidXml, '\ufffd')
     node.style.whiteSpace = 'pre'
     const left = x + textOffset(align, w)
     const top = y + (baseline ?? shape.ascent)
     lines.forEach((line, index) => {
         const span = svg('tspan', {x: left, y: top + index * lineHeight})
-        appendLine(span, line, shape.context, font)
+        appendLine(span, line, context)
         node.append(span)
     })
 
+    context.restore()
     return node
 }
 
-function layer(shape, id) {
+function layer(shape, id, images) {
     if (shape.isText) {
         return textNode(shape)
     }
 
     if (shape.image) {
-        return svgImage(shape, id)
+        return svgImage(shape, id, images)
     }
 
     const node = svgGeometry(shape, id)
     return shape.label && shape.labelBox ? svg('g', {}, node, textNode(shape)) : node
 }
 
-export function renderSvg(panel) {
+export function renderSvg(panel, images) {
     const bounds = drawingBounds(panel)
     const {x, y} = bounds
     const {width, height} = exportSize(bounds, 1)
@@ -71,7 +114,7 @@ export function renderSvg(panel) {
             return
         }
 
-        const node = layer(shape, 'layer-' + index)
+        const node = layer(shape, 'layer-' + index, images)
         if (shape.opacity < 100) {
             const alpha = shape.opacity / 100
             if (shape.image) {

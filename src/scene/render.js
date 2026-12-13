@@ -1,18 +1,25 @@
-import {shapeBounds} from '../controls/selection'
+import {visibleBounds} from '../controls/selection'
 
 export function drawingBounds(panel) {
-    const bounds = shapeBounds(panel.shapes)
+    const bounds = visibleBounds(panel.shapes)
     if (!bounds) {
         return {x: 0, y: 0, w: 1000, h: 800}
     }
 
-    const pad = 20
+    const pad = panel.shapes.reduce((margin, shape) =>
+        shape.isText && shape.opacity !== 0 && !shape.isDeleted() ? Math.max(margin, Math.ceil(shape.overhang ?? 0) + 1) : margin, 20)
+
     return {x: bounds.x - pad, y: bounds.y - pad, w: bounds.w + 2 * pad, h: bounds.h + 2 * pad}
 }
 
 export function exportSize(bounds, ratio) {
-    const width = Math.ceil(bounds.w * ratio)
-    const height = Math.ceil(bounds.h * ratio)
+    const pixels = size => {
+        const scaled = size * ratio
+        return Math.ceil(scaled - scaled * Number.EPSILON)
+    }
+
+    const width = pixels(bounds.w)
+    const height = pixels(bounds.h)
     return {width, height, tooLarge: width > 32767 || height > 32767 || width * height > 64000000}
 }
 

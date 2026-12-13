@@ -1,19 +1,79 @@
 import GenBox from "./gen_box"
 import {config} from "../config/config"
+import {exportSize} from "../scene/render"
 
 export function imageRadius({rounded, w, h}) {
     return rounded ? Math.min(20, w / 5, h / 5) : 0
 }
 
-function drawPixels(context, {x, y, w, h, flipX, flipY, image, crop}) {
+// Normalized crop coordinates can round just across a source pixel boundary.
+function pixel(value) {
+    const nearest = Math.round(value)
+    return Math.abs(value - nearest) < 1e-8 ? nearest : value
+}
+
+export function imageSource({image, crop}) {
+    const vector = image.file.type.startsWith('image/svg+xml')
+    if (!crop) {
+        return {x: 0, y: 0, w: image.width, h: image.height, vector}
+    }
+
+    const x = pixel(crop.x * image.width)
+    const y = pixel(crop.y * image.height)
+    const w = pixel((crop.x + crop.w) * image.width) - x
+    const h = pixel((crop.y + crop.h) * image.height) - y
+    return {x, y, w, h, vector}
+}
+
+const croppedImages = new WeakMap()
+
+// drawImage filters beyond its source rectangle. Isolate intersecting pixels at
+// native resolution, keeping fractional offsets for the final resampling pass.
+function cropRaster(image, crop, {x, y, w, h}) {
+    if (croppedImages.has(crop)) {
+        return croppedImages.get(crop)
+    }
+
+    const left = Math.floor(x), top = Math.floor(y)
+    const width = Math.ceil(pixel(x + w)) - left, height = Math.ceil(pixel(y + h)) - top
+    if (width === image.width && height === image.height) {
+        return image
+    }
+
+    if (exportSize({w: width, h: height}, 1).tooLarge) {
+        return null
+    }
+
+    const canvas = document.createElement('canvas')
+    canvas.width = width
+    canvas.height = height
+    canvas.getContext('2d').drawImage(image, -left, -top)
+    croppedImages.set(crop, canvas)
+    return canvas
+}
+
+function drawPixels(context, frame) {
+    const {x, y, w, h, flipX, flipY, image, crop} = frame
     context.translate(flipX ? x + w : x, flipY ? y + h : y)
     context.scale(flipX ? -1 : 1, flipY ? -1 : 1)
-    if (crop) {
-        context.drawImage(image, crop.x * image.width, crop.y * image.height,
-            crop.w * image.width, crop.h * image.height, 0, 0, w, h)
-    } else {
+    if (!crop) {
         context.drawImage(image, 0, 0, w, h)
+        return
     }
+
+    const source = imageSource(frame)
+    if (!source.vector) {
+        const raster = cropRaster(image, crop, source)
+        if (raster) {
+            context.drawImage(raster, source.x % 1, source.y % 1, source.w, source.h, 0, 0, w, h)
+            return
+        }
+
+        // An oversized crop cannot use an intermediate canvas.
+        context.imageSmoothingEnabled = false
+    }
+
+    context.drawImage(image, source.x, source.y, source.w, source.h, 0, 0, w, h)
 }
 
 export default class GenImage extends GenBox {
