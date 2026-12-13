@@ -1,6 +1,10 @@
 import GenBox from "./gen_box"
 import {config} from "../config/config"
 
+export function imageRadius({rounded, w, h}) {
+    return rounded ? Math.min(20, w / 5, h / 5) : 0
+}
+
 function drawPixels(context, {x, y, w, h, flipX, flipY, image, crop}) {
     context.translate(flipX ? x + w : x, flipY ? y + h : y)
     context.scale(flipX ? -1 : 1, flipY ? -1 : 1)
@@ -55,7 +59,7 @@ export default class GenImage extends GenBox {
         }
 
         // Keep the image and border disjoint so opacity applies only once.
-        const radius = rounded ? Math.min(20, w / 5, h / 5) : 0
+        const radius = imageRadius(frame)
         const path = rounded || border ? new Path2D() : null
         if (Math.min(w, h) > 2 * border) {
             context.save()
