@@ -3,15 +3,15 @@ const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
 const {command, drag, editor, openTransform} = require('../test-support/editor.cjs')
 
-test('both image shortcuts use the same multi-file picker and one undo removes the batch', async t => {
-    const page = await editor(t)
-    await page.keyboard.press('r')
-    await drag(page, [300, 180], [460, 240])
-    const rows = page.locator('.layer-label')
-    const buffer = await readFile('test/fixtures/tile.png')
-    const files = ['first.png', 'second.png'].map(name => ({name, mimeType: 'image/png', buffer}))
-    assert.equal(await page.locator('input[type=file][accept="image/*"]').count(), 1)
-    for (const key of ['i', '9']) {
+for (const key of ['i', '9']) {
+    test(`image shortcut ${key} opens the multi-file picker and one undo removes the batch`, async t => {
+        const page = await editor(t)
+        await page.keyboard.press('r')
+        await drag(page, [300, 180], [460, 240])
+        const rows = page.locator('.layer-label')
+        const buffer = await readFile('test/fixtures/tile.png')
+        const files = ['first.png', 'second.png'].map(name => ({name, mimeType: 'image/png', buffer}))
+        assert.equal(await page.locator('input[type=file][accept="image/*"]').count(), 1)
         const [picker] = await Promise.all([page.waitForEvent('filechooser'), page.keyboard.press(key)])
         assert.ok(picker.isMultiple())
         await picker.setFiles(files)
@@ -22,8 +22,17 @@ test('both image shortcuts use the same multi-file picker and one undo removes t
         await page.keyboard.press('Control+z')
         await rows.nth(1).waitFor({state: 'detached'})
         assert.deepEqual(await rows.allInnerTexts(), ['Rectangle'])
-    }
-})
+        const input = picker.element()
+        assert.equal(await input.evaluate(node => node.files.length), 0)
+        await input.evaluate(node => node.addEventListener('click', event => {
+            event.preventDefault()
+            node.dataset.reopened = 'true'
+        }, {once: true}))
+
+        await page.keyboard.press(key === '9' ? 'i' : '9')
+        assert.equal(await input.getAttribute('data-reopened'), 'true')
+    })
+}
 
 test('dropping onto an inactive canvas row inserts at the active canvas center without switching', async t => {
     const page = await editor(t)
