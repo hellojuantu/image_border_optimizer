@@ -565,4 +565,13 @@ test('find keeps the current match between the search bar and the on-screen keyb
         await resizeKeyboard(page, height, offset)
         await checkMatch(height, offset)
     }
+
+    await page.setViewportSize({width: 844, height: 390})
+    await resizeKeyboard(page, 190, 0)
+    await checkMatch(190, 0)
+    const colors = page.getByRole('group', {name: 'Quick colors'})
+    assert.ok(await colors.isHidden())
+    await tap(page, 'Close search')
+    await resizeKeyboard(page, 390, 0)
+    await colors.waitFor()
 })
