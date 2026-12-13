@@ -8,6 +8,14 @@ export default class GenList {
         this.update = update
     }
 
+    get(key) {
+        return this.#nodes.get(key)
+    }
+
+    entries() {
+        return this.#nodes.entries()
+    }
+
     render(items) {
         const keys = items.map(this.key)
         const visible = new Set(keys)
@@ -33,7 +41,12 @@ export default class GenList {
                 if (node.parentNode === parent && parent.moveBefore) {
                     parent.moveBefore(node, cursor)
                 } else {
+                    const focused = node.parentNode === parent && parent.ownerDocument.activeElement
+                    const restore = focused && node.contains(focused)
                     parent.insertBefore(node, cursor)
+                    if (restore) {
+                        focused.focus({preventScroll: true})
+                    }
                 }
             }
 
