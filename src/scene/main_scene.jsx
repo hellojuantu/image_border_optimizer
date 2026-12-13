@@ -76,10 +76,10 @@ export default class MainScene extends GenScene {
 
     syncWelcome() {
         const empty = !this.panel.image.file && !this.panel.shapes.length
-        if (empty && !this.getComponent('welcome') && this.tool === 'select' && !this.page.textControl.inputOpen) {
-            this.bindComponent('welcome', new Welcome(this)).mount(document.getElementById('onboarding'))
-        } else if (!empty) {
+        if (!empty || this.tool !== 'select' || this.page.textControl.inputOpen) {
             this.unbindComponent('welcome')
+        } else if (!this.getComponent('welcome')) {
+            this.bindComponent('welcome', new Welcome(this)).mount(document.getElementById('onboarding'))
         }
     }
 

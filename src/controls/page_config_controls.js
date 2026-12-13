@@ -123,10 +123,10 @@ export default class PageConfigControls extends GenControls {
     }
 
     setTool(tool) {
-        this.scene.unbindComponent('welcome')
         this.savePanel()
         this.shapeControl.previewConnection()
         this.scene.tool = tool
+        this.scene.syncWelcome()
         this.optimizer.setCursor(tool === 'select' ? 'default' : tool === 'text' ? 'text' : 'crosshair')
         this.renderTools()
         this.scene.getComponent('layers').buildWith()
@@ -424,6 +424,7 @@ export default class PageConfigControls extends GenControls {
     }
 
     switchPanel(index) {
+        this.scene.unbindComponent('welcome')
         this.shapeControl.selection.clear()
         config.index.value = index
         this.scene.renderBoardSettings(this.panel.image.file ? null : this.panel.paper)

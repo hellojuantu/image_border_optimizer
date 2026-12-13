@@ -120,18 +120,29 @@ test('selecting a drawing tool clears hints before the first stroke and restored
     assert.ok(await welcome(page).isHidden())
 })
 
-test('a blank pointerdown or Escape dismisses hints without changing the canvas', async t => {
+test('an empty board keeps its guide through menus, blank clicks and cancelled actions', async t => {
     const page = await starter(t)
-    await page.mouse.move(320, 480)
-    await page.mouse.down()
-    await checkPanels(page)
-    await page.mouse.up()
-    assert.ok(await page.getByRole('button', {name: 'Undo'}).isDisabled())
+    const trigger = page.getByRole('button', {name: 'Main menu'})
+    const checkEmpty = async () => {
+        assert.ok(await welcome(page).isVisible())
+        assert.equal(await page.locator('.image-block').count(), 1)
+        assert.ok(await page.locator('.canvas-panel').isHidden())
+        assert.ok(await page.getByRole('button', {name: 'Undo'}).isDisabled())
+    }
 
-    const second = await starter(t)
-    await second.keyboard.press('Escape')
-    await checkPanels(second)
-    assert.ok(await second.getByRole('button', {name: 'Undo'}).isDisabled())
+    await trigger.click()
+    await checkEmpty()
+    await page.keyboard.press('Escape')
+    await page.mouse.click(320, 480)
+    await page.keyboard.press('Escape')
+    await checkEmpty()
+    await page.keyboard.press('r')
+    assert.ok(await welcome(page).isHidden())
+    await page.keyboard.press('Escape')
+    await checkEmpty()
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), command(page, 'Open images')])
+    await chooser.setFiles([])
+    await checkEmpty()
 })
 
 test('empty drafts, new canvases and removing the last layer bring back the guide', async t => {
@@ -178,7 +189,7 @@ test('phone hints leave room to tap the canvas and draw the first dot', async t 
     await page.goto('file://' + path.resolve(__dirname, '../dist/index.html'))
     await welcome(page).waitFor()
     await page.touchscreen.tap(40, 630)
-    assert.ok(await welcome(page).isHidden())
+    assert.ok(await welcome(page).isVisible())
     await page.getByRole('button', {name: 'Pen', exact: true}).tap()
     await page.touchscreen.tap(195, 422)
     assert.deepEqual(await page.locator('.layer-label span').allTextContents(), ['Pen stroke'])

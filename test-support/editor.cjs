@@ -56,7 +56,7 @@ async function dragOnCanvas(page, from, to, steps = 5) {
 
 async function command(page, name) {
     await page.getByRole('button', {name: 'Main menu'}).click()
-    await page.getByRole('button', {name, exact: true}).click()
+    await page.locator('#file-menu').getByRole('button', {name, exact: true}).click()
 }
 
 async function openTransform(page) {
