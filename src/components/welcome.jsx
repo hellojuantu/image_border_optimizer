@@ -1,6 +1,5 @@
 import {GenComponent} from '@inktack/gen-optimizer'
 import {icon} from './icons'
-import {compact} from './mobile'
 import '../public/css/welcome.css'
 
 function contrast(color) {
@@ -35,17 +34,12 @@ export default class Welcome extends GenComponent {
     }
 
     componentDidMount() {
-        const app = document.getElementById('app')
-        const toggle = app.querySelector('[data-focus-mode]')
-        const panels = show => {
-            app.classList.toggle('starting', !show)
-            toggle.title = show ? 'Focus mode' : 'Show panels'
-            toggle.setAttribute('aria-label', toggle.title)
-        }
-
-        const layout = () => panels(compact.matches || app.classList.contains('focus-mode'))
-        layout()
-        this.listen(compact, 'change', layout)
-        this.onCleanup(() => panels(true))
+        const {toolbar} = this.scene.page.views
+        toolbar()
+        this.onCleanup(() => {
+            if (!this.scene.lifetime.signal.aborted) {
+                toolbar()
+            }
+        })
     }
 }

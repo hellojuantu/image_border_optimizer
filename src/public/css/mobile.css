@@ -228,7 +228,7 @@
         max-height: none;
     }
 
-    .home.focus-mode .mobile-panels, .home.focus-mode .view-controls {
+    .home:has([data-focus-mode=focused]) .mobile-panels, .home:has([data-focus-mode=focused]) .view-controls {
         display: none;
     }
 }

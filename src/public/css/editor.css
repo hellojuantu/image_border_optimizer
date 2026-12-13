@@ -264,12 +264,12 @@ input[type=number]::-webkit-outer-spin-button {
     min-height: 0;
 }
 
-.home.focus-mode main {
+.home:has([data-focus-mode=focused]) main {
     grid-template-columns: minmax(0, 1fr);
 }
 
 .home:has(.gen-attribute:empty) :is(.right, [data-panel=properties]),
-.focus-mode .left, .focus-mode .right {
+.home:has([data-focus-mode=focused]) .left, .home:has([data-focus-mode=focused]) .right {
     display: none;
 }
 
@@ -451,7 +451,7 @@ footer {
     font-size: 13px;
 }
 
-.home.focus-mode footer {
+.home:has([data-focus-mode=focused]) footer {
     grid-column-end: -1;
 }
 

@@ -18,7 +18,7 @@ case "${1:-}" in
         (
             set -x
             "$0" doctor
-            node --test --test-concurrency=3 --test-reporter=tap test/gen_*.test.cjs test/activity.test.cjs test/startup.test.cjs test/history_navigation.test.cjs test/block_spacing.test.cjs test/examples.test.cjs test/typography.test.cjs test/board.test.cjs test/teardown.test.cjs test/file_menu.test.cjs test/keyed_layers.test.cjs
+            node --test --test-concurrency=3 --test-reporter=tap test/gen_*.test.cjs test/activity.test.cjs test/startup.test.cjs test/history_navigation.test.cjs test/block_spacing.test.cjs test/examples.test.cjs test/typography.test.cjs test/board.test.cjs test/teardown.test.cjs test/welcome.test.cjs test/focus.test.cjs test/file_menu.test.cjs test/keyed_layers.test.cjs
             "$dir/focus.cjs" "$output"
         ) 2>&1 | tee "$output/run.log"
         ;;
