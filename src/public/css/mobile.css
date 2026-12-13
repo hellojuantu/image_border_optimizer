@@ -136,11 +136,13 @@
     }
 
     .home .left, .home .right {
+        --panel-top: max(var(--top), var(--viewport-top, 0px));
+        --panel-bottom: calc(100dvh - var(--bottom) - 50px);
         position: fixed;
-        top: var(--top);
+        top: var(--panel-top);
         padding: 0;
         width: min(304px, 100vw - 2 * var(--side));
-        max-height: calc(100dvh - var(--top) - var(--bottom) - 50px);
+        max-height: calc(min(var(--panel-bottom), var(--viewport-bottom, 100dvh)) - var(--panel-top));
     }
 
     .home .left {
@@ -261,6 +263,6 @@
     }
 
     .home .left, .home .right {
-        max-height: calc(100dvh - var(--top) - var(--bottom));
+        --panel-bottom: calc(100dvh - var(--bottom));
     }
 }

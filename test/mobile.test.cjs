@@ -182,6 +182,58 @@ const resizeKeyboard = (page, height, offsetTop) => page.evaluate(([height, offs
     view.dispatchEvent(new Event('resize'))
 }, [height, offsetTop])
 
+test('text properties stay scrollable above a landscape keyboard as the viewport pans', async t => {
+    const page = await phone(t)
+    await page.setViewportSize({width: 844, height: 390})
+    await tap(page, 'Text')
+    await page.touchscreen.tap(400, 180)
+    await page.keyboard.type('Sample')
+    await tap(page, 'Properties')
+    const form = page.locator('.gen-attribute')
+    const full = await form.boundingBox()
+    const blue = page.getByRole('button', {name: 'Blue', exact: true})
+    await resizeKeyboard(page, 190, 0)
+    await form.evaluate(node => node.scrollTop = node.scrollHeight)
+    const swatch = await blue.boundingBox()
+    assert.ok(swatch.y + swatch.height <= 190, 'Blue ends at ' + (swatch.y + swatch.height))
+    await blue.tap()
+    assert.equal(await page.getByLabel('Text color').getAttribute('value'), '#245dd1')
+
+    await page.evaluate(() => {
+        Object.defineProperty(visualViewport, 'offsetTop', {value: 110, configurable: true})
+        visualViewport.dispatchEvent(new Event('scroll'))
+    })
+
+    const moved = await form.boundingBox()
+    assert.ok(moved.y >= 110 && moved.y + moved.height <= 300)
+    await resizeKeyboard(page, 390, 0)
+    assert.deepEqual(await form.boundingBox(), full)
+    await page.evaluate(() => {
+        delete visualViewport.height
+        delete visualViewport.offsetTop
+    })
+
+    await page.setViewportSize({width: 390, height: 844})
+    await form.waitFor({state: 'hidden'})
+    await tap(page, 'Properties')
+    assert.ok((await form.boundingBox()).height > full.height)
+})
+
+test('opening the keyboard keeps the focused stroke width visible', async t => {
+    const page = await phone(t)
+    await page.setViewportSize({width: 844, height: 390})
+    await tap(page, 'Rectangle')
+    await tap(page, 'Properties')
+    await tap(page, 'Custom width')
+    await resizeKeyboard(page, 190, 0)
+    const width = page.getByLabel('Stroke width')
+    assert.ok(await width.evaluate(input => {
+        const rect = input.getBoundingClientRect()
+        return input === document.activeElement && rect.bottom <= 190 &&
+            input === document.elementFromPoint(rect.x + 8, rect.y + 8)
+    }))
+})
+
 test('landscape controls clear the safe area and leave the hidden inspector drawable', async t => {
     const page = await phone(t)
     await tap(page, 'Rectangle')
@@ -543,3 +595,29 @@ for (const tool of ['Rectangle', 'Pen']) {
         }
     })
 }
+
+test('the custom text color stays editable above a landscape keyboard', async t => {
+    const page = await phone(t)
+    await page.setViewportSize({width: 844, height: 390})
+    await tap(page, 'Text')
+    await page.touchscreen.tap(400, 180)
+    await page.keyboard.type('Sample')
+    await tap(page, 'Properties')
+    await tap(page, 'Text color')
+    const code = page.getByLabel('Hex color')
+    await code.tap()
+    for (const [height, top] of [[190, 0], [190, 75], [110, 75], [390, 0]]) {
+        await resizeKeyboard(page, height, top)
+        const box = await page.getByRole('dialog', {name: 'Custom color'}).boundingBox()
+        assert.ok(box && box.y >= top && box.y + box.height <= top + height)
+        assert.ok(await code.evaluate(node => {
+            const rect = node.getBoundingClientRect()
+            return node === document.activeElement && rect.bottom <= visualViewport.offsetTop + visualViewport.height
+                && node === document.elementFromPoint(rect.x + 8, rect.y + 8)
+        }))
+    }
+
+    await code.fill('#2468AC')
+    await code.press('Enter')
+    assert.equal(await page.getByLabel('Text color').getAttribute('value'), '#2468ac')
+})

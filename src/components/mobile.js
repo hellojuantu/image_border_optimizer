@@ -14,6 +14,22 @@ export default class MobilePanels extends GenComponent {
     }
 
     componentDidMount() {
+        const view = window.visualViewport
+        if (view) {
+            const properties = document.getElementById('properties')
+            const fitProperties = () => {
+                properties.style.setProperty('--viewport-top', view.offsetTop + 'px')
+                properties.style.setProperty('--viewport-bottom', view.offsetTop + view.height + 'px')
+                if (compact.matches) {
+                    properties.querySelector('input:focus')?.scrollIntoView({block: 'nearest'})
+                }
+            }
+
+            this.listen(view, 'resize', fitProperties)
+            this.listen(view, 'scroll', fitProperties)
+            fitProperties()
+        }
+
         this.listen(compact, 'change', () => {
             this.closePanels()
             this.forceUpdate()
