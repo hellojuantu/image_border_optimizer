@@ -236,7 +236,7 @@
     .home .tools {
         display: grid;
         grid-template-columns: repeat(16, minmax(0, 1fr));
-        width: min(376px, 100vw - 2 * var(--side));
+        width: 100%;
     }
 
     .home .tools button {
