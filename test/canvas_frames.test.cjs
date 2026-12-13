@@ -1,0 +1,105 @@
+const {test} = require('node:test')
+const assert = require('node:assert/strict')
+const {readFile} = require('node:fs/promises')
+const {editor} = require('../test-support/editor.cjs')
+
+async function frame(page) {
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => resolve())))
+}
+
+test('pen previews extend each quadratic once and match a full redraw through the moving tip', async t => {
+    const page = await editor(t)
+    await page.keyboard.press('p')
+    const canvas = page.locator('#id-canvas')
+    const {x, y} = await canvas.boundingBox()
+    const points = [[330, 210], [374, 164], [486, 266], [390, 182], [490, 190]]
+    await page.evaluate(() => {
+        window.curves = 0
+        const curve = Path2D.prototype.quadraticCurveTo
+        Path2D.prototype.quadraticCurveTo = function (...args) {
+            ++window.curves
+            return curve.apply(this, args)
+        }
+    })
+
+    await page.mouse.move(x + points[0][0], y + points[0][1])
+    await page.mouse.down()
+    for (const [px, py] of points.slice(1)) {
+        await page.mouse.move(x + px, y + py)
+        await frame(page)
+    }
+
+    assert.equal(await page.evaluate(() => window.curves), points.length - 1)
+    const equal = await canvas.evaluate((canvas, points) => {
+        const path = new Path2D()
+        path.moveTo(...points[0])
+        for (let i = 1; i < points.length; ++i) {
+            const [x, y] = points[i - 1], [nx, ny] = points[i]
+            path.quadraticCurveTo(x, y, (x + nx) / 2, (y + ny) / 2)
+        }
+
+        path.lineTo(...points.at(-1))
+        const reference = canvas.cloneNode().getContext('2d')
+        reference.strokeStyle = '#202124'
+        reference.lineWidth = 2
+        reference.lineJoin = reference.lineCap = 'round'
+        reference.stroke(path)
+        const pixels = context => context.getImageData(0, 0, canvas.width, canvas.height).data
+        const expected = pixels(reference)
+        return pixels(canvas.getContext('2d')).every((value, i) => value === expected[i])
+    }, points)
+
+    assert.ok(equal)
+    await page.mouse.up()
+})
+
+test('panning skips offscreen image draws and returns to identical pixels', async t => {
+    const page = await editor(t)
+    await page.locator('#layer-upload').setInputFiles('test/fixtures/tile.png')
+    await page.locator('.layer-label').waitFor()
+    await page.keyboard.press('Escape')
+    await frame(page)
+    const canvas = page.locator('#id-canvas')
+    const original = await canvas.evaluate(canvas => {
+        const context = canvas.getContext('2d')
+        const drawImage = context.drawImage.bind(context)
+        window.draws = 0
+        context.drawImage = (...args) => {
+            ++window.draws
+            drawImage(...args)
+        }
+
+        return canvas.toDataURL()
+    })
+
+    await canvas.dispatchEvent('wheel', {deltaX: 5000})
+    await frame(page)
+    assert.equal(await page.evaluate(() => window.draws), 0)
+    assert.notEqual(await canvas.evaluate(canvas => canvas.toDataURL()), original)
+    await canvas.dispatchEvent('wheel', {deltaX: -5000})
+    await frame(page)
+    assert.ok(await page.evaluate(() => window.draws) > 0)
+    assert.equal(await canvas.evaluate(canvas => canvas.toDataURL()), original)
+})
+
+test('pen ink from imported vertices outside nominal frame remains visible', async t => {
+    const page = await editor(t)
+    const [file] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Control+s')])
+    const bytes = await readFile(await file.path())
+    const board = JSON.parse(bytes.subarray(4))
+    board.panels[0].layers.push({type: 'pen', x: 0, y: 0, w: 100, h: 100,
+        vertices: [[50, 0], [51, 1]], color: '#245dd1', border: 10, groupIds: []})
+
+    const header = Buffer.from(JSON.stringify(board))
+    const size = Buffer.alloc(4)
+    size.writeUInt32BE(header.length)
+    await page.locator('#board-upload').setInputFiles({
+        name: 'legacy.board', mimeType: 'application/octet-stream', buffer: Buffer.concat([size, header]),
+    })
+
+    await page.locator('.layer-label').waitFor()
+    const canvas = page.locator('#id-canvas')
+    await canvas.dispatchEvent('wheel', {deltaX: 5000})
+    await frame(page)
+    assert.ok(await canvas.evaluate(c => c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some(n => n)))
+})

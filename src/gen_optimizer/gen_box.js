@@ -77,6 +77,19 @@ export default class GenBox extends GenShape {
         }
     }
 
+    outside({left, right, top, bottom}) {
+        // Text ink can extend beyond its layout box.
+        if (this.label) {
+            return false
+        }
+
+        const {x, y, w, h, border, angle} = this
+        // A rotated box projects at most w + h onto either axis.
+        const dx = (border + (angle ? h : 0)) / 2
+        const dy = (border + (angle ? w : 0)) / 2
+        return x + w + dx < left || x - dx > right || y + h + dy < top || y - dy > bottom
+    }
+
     drawBox(context = this.context) {
         const {x, y, w, h, border, color} = this
         context.save()
