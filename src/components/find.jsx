@@ -19,8 +19,8 @@ export default class Find extends GenComponent {
             this.listen(window.visualViewport, 'scroll', this.reveal)
         }
 
-        page.optimizer.registerAction('f', (status, event) => {
-            if (status !== 'down' || !isFindShortcut(event) || page.textControl.inputOpen
+        this.listen(window, 'keydown', event => {
+            if (!isFindShortcut(event) || event.target.closest?.('input:not([type=radio]), textarea, select, dialog, [contenteditable]')
                 || page.shapeControl.crop || page.optimizer.drawing || page.viewport.pan || page.exporting) {
                 return
             }
@@ -30,6 +30,12 @@ export default class Find extends GenComponent {
         })
     }
 
+    clearMatch(count) {
+        this.match = null
+        this.bar.removeAttribute('data-cramped')
+        this.setState({count, index: 0})
+    }
+
     navigate(direction) {
         const {page} = this.props
         const query = searchKey(this.input.value.trim())
@@ -37,16 +43,25 @@ export default class Find extends GenComponent {
             searchKey(shape.label?.text ?? shape.text ?? '').includes(query)) : []
 
         if (!matches.length) {
-            this.match = null
-            this.setState({count: query ? 0 : null, index: 0})
+            this.clearMatch(query ? 0 : null)
             return
         }
 
         const index = direction ? (this.state.index + direction + matches.length) % matches.length : 0
-        this.setState({count: matches.length, index})
         this.match = matches[index]
         page.scene.getComponent('layers').select(this.match)
-        this.reveal()
+        this.setState({count: matches.length, index}, this.reveal)
+    }
+
+    positionBar() {
+        const view = window.visualViewport
+            ?? {width: innerWidth, height: innerHeight, offsetLeft: 0, offsetTop: 0}
+
+        this.bar.style.setProperty('--viewport-width', view.width + 'px')
+        this.bar.style.setProperty('--viewport-center', view.offsetLeft + view.width / 2 + 'px')
+        this.bar.style.setProperty('--viewport-top', view.offsetTop + 'px')
+        this.bar.toggleAttribute('data-short', view.height < 200)
+        return view
     }
 
     reveal = () => {
@@ -54,27 +69,29 @@ export default class Find extends GenComponent {
             return
         }
 
-        const view = window.visualViewport
-        this.bar.style.setProperty('--viewport-top', (view?.offsetTop ?? 0) + 'px')
+        const {width, height, offsetLeft, offsetTop} = this.positionBar()
         if (!this.match) {
             return
         }
 
         const {page} = this.props
         const area = page.viewport.visibleArea()
-        if (view && view.width < innerWidth) {
-            const left = Math.max(area.x - area.width / 2, view.offsetLeft + 12)
-            const right = Math.min(area.x + area.width / 2, view.offsetLeft + view.width - 12)
-            area.x = right > left ? (left + right) / 2 : view.offsetLeft + view.width / 2
-            area.width = right > left ? right - left : Math.max(1, view.width - 24)
+        const left = Math.max(area.x - area.width / 2, offsetLeft + 12)
+        const right = Math.min(area.x + area.width / 2, offsetLeft + width - 12)
+        const barBottom = this.bar.getBoundingClientRect().bottom
+        const top = Math.max(area.y - area.height / 2, barBottom + 32)
+        const bottom = Math.min(area.y + area.height / 2, offsetTop + height - 12)
+        const cramped = right - left < 48 || bottom - top < 24
+        this.bar.toggleAttribute('data-cramped', cramped)
+        const target = cramped ? {
+            x: offsetLeft + width / 2, y: (barBottom + offsetTop + height) / 2,
+            width: Math.max(1, width - 12), height: Math.max(1, offsetTop + height - barBottom - 12),
+        } : {
+            x: (left + right) / 2, y: (top + bottom) / 2, width: right - left, height: bottom - top,
         }
 
-        const top = Math.max(area.y - area.height / 2, this.bar.getBoundingClientRect().bottom + 32)
-        const bottom = Math.min(area.y + area.height / 2, view ? view.offsetTop + view.height - 12 : innerHeight)
-        area.y = (top + bottom) / 2
-        area.height = Math.max(1, bottom - top)
         const bounds = this.match.labelBounds?.() ?? shapeBounds([this.match])
-        page.viewport.fitBounds(bounds, Math.max(100, page.panel.view.zoom), area)
+        page.viewport.fitBounds(bounds, Math.max(100, page.panel.view.zoom), target)
     }
 
     close = () => {
@@ -113,13 +130,13 @@ export default class Find extends GenComponent {
     beforeToggle = event => {
         const {page, onOpen} = this.props
         if (event.newState === 'closed') {
-            this.match = null
             this.input.value = ''
-            this.setState({count: null, index: 0})
+            this.clearMatch(null)
             return
         }
 
         onOpen()
+        this.positionBar()
         if (page.textControl.inputOpen) {
             page.textControl.submit(true)
         }

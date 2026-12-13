@@ -198,31 +198,81 @@ test('board shortcuts save and export while navigating search results', async t 
     assert.ok(await input.evaluate(node => node === document.activeElement))
 })
 
-test('find fits a match inside the visible width at browser magnification', async t => {
+test('find keeps the input, count and navigation inside the magnified viewport', async t => {
     const page = await editor(t)
     await label(page, 't', 'hello')
-    await page.setViewportSize({width: 390, height: 720})
     const session = await page.context().newCDPSession(page)
-    await session.send('Emulation.setPageScaleFactor', {pageScaleFactor: 3})
-    await page.keyboard.press('Control+f')
-    await page.getByRole('searchbox').fill('hello')
+    for (const [width, height, pageScaleFactor] of [[1280, 720, 2], [390, 720, 3]]) {
+        await page.setViewportSize({width, height})
+        await session.send('Emulation.setPageScaleFactor', {pageScaleFactor})
+        await page.keyboard.press('Control+f')
+        await page.getByRole('searchbox').fill('hello')
+        assert.equal(await page.getByRole('search').getByRole('status').innerText(), '1 of 1')
+        await page.waitForFunction(() => {
+            const {offsetLeft, offsetTop, width, height} = visualViewport
+            return [...document.querySelector('#canvas-find').children].every(control => {
+                const box = control.getBoundingClientRect()
+                return box.width > 0 && box.left >= offsetLeft && box.right <= offsetLeft + width
+                    && box.top >= offsetTop && box.bottom <= offsetTop + height
+                    && document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2) === control
+            })
+        })
+
+        await page.keyboard.press('Escape')
+    }
+})
+
+async function waitForVisibleText(page) {
     await page.waitForFunction(() => {
         const canvas = document.querySelector('#id-canvas')
         const {width, height} = canvas
+        if (width !== innerWidth || height !== innerHeight) {
+            return false
+        }
+
         const pixels = canvas.getContext('2d').getImageData(0, 0, width, height).data
-        const {offsetLeft, width: visible} = visualViewport
+        const view = visualViewport
         let ink = false
         for (let i = 3; i < pixels.length; i += 4) {
             if (pixels[i]) {
                 const x = Math.floor(i / 4) % width
-                if (x < offsetLeft || x >= offsetLeft + visible) {
+                const y = Math.floor(i / 4 / width)
+                if (x < view.offsetLeft || x >= view.offsetLeft + view.width) {
                     return false
                 }
 
-                ink = true
+                if (pixels[i] > 100 && pixels[i - 1] < 100) {
+                    if (y < view.offsetTop || y >= view.offsetTop + view.height || document.elementFromPoint(x, y) !== canvas) {
+                        return false
+                    }
+
+                    ink = true
+                }
             }
         }
 
         return ink
     })
+}
+
+test('find keeps matching text visible through magnification and rotation', async t => {
+    const page = await editor(t)
+    await label(page, 't', 'hello')
+    await page.setViewportSize({width: 320, height: 540})
+    await page.keyboard.press('Control+f')
+    await page.getByRole('searchbox').fill('hello')
+    const session = await page.context().newCDPSession(page)
+    await session.send('Emulation.setPageScaleFactor', {pageScaleFactor: 3})
+    await waitForVisibleText(page)
+    await page.setViewportSize({width: 540, height: 320})
+    await waitForVisibleText(page)
+    await page.setViewportSize({width: 720, height: 390})
+    await waitForVisibleText(page)
+    await page.getByRole('searchbox').fill('missing')
+    await page.locator('.canvas-panel').waitFor()
+    await page.getByRole('searchbox').fill('hello')
+    await waitForVisibleText(page)
+    await session.send('Emulation.setPageScaleFactor', {pageScaleFactor: 1})
+    await page.locator('.canvas-panel').waitFor()
+    await waitForVisibleText(page)
 })
