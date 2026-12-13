@@ -8,7 +8,10 @@ The proof pans away from **Release flow**, finds **Publish** and saves that sele
 
 ```sh
 node --test test/export_image.test.cjs test/find.test.cjs
+node --test test/export_svg*.test.cjs
 ```
+
+Open `selection.svg` on its own. The 230 × 124 selection should contain one rectangle and a selectable Publish label. The proof compares its source with the preview and checks both themes. The SVG tests also decode the downloaded files and check cropped image pixels, pen strokes, arrow labels and multiline text.
 
 ## Rotated bounds and inactive canvases
 
