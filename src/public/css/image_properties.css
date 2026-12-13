@@ -61,7 +61,7 @@
     cursor: default;
 }
 
-.image-buttons button:is(:enabled:hover, [aria-pressed=true]),
+.image-buttons button:not([aria-pressed]):enabled:hover,
 .image-crop button:last-child {
     color: var(--accent);
     background: var(--active-bg);

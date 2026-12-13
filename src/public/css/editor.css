@@ -236,6 +236,15 @@ input[type=number]::-webkit-outer-spin-button {
     color: var(--accent);
 }
 
+.gen-attribute button[aria-pressed=true]:not(.ink-palette button), dialog button[aria-pressed=true] {
+    background: var(--active-bg);
+    color: var(--accent);
+}
+
+.gen-attribute button[aria-pressed=false]:not(.ink-palette button):enabled:hover {
+    background: var(--hover-bg);
+}
+
 .tools [aria-pressed=true]::after {
     color: inherit;
 }
@@ -395,14 +404,19 @@ input[type=number]::-webkit-outer-spin-button {
         outline: none;
     }
 
-    [data-navigating] :is(button, a):focus-visible:not(.primary, .danger, .ink-palette button) {
+    [data-navigating] :is(button, a):focus-visible:not(.primary, .danger, .ink-palette button, dialog [aria-pressed], .gen-attribute [aria-pressed]) {
         background-color: var(--active-bg);
         color: var(--accent);
     }
 
-    [data-navigating] :is(.primary, .danger, .example-filters button):focus-visible {
+    [data-navigating] :is(.primary, .danger, dialog [aria-pressed]):focus-visible,
+    [data-navigating] .property-row:has(#board-grid:focus-visible) label {
         text-decoration: underline;
         text-underline-offset: 3px;
+    }
+
+    [data-navigating] .gen-attribute button[aria-pressed]:not(.ink-palette button):focus-visible {
+        box-shadow: inset 0 -2px var(--accent);
     }
 
     :is(.gen-input, footer input, .color-picker input[type=text]):focus {
@@ -561,6 +575,10 @@ footer button:disabled {
     color: var(--muted);
 }
 
+.file-menu .command + .command,
+.layer-menu button + button,
+.choice-list [role=option] + [role=option],
+#zoom-options :where([data-zoom] + [data-zoom]),
 .panel-row + .panel-row {
     margin-top: 2px;
 }

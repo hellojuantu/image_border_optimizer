@@ -51,11 +51,6 @@
     font-size: 13px;
 }
 
-.export-options button[aria-pressed=true] {
-    color: var(--accent);
-    background: var(--active-bg);
-}
-
 @media (max-width: 365px) {
     .export-options > div {
         width: 164px;
