@@ -141,3 +141,25 @@ for (const mac of [false, true]) {
         }
     })
 }
+
+for (const focus of ['command', 'theme radio']) {
+    test('Find from a menu ' + focus + ' includes the pending canvas text', async t => {
+        const page = await editor(t)
+        await page.keyboard.press('t')
+        await page.mouse.click(400, 300)
+        await page.locator('#id-text').fill('Alpha')
+        const menu = page.getByRole('button', {name: 'Main menu'})
+        await menu.click()
+        if (focus === 'theme radio') {
+            await page.getByRole('radio', {name: 'Dark', exact: true}).focus()
+        }
+
+        await page.keyboard.press(focus === 'command' ? 'Control+f' : 'Meta+f')
+        assert.equal(await menu.getAttribute('aria-expanded'), 'false')
+        const input = page.getByRole('searchbox')
+        await input.waitFor({timeout: 1500})
+        assert.ok(await input.evaluate(node => node === document.activeElement))
+        await input.fill('Alpha')
+        assert.equal(await page.getByRole('search').getByRole('status').innerText(), '1 of 1')
+    })
+}

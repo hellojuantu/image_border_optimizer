@@ -1,16 +1,30 @@
 #canvas-find:popover-open {
+    --viewport-top: 0px;
+    --viewport-center: 50%;
+    --viewport-width: 100vw;
     display: flex;
+    flex-wrap: wrap;
+    container-type: inline-size;
     align-items: center;
     pointer-events: auto;
-    inset: max(var(--top, 72px), var(--viewport-top, 0px)) 0 auto;
-    width: min(380px, 100vw - 2 * var(--side, 12px));
-    margin: 0 auto;
+    inset: max(var(--top, 72px), var(--viewport-top)) auto auto var(--viewport-center);
+    transform: translateX(-50%);
+    width: min(380px, var(--viewport-width) - 2 * min(var(--side, 12px), var(--viewport-width) * .04));
+    margin: 0;
     padding: 4px;
     border: none;
     border-radius: 10px;
     box-shadow: var(--panel-shadow);
     color: inherit;
     background: var(--surface, white);
+}
+
+#canvas-find[data-short] {
+    top: var(--viewport-top);
+}
+
+.home:has(#canvas-find[data-cramped]:popover-open) :is(.left, .right, footer, .toolbar > :not(#canvas-find)) {
+    visibility: hidden;
 }
 
 #canvas-find input {
@@ -52,4 +66,28 @@
 #canvas-find button:disabled {
     cursor: default;
     opacity: .45;
+}
+
+@container (width < 240px) {
+    #canvas-find input {
+        flex: 1 0 100%;
+        height: 28px;
+    }
+
+    #canvas-find output {
+        flex: 1;
+        text-align: center;
+        white-space: normal;
+        overflow-wrap: anywhere;
+        padding: 0;
+    }
+
+    #canvas-find button {
+        width: min(28px, 18cqw);
+        padding: 0;
+    }
+
+    #canvas-find .icon {
+        width: min(17px, 15cqw);
+    }
 }
