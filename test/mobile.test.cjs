@@ -265,6 +265,7 @@ test('quick stroke and fill share the inspector values and keep touch targets cl
 test('landscape controls clear the safe area and leave the hidden inspector drawable', async t => {
     const page = await phone(t)
     await tap(page, 'Rectangle')
+    await drag(page, [80, 160], [220, 240])
     await page.locator('.home').evaluate(node => node.style.setProperty('--side', '59px'))
     for (const width of [550, 568, 700]) {
         await page.setViewportSize({width, height: 320})
@@ -280,6 +281,35 @@ test('landscape controls clear the safe area and leave the hidden inspector draw
         assert.ok(colors.y + colors.height < tools.y)
         assert.equal(await page.evaluate(() => document.elementFromPoint(innerWidth - 75, 160).id), 'id-canvas')
     }
+})
+
+async function checkPanelButtons(page, visible) {
+    for (const name of ['Canvases and layers', 'Focus mode']) {
+        assert.equal(await page.getByRole('button', {name, exact: true}).isVisible(), visible, name)
+    }
+
+    assert.ok(await page.getByRole('button', {name: 'Show panels'}).isHidden())
+}
+
+test('a single empty canvas keeps tool properties available without panel or focus buttons', async t => {
+    const page = await phone(t)
+    await tap(page, 'Main menu')
+    await tap(page, 'New canvas')
+    await checkPanelButtons(page, true)
+    await tap(page, 'Canvases and layers')
+    await page.getByRole('button', {name: 'Delete canvas'}).first().tap()
+    await tap(page, 'Delete')
+    assert.ok(await page.locator('.canvas-panel').isHidden())
+    await checkPanelButtons(page, false)
+
+    await tap(page, 'Rectangle')
+    await checkPanelButtons(page, false)
+    assert.ok(await page.getByRole('button', {name: 'Properties'}).isVisible())
+    await drag(page, [80, 160], [220, 240])
+    await checkPanelButtons(page, true)
+    await tap(page, 'Main menu')
+    await tap(page, 'Clear')
+    await checkPanelButtons(page, false)
 })
 
 test('phone and landscape layouts leave the entire workspace drawable between the controls', async t => {
@@ -305,7 +335,7 @@ test('phone and landscape layouts leave the entire workspace drawable between th
         assert.ok(await page.locator('[data-minimap]').isHidden())
         assert.ok(await page.locator('[data-zoom-menu]').isHidden())
         assert.ok(await page.getByLabel('Zoom percentage').isVisible())
-        assert.ok(await page.getByRole('button', {name: 'Focus mode'}).isVisible())
+        await checkPanelButtons(page, false)
         await tap(page, 'Main menu')
         const link = page.locator('#file-menu').getByRole('link', {name: 'GitHub', exact: true})
         await link.scrollIntoViewIfNeeded()
@@ -400,6 +430,8 @@ test('image layer dimensions stay in the properties panel and stay editable afte
 
 test('tapping the canvas dismisses mobile panels before drawing or editing text', async t => {
     const page = await phone(t)
+    await tap(page, 'Main menu')
+    await tap(page, 'New canvas')
     await tap(page, 'Pen')
     for (const name of ['Properties', 'Canvases and layers', 'More tools', 'Main menu']) {
         await tap(page, name)

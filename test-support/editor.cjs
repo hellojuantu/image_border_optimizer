@@ -40,12 +40,6 @@ async function editor(t, init) {
     return page
 }
 
-async function showPanels(page) {
-    await page.locator('.welcome').waitFor()
-    await page.getByRole('button', {name: 'Show panels', exact: true}).click()
-    await page.locator('.canvas-panel').waitFor()
-}
-
 async function dragOnCanvas(page, from, to, steps = 5) {
     const box = await page.locator('#id-canvas').boundingBox()
     await page.mouse.move(box.x + from[0], box.y + from[1])
@@ -105,4 +99,4 @@ async function setGrid(page, value) {
     await page.keyboard.press('Escape')
 }
 
-module.exports = {editor, openTransform, command, choose, setGrid, showPanels, zoomAction, zoomPercent, setZoom, drag: dragOnCanvas, getBrowser: () => browser}
+module.exports = {editor, openTransform, command, choose, setGrid, zoomAction, zoomPercent, setZoom, drag: dragOnCanvas, getBrowser: () => browser}

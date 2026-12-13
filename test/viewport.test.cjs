@@ -1,7 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
-const {zoomPercent, editor, zoomAction, drag, showPanels, command, openTransform} = require('../test-support/editor.cjs')
+const {zoomPercent, editor, zoomAction, drag, command, openTransform} = require('../test-support/editor.cjs')
 
 async function exportPng(page) {
     const [download] = await Promise.all([
@@ -136,10 +136,9 @@ test('the old workspace resets once and new whiteboard edits survive reload', as
         request.onsuccess = () => request.result.close()
     })
 
-    await showPanels(page)
     const layers = page.locator('.layer-label')
     assert.equal(await layers.count(), 0)
-    assert.equal(await page.locator('.image-name').innerText(), 'Whiteboard.png')
+    assert.ok(await page.locator('.canvas-panel').isHidden())
     assert.ok(await page.getByLabel('Canvas width').isHidden())
     await page.getByRole('button', {name: 'Main menu'}).click()
     assert.ok(await page.getByRole('switch', {name: 'Grid'}).isVisible())
@@ -161,6 +160,7 @@ test('the old workspace resets once and new whiteboard edits survive reload', as
     await page.keyboard.press('r')
     await drag(page, [350, 220], [450, 280])
     await layers.waitFor()
+    assert.equal(await page.locator('.image-name').innerText(), 'Whiteboard.png')
     const png = await exportPng(page)
     assert.equal(png.readUInt32BE(16), 140)
     assert.equal(png.readUInt32BE(20), 100)

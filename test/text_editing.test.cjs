@@ -56,14 +56,15 @@ test('double-click replaces all text, preserves blank lines and commits a single
     await text.press('Enter')
     await text.press('Control+Enter')
     assert.equal(await row.getAttribute('aria-pressed'), 'true')
+    await row.hover()
     assert.equal(await row.getAttribute('title'), 'First\n\nLast\n')
     await page.keyboard.press('Control+z')
-    assert.equal(await row.getAttribute('title'), 'Initial text')
+    assert.equal(await row.textContent(), 'Initial text')
     await page.keyboard.press('Control+Shift+z')
     await page.keyboard.press('t')
     await page.mouse.click(452, 210)
     await text.press('Escape')
-    assert.equal(await row.getAttribute('title'), 'First\n\nLast\n')
+    assert.equal(await row.textContent(), 'First\n\nLast\n')
 })
 
 test('the text tool edits a bound label while Alt-click creates separate text', async t => {

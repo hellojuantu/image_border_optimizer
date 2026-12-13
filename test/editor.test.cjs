@@ -2,7 +2,7 @@ const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const { readFile } = require('node:fs/promises')
 const path = require('node:path')
-const { zoomPercent, editor, openTransform, zoomAction, setZoom, showPanels, command, choose, setGrid, drag: dragOnCanvas, getBrowser } = require('../test-support/editor.cjs')
+const { zoomPercent, editor, openTransform, zoomAction, setZoom, command, choose, setGrid, drag: dragOnCanvas, getBrowser } = require('../test-support/editor.cjs')
 const JSZip = require('jszip')
 
 async function importTile(page) {
@@ -167,7 +167,6 @@ test('a resized image layer survives switching canvases and deletion of a neighb
 
 test('a settled editor stops repainting and redraws after a property change', async t => {
     const page = await editor(t)
-    await showPanels(page)
     await page.evaluate(() => {
         const clear = CanvasRenderingContext2D.prototype.clearRect
         window.clears = 0
@@ -313,7 +312,6 @@ test('a drop over the empty sidebar and the picker produce independently styled 
 
 test('reload restores editable layers, pen strokes and grid without prompting', async t => {
     const page = await editor(t)
-    await showPanels(page)
     const dialogs = []
     page.on('dialog', dialog => {
         dialogs.push(dialog.type())
@@ -511,9 +509,8 @@ test('saving resolution updates the current canvas and exported PNG without a re
     t.after(() => page.close())
     await page.goto('file://' + path.resolve('dist/index.html'))
     await page.locator('#app[aria-busy=false]').waitFor({state: 'attached'})
-    await showPanels(page)
-    await page.locator('.image-block').waitFor()
     await drawShape(page, 'Rectangle', [360, 200], [470, 275])
+    await page.locator('.image-block').waitFor()
     await setZoom(page, 80)
     let navigations = 0
     page.on('framenavigated', () => navigations++)
@@ -577,7 +574,7 @@ test('a bad drop leaves the editor usable and keeps the valid image', async t =>
         const blob = await new Promise(resolve => canvas.toBlob(resolve))
         dataTransfer.items.add(new File(['broken'], 'broken.png', {type: 'image/png'}))
         dataTransfer.items.add(new File([blob], 'photo.png', {type: 'image/png'}))
-        document.querySelector('.image-list').dispatchEvent(new DragEvent('drop', {dataTransfer}))
+        document.querySelector('#id-canvas').dispatchEvent(new DragEvent('drop', {dataTransfer, clientX: 320, clientY: 170}))
     })
 
     await page.locator('#app[aria-busy=true]').waitFor({state: 'hidden'})
@@ -591,9 +588,12 @@ test('a high-resolution minimap keeps its size across frames without a second ov
     const page = await getBrowser().newPage({deviceScaleFactor: 2})
     t.after(() => page.close())
     await page.goto('file://' + path.resolve('dist/index.html'))
-    await showPanels(page)
+    await page.locator('#app[aria-busy=false]').waitFor({state: 'attached'})
+    await drawShape(page, 'Rectangle', [360, 200], [470, 275])
     assert.equal(await page.locator('.left canvas').count(), 0)
-    assert.ok((await page.locator('.canvas-panel').boundingBox()).height <= 52)
+    const panel = await page.locator('.canvas-panel').boundingBox()
+    const layers = await page.locator('.layers').boundingBox()
+    assert.ok(layers.y - panel.y <= 52)
     await page.getByRole('button', {name: 'Minimap', exact: true}).click()
     const size = await page.locator('.minimap canvas').evaluate(async canvas => {
         for (let i = 0; i < 8; i++) {
@@ -624,7 +624,7 @@ test('clipboard import accepts an image followed by a text item', async t => {
 
 test('copy reports a rejected clipboard write and releases the editor', async t => {
     const page = await editor(t)
-    await showPanels(page)
+    await drawShape(page, 'Rectangle', [360, 200], [470, 275])
     await page.evaluate(() => {
         navigator.clipboard.write = async () => {
             throw new Error('Access denied')
