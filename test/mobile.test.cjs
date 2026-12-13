@@ -214,3 +214,18 @@ test('opening Transform reveals position inputs in the visible part of a short i
         await tap(page, 'Properties')
     }
 })
+
+test('phone drawing tools align with zoom and history even with More tools open', async t => {
+    const page = await phone(t)
+    for (const width of [320, 390, 440, 549]) {
+        await page.setViewportSize({width, height: 844})
+        const zoom = await page.locator('.canvas-zoom').boundingBox()
+        const history = await page.locator('.history').boundingBox()
+        for (const expanded of [false, true]) {
+            const bar = await page.locator('.tools').boundingBox()
+            assert.equal(bar.x, zoom.x, `left edge at ${width}px, expanded=${expanded}`)
+            assert.equal(bar.x + bar.width, history.x + history.width, `right edge at ${width}px, expanded=${expanded}`)
+            await tap(page, 'More tools')
+        }
+    }
+})
