@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 const assert = require('node:assert/strict')
+const {execFileSync} = require('node:child_process')
 const {createHash} = require('node:crypto')
 const {mkdir, mkdtemp, readFile, writeFile} = require('node:fs/promises')
 const path = require('node:path')
@@ -10,6 +11,7 @@ async function checkExport(page, output, name, width, height, filename = 'Whiteb
         page.waitForEvent('download'),
         page.locator('.image-active').getByRole('button', {name: 'Export PNG', exact: true}).click(),
     ])
+
     const file = path.join(output, name + '.png')
     await download.saveAs(file)
     assert.equal(download.suggestedFilename(), filename)
@@ -33,8 +35,10 @@ async function checkExport(page, output, name, width, height, filename = 'Whiteb
                 }
             }
         }
+
         return null
     }, {bytes: [...png], inset})
+
     assert.deepEqual(mismatch, null, file)
     console.log('Verified', file, width, height)
 }
@@ -48,16 +52,17 @@ async function checkTheme(page, scheme) {
     }, scheme)
 }
 
-async function checkInk(page, box, scheme) {
-    // Sample the composited paper and the rotated top edge below the selection outline.
-    const clip = {x: box.x + 550, y: box.y + 212, width: 1, height: 10}
+async function checkInk(page, x, top, scheme) {
+    const paperOffset = 8
+    const clip = {x, y: top - paperOffset, width: 1, height: paperOffset + 2}
     const png = await page.screenshot({clip})
     const [paper, ink] = await page.evaluate(async bytes => {
         const image = await createImageBitmap(new Blob([Uint8Array.from(bytes)], {type: 'image/png'}))
-        const ctx = new OffscreenCanvas(1, 10).getContext('2d')
+        const ctx = new OffscreenCanvas(1, image.height).getContext('2d')
         ctx.drawImage(image, 0, 0)
-        return [0, 9].map(y => ctx.getImageData(0, y, 1, 1).data[0])
+        return [0, image.height - 1].map(y => ctx.getImageData(0, y, 1, 1).data[0])
     }, [...png])
+
     assert.ok((scheme === 'dark' ? ink - paper : paper - ink) > 128, JSON.stringify({scheme, paper, ink}))
 }
 
@@ -76,6 +81,7 @@ async function verify(page, scheme, output) {
         errors.push(dialog.type())
         await dialog.accept()
     })
+
     page.setDefaultTimeout(5000)
     await page.route('**/*', async route => {
         const url = new URL(route.request().url())
@@ -88,6 +94,7 @@ async function verify(page, scheme, output) {
         files.set(file, body)
         return route.fulfill({path: file, body})
     })
+
     await page.goto('https://editor.test/')
     await page.locator('#app[aria-busy=false]').waitFor({state: 'attached'})
     await row.waitFor({state: 'attached'})
@@ -99,6 +106,7 @@ async function verify(page, scheme, output) {
     for (const name of [...files.keys()].sort()) {
         build.update(name).update(files.get(name))
     }
+
     const fingerprint = build.digest('hex')
     console.log('Ready', page.url(), fingerprint, scheme)
     if (!output) {
@@ -111,6 +119,7 @@ async function verify(page, scheme, output) {
         await page.screenshot({path: prefix + '.png', animations: 'disabled'})
         await writeFile(prefix + '.aria.txt', await page.locator('body').ariaSnapshot())
     }
+
     await capture('before')
     await checkTheme(page, scheme)
     assert.ok(await row.isHidden())
@@ -141,8 +150,10 @@ async function verify(page, scheme, output) {
         await page.mouse.move(box.x + endX, box.y + endY, {steps: 8})
         await page.mouse.up()
     }
-    await drag(460, 260, 640, 360)
-    // Reload directly after pointerup. Even a screenshot here can hide a lost draft.
+
+    const cx = 550, cy = 310
+    const halfWidth = 90, halfHeight = 50
+    await drag(cx - halfWidth, cy - halfHeight, cx + halfWidth, cy + halfHeight)
     await page.reload()
     await page.locator('#app[aria-busy=false]').waitFor({state: 'attached'})
     assert.equal(await rectangle.count(), 1, 'New rectangle missing on immediate reload')
@@ -155,9 +166,10 @@ async function verify(page, scheme, output) {
     await capture('rectangle')
     await checkExport(page, output, 'export', 220, 140)
 
-    // At 100% zoom the rotation handle is 24 CSS pixels above the top midpoint.
+    const handleOffset = halfHeight + 24
+    const rotatedTop = cy - halfWidth
     await page.keyboard.down('Shift')
-    await drag(550, 236, 624, 310)
+    await drag(cx, cy - handleOffset, cx + handleOffset, cy)
     await page.keyboard.up('Shift')
     await button('Transform').click()
     const rotation = page.getByRole('spinbutton', {name: 'Rotation'})
@@ -186,15 +198,15 @@ async function verify(page, scheme, output) {
     assert.equal(await github.getAttribute('href'), 'https://github.com/hellojuantu/InkTack')
     assert.ok(await radio('System').isChecked())
     await capture('menu')
-    await checkInk(page, box, scheme)
+    await checkInk(page, box.x + cx, box.y + rotatedTop, scheme)
     await radio(choice).check()
     await checkTheme(page, opposite)
     await capture('override')
-    await checkInk(page, box, opposite)
+    await checkInk(page, box.x + cx, box.y + rotatedTop, opposite)
     await page.reload()
     await rectangle.waitFor()
     await checkTheme(page, opposite)
-    await canvas.click({position: {x: 550, y: 221}})
+    await canvas.click({position: {x: cx, y: rotatedTop + 1}})
     await selected.waitFor()
     assert.ok(await width.isHidden())
     await button('Transform').click()
@@ -283,6 +295,10 @@ async function main(mode) {
         }
     } finally {
         await browser.close()
+    }
+
+    if (mode === 'proof') {
+        execFileSync(process.execPath, [path.join(__dirname, '../editor-ui/layout.test.cjs')], {stdio: 'inherit'})
     }
 }
 
