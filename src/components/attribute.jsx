@@ -3,6 +3,7 @@ import {icon} from './icons'
 import {normalizeAngle} from '../gen_optimizer/rotation'
 import {Choice} from './choice'
 import {styleProperties} from '../controls/layer_style'
+import {shapeBounds} from '../controls/selection'
 import {SelectionTypography, Typography} from './typography'
 import {SelectionBar} from './selection_bar'
 import {ImageActions, ImageCrop, ImageEdges} from './image_properties'
@@ -309,6 +310,13 @@ export default class Attribute extends GenComponent {
         )
     }
 
+    selectedBounds(shape) {
+        const {x, y, w, h} = shapeBounds([shape])
+        const {view} = this.scene.panel
+        const scale = view.zoom / 100
+        return new DOMRect((x - view.x) * scale, (y - view.y) * scale, w * scale, h * scale)
+    }
+
     render(props) {
         const {selection, actions} = props
         const {shapeControl} = this.control
@@ -344,7 +352,10 @@ export default class Attribute extends GenComponent {
                         </form>
                     </div>
                 </div>
-                {compact.matches && tool !== 'image' && !shapeControl.crop && <QuickColors key={tool} fields={fields} change={this.change}/>}
+                {compact.matches && tool !== 'image' && !shapeControl.crop && (
+                    <QuickColors key={tool} fields={fields} change={this.change}
+                        selectedBounds={shape?.isText || shape?.labelBox ? () => this.selectedBounds(shape) : null}/>
+                )}
             </>
         )
     }
