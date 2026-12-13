@@ -1,7 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
-const {openTransform, editor, drag, setZoom} = require('../test-support/editor.cjs')
+const {editor, drag, setZoom} = require('../test-support/editor.cjs')
 const {inkBounds} = require('../test-support/ink_bounds.cjs')
 
 const align = (page, position) => page.getByRole('button', {name: 'Align text ' + position, exact: true})
@@ -50,9 +50,7 @@ test('bound text uses its interior edges and rotates about the container while e
     const bounds = await inkBounds(page, {x: 385, y: 205, width: 210, height: 150})
     assert.ok(bounds[0] > 150 && bounds[1] > 115, String(bounds))
     await input.press('Escape')
-    await openTransform(page)
-    await page.getByLabel('Rotation').fill('90')
-    await page.locator('.layer-label').click()
+    await drag(page, [490, 176], [594, 280])
     await page.keyboard.press('Enter')
     await input.press('End')
     const clip = {x: 415, y: 175, width: 150, height: 210}
@@ -100,7 +98,6 @@ test('mixed selection changes text alignment without moving shapes or aligning f
 test('opening and closing an unchanged example label preserves undo and redo', async t => {
     const page = await editor(t)
     await page.goto('https://editor.test/?demo=release')
-    await page.getByRole('button', {name: 'Transform', exact: true}).waitFor()
     await page.getByRole('button', {name: 'Red', exact: true}).click()
     await page.locator('#id-canvas').focus()
     await page.keyboard.press('Enter')

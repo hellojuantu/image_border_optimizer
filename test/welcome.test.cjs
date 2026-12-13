@@ -113,7 +113,7 @@ test('Browse examples opens the editable demo in the same tab without welcome hi
     await link.click()
     await page.getByRole('link', {name: 'Release flow'}).click()
     await page.waitForURL('https://editor.test/?demo=release')
-    await page.getByRole('button', {name: 'Transform', exact: true}).waitFor()
+    await page.locator('.layer-label[aria-pressed=true]').waitFor()
     assert.ok(await welcome(page).isHidden())
     assert.equal(page.context().pages().length, 1)
 })

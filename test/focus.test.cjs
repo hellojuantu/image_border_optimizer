@@ -1,6 +1,6 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
-const {openTransform, editor, drag} = require('../test-support/editor.cjs')
+const {editor, drag} = require('../test-support/editor.cjs')
 
 async function style(locator) {
     return locator.evaluate(element => {
@@ -63,11 +63,11 @@ for (const colorScheme of ['light', 'dark']) {
             assert.equal((await style(button)).outlineStyle, 'none')
         }
 
-        await openTransform(page)
-        const width = page.getByLabel('Shape width')
-        const before = await style(width)
-        await width.click()
-        const focused = await style(width)
+        await page.keyboard.press('t')
+        const size = page.getByLabel('Font size', {exact: true})
+        const before = await style(size)
+        await size.click()
+        const focused = await style(size)
         assert.equal(focused.outlineStyle, 'none')
         assert.equal(focused.borderColor, before.borderColor)
         assert.equal(focused.boxShadow, before.boxShadow)

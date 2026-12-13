@@ -1,7 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
-const {saveCanvasPng, openTransform, editor, command, drag} = require('../test-support/editor.cjs')
+const {saveCanvasPng, editor, command, drag} = require('../test-support/editor.cjs')
 
 async function addText(page) {
     await page.getByTitle('Text', {exact: true}).click()
@@ -36,11 +36,10 @@ test('export leaves the selected shape connected to its inspector', async t => {
     await page.keyboard.press('r')
     await drag(page, [410, 220], [570, 350])
     await exportFirst(page)
-    await openTransform(page)
-    const x = page.getByLabel('X', {exact: true})
-    await x.fill('800')
+    const opacity = page.getByLabel('Opacity')
+    await opacity.fill('42')
     await page.locator('.layer-label').click()
-    assert.equal(await x.inputValue(), '800')
+    assert.equal(await opacity.inputValue(), '42')
 })
 
 test('copying through the preview uses the active canvas and keeps its selection', async t => {

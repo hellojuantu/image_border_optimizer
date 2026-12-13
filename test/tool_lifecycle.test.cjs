@@ -1,6 +1,6 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
-const {editor, drag} = require('../test-support/editor.cjs')
+const {boardPanel, editor, drag} = require('../test-support/editor.cjs')
 
 const pressed = async (page, tool) => {
     const button = page.locator('.tools').getByRole('button', {name: tool, exact: true})
@@ -18,10 +18,14 @@ test('one drag selects each new shape for immediate repositioning', async t => {
         await drag(page, [340, 170], [480, 250])
         await pressed(page, 'Select')
         assert.deepEqual(await selected(page), [name])
-        const x = page.getByLabel('X', {exact: true})
-        const original = Number(await x.inputValue())
         await drag(page, [410, 210], [440, 255])
-        assert.equal(Number(await x.inputValue()), original + 30)
+        const layer = (await boardPanel(page)).layers[0]
+        if (name === 'Arrow' || name === 'Line') {
+            assert.deepEqual([layer.fromX, layer.fromY, layer.toX, layer.toY], [370, 215, 510, 295])
+        } else {
+            assert.deepEqual([layer.x, layer.y, layer.w, layer.h], [370, 215, 140, 80])
+        }
+
         assert.deepEqual(await selected(page), [name])
         await page.keyboard.press('Delete')
         await page.locator('.layer-label').waitFor({state: 'detached'})
@@ -56,7 +60,8 @@ test('locked tools create repeated shapes without selecting or resizing the prev
     assert.equal(await lock.getAttribute('aria-pressed'), 'false')
     await pressed(page, 'Select')
     await page.locator('#id-canvas').click({position: {x: 360, y: 165}})
-    assert.equal(await page.getByLabel('Shape width').inputValue(), '100')
+    assert.equal(await page.locator('.layer-label').nth(2).getAttribute('aria-pressed'), 'true')
+    assert.equal((await boardPanel(page)).layers[2].w, 100)
 })
 
 test('a zero-size click and a cancelled drag keep the tool and leave no undo step', async t => {
@@ -65,7 +70,7 @@ test('a zero-size click and a cancelled drag keep the tool and leave no undo ste
     await page.keyboard.press('r')
     await canvas.click({position: {x: 340, y: 170}})
     await pressed(page, 'Rectangle')
-    assert.ok(await page.getByLabel('Stroke width').isVisible())
+    assert.ok(await page.getByRole('button', {name: 'Custom width'}).isVisible())
     await page.locator('.layer-label').waitFor({state: 'detached'})
     const box = await canvas.boundingBox()
     await page.mouse.move(box.x + 340, box.y + 170)
@@ -128,5 +133,6 @@ test('a locked text tool leaves no resize handles after editing a label', async 
     await page.keyboard.press('Escape')
     await page.keyboard.press('v')
     await page.mouse.click(350, 230)
-    assert.equal(await page.getByLabel('Shape width').inputValue(), '100')
+    assert.deepEqual(await selected(page), ['First'])
+    assert.equal((await boardPanel(page)).layers.at(-1).w, 100)
 })

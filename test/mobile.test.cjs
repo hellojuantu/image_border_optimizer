@@ -1,7 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const path = require('node:path')
-const {getBrowser, drag} = require('../test-support/editor.cjs')
+const {boardPanel, getBrowser, drag} = require('../test-support/editor.cjs')
 
 async function phone(t) {
     const page = await getBrowser().newPage({isMobile: true, hasTouch: true, viewport: {width: 390, height: 844}})
@@ -360,8 +360,15 @@ test('touch menu and rectangle properties share a compact control height', async
     await tap(page, 'Properties')
     await checkHeight('#config-shapeColor')
     await checkHeight('#config-shapeFill')
+    await checkHeight('[aria-label="Custom width"]')
+    const width = page.getByLabel('Stroke width')
+    assert.ok(await width.isHidden())
+    await tap(page, 'Custom width')
     await checkHeight('#config-shapeBorder')
-    await checkHeight('.stroke-pattern button[value=Solid]')
+    assert.ok((await width.boundingBox()).width >= 56)
+    await width.press('Enter')
+    await width.waitFor({state: 'hidden'})
+    await checkHeight('.stroke-options button[value=Solid]')
     await checkHeight('.opacity-slider input')
 })
 
@@ -408,23 +415,23 @@ test('the compact toolbar draws, edits and navigates layers without using the ke
     assert.ok(await page.locator('.canvas-panel').isHidden())
 })
 
-test('image layer dimensions stay in the properties panel and stay editable after rotation', async t => {
+test('an image can be resized on the canvas before and after rotating the phone', async t => {
     const page = await phone(t)
     await page.locator('#layer-upload').setInputFiles('test/fixtures/tile.png')
     await page.locator('.layer-label').waitFor({state: 'attached'})
-    await tap(page, 'Properties')
-    await tap(page, 'Transform')
-    const width = page.getByLabel('Shape width')
-    await width.fill('256')
-    await tap(page, 'Properties')
+    const [{x, y, w, h}] = (await boardPanel(page)).layers
+    await drag(page, [x, y], [x - 100, y - 60])
+    const [portrait] = (await boardPanel(page)).layers
+    assert.deepEqual([portrait.w, portrait.h], [w + 100, h + 60])
+
     await page.setViewportSize({width: 844, height: 390})
-    await tap(page, 'Properties')
-    assert.equal(await width.inputValue(), '256')
-    await page.getByLabel('Shape height').fill('12')
+    await page.waitForFunction(() => document.getElementById('id-canvas').clientWidth === innerWidth)
+    const offset = (844 - 390) / 2
+    const right = x + w + offset, bottom = y + h - offset
+    await drag(page, [right, bottom], [right + 40, bottom + 30])
     await page.setViewportSize({width: 1024, height: 768})
-    await width.waitFor()
-    assert.equal(await width.inputValue(), '256')
-    assert.equal(await page.getByLabel('Shape height').inputValue(), '12')
+    const [landscape] = (await boardPanel(page)).layers
+    assert.deepEqual([landscape.w, landscape.h], [portrait.w + 40, portrait.h + 30])
 })
 
 test('tapping the canvas dismisses mobile panels before drawing or editing text', async t => {
@@ -513,7 +520,7 @@ test('touch users edit board settings in the main menu and see Properties only w
         assert.equal(await grid.getAttribute('aria-checked'), String(enabled))
         await page.locator('#id-canvas-wrapper.grid').waitFor({state: enabled ? 'visible' : 'detached'})
         assert.ok(await menu.isVisible())
-        assert.ok(await menu.locator('.property-row label').evaluateAll(labels => labels.every(label => label.scrollWidth <= label.clientWidth)))
+        assert.ok(await menu.locator('.property-row > :is(label, span)').evaluateAll(labels => labels.every(label => label.scrollWidth <= label.clientWidth)))
         await tap(page, 'Main menu')
         assert.equal(await page.locator(':popover-open').count(), 0)
     }
@@ -522,25 +529,6 @@ test('touch users edit board settings in the main menu and see Properties only w
     assert.ok(await properties.isVisible())
     await tap(page, 'Select')
     assert.ok(await properties.isHidden())
-})
-
-test('opening Transform reveals position inputs in the visible part of a short inspector', async t => {
-    const page = await phone(t)
-    await page.goto('file://' + path.resolve(__dirname, '../dist/index.html') + '?demo=release')
-    await page.locator('.layer-label').nth(7).waitFor({state: 'attached'})
-    for (const [width, height] of [[390, 844], [320, 568], [568, 320]]) {
-        await page.setViewportSize({width, height})
-        await tap(page, 'Properties')
-        await tap(page, 'Transform')
-        const form = await page.locator('.gen-attribute').boundingBox()
-        for (const name of ['X', 'Y', 'Shape width', 'Shape height', 'Rotation']) {
-            const box = await page.getByLabel(name, {exact: true}).boundingBox()
-            assert.ok(box.y >= form.y && box.y + box.height <= form.y + form.height)
-        }
-
-        await tap(page, 'Transform')
-        await tap(page, 'Properties')
-    }
 })
 
 test('phone drawing tools align with zoom and history even with More tools open', async t => {
@@ -606,3 +594,24 @@ test('find keeps the current match between the search bar and the on-screen keyb
     await resizeKeyboard(page, 390, 0)
     await colors.waitFor()
 })
+
+for (const tool of ['Rectangle', 'Pen']) {
+    test('quick colors leave the rotation and corner handles of a ' + tool + ' clear', async t => {
+        const page = await phone(t)
+        await page.setViewportSize({width: 320, height: 568})
+        await tap(page, tool)
+        await drag(page, [70, 315], [250, 430])
+        if (tool === 'Pen') {
+            await tap(page, 'Select')
+            await page.touchscreen.tap(160, 373)
+        }
+
+        const palette = page.getByRole('group', {name: 'Quick colors'})
+        await palette.waitFor()
+        const box = await palette.boundingBox()
+        assert.ok(box.y + box.height <= 291 - 8)
+        for (const [x, y] of [[160, 291], [70, 430], [250, 430]]) {
+            assert.equal(await page.evaluate(([x, y]) => document.elementFromPoint(x, y).id, [x, y]), 'id-canvas')
+        }
+    })
+}

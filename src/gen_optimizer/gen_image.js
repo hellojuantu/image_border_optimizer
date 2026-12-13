@@ -34,7 +34,7 @@ export default class GenImage extends GenBox {
         return {
             "config.shapeBorder": {...config.shapeBorder, min: 0, default: 0},
             "config.shapeColor": {...config.shapeColor},
-            "config.opacity": {...config.opacity, min: 0, default: 100},
+            "config.opacity": {...config.opacity, default: 100},
         }
     }
 

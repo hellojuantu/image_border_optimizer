@@ -42,10 +42,10 @@ class ColorPicker extends GenComponent {
 
     componentDidMount() {
         const {trigger} = this.props
-        const menu = trigger.closest('.file-menu')
+        this.scroller = trigger.closest('.file-menu, form')
         this.listen(trigger, 'click', () => this.popup.hidePopover())
         this.listen(window, 'resize', this.place)
-        this.listen(menu || trigger.closest('form'), 'scroll', this.place)
+        this.listen(this.scroller, 'scroll', this.place)
         const dismiss = event => {
             if (!this.popup.contains(event.target) && event.target !== trigger) {
                 this.popup.hidePopover()
@@ -65,7 +65,9 @@ class ColorPicker extends GenComponent {
 
     place = () => {
         const {trigger} = this.props
-        if (!trigger.getClientRects().length) {
+        const rect = trigger.getBoundingClientRect()
+        const clip = this.scroller.getBoundingClientRect()
+        if (!rect.height || rect.bottom <= clip.top || rect.top >= clip.bottom) {
             this.cancelled = true
             this.popup.hidePopover()
             return
@@ -73,7 +75,6 @@ class ColorPicker extends GenComponent {
 
         const menu = trigger.closest('.file-menu')
         const panel = menu || trigger.closest('.attr-container')
-        const rect = trigger.getBoundingClientRect()
         const bounds = panel.getBoundingClientRect()
         const {offsetWidth: width, offsetHeight: height} = this.popup
         const left = menu ? bounds.right + 12 : bounds.left - width - 12
@@ -223,7 +224,7 @@ export function QuickColors({fields, change, selectedBounds}) {
             const colors = node.getBoundingClientRect()
             const base = colors.bottom + lift
             let bottom = Math.min(base, view.offsetTop + view.height - 8)
-            if (target.left < colors.right && target.right > colors.left && target.top < bottom && target.bottom > bottom - colors.height) {
+            if (target.left < colors.right && target.right > colors.left && target.top - 8 < bottom && target.bottom + 8 > bottom - colors.height) {
                 bottom = target.top - 8
             }
 
@@ -313,15 +314,17 @@ export class ColorControl extends GenComponent {
         const palette = fill || ['shapeColor', 'penColor', 'textColor'].includes(name)
         const value = field.mixed ? '' : field.value
         const text = field.mixed ? 'Mixed' : value === 'none' ? 'None' : value.toUpperCase()
+        const custom = palette && !Object.values(fill ? fills : inks).includes(value)
         return (
-            <div className="property-row">
-                <label htmlFor={id}>{field.shortLabel ?? field.label}</label>
+            <div className={palette ? 'property-row paint' : 'property-row'}>
+                <span>{field.label}</span>
+                {custom && <span className="property-value">{text}</span>}
+                {palette && <Palette key="palette" fill={fill} value={value} onChange={color => this.set(color)}/>}
                 <button id={id} type="button" className="color-trigger" name={name} value={value} data-value={fieldKey}
                     ref={node => this.trigger = node} style={{'--chosen': swatch(field)}} onClick={this.state.open ? null : this.open}
-                    aria-label={field.label} aria-description={field.mixed ? 'Mixed' : null}
-                    aria-haspopup="dialog" aria-expanded={this.state.open}>{text}</button>
+                    aria-label={field.label} aria-description={text} title={palette ? 'Custom color · ' + text : null}
+                    aria-haspopup="dialog" aria-expanded={this.state.open}>{!palette && text}</button>
                 {this.state.open && <ColorPicker trigger={this.trigger} initial={field.value} onClose={this.close}/>}
-                {palette && <Palette key="palette" fill={fill} value={value} onChange={color => this.set(color)}/>}
             </div>
         )
     }

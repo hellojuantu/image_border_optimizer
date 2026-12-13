@@ -177,7 +177,7 @@ test('theme and background share the same column and control size across menu la
             assert.equal(theme.width, background.width)
             assert.equal(theme.height, background.height)
             assert.equal(theme.y + theme.height + 8, background.y)
-            const label = await page.locator('[for=board-color]').boundingBox()
+            const label = await page.getByText('Background', {exact: true}).boundingBox()
             assert.equal((await page.locator('.theme-picker > span').boundingBox()).x, label.x)
             assert.ok(label.x + label.width <= background.x)
         }

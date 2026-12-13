@@ -1,7 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
-const {saveCanvasPng, openTransform, editor, drag} = require('../test-support/editor.cjs')
+const {saveCanvasPng, boardPanel, editor, drag} = require('../test-support/editor.cjs')
 
 async function draw(page, key = 'r') {
     await page.keyboard.press(key)
@@ -65,11 +65,9 @@ test('a label survives reload while editing, moves with its shape and renders in
 
     assert.ok(red)
     await drag(page, [450, 270], [550, 350])
-    assert.equal(await page.getByLabel('X', {exact: true}).inputValue(), '440')
+    assert.equal((await boardPanel(page)).layers[0].x, 440)
     assert.deepEqual(await exported(page), labeled)
-    await openTransform(page)
-    await page.getByLabel('Shape width').fill('140')
-    await row.click()
+    await drag(page, [660, 420], [580, 420])
     await page.keyboard.press('Enter')
     const box = await input.boundingBox()
     assert.ok(Math.abs(box.x + box.width / 2 - 510) < 2)

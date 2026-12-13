@@ -2,7 +2,7 @@ const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const { readFile } = require('node:fs/promises')
 const path = require('node:path')
-const { zoomPercent, editor, openTransform, zoomAction, setZoom, command, choose, saveCanvasPng, saveAllCanvases, setGrid, drag: dragOnCanvas, getBrowser } = require('../test-support/editor.cjs')
+const { setWidth, zoomPercent, editor, boardPanel, zoomAction, setZoom, command, choose, saveCanvasPng, saveAllCanvases, setGrid, drag: dragOnCanvas, getBrowser } = require('../test-support/editor.cjs')
 const JSZip = require('jszip')
 
 async function importTile(page) {
@@ -138,41 +138,39 @@ async function drawShape(page, tool, from, to) {
     await page.locator('.layer-label[aria-pressed=true]').waitFor()
 }
 
-test('reverse drags and property edits agree for rectangles and ellipses', async t => {
+test('reverse drags normalize rectangle and ellipse bounds before moving and resizing', async t => {
     const page = await editor(t)
-    const field = key => page.locator('input[data-value="config.shape' + key + '"]')
-    for (const [tool, dimension, size] of [['Rectangle', 'Width', '120'], ['Ellipse', 'RadiusX', '60']]) {
+    for (const tool of ['Rectangle', 'Ellipse']) {
         await drawShape(page, tool, [530, 330], [410, 250])
-        await page.locator('.layer-label').first().click()
-        await openTransform(page)
-        assert.equal(await field('X').inputValue(), '410')
-        assert.equal(await field(dimension).inputValue(), size)
-        await field('X').fill('50')
-        await field(dimension).fill('40')
-        await page.locator('.layer-label').first().click()
-        assert.equal(await field('X').inputValue(), '50')
-        assert.equal(await field(dimension).inputValue(), '40')
+        const [shape] = (await boardPanel(page)).layers
+        assert.deepEqual([shape.x, shape.y, shape.w, shape.h], [410, 250, 120, 80])
+        await dragOnCanvas(page, [470, 290], [390, 290])
+        await dragOnCanvas(page, [450, 330], [410, 330])
+        const [resized] = (await boardPanel(page)).layers
+        assert.deepEqual([resized.x, resized.y, resized.w, resized.h], [330, 250, 80, 80])
         await command(page, 'Clear')
     }
 })
 
+async function resizeTile(page, width, height) {
+    await importTile(page)
+    const [{x, y, w, h}] = (await boardPanel(page)).layers
+    await dragOnCanvas(page, [x + w, y + h], [x + width, y + height])
+}
+
 test('a resized image layer survives switching canvases and deletion of a neighbor', async t => {
     const page = await editor(t)
-    await importTile(page)
-    await openTransform(page)
-    await page.getByLabel('Shape width').fill('360')
-    await page.getByLabel('Shape height').fill('240')
+    await resizeTile(page, 360, 240)
     await zoomAction(page, 'Zoom to fit')
     await drawShape(page, 'Rectangle', [560, 290], [670, 340])
     await command(page, 'New canvas')
     await page.locator('.image-name').first().click()
-    await page.locator('.layer-label').getByText('tile.png').click()
-    assert.equal(await page.getByLabel('Shape width').inputValue(), '360')
-    assert.equal(await page.getByLabel('Shape height').inputValue(), '240')
     await page.locator('.image-block').last().hover()
     await page.getByRole('button', {name: 'Delete canvas', exact: true}).last().click()
     await page.locator('.gen-pop-tips [data-value="action.confirm"]').click()
     assert.deepEqual(await page.locator('.layer-label').allInnerTexts(), ['Rectangle', 'tile.png'])
+    const [, image] = (await boardPanel(page)).layers
+    assert.deepEqual([image.w, image.h], [360, 240])
 })
 
 test('a settled editor stops repainting and redraws after a property change', async t => {
@@ -204,26 +202,25 @@ test('a settled editor stops repainting and redraws after a property change', as
     await page.waitForFunction(() => window.clears > 0 && document.querySelector('#id-canvas-wrapper.grid'))
 })
 
-test('image properties align in two columns and Fit keeps the image in view', async t => {
+test('image properties align below their labels and Fit keeps the image in view', async t => {
     const page = await editor(t)
-    await importTile(page)
-    await openTransform(page)
-    await page.getByLabel('Shape width').fill('1000')
-    await page.getByLabel('Shape height').fill('800')
+    await resizeTile(page, 1000, 800)
+    const [image] = (await boardPanel(page)).layers
+    assert.deepEqual([image.w, image.h], [1000, 800])
     for (const width of [1440, 1201, 1024, 931, 840, 701]) {
         await page.setViewportSize({width, height: 760})
         await zoomAction(page, 'Zoom to fit')
         const rows = await page.locator('.gen-attribute > .property-row').evaluateAll(items => items.map(item => {
             const label = item.children[0].getBoundingClientRect()
-            const field = item.children[1].getBoundingClientRect()
-            return [label.x, field.x, label.y + label.height / 2 - field.y - field.height / 2, field.right]
+            const field = item.querySelector('.image-buttons, .stroke-options, .ink-palette, .opacity-slider').getBoundingClientRect()
+            return [label.x, field.x, field.y - label.bottom, field.right]
         }))
 
         assert.equal(rows.length, 4)
         for (const [x, field, delta, right] of rows) {
             assert.equal(x, rows[0][0])
-            assert.ok(field > x && right < width)
-            assert.ok(Math.abs(delta) < 1, 'misaligned property at ' + width)
+            assert.equal(field, x)
+            assert.ok(right < width && delta === 6, 'misaligned property at ' + width)
         }
 
         const bounds = await page.locator('.center').boundingBox()
@@ -310,7 +307,7 @@ test('a drop over the empty sidebar and the picker produce independently styled 
     assert.equal(await page.locator('.image-block').count(), 1)
     assert.equal(await page.getByLabel('Stroke width').inputValue(), '0')
     assert.equal((await exportPanel(page)).readUInt32BE(16), width + 40)
-    await page.getByLabel('Stroke width').fill('3')
+    await setWidth(page, 3)
     await rows.last().click()
     assert.equal(await page.getByLabel('Stroke width').inputValue(), '0')
     await rows.first().click()
@@ -351,8 +348,7 @@ test('reload restores editable layers, pen strokes and grid without prompting', 
     assert.deepEqual(await overlapPixel(page), [0, 0, 255, 255])
     const ink = await page.locator('#id-canvas').evaluate(canvas => canvas.getContext('2d').getImageData(512, 335, 1, 1).data[3])
     assert.ok(ink > 0)
-    await page.getByRole('button', {name: 'Rectangle', exact: true}).last().click()
-    assert.equal(await page.getByLabel('Shape width').inputValue(), '85')
+    assert.equal((await boardPanel(page)).layers[2].w, 85)
     await command(page, 'Clear')
     await page.reload()
     await page.locator('.image-block').first().waitFor()
@@ -429,7 +425,7 @@ test('releasing a lower layer over another keeps the dragged layer selected', as
     await dragOnCanvas(page, [332, 220], [370, 220])
     assert.deepEqual(await overlapPixel(page), [0, 128, 0, 255])
     assert.equal(await page.locator('.layer-label[aria-pressed=true]').innerText(), 'blue.png')
-    assert.equal(await page.getByLabel('X', {exact: true}).inputValue(), '358')
+    assert.equal((await boardPanel(page)).layers[1].x, 358)
     await page.keyboard.press('Delete')
     await page.getByRole('button', {name: 'blue.png'}).waitFor({state: 'detached'})
     assert.deepEqual(await page.locator('.layer-label').allInnerTexts(), ['green.png'])
@@ -439,10 +435,8 @@ test('a rectangle handle keeps its original anchor across both axes', async t =>
     const page = await editor(t)
     await drawShape(page, 'Rectangle', [400, 250], [500, 310])
     await dragOnCanvas(page, [400, 250], [560, 360])
-    assert.equal(await page.getByLabel('X', {exact: true}).inputValue(), '500')
-    assert.equal(await page.getByLabel('Y', {exact: true}).inputValue(), '310')
-    assert.equal(await page.getByLabel('Shape width').inputValue(), '60')
-    assert.equal(await page.getByLabel('Shape height').inputValue(), '50')
+    const [{x, y, w, h}] = (await boardPanel(page)).layers
+    assert.deepEqual([x, y, w, h], [500, 310, 60, 50])
     assert.deepEqual(await page.locator('.layer-label').allInnerTexts(), ['Rectangle'])
 })
 
@@ -450,7 +444,7 @@ test('single clicks and two-point pen strokes leave separate marks', async t => 
     const page = await editor(t)
     const canvas = page.locator('#id-canvas')
     await page.getByTitle('Pen', {exact: true}).click()
-    await page.getByLabel('Pen width').fill('8')
+    await setWidth(page, 8)
     await canvas.click({position: {x: 360, y: 230}})
     await dragOnCanvas(page, [440, 230], [480, 230], 1)
     const alpha = await canvas.evaluate(async element => {
@@ -498,10 +492,10 @@ test('marquee selection groups layers, moves them together and restores the grou
     await ungroup.click()
     await canvas.click({position: {x: 770, y: 370}})
     const row = name => page.locator('.layer-list').getByRole('button', {name, exact: true})
-    await row('Ellipse').click()
-    assert.equal(await page.getByLabel('X', {exact: true}).inputValue(), '550')
+    const [, ellipse, rectangle] = (await boardPanel(page)).layers
+    assert.deepEqual([ellipse.x, ellipse.y], [550, 250])
+    assert.deepEqual([rectangle.x, rectangle.y], [420, 250])
     await row('Rectangle').click()
-    assert.equal(await page.getByLabel('Y', {exact: true}).inputValue(), '250')
     await row('Ellipse').click({modifiers: ['Shift']})
     assert.equal(await selected.count(), 2)
     await page.getByRole('button', {name: 'Group', exact: true}).click()

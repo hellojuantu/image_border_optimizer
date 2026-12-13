@@ -80,6 +80,10 @@ footer [hidden] {
     border-radius: 7px;
 }
 
-.ink-palette button[aria-pressed=true], .ink-palette button:hover {
+.ink-palette button[aria-pressed=false]:hover {
+    border-width: 1px;
+}
+
+.ink-palette button[aria-pressed=true] {
     box-shadow: 0 0 0 1.5px var(--ink);
 }

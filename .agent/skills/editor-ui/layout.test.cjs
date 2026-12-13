@@ -128,7 +128,8 @@ test('menu, toolbar, sidebar, inspector and dialog use the same section divider'
         assert.match(divider, /^1px solid rgb\(/)
         await page.keyboard.press('Escape')
         assert.equal(await line('.layers'), divider)
-        assert.equal(await line('.transform-toggle'), divider)
+        const split = await page.locator('.paint .color-trigger').first().evaluate(node => getComputedStyle(node, '::after').borderLeft)
+        assert.equal(split, divider)
         const toolbar = await page.locator('.tools > span').first().evaluate(node => getComputedStyle(node).backgroundColor)
         assert.equal(divider, '1px solid ' + toolbar)
         await page.getByRole('button', {name: 'Export', exact: true}).click()
@@ -162,4 +163,61 @@ test('menu commands keep a gap and keyboard navigation distinguishes focus from 
         assert.notEqual(await color(button('SVG')), selected)
         await page.keyboard.press('Escape')
     }
+})
+
+test('style headings never activate the controls they describe', async t => {
+    const page = await editor(t)
+    await page.keyboard.press('r')
+    await drag(page, [350, 170], [520, 330])
+    const inspector = page.locator('.gen-attribute')
+    const dashed = inspector.getByRole('button', {name: 'Dashed'})
+    await dashed.click()
+    for (const title of ['Stroke style', 'Stroke color', 'Fill', 'Stroke width', 'Opacity']) {
+        await inspector.getByText(title, {exact: true}).click()
+        assert.equal(await dashed.getAttribute('aria-pressed'), 'true', title)
+        assert.ok(await page.getByRole('dialog', {name: 'Custom color'}).isHidden(), title)
+        assert.ok(await inspector.locator('input:focus').isHidden(), title)
+    }
+})
+
+test('the opacity value lines up with its heading and the slider stays inside the panel gutters', async t => {
+    const page = await editor(t)
+    await page.keyboard.press('r')
+    await drag(page, [320, 160], [460, 230])
+    for (const width of [1240, 701, 390, 320]) {
+        await page.setViewportSize({width, height: 568})
+        if (width <= 700 && await page.locator('.attr-container').isHidden()) {
+            await page.getByRole('button', {name: 'Properties', exact: true}).click()
+        }
+
+        const box = await page.getByRole('slider', {name: 'Opacity'}).evaluate(input => {
+            const bounds = input.getBoundingClientRect()
+            const row = input.closest('.property-row')
+            const heading = row.firstElementChild.getBoundingClientRect()
+            const value = input.nextElementSibling.getBoundingClientRect()
+            const groups = Array.from(row.parentElement.children, group => group.getBoundingClientRect())
+            return {
+                gaps: groups.slice(1).map((group, i) => group.top - groups[i].bottom),
+                left: bounds.left - heading.left,
+                right: bounds.right - value.right,
+                baseline: value.bottom - heading.bottom,
+                bottom: getComputedStyle(row).marginBottom,
+            }
+        })
+        assert.deepEqual(box, {gaps: [12, 12, 12, 12], left: 0, right: 0, baseline: 0, bottom: '0px'}, String(width))
+    }
+})
+
+test('scrolling the active color out of the inspector closes its picker', async t => {
+    const page = await editor(t)
+    await page.setViewportSize({width: 780, height: 520})
+    await page.goto('https://editor.test/?demo=release')
+    const panel = page.locator('.gen-attribute')
+    const color = panel.getByRole('button', {name: 'Stroke color'})
+    await color.click()
+    const picker = page.getByRole('dialog', {name: 'Custom color'})
+    await picker.waitFor()
+    await panel.evaluate(node => node.scrollTop = node.scrollHeight)
+    await picker.waitFor({state: 'hidden'})
+    assert.equal(await color.getAttribute('aria-expanded'), 'false')
 })

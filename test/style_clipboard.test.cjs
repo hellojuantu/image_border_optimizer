@@ -1,7 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
-const {editor, drag} = require('../test-support/editor.cjs')
+const {openWidth, setWidth, editor, drag} = require('../test-support/editor.cjs')
 
 const button = (page, name) => page.getByRole('button', {name, exact: true})
 
@@ -23,7 +23,7 @@ test('paste a style snapshot onto a mixed group as one edit, respecting locks an
     await drag(page, [550, 150], [710, 260])
     await button(page, 'Red').click()
     await button(page, 'Fill Mint').click()
-    await page.getByLabel('Stroke width').fill('6')
+    await setWidth(page, 6)
     await page.getByLabel('Opacity').fill('50')
     await button(page, 'Dashed').click()
     const [{color, fill, border, pattern, opacity}] = await layers(page)
@@ -37,7 +37,7 @@ test('paste a style snapshot onto a mixed group as one edit, respecting locks an
     await page.keyboard.press('Control+Shift+l')
     const original = await layers(page)
     const width = page.getByLabel('Stroke width')
-    await width.press('Control+Alt+v')
+    await (await openWidth(page)).press('Control+Alt+v')
     await page.locator('#id-canvas').focus()
     assert.deepEqual(await layers(page), original)
     await page.keyboard.press('Control+Alt+v')

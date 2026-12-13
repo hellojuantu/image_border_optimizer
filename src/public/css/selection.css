@@ -124,11 +124,6 @@
 }
 
 .selection-style {
-    margin-top: 12px;
     border-top: 1px solid var(--divider);
     padding-top: 12px;
-}
-
-.selection-style > :last-child {
-    margin-bottom: 0;
 }

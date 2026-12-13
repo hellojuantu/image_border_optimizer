@@ -65,7 +65,7 @@ test('transparent SVG fits only the rotated selection and preserves XML characte
 test('paper SVG renders the complete Release flow, including pen, connectors and labels, like the PNG', async t => {
     const page = await editor(t)
     await page.goto('https://editor.test/?demo=release')
-    await page.getByRole('button', {name: 'Transform', exact: true}).waitFor()
+    await page.locator('.layer-label[aria-pressed=true]').waitFor()
     await page.getByRole('button', {name: 'Main menu'}).click()
     await page.getByRole('button', {name: 'Background', exact: true}).click()
     const code = page.getByRole('textbox', {name: 'Hex color'})

@@ -1,7 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
-const {saveCanvasPng, openTransform, editor, command, setGrid, drag, zoomAction, zoomPercent} = require('../test-support/editor.cjs')
+const {saveCanvasPng, boardPanel, editor, command, setGrid, drag, zoomAction, zoomPercent} = require('../test-support/editor.cjs')
 
 async function download(page, action) {
     const [file] = await Promise.all([page.waitForEvent('download'), action()])
@@ -103,14 +103,14 @@ test('the menu saves and reopens editable grouped connectors and image layers in
     await unlock.first().click()
     assert.equal(await page.locator('.layer-label[aria-pressed=true]').count(), 3)
     await page.getByRole('button', {name: 'Ungroup', exact: true}).click()
-    const x = page.getByLabel('X', {exact: true})
-    await labels.first().click()
-    await openTransform(page)
-    const original = Number(await x.inputValue())
+    const [original] = data.panels[0].layers
     await labels.last().click()
-    await x.fill('340')
+    await page.keyboard.press('Shift+ArrowRight')
+    const [arrow, , start] = (await boardPanel(page)).layers
+    assert.equal(start.x, 310)
+    assert.equal(arrow.fromX, original.fromX + 10)
+    assert.equal(arrow.toX, original.toX)
     await labels.first().click()
-    assert.equal(Number(await x.inputValue()), original + 40)
     await page.keyboard.press('Enter')
     assert.equal(await page.locator('#id-text').innerText(), 'Next')
     await page.locator('#id-text').fill('Proceed')
