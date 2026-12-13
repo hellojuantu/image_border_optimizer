@@ -46,6 +46,19 @@ class ColorPicker extends GenComponent {
         this.listen(trigger, 'click', () => this.popup.hidePopover())
         this.listen(window, 'resize', this.place)
         this.listen(this.scroller, 'scroll', this.place)
+        if (window.visualViewport) {
+            const reposition = () => {
+                trigger.scrollIntoView({block: 'nearest', inline: 'nearest'})
+                this.place()
+                if (document.activeElement === this.code) {
+                    this.popup.scrollTop = this.popup.scrollHeight
+                }
+            }
+
+            this.listen(window.visualViewport, 'resize', reposition)
+            this.listen(window.visualViewport, 'scroll', reposition)
+        }
+
         const dismiss = event => {
             if (!this.popup.contains(event.target) && event.target !== trigger) {
                 this.popup.hidePopover()
@@ -76,16 +89,22 @@ class ColorPicker extends GenComponent {
         const menu = trigger.closest('.file-menu')
         const panel = menu || trigger.closest('.attr-container')
         const bounds = panel.getBoundingClientRect()
+        const view = window.visualViewport ?? {offsetLeft: 0, offsetTop: 0, width: innerWidth, height: innerHeight}
+        const {offsetLeft: x, offsetTop: y} = view
+        const right = x + view.width
+        const bottom = y + view.height
+        this.popup.style.maxHeight = view.height - 16 + 'px'
+        this.popup.style.maxWidth = view.width - 16 + 'px'
         const {offsetWidth: width, offsetHeight: height} = this.popup
         const left = menu ? bounds.right + 12 : bounds.left - width - 12
-        const fits = left >= 8 && left + width <= innerWidth - 8
+        const fits = left >= x + 8 && left + width <= right - 8
         let top = rect.top
         if (!fits) {
-            top = rect.top > innerHeight - rect.bottom ? rect.top - height - 6 : rect.bottom + 6
+            top = rect.top - y > bottom - rect.bottom ? rect.top - height - 6 : rect.bottom + 6
         }
 
-        this.popup.style.left = Math.max(8, Math.min(left, innerWidth - width - 8)) + 'px'
-        this.popup.style.top = Math.max(8, Math.min(top, innerHeight - height - 8)) + 'px'
+        this.popup.style.left = Math.max(x + 8, Math.min(left, right - width - 8)) + 'px'
+        this.popup.style.top = Math.max(y + 8, Math.min(top, bottom - height - 8)) + 'px'
     }
 
     pick(event) {
