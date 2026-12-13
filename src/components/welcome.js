@@ -1,9 +1,9 @@
-import GenComponent from '../gen_optimizer/gen_component'
+import {GenComponent} from '@inktack/gen-optimizer'
 import {icon} from './icons'
 import '../public/css/welcome.css'
 
 export default class Welcome extends GenComponent {
-    setupEvents() {
+    componentDidMount() {
         const root = document.createElement('aside')
         root.className = 'welcome'
         root.setAttribute('aria-label', 'Getting started')

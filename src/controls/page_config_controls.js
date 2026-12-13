@@ -33,13 +33,6 @@ export default class PageConfigControls extends GenControls {
         let self = this
         let sc = self.scene
 
-        sc.registerPageClass({
-            "button": 'gen-auto-button',
-            'images': 'image-list',
-            'zoom': 'canvas-zoom',
-            'canvasHW': 'canvas-hw',
-        })
-
         sc.bindComponent('attribute', new Attribute(this))
         sc.bindComponent('layers', new LayerList(this)).buildWith()
         sc.bindComponent('panelSelector', new PanelSelector(this))
@@ -56,78 +49,66 @@ export default class PageConfigControls extends GenControls {
             event.target.value = '' // Reset input value to allow re-uploading the same file
         })
 
-        sc.registerGlobalEvents([
-            {
-                eventName: "click",
-                className: sc.pageClass.button,
-                configToEvents: {
-                    "action.fit": () => this.viewport.fit(),
-                    "config.penClearButton": function () {
-                        self.textControl.closeInput()
-                        self.shapeControl.selection.clear()
-                        self.panel.shapes.length = 0
-                        self.setTool('select')
-                        self.shapeControl.refreshLayers()
-                    },
-                    "action.newBlank": function () {
-                        self.shapeControl.selection.clear()
-                        self.addPanels([self.scene.createPanel()])
-                    },
-                    "action.downloadImagesButton": async function () {
-                        await self.downloadImages()
-                    },
-                    "action.loadFromClipboard": async function () {
-                        const files = []
-                        try {
-                            for (const item of await navigator.clipboard.read()) {
-                                const type = item.types.find(type => type.startsWith('image/'))
-                                if (!type) {
-                                    continue
-                                }
-
-                                const blob = await item.getType(type)
-                                files.push(new File([blob], `clipboard_${genRandomString(5)}.png`, {type}))
-                            }
-                        } catch {
-                            sc.message.error('Could not read the clipboard. Check your browser permissions.')
-                            return
-                        }
-
-                        if (!files.length) {
-                            sc.message.warning('The clipboard contains no images.')
-                            return
-                        }
-
-                        await self.handleImageUpload(files)
-                    },
-                    "action.showSettings": function () {
-                        showSettings(sc)
-                    },
-                },
+        sc.bindActions('.gen-auto-button', 'click', {
+            "action.fit": () => this.viewport.fit(),
+            "config.penClearButton": function () {
+                self.textControl.closeInput()
+                self.shapeControl.selection.clear()
+                self.panel.shapes.length = 0
+                self.setTool('select')
+                self.shapeControl.refreshLayers()
             },
-            {
-                eventName: 'input',
-                className: sc.pageClass.zoom,
-                configToEvents: {
-                    "action-zoom": function (target) {
-                        if (target.valueAsNumber >= 1) {
-                            self.viewport.zoomAt(target.valueAsNumber)
-                        }
-                    },
-                },
+            "action.newBlank": function () {
+                self.shapeControl.selection.clear()
+                self.addPanels([self.scene.createPanel()])
             },
-            {
-                eventName: 'input',
-                className: sc.pageClass.canvasHW,
-                configToEvents: {
-                    "action-canvasHW": function (target) {
-                        if (Number.isFinite(target.valueAsNumber) && target.validity.valid) {
-                            self.panel[target.dataset.prop] = target.valueAsNumber
+            "action.downloadImagesButton": async function () {
+                await self.downloadImages()
+            },
+            "action.loadFromClipboard": async function () {
+                const files = []
+                try {
+                    for (const item of await navigator.clipboard.read()) {
+                        const type = item.types.find(type => type.startsWith('image/'))
+                        if (!type) {
+                            continue
                         }
-                    },
+
+                        const blob = await item.getType(type)
+                        files.push(new File([blob], `clipboard_${genRandomString(5)}.png`, {type}))
+                    }
+                } catch {
+                    sc.message.error('Could not read the clipboard. Check your browser permissions.')
+                    return
                 }
-            }
-        ])
+
+                if (!files.length) {
+                    sc.message.warning('The clipboard contains no images.')
+                    return
+                }
+
+                await self.handleImageUpload(files)
+            },
+            "action.showSettings": function () {
+                showSettings(sc)
+            },
+        })
+
+        sc.bindActions('.canvas-zoom', 'input', {
+            "action-zoom": function (target) {
+                if (target.valueAsNumber >= 1) {
+                    self.viewport.zoomAt(target.valueAsNumber)
+                }
+            },
+        })
+
+        sc.bindActions('.canvas-hw', 'input', {
+            "action-canvasHW": function (target) {
+                if (Number.isFinite(target.valueAsNumber) && target.validity.valid) {
+                    self.panel[target.dataset.prop] = target.valueAsNumber
+                }
+            },
+        })
 
         sc.tool = 'select'
         this.previousTool = 'select'

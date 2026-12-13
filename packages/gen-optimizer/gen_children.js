@@ -10,14 +10,14 @@ export function childSlot(parent, create) {
     }
 
     parent.onCleanup(clear)
-    return (key, ...props) => {
+    return (key, props) => {
         if (signal.aborted) {
             return
         }
 
         const request = ++revision
         if (current && Object.is(current.key, key)) {
-            return current.child.buildWith(...props)
+            return current.child.buildWith(props)
         }
 
         clear()
@@ -32,6 +32,6 @@ export function childSlot(parent, create) {
         }
 
         current = {key, child}
-        return child.buildWith(...props)
+        return child.buildWith(props)
     }
 }

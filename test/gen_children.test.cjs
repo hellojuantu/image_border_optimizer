@@ -1,18 +1,17 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
-const GenComponent = require('../src/gen_optimizer/gen_component.js').default
-const {childSlot} = require('../src/gen_optimizer/gen_children.js')
+const {childSlot, GenComponent} = require('@inktack/gen-optimizer')
 const {editor, command, setGrid} = require('../test-support/editor.cjs')
 
 test('a parent reuses its child for the same key and releases it before replacement', async () => {
     const target = new EventTarget()
     const events = []
     class Child extends GenComponent {
-        builder(label) {
+        render(label) {
             events.push(label)
         }
 
-        setupEvents() {
+        componentDidMount() {
             this.listen(target, 'click', () => events.push('click'))
             this.onCleanup(() => events.push('cleanup'))
         }
@@ -35,7 +34,7 @@ test('a parent reuses its child for the same key and releases it before replacem
 test('a failed parent mount releases its child before a retry', () => {
     const parent = new GenComponent()
     const children = []
-    parent.setupEvents = () => {
+    parent.componentDidMount = () => {
         const render = childSlot(parent, () => new GenComponent())
         children.push(render('status'))
         if (children.length === 1) {
@@ -56,8 +55,8 @@ test('teardown cancels a child render and stale callbacks cannot repopulate a re
     const events = []
     const render = childSlot(parent, key => {
         const child = new GenComponent()
-        child.builder = () => events.push(key)
-        child.setupEvents = () => child.onCleanup(() => events.push('cleanup'))
+        child.render = () => events.push(key)
+        child.componentDidMount = () => child.onCleanup(() => events.push('cleanup'))
         return child
     })
 
@@ -89,7 +88,7 @@ test('board settings follow the active paper and disappear for images and on tea
 test('a child factory cannot mount after removing its parent', () => {
     const parent = new GenComponent().buildWith()
     const child = new GenComponent()
-    child.builder = () => assert.fail('orphan render')
+    child.render = () => assert.fail('orphan render')
     const render = childSlot(parent, () => {
         parent.unmount()
         return child
@@ -104,7 +103,7 @@ test('a newer child requested during cleanup keeps its own props', () => {
     const events = []
     const render = childSlot(parent, key => {
         const child = new GenComponent()
-        child.builder = label => events.push([key, label])
+        child.render = label => events.push([key, label])
         return child
     })
 

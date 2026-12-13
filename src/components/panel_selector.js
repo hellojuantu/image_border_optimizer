@@ -1,7 +1,5 @@
+import {bindView, GenComponent, GenList} from '@inktack/gen-optimizer'
 import {icon} from "./icons"
-import GenList from '../gen_optimizer/gen_list'
-import {bindView} from '../gen_optimizer/gen_view'
-import GenComponent from "../gen_optimizer/gen_component"
 import {e} from "../gen_optimizer/gen_utils"
 import {config} from "../config/config"
 import Sortable from "sortablejs"
@@ -23,25 +21,21 @@ export default class PanelSelector extends GenComponent {
         })
     }
 
-    setupEvents() {
+    componentDidMount() {
         const {scene, control, list} = this
         const index = target => Number(target.closest('.image-block').dataset.index)
-        scene.registerGlobalEvents([{
-            eventName: 'click',
-            className: scene.pageClass.images,
-            configToEvents: {
-                'config.index': target => {
-                    const next = index(target)
-                    if (next !== config.index.value) {
-                        control.savePanel()
-                        control.switchPanel(next)
-                    }
-                },
-                'action.delete': target => this.deleteImageWithDialog(index(target)),
-                'action.download': target => control.downloadImages(index(target)),
-                'action.copyImage': target => control.copyImage(index(target)),
+        scene.bindActions('.image-list', 'click', {
+            'config.index': target => {
+                const next = index(target)
+                if (next !== config.index.value) {
+                    control.savePanel()
+                    control.switchPanel(next)
+                }
             },
-        }], this.signal)
+            'action.delete': target => this.deleteImageWithDialog(index(target)),
+            'action.download': target => control.downloadImages(index(target)),
+            'action.copyImage': target => control.copyImage(index(target)),
+        }, this.signal)
 
         this.onCleanup(() => this.rows.render([]))
         this.listen(list, 'click', event => {
@@ -141,7 +135,7 @@ export default class PanelSelector extends GenComponent {
         dialog.show()
     }
 
-    builder() {
+    render() {
         this.rows.render(this.control.panels)
     }
 

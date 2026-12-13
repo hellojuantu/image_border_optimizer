@@ -5,8 +5,8 @@ import Welcome from '../components/welcome'
 import CommandMenu from '../components/command_menu'
 import Minimap from '../components/minimap'
 import MobilePanels from '../components/mobile'
-import {childSlot} from '../gen_optimizer/gen_children'
-import GenScene from "../gen_optimizer/gen_scene"
+import {childSlot, GenScene} from '@inktack/gen-optimizer'
+import GenMessage from '../gen_optimizer/gen_message'
 import {restoreDraft} from "./draft"
 import TextControls from "../controls/text_controls"
 import PanelControls from "../controls/panel_controls"
@@ -16,6 +16,7 @@ import PageConfigControls from "../controls/page_config_controls"
 export default class MainScene extends GenScene {
     constructor(optimizer) {
         super(optimizer)
+        this.message = new GenMessage()
         const board = this.createPanel()
         board.image.dataset.name = 'Whiteboard.png'
         this.panels = [board]
@@ -39,6 +40,18 @@ export default class MainScene extends GenScene {
         })).buildWith()
 
         this.bindComponent('minimap', new Minimap(this)).buildWith()
+    }
+
+    bindActions(selector, type, actions, signal = this.lifetime.signal) {
+        for (const element of document.querySelectorAll(selector)) {
+            element.addEventListener(type, event => {
+                const target = event.target.closest('[data-value]')
+                if (target && element.contains(target) && Object.hasOwn(actions, target.dataset.value)) {
+                    actions[target.dataset.value](target, event)
+                    this.optimizer.requestDraw()
+                }
+            }, {signal})
+        }
     }
 
     get panel() {
@@ -99,6 +112,7 @@ export default class MainScene extends GenScene {
         this.page.cancelGesture()
         this.saveDraft?.()
         this.page.textControl.closeInput()
+        this.message.stack.remove()
         super.unmount()
     }
 

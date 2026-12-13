@@ -1,3 +1,4 @@
+import {GenComponent} from '@inktack/gen-optimizer'
 import {icon} from './icons'
 import {normalizeAngle} from '../gen_optimizer/rotation'
 import {createChoice} from './choice'
@@ -6,7 +7,6 @@ import {appendAlignment, appendSelectionTypography, createTypography} from './ty
 import {colorControl} from './color_picker'
 import {layerId, layers} from '../scene/layers'
 import {config} from '../config/config'
-import GenComponent from "../gen_optimizer/gen_component"
 import {e} from "../gen_optimizer/gen_utils"
 
 const inkFields = new Set(['shapeColor', 'penColor', 'textColor'])
@@ -49,7 +49,7 @@ export default class Attribute extends GenComponent {
         this.transformOpen = false
     }
 
-    setupEvents() {
+    componentDidMount() {
         const edits = {
             rotation: (shape, degrees) => {
                 shape.angle = normalizeAngle(degrees % 360 * Math.PI / 180)
@@ -169,7 +169,7 @@ export default class Attribute extends GenComponent {
         optimizer.requestDraw()
     }
 
-    builder(attributeMap) {
+    render(attributeMap) {
         const shape = this.control.shapeControl.single
         const {editing, container} = this.control.textControl
         const tool = editing || container ? 'text' : shape ? layerId(shape) : this.scene.tool

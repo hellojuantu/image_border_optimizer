@@ -5,9 +5,8 @@ dir=$(dirname "$0")
 case "${1:-}" in
     doctor)
         node -e '
-            const GenComponent = require("./src/gen_optimizer/gen_component.js").default
-            const GenList = require("./src/gen_optimizer/gen_list.js").default
-            console.log(process.version, GenComponent.name, GenList.name)
+            const {GenComponent, GenList, GenScene, GenOptimizer} = require("@inktack/gen-optimizer")
+            console.log(process.version, GenComponent.name, GenList.name, GenScene.name, GenOptimizer.name)
         '
         exec "$dir/../verify-inktack/check.cjs" doctor
         ;;

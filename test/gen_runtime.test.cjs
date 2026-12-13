@@ -1,41 +1,16 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
-const {getBrowser} = require('../test-support/editor.cjs')
-
-async function openRuntime(t) {
-    const page = await getBrowser().newPage()
-    t.after(() => page.close())
-    const errors = []
-    page.on('pageerror', error => errors.push(error.message))
-    await page.route('https://runtime.test/**', route => {
-        const name = new URL(route.request().url()).pathname.slice(1)
-        if (!name) {
-            return route.fulfill({contentType: 'text/html', body: '<canvas width="240" height="140"></canvas><button>Stop</button><output></output>'})
-        }
-
-        if (!['gen_optimizer', 'gen_scene', 'gen_message', 'gen_utils', 'gen_component', 'gen_list'].includes(name)) {
-            return route.abort()
-        }
-
-        return route.fulfill({contentType: 'text/javascript', path: 'src/gen_optimizer/' + name + '.js'})
-    })
-
-    await page.goto('https://runtime.test/')
-    t.after(() => assert.deepEqual(errors, []))
-    return page
-}
+const {openRuntime} = require('../test-support/runtime.cjs')
 
 test('a standalone canvas handles pointer and keyboard input, then releases the scene', async t => {
     const page = await openRuntime(t)
     await page.evaluate(async () => {
-        const {default: GenOptimizer} = await import('/gen_optimizer')
-        const {default: GenScene} = await import('/gen_scene')
-        const {default: GenComponent} = await import('/gen_component')
+        const {GenOptimizer, GenScene, GenComponent} = await import('/index.js')
         const engine = new GenOptimizer(document.querySelector('canvas'))
         const scene = new GenScene(engine)
         const output = document.querySelector('output')
         class Status extends GenComponent {
-            setupEvents() {
+            componentDidMount() {
                 this.onCleanup(() => output.append('unmounted'))
             }
         }
@@ -51,6 +26,7 @@ test('a standalone canvas handles pointer and keyboard input, then releases the 
         await engine.runWithScene(scene)
     })
 
+    assert.equal(await page.locator('.messages').count(), 0)
     const canvas = page.locator('canvas')
     const click = () => canvas.click({position: {x: 50, y: 40}})
     await click()
@@ -65,7 +41,7 @@ test('a standalone canvas handles pointer and keyboard input, then releases the 
 test('explicit keys retain nodes across object replacement and reject duplicate keys before changes', async t => {
     const page = await openRuntime(t)
     const result = await page.evaluate(async () => {
-        const {default: GenList} = await import('/gen_list')
+        const {GenList} = await import('/index.js')
         const parent = document.createElement('ul')
         const list = new GenList(parent, {
             key: item => item.id,
@@ -97,10 +73,9 @@ test('explicit keys retain nodes across object replacement and reject duplicate 
 test('input, resize and frame requests wait for the scene to restore', async t => {
     const page = await openRuntime(t)
     await page.evaluate(async () => {
-        const {default: GenOptimizer} = await import('/gen_optimizer')
-        const {default: GenScene} = await import('/gen_scene')
+        const {GenOptimizer, GenScene} = await import('/index.js')
         let ratio = 1
-        const engine = new GenOptimizer(document.querySelector('canvas'), {pixelRatio: () => ratio})
+        const engine = new GenOptimizer(document.querySelector('canvas'), {keyboardTarget: window, pixelRatio: () => ratio})
         const scene = new GenScene(engine)
         const output = document.querySelector('output')
         const restored = Promise.withResolvers()
@@ -141,8 +116,7 @@ test('input, resize and frame requests wait for the scene to restore', async t =
 test('resizing the canvas keeps logical pixels on the first high-density draw', async t => {
     const page = await openRuntime(t)
     const pixel = await page.evaluate(async () => {
-        const {default: GenOptimizer} = await import('/gen_optimizer')
-        const {default: GenScene} = await import('/gen_scene')
+        const {GenOptimizer, GenScene} = await import('/index.js')
         const engine = new GenOptimizer(document.querySelector('canvas'), {pixelRatio: () => 2})
         const scene = new GenScene(engine)
         engine.updateCanvasHW(100, 100)
@@ -157,8 +131,7 @@ test('resizing the canvas keeps logical pixels on the first high-density draw', 
 test('destroy during restore cancels the first draw and pending frames', async t => {
     const page = await openRuntime(t)
     const events = await page.evaluate(async () => {
-        const {default: GenOptimizer} = await import('/gen_optimizer')
-        const {default: GenScene} = await import('/gen_scene')
+        const {GenOptimizer, GenScene} = await import('/index.js')
         const engine = new GenOptimizer(document.querySelector('canvas'))
         const scene = new GenScene(engine)
         const restored = Promise.withResolvers()
@@ -182,7 +155,7 @@ test('destroy during restore cancels the first draw and pending frames', async t
 test('moving one keyed row in either direction moves just one DOM node', async t => {
     const page = await openRuntime(t)
     const moves = await page.evaluate(async () => {
-        const {default: GenList} = await import('/gen_list')
+        const {GenList} = await import('/index.js')
         const parent = document.createElement('ol')
         document.body.append(parent)
         const list = new GenList(parent, {

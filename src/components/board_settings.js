@@ -1,8 +1,8 @@
-import GenComponent from '../gen_optimizer/gen_component'
+import {GenComponent} from '@inktack/gen-optimizer'
 import {colorControl} from './color_picker'
 
 export default class BoardSettings extends GenComponent {
-    setupEvents() {
+    componentDidMount() {
         const root = document.querySelector('.board-settings')
         const {paper} = this.scene.panel
         root.hidden = false

@@ -1,4 +1,4 @@
-import GenComponent from '../gen_optimizer/gen_component'
+import {GenComponent} from '@inktack/gen-optimizer'
 import '../public/css/mobile.css'
 
 export default class MobilePanels extends GenComponent {
@@ -10,7 +10,7 @@ export default class MobilePanels extends GenComponent {
     properties = document.querySelector('.attr-container')
     state = {open: null}
 
-    builder() {
+    render() {
         this.expand(this.state.open)
     }
 
@@ -20,7 +20,13 @@ export default class MobilePanels extends GenComponent {
         }
     }
 
-    setupEvents() {
+    componentWillUnmount() {
+        this.state = {open: null}
+        this.expand(null)
+        this.footer.append(this.size)
+    }
+
+    componentDidMount() {
         const layout = () => {
             const parent = this.compact.matches ? this.properties : this.footer
             if (parent !== this.size.parentElement) {
@@ -33,12 +39,6 @@ export default class MobilePanels extends GenComponent {
         layout()
         this.listen(this.compact, 'change', layout)
         this.listen(matchMedia('(max-width: 549px)'), 'change', () => this.setState({open: null}))
-        this.onCleanup(() => {
-            this.state = {open: null}
-            this.expand(null)
-            this.footer.append(this.size)
-        })
-
         this.listen(this.toolbar, 'click', event => {
             const panel = event.target.closest('[data-panel]')?.dataset.panel
             if (panel || this.state.open) {
