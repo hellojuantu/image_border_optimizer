@@ -1,4 +1,5 @@
 import RotationHandle from './rotation_handle'
+import ImageCrop from './image_crop'
 import {localPoint, withRotation} from '../gen_optimizer/rotation'
 import {startErasing} from './eraser'
 import {drawTarget, findTarget} from '../gen_optimizer/connector'
@@ -40,6 +41,38 @@ export default class ShapeControls extends GenControls {
         super(scene)
         this.selection = new Selection(() => this.shapes)
         this.setupKey()
+        scene.listen(document, 'click', event => {
+            if (this.crop && !this.optimizer.drawing && event.target !== this.canvas
+                && !event.target.closest('.image-crop, [data-panel=properties], .canvas-zoom, .minimap')) {
+                this.finishCrop(true)
+            }
+        }, true)
+    }
+
+    get crop() {
+        const session = this.cropSession
+        return session && session.shape === this.single && !session.shape.locked ? session : null
+    }
+
+    startCrop() {
+        const shape = this.single
+        if (this.crop || !(shape instanceof GenImage) || shape.locked || this.scene.tool !== 'select') {
+            return
+        }
+
+        this.cropSession = new ImageCrop(shape)
+        this.showProperties()
+        this.canvas.focus({preventScroll: true})
+    }
+
+    finishCrop(apply) {
+        if (apply && this.crop) {
+            this.crop.commit()
+            this.scene.saveDraft?.()
+        }
+
+        this.cropSession = null
+        this.showProperties()
     }
 
     handleImageEvent(image, x, y) {
@@ -127,6 +160,11 @@ export default class ShapeControls extends GenControls {
             return null
         }
 
+        if (this.crop) {
+            const target = this.crop.hitTest(x, y)
+            return target && {target}
+        }
+
         const rotation = this.rotationHandle()
         if (rotation?.contains(x, y)) {
             return {target: rotation}
@@ -209,6 +247,18 @@ export default class ShapeControls extends GenControls {
         }
 
         const hit = this.hitTest(x, y, additive)
+        if (this.crop) {
+            if (hit) {
+                return this.crop.startDrag(x, y, hit.target)
+            }
+
+            return {finish: type => {
+                if (type === 'pointerup') {
+                    this.finishCrop(true)
+                }
+            }}
+        }
+
         if (hit) {
             if (hit.target instanceof RotationHandle) {
                 this.rotation = hit.target
@@ -367,6 +417,11 @@ export default class ShapeControls extends GenControls {
             }
 
             const key = event.key.toLowerCase()
+            if (this.crop && (directions[event.key] || key === 'delete' || key === 'backspace'
+                || (key.length === 1 && (event.metaKey || event.ctrlKey)))) {
+                this.finishCrop(true)
+            }
+
             if (event.metaKey || event.ctrlKey) {
                 if (key === 'a' && this.shapes.length) {
                     event.preventDefault()
@@ -406,7 +461,10 @@ export default class ShapeControls extends GenControls {
                 return
             }
 
-            if (this.optimizer.drawing) {
+            if (this.crop) {
+                this.scene.page.cancelGesture()
+                this.finishCrop(false)
+            } else if (this.optimizer.drawing) {
                 this.scene.page.cancelGesture()
             } else {
                 this.scene.page.exitTool()
@@ -449,7 +507,7 @@ export default class ShapeControls extends GenControls {
             items.has(shape) && shapes[index + step] && this.selection.contains(shapes[index + step]) && !items.has(shapes[index + step]))
     }
 
-    moveSelection(step) {
+    moveSelection(step, toEdge = false) {
         const {items} = this.selection
         const order = this.shapes.filter(shape => items.has(shape))
         if (step > 0) {
@@ -457,18 +515,25 @@ export default class ShapeControls extends GenControls {
         }
 
         for (const shape of order) {
-            const index = this.shapes.indexOf(shape) + step
+            let index = this.shapes.indexOf(shape) + step
+            if (toEdge) {
+                while (this.shapes[index + step] && this.selection.contains(this.shapes[index + step])
+                    && !items.has(this.shapes[index + step])) {
+                    index += step
+                }
+            }
+
             if (!items.has(this.shapes[index])) {
                 this.selection.moveLayer(shape, index)
             }
         }
 
-        this.refreshLayers()
+        this.showProperties()
     }
 
     moveLayer(shape, target) {
         this.selection.moveLayer(shape, target)
-        this.refreshLayers()
+        this.showProperties()
     }
 
     get shapes() {
@@ -482,6 +547,10 @@ export default class ShapeControls extends GenControls {
     }
 
     update() {
+        if (this.cropSession && !this.crop) {
+            this.cropSession = null
+        }
+
         const removed = []
         for (let i = this.shapes.length - 1; i >= 0; i--) {
             const shape = this.shapes[i]
@@ -509,16 +578,22 @@ export default class ShapeControls extends GenControls {
     }
 
     draw() {
+        const crop = this.crop
         for (let i = this.shapes.length - 1; i >= 0; i--) {
             const shape = this.shapes[i]
             if (this.eraser) {
                 this.eraser.draw(shape)
-            } else if (!shape.editing) {
+            } else if (!shape.editing && shape !== crop?.shape) {
                 shape.render()
             }
         }
 
         this.eraser?.drawTrail()
+        if (crop) {
+            crop.draw(this.context)
+            return
+        }
+
         if (this.scene.tool === 'arrow') {
             drawTarget(this.context, this.hoverTarget)
         }

@@ -192,6 +192,14 @@ export default class PageConfigControls extends GenControls {
                     const {x, y} = position || this.viewport.centerItem(image.width, image.height)
                     this.shapeControl.handleImageEvent(image, x + offset, y + offset)
                 })
+
+                if (center && images.length === 1) {
+                    const {width, height} = this.viewport.visibleArea()
+                    const zoom = config.zoom.value / 100
+                    if (images[0].width * zoom > width || images[0].height * zoom > height) {
+                        this.viewport.fit(true)
+                    }
+                }
             } else {
                 this.addPanels(images.map(image => this.scene.createPanel(image, preset)))
             }

@@ -5,6 +5,7 @@ import {Choice} from './choice'
 import {styleProperties} from '../controls/layer_style'
 import {SelectionTypography, Typography} from './typography'
 import {SelectionBar} from './selection_bar'
+import {ImageActions, ImageCrop, ImageEdges} from './image_properties'
 import {ColorControl} from './color_picker'
 import {layerId, layers} from '../scene/layers'
 import {config} from '../config/config'
@@ -76,7 +77,7 @@ function selectionFields(selection) {
         const values = new Set(targets.map(shape => shape[property]))
         const key = 'config.' + name
         const field = {...config[name], value, mixed: values.size > 1, values, targets}
-        if (name === 'shapeBorder') {
+        if (name === 'shapeBorder' || name === 'opacity') {
             field.min = Math.max(...targets.map(shape => shape.constructor.configAttribute()[key].min))
         } else if (name === 'shapeColor' && targets.every(shape => shape.isText)) {
             field.label = config.textColor.label
@@ -116,15 +117,15 @@ function FieldInput({field, id, fieldKey, name, onChange}) {
 
     const type = field.type || field.valueType
     const input = {
-        id, name, type, className: 'gen-input', 'data-value': fieldKey,
+        id, name, type, 'data-value': fieldKey,
         autoComplete: 'off', min: field.min, max: field.max, value: displayValue(field),
     }
 
     if (type === 'range') {
         const percent = field.mixed ? 'Mixed' : field.value + '%'
         return (
-            <div className="opacity-slider">
-                <input {...input} aria-valuetext={percent} style={{'--progress': field.mixed ? '0%' : percent}}
+            <div className="opacity-slider" style={{'--progress': field.mixed ? '0%' : percent}}>
+                <input {...input} aria-valuetext={percent}
                     onInput={({target}) => onChange(target.valueAsNumber)}/>
                 <span>{percent}</span>
             </div>
@@ -139,7 +140,7 @@ function FieldInput({field, id, fieldKey, name, onChange}) {
     }
 
     return (
-        <input {...input} title={title} aria-label={title} step="any" placeholder={field.mixed ? 'Mixed' : null}
+        <input {...input} className="gen-input" title={title} aria-label={title} step="any" placeholder={field.mixed ? 'Mixed' : null}
             onInput={change} onBlur={({target}) => target.value = displayValue(field)}/>
     )
 }
@@ -209,7 +210,11 @@ export default class Attribute extends GenComponent {
         }
 
         field.value = value
-        updateDefaults(key, value)
+        const imagesOnly = field.targets?.every(shape => shape.image) ?? single?.image
+        if (!imagesOnly) {
+            updateDefaults(key, value)
+        }
+
         const property = styleProperties[key]
         if (property) {
             for (const shape of field.targets ?? selection.items) {
@@ -305,7 +310,8 @@ export default class Attribute extends GenComponent {
 
     render(props) {
         const {selection, actions} = props
-        const shape = this.control.shapeControl.single
+        const {shapeControl} = this.control
+        const shape = shapeControl.single
         const {editing, container} = this.control.textControl
         const tool = editing || container ? 'text' : shape ? layerId(shape) : this.scene.tool
         const title = selection ? selection.items.size + ' selected' : layers[tool]?.name || (this.control.panel.image.file ? 'Frame' : '')
@@ -317,8 +323,10 @@ export default class Attribute extends GenComponent {
             </>
         ) : (
             <>
+                {tool === 'image' && <ImageEdges shape={shape} onChange={this.refresh}/>}
                 {this.fields(props)}
-                {shape?.label && !container && <SelectionTypography selection={this.control.shapeControl.selection} onChange={this.refresh}/>}
+                {tool === 'image' && <ImageActions control={shapeControl} onChange={this.refresh}/>}
+                {shape?.label && !container && <SelectionTypography selection={shapeControl.selection} onChange={this.refresh}/>}
                 {(shape || editing) && !container && this.transform(transformFields(editing ?? shape, tool, editing))}
             </>
         )
@@ -329,7 +337,7 @@ export default class Attribute extends GenComponent {
                 <div className="gen-attribute-list">
                     <form className="gen-attribute" ref={node => this.form = node}
                         onSubmit={event => event.preventDefault()} onKeyDown={this.keyDown}>
-                        {content}
+                        {shapeControl.crop ? <ImageCrop control={shapeControl}/> : content}
                     </form>
                 </div>
             </>

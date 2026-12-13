@@ -418,7 +418,7 @@ input[type=number]::-webkit-outer-spin-button {
         caret-color: var(--accent);
     }
 
-    [data-navigating] :is(.ink-palette button, .color-field, input[type=range]):focus-visible {
+    [data-navigating] :is(.ink-palette button, .color-field, .color-picker input[type=range]):focus-visible {
         scale: 1.04;
     }
 }
