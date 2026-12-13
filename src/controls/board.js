@@ -1,4 +1,4 @@
-import {showShortcuts} from '../components/shortcuts'
+import {showShortcuts} from '../components/shortcuts.jsx'
 import {applyCanvasTheme} from '../components/theme'
 import {drawingBounds} from '../scene/render'
 import {shapeBounds} from './selection'
@@ -65,25 +65,10 @@ export default class Viewport {
         this.bindPan()
         this.area.addEventListener('wheel', event => this.wheel(event), {passive: false, signal: scene.lifetime.signal})
         this.observeSize()
-        for (const button of document.querySelectorAll('[data-zoom]')) {
-            scene.listen(button, 'click', () => {
-                this.zoomAt(zoomStep(button.dataset.zoom === 'in' ? 1.25 : 0.8))
-            })
-        }
+    }
 
-        scene.listen(e('[data-zoom-selection]'), 'click', () => this.fit(true))
-        scene.listen(e('[data-zoom-reset]'), 'click', () => this.zoomAt(100))
-        const focus = e('[data-focus-mode]')
-        scene.listen(focus, 'click', () => {
-            const app = e('#app')
-            if (app.classList.contains('starting')) {
-                scene.unbindComponent('welcome')
-                return
-            }
-
-            const active = app.classList.toggle('focus-mode')
-            focus.setAttribute('aria-pressed', String(active))
-        })
+    step(factor) {
+        this.zoomAt(zoomStep(factor))
     }
 
     observeSize() {
@@ -228,7 +213,6 @@ export default class Viewport {
             }
         }
 
-        scene.listen(e('[data-shortcuts]'), 'click', showShortcuts)
         optimizer.registerAction('?', (status, event) => {
             if (status === 'down' && !event.defaultPrevented && !event.repeat && !event.isComposing
                 && !event.metaKey && !event.altKey && !event.ctrlKey && !optimizer.drawing && !this.pan) {

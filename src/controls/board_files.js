@@ -60,13 +60,6 @@ export function bindBoardFiles(page) {
         }
     }
 
-    scene.listen(input, 'change', () => {
-        open(input.files[0])
-        input.value = ''
-    })
-
-    scene.listen(document.querySelector('[data-open-board]'), 'click', () => input.click())
-    scene.listen(document.querySelector('[data-save-board]'), 'click', save)
     scene.listen(window, 'keydown', event => {
         const key = event.key.toLowerCase()
         if (event.defaultPrevented || event.isComposing || !(event.ctrlKey || event.metaKey)

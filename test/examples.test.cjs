@@ -33,16 +33,22 @@ test('all gallery previews render, fit on a phone and filter by category', async
     assert.equal(new Set(hrefs).size, hrefs.length)
     assert.ok(hrefs.every(href => /^\?demo=[a-z0-9-]+$/.test(href)))
     assert.ok(await gallery.evaluate(el => el.scrollWidth <= el.clientWidth))
+    const preview = await links.first().locator('canvas').elementHandle()
     for (const name of ['Planning', 'Design', 'Systems', 'Data']) {
         await gallery.getByRole('button', {name}).press('Enter')
+        assert.ok(await gallery.getByRole('button', {name}).evaluate(node =>
+            node === document.activeElement && node.getAttribute('aria-pressed') === 'true'))
+
         const count = await links.count()
         assert.equal(count, name === 'Planning' ? 9 : 8)
         for (const link of await links.all()) {
             await link.scrollIntoViewIfNeeded()
-            await link.locator('canvas').waitFor()
+            await link.locator('canvas[width][height]').waitFor()
         }
     }
 
+    await gallery.getByRole('button', {name: 'All', exact: true}).click()
+    assert.ok(await links.first().locator('canvas').evaluate((node, original) => node === original, preview))
     await gallery.getByRole('button', {name: 'Close'}).click()
     await page.waitForURL('https://editor.test/')
     await page.locator('.welcome').waitFor()

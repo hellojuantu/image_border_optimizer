@@ -14,7 +14,7 @@ module.exports = {
             'sortablejs',
         ],
         main: {
-            import: './src/main.js',
+            import: './src/main.jsx',
             dependOn: 'shared',
         },
     },
@@ -98,18 +98,14 @@ module.exports = {
                 }
             },
             {
-                test: /\.js$/,
-                use: {
-                    loader: 'babel-loader',
-                    options: {
-                        presets: ['@babel/preset-env']
-                    }
-                },
+                test: /\.jsx?$/,
+                use: 'babel-loader',
                 exclude: /node_modules/
             },
         ]
     },
     resolve: {
+        extensions: ['.jsx', '...'],
         fallback: {
             crypto: false,
             http: false,

@@ -1,11 +1,11 @@
-import {icon} from '../components/icons'
+import {mountControls} from '../components/app'
 import {decodeImage} from "../scene/images"
 import GenControls from "../gen_optimizer/gen_controls"
 import Attribute from "../components/attribute"
 import LayerList from "../components/layer_list"
 import PanelSelector from "../components/panel_selector"
 import {config, persistedConfig, uploadConfig} from "../config/config"
-import {e, es, genRandomString} from "../gen_optimizer/gen_utils"
+import {e, genRandomString} from "../gen_optimizer/gen_utils"
 import Viewport from './board'
 import {bindBoardFiles} from './board_files'
 import {bindClipboard} from './clipboard'
@@ -13,7 +13,6 @@ import {renderPanel} from '../scene/render'
 import {layers} from '../scene/layers'
 import FileSaver from "file-saver"
 import {exportBatch} from "./export_batch"
-import {showSettings} from "../components/setting_dialog"
 
 const temporaryTools = new Set(['hand', 'eraser'])
 
@@ -30,137 +29,92 @@ export default class PageConfigControls extends GenControls {
     }
 
     setup() {
-        let self = this
-        let sc = self.scene
-
-        sc.bindComponent('attribute', new Attribute(this))
-        sc.bindComponent('layers', new LayerList(this)).buildWith()
-        sc.bindComponent('panelSelector', new PanelSelector(this))
-        sc.listen(e('[data-value="action.uploadImageButton"]'), 'click', function () {
-            e("#image-upload-input").click()
-        })
-
-        sc.listen(e('#image-upload-input'), 'change', function (event) {
-            let files = event.target.files
-            if (files.length > 0) {
-                self.handleImageUpload(files)
-            }
-
-            event.target.value = '' // Reset input value to allow re-uploading the same file
-        })
-
-        sc.bindActions('.gen-auto-button', 'click', {
-            "action.fit": () => this.viewport.fit(),
-            "config.penClearButton": function () {
-                self.textControl.closeInput()
-                self.shapeControl.selection.clear()
-                self.panel.shapes.length = 0
-                self.setTool('select')
-                self.shapeControl.refreshLayers()
-            },
-            "action.newBlank": function () {
-                self.shapeControl.selection.clear()
-                self.addPanels([self.scene.createPanel()])
-            },
-            "action.downloadImagesButton": async function () {
-                await self.downloadImages()
-            },
-            "action.loadFromClipboard": async function () {
-                const files = []
-                try {
-                    for (const item of await navigator.clipboard.read()) {
-                        const type = item.types.find(type => type.startsWith('image/'))
-                        if (!type) {
-                            continue
-                        }
-
-                        const blob = await item.getType(type)
-                        files.push(new File([blob], `clipboard_${genRandomString(5)}.png`, {type}))
-                    }
-                } catch {
-                    sc.message.error('Could not read the clipboard. Check your browser permissions.')
-                    return
-                }
-
-                if (!files.length) {
-                    sc.message.warning('The clipboard contains no images.')
-                    return
-                }
-
-                await self.handleImageUpload(files)
-            },
-            "action.showSettings": function () {
-                showSettings(sc)
-            },
-        })
-
-        sc.bindActions('.canvas-zoom', 'input', {
-            "action-zoom": function (target) {
-                if (target.valueAsNumber >= 1) {
-                    self.viewport.zoomAt(target.valueAsNumber)
-                }
-            },
-        })
-
-        sc.bindActions('.canvas-hw', 'input', {
-            "action-canvasHW": function (target) {
-                if (Number.isFinite(target.valueAsNumber) && target.validity.valid) {
-                    self.panel[target.dataset.prop] = target.valueAsNumber
-                }
-            },
-        })
-
-        sc.tool = 'select'
+        const {scene} = this
+        scene.tool = 'select'
         this.previousTool = 'select'
-        for (const button of es('.gen-switch-drawer')) {
-            this.scene.listen(button, 'click', () => {
-                const tool = button.dataset.icon
-                if (temporaryTools.has(tool)) {
-                    if (tool === sc.tool) {
-                        this.exitTool()
-                        return
-                    }
+        this.toolLocked = false
+        this.renderTools = mountControls(this)
+        scene.bindComponent('layers', new LayerList(this)).mount()
+        scene.bindComponent('panelSelector', new PanelSelector(this)).mount()
+        scene.bindComponent('attribute', new Attribute(this)).mount(e('.attr-container'), this.panelControl.configAttribute())
+    }
 
-                    this.previousTool = sc.tool
+    upload(input, options) {
+        if (input.files.length) {
+            this.handleImageUpload(input.files, options)
+        }
+
+        input.value = ''
+    }
+
+    clearCanvas() {
+        this.textControl.closeInput()
+        this.shapeControl.selection.clear()
+        this.panel.shapes.length = 0
+        this.setTool('select')
+        this.shapeControl.refreshLayers()
+    }
+
+    newCanvas() {
+        this.shapeControl.selection.clear()
+        this.addPanels([this.scene.createPanel()])
+    }
+
+    async pasteImage() {
+        const files = []
+        try {
+            for (const item of await navigator.clipboard.read()) {
+                const type = item.types.find(type => type.startsWith('image/'))
+                if (!type) {
+                    continue
                 }
 
-                this.setTool(tool)
-            })
+                const blob = await item.getType(type)
+                files.push(new File([blob], `clipboard_${genRandomString(5)}.png`, {type}))
+            }
+        } catch {
+            this.scene.message.error('Could not read the clipboard. Check your browser permissions.')
+            return
         }
 
-        this.toolLocked = false
-        const lock = e('[data-lock]')
-        sc.listen(lock, 'click', () => {
-            this.toolLocked = !this.toolLocked
-            lock.setAttribute('aria-pressed', String(this.toolLocked))
-            lock.dataset.icon = this.toolLocked ? 'lock' : 'unlock'
-            lock.innerHTML = icon(lock.dataset.icon)
-            if (!this.toolLocked) {
-                this.setTool('select')
-            }
-        })
-
-        const picker = e('#layer-upload')
-        sc.listen(e('[data-insert]'), 'click', () => picker.click())
-        sc.listen(picker, 'change', () => {
-            if (picker.files.length) {
-                this.handleImageUpload(picker.files, {center: true})
-            }
-
-            picker.value = ''
-        })
-
-        sc.listen(e('.zoom-input'), 'change', event => {
-            event.target.value = config.zoom.value
-        })
-
-        for (const input of es('.canvas-hw-input')) {
-            this.scene.listen(input, 'change', () => {
-                input.value = this.panel[input.dataset.prop]
-            })
+        if (!files.length) {
+            this.scene.message.warning('The clipboard contains no images.')
+            return
         }
 
-        sc.getComponent('attribute').buildWith(self.panelControl.configAttribute())
+        await this.handleImageUpload(files)
+    }
+
+    toggleFocus(button) {
+        const app = e('#app')
+        if (app.classList.contains('starting')) {
+            this.scene.unbindComponent('welcome')
+            return
+        }
+
+        button.setAttribute('aria-pressed', String(app.classList.toggle('focus-mode')))
+    }
+
+    chooseTool(tool) {
+        if (temporaryTools.has(tool)) {
+            if (tool === this.scene.tool) {
+                this.exitTool()
+                return
+            }
+
+            this.previousTool = this.scene.tool
+        }
+
+        this.setTool(tool)
+    }
+
+    toggleLock() {
+        this.toolLocked = !this.toolLocked
+        if (this.toolLocked) {
+            this.renderTools()
+        } else {
+            this.setTool('select')
+        }
     }
 
     exitTool() {
@@ -174,13 +128,8 @@ export default class PageConfigControls extends GenControls {
         this.shapeControl.previewConnection()
         this.scene.tool = tool
         this.optimizer.setCursor(tool === 'select' ? 'default' : tool === 'text' ? 'text' : 'crosshair')
-        for (const button of es('.gen-switch-drawer')) {
-            const active = button.dataset.icon === tool
-            button.classList.toggle('shape-active', active)
-            button.setAttribute('aria-pressed', String(active))
-        }
-
-        this.scene.getComponent('layers').highlight(this.shapeControl.selection.items)
+        this.renderTools()
+        this.scene.getComponent('layers').buildWith()
         if (tool === 'pen') {
             config.penColor.value = config.penColor.default
             config.penWeight.value = config.penWeight.default

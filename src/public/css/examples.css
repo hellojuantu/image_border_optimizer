@@ -7,6 +7,10 @@ dialog.examples {
     grid-template-rows: auto auto minmax(0, 1fr);
 }
 
+.examples .gallery {
+    display: contents;
+}
+
 .example-filters {
     display: flex;
     gap: 4px;

@@ -1,3 +1,4 @@
+import {createRoot} from '@inktack/gen-optimizer'
 import GenControls from "../gen_optimizer/gen_controls"
 import {e, selectAll} from "../gen_optimizer/gen_utils"
 import {config} from "../config/config"
@@ -83,7 +84,7 @@ export default class TextControls extends GenControls {
     edit(shape) {
         this.optimizer.setCursor('default')
         this.shapeControl.selection.items.clear()
-        this.scene.getComponent('layers').highlight(this.shapeControl.selection.items)
+        this.scene.getComponent('layers').buildWith()
         const attribute = this.scene.getComponent('attribute')
         if (shape.labelBox) {
             this.container = shape
@@ -157,36 +158,16 @@ export default class TextControls extends GenControls {
     }
 
     insertInput(text) {
-        const input = document.createElement('div')
         this.inputOpen = true
-        input.id = this.inputId
-        input.contentEditable = 'plaintext-only'
-        input.setAttribute('role', 'textbox')
-        input.setAttribute('aria-multiline', 'true')
-        input.setAttribute('aria-label', this.container ? 'Shape label' : 'Text')
-        input.spellcheck = false
-        if (this.container) {
-            input.classList.add('shape-text')
-        } else {
-            input.dataset.x = text.x
-            input.dataset.y = text.y
-        }
-
-        input.textContent = text.text.replace(/\n$/, '\n\n')
-        Object.assign(input.dataset, {value: text.text, font: text.font})
-        input.style.color = text.color
-        this.optimizer.canvasWrapper.append(input)
-        this.updateFloatTextPosition()
-        this.focusInput()
-        selectAll(this.inputId)
-        input.addEventListener('blur', () => {
+        this.editor = createRoot(document.getElementById('text-overlay'))
+        const rememberRange = ({currentTarget}) => {
             const selection = window.getSelection()
-            if (selection.rangeCount && input.contains(selection.anchorNode)) {
+            if (selection.rangeCount && currentTarget.contains(selection.anchorNode)) {
                 this.range = selection.getRangeAt(0).cloneRange()
             }
-        })
+        }
 
-        input.addEventListener('keydown', event => {
+        const submit = event => {
             if (event.isComposing || event.keyCode === 229) {
                 return
             }
@@ -196,14 +177,28 @@ export default class TextControls extends GenControls {
                 event.stopPropagation()
                 this.submit(true)
             }
-        })
+        }
 
-        input.addEventListener('input', () => {
-            input.dataset.value = input.innerText.replace(/\n$/, '')
+        const edit = ({currentTarget}) => {
+            currentTarget.dataset.value = currentTarget.innerText.replace(/\n$/, '')
             if (this.container) {
                 this.updateFloatTextPosition()
             }
-        })
+        }
+
+        this.editor.render(
+            <div id={this.inputId} contentEditable="plaintext-only" role="textbox" aria-multiline="true"
+                className={this.container ? 'shape-text' : null} aria-label={this.container ? 'Shape label' : 'Text'}
+                spellCheck="false" data-x={this.container ? null : text.x} data-y={this.container ? null : text.y}
+                data-value={text.text} data-font={text.font} style={{color: text.color}}
+                onBlur={rememberRange} onKeyDown={submit} onInput={edit}>
+                {text.text.replace(/\n$/, '\n\n')}
+            </div>
+        )
+
+        this.updateFloatTextPosition()
+        this.focusInput()
+        selectAll(this.inputId)
     }
 
     pendingLabel() {
@@ -275,7 +270,8 @@ export default class TextControls extends GenControls {
 
         this.editing = null
         const input = e("#" + this.inputId)
-        input?.remove()
+        this.editor?.unmount()
+        this.editor = null
         this.range = null
         return input
     }

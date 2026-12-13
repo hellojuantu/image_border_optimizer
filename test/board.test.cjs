@@ -284,3 +284,17 @@ test('board settings preserve selection, follow each canvas and support keyboard
     assert.equal(await grid.getAttribute('aria-checked'), 'true')
     assert.equal(await background.getAttribute('value'), '#123456')
 })
+
+test('Escape still cancels after clicking the padding inside the color picker', async t => {
+    const page = await editor(t)
+    await page.getByRole('button', {name: 'Main menu'}).click()
+    const trigger = page.getByRole('button', {name: 'Background', exact: true})
+    await trigger.click()
+    await page.getByLabel('Hex color').fill('#abcdef')
+    const popup = page.getByRole('dialog', {name: 'Custom color'})
+    await popup.click({position: {x: 5, y: 5}})
+    await page.keyboard.press('Escape')
+    assert.equal(await popup.count(), 0)
+    assert.equal(await trigger.getAttribute('value'), '#ffffff')
+    assert.ok(await trigger.evaluate(node => document.activeElement === node))
+})

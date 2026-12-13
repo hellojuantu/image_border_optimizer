@@ -40,10 +40,11 @@ footer [hidden] {
 }
 
 .ink-palette {
+    grid-column: 1 / -1;
     display: flex;
     justify-content: space-between;
     gap: 2px;
-    margin: 6px 0 10px;
+    margin: 2px 0;
 }
 
 .ink-palette button {

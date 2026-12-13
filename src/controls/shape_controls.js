@@ -6,7 +6,6 @@ import {pruneGroups} from '../scene/groups'
 import {cloneLayers} from '../scene/draft'
 import Selection, {shapeBounds} from './selection'
 import {resizeHandles, startTransform} from './selection_transform'
-import {showSelection} from '../components/selection_bar'
 import GenControls from "../gen_optimizer/gen_controls"
 import {layers} from '../scene/layers'
 import {config} from "../config/config"
@@ -60,10 +59,9 @@ export default class ShapeControls extends GenControls {
     }
 
     showProperties() {
-        this.scene.getComponent('layers').highlight(this.selection.items)
+        this.scene.getComponent('layers').buildWith()
         if (this.selection.items.size > 1 || this.selection.hasLocked) {
-            showSelection(this.selection, this.scene.getComponent('attribute'), {
-                requestDraw: () => this.optimizer.requestDraw(),
+            const actions = {
                 arrange: (axis, action) => {
                     this.selection.arrange(axis, action)
                     this.optimizer.requestDraw()
@@ -72,7 +70,9 @@ export default class ShapeControls extends GenControls {
                 group: () => this.changeGrouping(true),
                 ungroup: () => this.changeGrouping(false),
                 remove: () => this.deleteSelection(),
-            })
+            }
+
+            this.scene.getComponent('attribute').buildWith({selection: this.selection, actions})
         } else {
             const fields = this.single?.selected() ?? this.scene.page.toolFields()
             this.scene.getComponent('attribute').buildWith(fields)
@@ -477,7 +477,7 @@ export default class ShapeControls extends GenControls {
 
     refreshLayers() {
         this.scene.syncWelcome()
-        this.scene.getComponent('layers').buildWith(this.shapes)
+        this.scene.getComponent('layers').buildWith()
         this.optimizer.requestDraw()
     }
 
