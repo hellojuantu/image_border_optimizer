@@ -10,6 +10,11 @@ case "${1:-}" in
         '
         exec "$dir/../verify-inktack/check.cjs" doctor
         ;;
+    react)
+        modules="${2:-.cache/react/node_modules}"
+        node "$dir/compare.cjs" "$modules"
+        exec node "$dir/compare-hooks.cjs" "$modules"
+        ;;
     proof)
         mkdir -p .cache/verify
         output=$(mktemp -d .cache/verify/gen-optimizer-XXXXXXXX)
@@ -23,7 +28,7 @@ case "${1:-}" in
         ) 2>&1 | tee "$output/run.log"
         ;;
     *)
-        echo "Run $0 doctor or $0 proof from the repository root" >&2
+        echo "Run $0 doctor, $0 react [node_modules] or $0 proof from the repository root" >&2
         exit 2
         ;;
 esac

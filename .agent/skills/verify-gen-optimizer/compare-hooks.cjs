@@ -291,6 +291,91 @@ async function compare(name) {
             stale(99)
             await tick()
             log('remounted', a !== host.querySelector('button'), host.textContent)
+        } else if (name === 'keyed fragment ranges') {
+            function Pair({id, hidden}) {
+                const [label] = useState(id)
+                return hidden ? null : [h('input', {key: 'field', defaultValue: label}), h('b', {key: 'name'}, label)]
+            }
+
+            function List({order, hide}) {
+                return h('div', null, '[', [...order].map(id => h(Pair, {key: id, id, hidden: hide === id})), ']')
+            }
+
+            await render(List, {order: 'abc'})
+            const field = host.querySelector('input')
+            field.value = 'draft'
+            field.focus()
+            field.setSelectionRange(1, 4)
+            for (const [order, hide] of [['cab'], ['dca', 'c'], ['adc'], ['a']]) {
+                await render(List, {order, hide})
+                log('identity', field.isConnected, document.activeElement === field, field.selectionStart, field.selectionEnd)
+                log('fields', [...host.querySelectorAll('input')].map(input => input.value))
+            }
+        } else if (name === 'identity by type and key') {
+            function Input() {
+                return h('input', {defaultValue: 'initial'})
+            }
+
+            function Other() {
+                return h('input', {defaultValue: 'other'})
+            }
+
+            function Editor({type, id}) {
+                return h(type, {key: id})
+            }
+
+            let previous
+            for (const [type, id] of [[Input, 1], [Input, 1], [Other, 1], [Other, 2]]) {
+                await render(Editor, {type, id})
+                const field = host.firstChild
+                log('field', field === previous, field.value)
+                field.value = 'edited'
+                previous = field
+            }
+        } else if (name === 'controlled form updates') {
+            function Fields({value, checked, selected}) {
+                return h('form', null, h('input', {value, readOnly: true}),
+                    h('input', {type: 'checkbox', checked, readOnly: true}),
+                    h('select', {multiple: true, value: selected, onChange() {}},
+                        ['a', 'b', 'c'].map(id => h('option', {key: id, value: id}, id))))
+            }
+
+            for (const value of ['first', 'first', 'second']) {
+                const checked = value === 'first'
+                await render(Fields, {value, checked, selected: checked ? ['a', 'c'] : ['b']})
+                const [text, box, select] = host.firstChild.elements
+                log(text.value, box.checked, [...select.selectedOptions].map(option => option.value))
+                text.value = 'local edit'
+                box.checked = !checked
+                select.selectedIndex = 0
+            }
+        } else if (name === 'event update and release') {
+            function Buttons({name}) {
+                return h('div', {onClickCapture: () => log('before', name), onClick: () => log('after', name)},
+                    h('button', {onClick: name ? () => log('button', name) : undefined}, 'Run'))
+            }
+
+            for (const name of ['first', 'next', null]) {
+                await render(Buttons, {name})
+                await click()
+            }
+
+            const old = host.querySelector('button')
+            await render(() => null)
+            old.click()
+        } else if (name === 'svg and style patch') {
+            function Icon({active}) {
+                const style = active ? {color: 'red', '--accent': 'teal'} : {color: 'blue'}
+                return h('svg', {style, viewBox: '0 0 10 10', 'aria-hidden': active},
+                    h('path', {d: 'M0 0L10 10'}), h('foreignObject', null, h('span', null, 'ink')))
+            }
+
+            for (const active of [true, false]) {
+                await render(Icon, {active})
+                const svg = host.firstChild
+                log(svg.style.color, svg.style.getPropertyValue('--accent'), svg.getAttribute('aria-hidden'),
+                    svg.getAttribute('viewBox'), svg.firstChild.namespaceURI, svg.querySelector('span').namespaceURI)
+            }
         } else {
             throw new Error(name)
         }
@@ -305,7 +390,7 @@ async function compare(name) {
     return {react: await run(React), gen: await run(gen)}
 }
 
-test('GenOptimizer Hooks match React DOM 18.3.1 in Chrome', async t => {
+test('GenOptimizer Hooks and DOM updates match React DOM 18.3.1 in Chrome', async t => {
     const modules = path.resolve(process.argv[2] || '.cache/react/node_modules')
     const page = await openRuntime(t, '<body></body>')
     for (const name of ['react', 'react-dom']) {
@@ -315,7 +400,8 @@ test('GenOptimizer Hooks match React DOM 18.3.1 in Chrome', async t => {
 
     for (const name of ['state batching', 'replacement and function values', 'reducer and incoming props', 'ref, memo and callback identity',
         'equal state', 'effect dependencies and ref cleanup', 'parent and sibling effects', 'updates from effects',
-        'keyed reorder and remount', 'effects after reorder and deletion']) {
+        'keyed reorder and remount', 'effects after reorder and deletion', 'keyed fragment ranges', 'identity by type and key',
+        'controlled form updates', 'event update and release', 'svg and style patch']) {
         await t.test(name, async () => {
             const {react, gen} = await page.evaluate(compare, name)
             assert.deepEqual(gen, react)

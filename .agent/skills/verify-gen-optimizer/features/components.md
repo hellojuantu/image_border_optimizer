@@ -13,6 +13,10 @@ Component authors can render new props immediately, batch state changes and rele
 
 Mount a `GenComponent` subclass with `mount(host, props)`, update it with `setState`, then call `unmount`. In the editor, click **Main menu** or press ArrowUp on its trigger.
 
+## Recovery after a failed update
+
+Run `node --test test/gen_commit.test.cjs test/gen_hooks.test.cjs`. Make a reducer throw, then send a valid action. Repeat with a child that throws while rendering the parent’s new state. In each case the next interaction must start from the last committed state. Check that moving a callback ref during a failed patch never hands it to the new node before a successful retry.
+
 ## Driving it with Node and Playwright
 
 Preconditions: Run from the repository root. The menu needs the built editor.
@@ -22,7 +26,7 @@ Preconditions: Run from the repository root. The menu needs the built editor.
 - **Batch.** Run `node --test test/gen_component.test.cjs test/gen_batch.test.cjs`. The counter renders A0, A1, A2 and B3. Equal patches request a repaint. Null updates still run their callbacks. A rejected label update leaves the queued count visible under Total.
 - **Unmount and retry.** In the same run, double unmount fires cleanup once. Clicks while detached do nothing. Remount and retry each restore exactly one listener. Removing a component during its first render skips event setup.
 - **Lifecycle.** In the same suite, verify the update hook sees the previous committed props and state. A state update from that hook renders in the next microtask. A throwing unmount hook still removes listeners.
-- **Check focus.** Run `node --test test/file_menu.test.cjs test/welcome.test.cjs test/focus.test.cjs`. Change viewport width while focused and confirm that the panel toggle and welcome layout agree. ArrowUp focuses the GitHub link. ArrowDown wraps to Open images. End returns to GitHub and ArrowUp moves to Settings on an empty board. Escape restores Main menu. Opening Settings transfers focus into its dialog.
+- **Check focus.** Run `node --test test/file_menu.test.cjs test/welcome.test.cjs test/focus.test.cjs`. Change viewport width while focused and confirm that the panel toggle and welcome layout agree. ArrowUp focuses the GitHub link. ArrowDown wraps to New canvas. End returns to GitHub and ArrowUp moves to Settings on an empty board. Escape restores Main menu. Opening Settings transfers focus into its dialog.
 - **Child ownership.** Run `node --test test/gen_children.test.cjs`. Reusing a key keeps the instance. Changing a slot key releases its listeners. Removing the parent during creation cancels the mount. A render requested during cleanup keeps its own props. Queue child state before parent state and verify one render with fresh props, or zero if removed.
 - **Functional updates.** Run `node --test test/gen_component.test.cjs`. Consecutive updates read the latest count. An updater that removes its own component cannot schedule work on a new mount.
 

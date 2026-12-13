@@ -208,7 +208,9 @@ A **host element** is a native HTML or SVG tag such as `<section>` or `<path>`. 
 
 ### Identity and refs
 
-Use a stable `key` on each sibling that can move. A matching key and type preserve the DOM node, function state or class instance across reorders. Unkeyed children match by position and type. Changing the key or type replaces the child. Duplicate non-null sibling keys throw. Keys belong to the renderer and are absent from component props.
+Use a stable `key` on each sibling that can move. A matching key and type preserve the DOM node, function state or class instance across reorders. Unkeyed children match by position and type. Changing the key or type replaces the child. Duplicate non-null sibling keys throw. Keys belong to the renderer and are absent from component props. In JSX, a defined key in a later spread wins over an earlier explicit key. Put an explicit key last if it must win.
+
+The renderer leaves a longest increasing subsequence of existing nodes in place and moves the rest. For example, moving `A B C D` to `C D B A` keeps `C D` together and moves only `B` and `A`. Browsers with `moveBefore` preserve native focus during the move. The fallback restores focus and selection but can emit blur and focus events.
 
 For example, [LayerList](../src/components/layer_list.jsx) uses `<LayerRow key={shape} .../>` because each shape keeps its object identity. Use `key={record.id}` when a data refresh creates new objects for the same records.
 
@@ -293,7 +295,7 @@ Use `this.listen(target, type, handler, options?)` to scope a native listener to
 | `this.setState(() => null)` | Skips that patch. An updater returning `undefined` also skips. An empty object or an equal patch still requests a render. |
 | `this.forceUpdate(callback)` | Requests a render and bypasses `shouldComponentUpdate` for this batch. Other pending patches still apply. |
 
-Within a batch, jobs run in mount order. A parent normally precedes its children even if the child queued work first. A synchronous `buildWith(nextProps)`, including one caused by a parent render, consumes the child's pending patches with the new props. Its original queued job then does nothing. A child removed before its turn runs neither its updaters nor its callbacks.
+Within a batch, JSX jobs follow the current document order. Jobs that share a node or lack a common DOM tree fall back to mount order. A parent normally precedes its children even if the child queued work first. A synchronous `buildWith(nextProps)`, including one caused by a parent render, consumes the child's pending patches with the new props. Its original queued job then does nothing. A child removed before its turn runs neither its updaters nor its callbacks.
 
 For a JSX tree, the scheduler applies sibling DOM changes before running update hooks and callbacks. A parent that skips rendering still allows queued descendants to update. When the parent has a callback, descendant effects run first. Only the current batch is eligible. An imperative component started with `buildWith` and no root has an isolated commit so it can read its own refs before supplying props to a queued child. See [batch tests](../test/gen_batch.test.cjs).
 
@@ -303,7 +305,7 @@ A regular function updater receives the component instance as `this`. Callbacks 
 
 - Synchronously reentering the same component during render throws. Queue a state change from an event or a guarded update hook.
 - A failed initial render or mount hook tears down the lifetime. A failed initial render can occur before `componentWillUnmount` is eligible to run. Register cleanup when you acquire each resource.
-- If a guard, updater, or render throws during an update, the component restores its previous props and state. A failed **explicit** update preserves pending patches and callbacks for the queued job. A failing queued job does not retry itself.
+- If a guard, updater, or render throws during an update, the component restores its previous props and state. A failed **explicit** update preserves pending patches and callbacks for the queued job. A failing queued job does not retry itself. If a reducer or a child render throws, the next dispatch starts from the last committed Hook state. The [commit tests](../test/gen_commit.test.cjs) exercise both failure paths.
 - Completed sibling updates and post-render effects can still run after another component fails. There is no tree-wide rollback. A throwing post-commit callback does not undo the commit.
 - The [callback runner](../packages/gen-optimizer/run_all.js) attempts the remaining callbacks and cleanup steps. One failure propagates directly. Multiple failures produce an `AggregateError` with an `errors` array. A `try` around `setState` cannot catch a later microtask failure.
 
@@ -314,20 +316,43 @@ GenOptimizer supports function components with Hooks and [class components](http
 | Task | GenOptimizer behavior |
 | --- | --- |
 | Initialize a tree | `root.render(view)` patches the DOM synchronously. The comparison uses React's `flushSync` only to establish its initial tree. |
-| Update state | `setState` batches work in a microtask. The scheduler uses mount order and has no priorities or interruptible rendering. |
+| Update state | `setState` batches work in a microtask. The scheduler follows document order. It has no priorities or interruptible rendering. |
 | Preserve a field during sorting | Match key and type. A keyed row retains its state and can own several adjacent DOM nodes. |
 | Share state between siblings | Pass data and callbacks from a parent. Use local Hooks or class state. The runtime has no Context providers. |
 | Handle a form | Listeners run on the element with native event timing. Use `onInput` for live text, `onChange` for browser commits, and [capture handlers](https://react.dev/learn/responding-to-events#capture-phase-events) for early dispatch. |
 | Recover from an error | A component can show a fallback for a rejected operation. There is no React error boundary, hydration, server renderer, or Suspense protocol. |
 | Draw on a canvas | Keep the scene and bitmap outside the JSX update queue. Use `requestDraw()` for frame scheduling and reserve component state for controls and visible UI. |
 
-Run the [React comparison](../.agent/skills/verify-gen-optimizer/SKILL.md#react-comparison) to check 13 class scenarios and 9 function scenarios against React DOM 18.3.1. The [probe](../.agent/skills/verify-gen-optimizer/compare.cjs) uses the same parent and two keyed children for each renderer. It compares ordered traces of state, DOM text, update callbacks, and removal. The [Hooks probe](../.agent/skills/verify-gen-optimizer/compare-hooks.cjs) compares batched updates, identity, effect phases and keyed remounts. The two schedulers can differ after reordering siblings. GenOptimizer schedules local updates in mount order. The comparison covers production rendering without Strict Mode.
+### How to measure agreement with React
+
+Run the [React comparison](../.agent/skills/verify-gen-optimizer/SKILL.md#react-comparison) against the production builds of React and React DOM 18.3.1 in Chrome. The probes compare ordered observations so matching final text alone cannot hide an early callback or a lost selection.
+
+| Probe | Cases | What must match |
+| --- | ---: | --- |
+| [Classes](../.agent/skills/verify-gen-optimizer/compare.cjs) | 13 | State snapshots, fresh props, skipped renders, callbacks, sibling commits and removal |
+| [Hooks](../.agent/skills/verify-gen-optimizer/compare-hooks.cjs) | 10 | State and reducer updates, stable references, dependencies, cleanup and setup order through reorders |
+| [DOM](../.agent/skills/verify-gen-optimizer/compare-hooks.cjs) | 5 | Keyed fragment identity, type changes, controlled fields, event replacement, SVG and styles |
+
+Score each trace once. A run with 28 matches out of 28 earns 100% **on these scenarios**. A skipped or incomplete run has no score. Verify the package exports, strict TSX consumer, editor tests, keyboard focus and Canvas output separately. These checks can block a release even with a perfect trace score.
+
+### Where to draw the boundary
+
+| Capability | Decision for InkTack | When to revisit |
+| --- | --- | --- |
+| Context, external store subscriptions | Pass the active scene and page explicitly. The editor mutates shapes in place. A store hook would need a stable snapshot and subscription contract. | Several independent trees must read a consistent version of the same data. |
+| Component memoization | Compare the visible fields in `LayerRow`. Shallow equality on a mutable shape can hide a lock or selection change. | Profiling shows repeated expensive renders with immutable inputs. |
+| Portals, generated IDs and forwarded refs | Dialogs own their roots. Controls use stable IDs and pass refs as props. | Multiple editor instances share a document or a popup needs its parent’s component lifetime. |
+| Suspense, lazy components and error boundaries | Load the example catalog on demand and handle import errors at the operation. Completed siblings can survive a render error. | Independent panels need declarative loading or recovery across a subtree. |
+| Transitions and interruptible rendering | Batch UI changes and schedule drawing on animation frames. | A measured UI update blocks pointer input after unnecessary work has been removed. |
+| Server rendering and hydration | The editor starts in a browser and uses Canvas, IndexedDB and native events. | A server must deliver interactive markup before the client starts. |
+
+The probes run without React Strict Mode. They do not cover development warnings, synthetic event dispatch or React DevTools integration.
 
 ### How InkTack divides work
 
 - [Workspace](../src/main.jsx) owns the stable editor shell, startup status and pending operations. Each task has an identity. Completing a second import cannot hide progress for the first. A CSS delay avoids flashing an indicator on quick operations. A failed startup exposes a reload action.
 - [Toolbar](../src/components/app.jsx) renders the active tool and mobile panels. The same panel mode drives the toggle label, pressed state and layout. The welcome component requests a toolbar refresh when it mounts or leaves so image placement can measure the new layout immediately. FileMenu shares command behavior with the zoom menu. Changing the active paper keys a fresh settings component. The [welcome view](../src/components/welcome.jsx) derives its contrast directly from that paper.
-- [Footer](../src/components/footer.jsx) owns zoom, the map toggle, its pointer events, and overview canvas. [CanvasSize](../src/components/canvas_size.jsx) renders in the inspector on compact displays and in the footer on wider displays. Each reads dimensions from the active panel.
+- [Footer](../src/components/footer.jsx) owns zoom, the map toggle, its pointer events, and overview canvas. The overview projects the visible area and the bounds of the active canvas’s layers.
 - [History](../src/scene/history.jsx) owns the undo and redo stacks and their buttons. Edits and panel switches persist immediately. Continuous viewport changes share a pending write for up to 120 ms. Page exit flushes it. An abrupt browser crash can lose the last fraction of a second of navigation.
 - [MainScene](../src/scene/main_scene.jsx) connects these views with the canvas engine. The engine owns input, pixel ratio, and drawing. Browser APIs such as pointer capture, file pickers, and modal focus still need explicit calls.
 
@@ -371,7 +396,7 @@ The initial draw and direct draws skip `afterFrame`. InkTack uses `afterDraw` to
 
 ## Sizing and coordinates
 
-`engine.updateCanvasHW(height, width)` takes **height first**, in logical pixels. At ratio 2, `updateCanvasHW(140, 280)` sets a CSS size of 280 by 140 and a backing bitmap of 560 by 280. The engine floors each scaled dimension. A bitmap resize clears the canvas and resets context state. The engine reapplies the scale. Request a draw after an independent resize.
+`engine.updateCanvasHW(height, width)` takes **height first**, in logical pixels. At ratio 2, `updateCanvasHW(140, 280)` sets a CSS size of 280 by 140 and a backing bitmap of 560 by 280. The engine rounds each scaled dimension to the nearest physical pixel. For example, 100 logical pixels at a ratio of 1.15 produce 115 physical pixels. A bitmap resize clears the canvas and resets context state. The engine reapplies the scale. Request a draw after an independent resize.
 
 | Constructor option | Default | Behavior |
 | --- | --- | --- |
@@ -411,7 +436,7 @@ Every action except `overmove` requests a frame. Use `engine.setCursor(cursor)` 
 
 ## Avoid redundant work
 
-- Reuse the same immutable host JSX object for static content. The renderer can skip that branch when it sees the same object again. [InkTack's icons](../src/components/icons.jsx) cache each SVG view by name. The renderer still visits branches with controlled `value` or `checked` props or nested class instances.
+- Reuse the same immutable host JSX object for static content. The renderer can skip that branch when it sees the same object again. [InkTack's icons](../src/components/icons.jsx) cache each SVG view by name. The renderer still visits branches with controlled `value` or `checked` props or nested components.
 - Give reordered rows stable keys. If row rendering is expensive, compare every field that affects the result in `shouldComponentUpdate`. [LayerRow](../src/components/layer_list.jsx) passes selection and lock flags separately so it can detect changes even when the shape object stays the same.
 - Prefer `requestDraw()` for several changes in one frame. Calling `updateAndDraw()` directly neither combines requests nor cancels an already scheduled frame.
 - Keep image loading and expensive setup outside `draw`. For many previews, observe visibility and release observers when the view closes, as in [the gallery](../src/components/examples.jsx).
