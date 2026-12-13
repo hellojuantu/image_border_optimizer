@@ -96,8 +96,6 @@
     background-color: var(--active-bg);
 }
 
-[data-theme=dark] .view-controls button:not([aria-pressed=true], [aria-expanded=true]):hover:enabled,
-[data-theme=dark] :is(.menu-trigger, .commands [data-focus-mode]):not([aria-pressed=true], [aria-expanded=true]):hover,
 [data-theme=dark] .layer-row:not(:has([aria-pressed=true])):hover,
 [data-theme=dark] .selection-bar > button:enabled:hover,
 [data-theme=dark] dialog button:not(.danger, .primary):enabled:hover {
