@@ -5,7 +5,7 @@ const {editor, drag} = require('../test-support/editor.cjs')
 test('browsing examples and closing with Escape preserves the active demo and undo', async t => {
     const page = await editor(t)
     await page.goto('https://editor.test/?demo=release')
-    await page.getByLabel('Shape width').waitFor()
+    await page.getByRole('button', {name: 'Transform', exact: true}).waitFor()
     await page.keyboard.press('Delete')
     const layers = page.locator('.layer-label')
     await layers.nth(7).waitFor({state: 'detached'})

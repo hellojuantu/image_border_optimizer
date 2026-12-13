@@ -1,6 +1,6 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
-const {editor, drag} = require('../test-support/editor.cjs')
+const {openTransform, editor, drag} = require('../test-support/editor.cjs')
 
 function tool(page, name) {
     return page.getByRole('group', {name: 'Drawing tools'}).getByRole('button', {name, exact: true}).click()
@@ -19,6 +19,7 @@ test('pen strokes remain separate, editable layers after a resize and reload', a
     await canvas.click({position: {x: 375, y: 220}})
     assert.equal(await page.locator('.layer-label[aria-pressed=true]').count(), 0)
     await canvas.click({position: {x: 375, y: 195}})
+    await openTransform(page)
     const width = page.getByLabel('Shape width')
     assert.equal(await width.inputValue(), '80')
     await width.fill('160')

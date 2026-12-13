@@ -14,13 +14,7 @@ export default class GenRect extends GenBox {
     }
 
     static configAttribute() {
-        return {
-            ...strokeFields(true),
-            'config.shapeWidth': config.shapeWidth,
-            'config.shapeHeight': config.shapeHeight,
-            'config.shapeX': config.shapeX,
-            'config.shapeY': config.shapeY,
-        }
+        return strokeFields(true)
     }
 
     selected() {

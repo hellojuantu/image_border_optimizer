@@ -1,7 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
-const {editor, drag} = require('../test-support/editor.cjs')
+const {openTransform, editor, drag} = require('../test-support/editor.cjs')
 
 async function layers(page) {
     const [download] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Control+s')])
@@ -34,6 +34,7 @@ test('zoom keeps the rotation handle 24px above the shape and Shift snaps to 15 
     await page.keyboard.down('Shift')
     await drag(page, [500, 176], [575, 202])
     await page.keyboard.up('Shift')
+    await openTransform(page)
     const rotation = page.getByLabel('Rotation')
     assert.equal(await rotation.inputValue(), '45')
     await rotation.fill('-90')

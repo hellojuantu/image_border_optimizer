@@ -280,7 +280,34 @@ input[type=number]::-webkit-outer-spin-button {
     overscroll-behavior: contain;
 }
 
-.gen-attribute > :last-child {
+.transform-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    padding: 10px 0 0;
+    border: 0;
+    border-top: 1px solid var(--line);
+    background: transparent;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 20px;
+    cursor: pointer;
+}
+
+.transform-toggle:is(:hover, :focus-visible) {
+    color: var(--accent);
+}
+
+.transform-toggle[aria-expanded=true] .icon {
+    transform: rotate(180deg);
+}
+
+#transform-fields {
+    padding-top: 8px;
+}
+
+.gen-attribute > :last-child, #transform-fields > :last-child {
     margin-bottom: 0;
 }
 

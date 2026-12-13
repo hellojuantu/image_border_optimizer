@@ -1,7 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
-const {editor, showPanels, command, setGrid, drag} = require('../test-support/editor.cjs')
+const {openTransform, editor, showPanels, command, setGrid, drag} = require('../test-support/editor.cjs')
 
 async function download(page, action) {
     const [file] = await Promise.all([page.waitForEvent('download'), action()])
@@ -95,6 +95,7 @@ test('the menu saves and reopens editable grouped connectors and framed images i
     await page.getByRole('button', {name: 'Ungroup', exact: true}).click()
     const x = page.getByLabel('X', {exact: true})
     await labels.first().click()
+    await openTransform(page)
     const original = Number(await x.inputValue())
     await labels.last().click()
     await x.fill('340')

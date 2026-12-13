@@ -1,3 +1,4 @@
+import {icon} from './icons'
 import {normalizeAngle} from '../gen_optimizer/rotation'
 import {createChoice} from './choice'
 import {styleProperties} from '../controls/layer_style'
@@ -9,6 +10,29 @@ import GenComponent from "../gen_optimizer/gen_component"
 import {e} from "../gen_optimizer/gen_utils"
 
 const inkFields = new Set(['shapeColor', 'penColor', 'textColor'])
+
+function transformFields(shape, tool, editing) {
+    const number = (label, value, min) => ({label, value, min, type: 'number', valueType: 'number'})
+    const fields = {
+        'config.shapeX': number('X', shape.x),
+        'config.shapeY': number('Y', shape.y),
+    }
+
+    if (shape.segments || editing) {
+        return fields
+    }
+
+    if (tool === 'circle') {
+        fields['config.shapeRadiusX'] = number('Shape radius x', shape.w / 2, 1)
+        fields['config.shapeRadiusY'] = number('Shape radius y', shape.h / 2, 1)
+    } else if (!shape.isText) {
+        fields['config.shapeWidth'] = number('Shape width', shape.w, 1)
+        fields['config.shapeHeight'] = number('Shape height', shape.h, 1)
+    }
+
+    fields['config.rotation'] = number('Rotation', shape.angle * 180 / Math.PI)
+    return fields
+}
 
 function displayValue(field) {
     if (field.type !== 'number') {
@@ -22,6 +46,7 @@ export default class Attribute extends GenComponent {
     constructor(control) {
         super(control.scene)
         this.control = control
+        this.transformOpen = false
     }
 
     setupEvents() {
@@ -151,20 +176,43 @@ export default class Attribute extends GenComponent {
         e('.attr-container .title').textContent = layers[tool]?.name || (this.control.panel.image.file ? 'Frame' : '')
         const form = e('.gen-attribute')
         form.replaceChildren()
-        if (shape && !shape.segments && !editing && !container) {
-            const rotation = {label: 'Rotation', type: 'number', valueType: 'number', value: shape.angle * 180 / Math.PI}
-            attributeMap = {...attributeMap, 'config.rotation': rotation}
-        }
-
+        this.fields = {}
         this.appendFields(form, attributeMap)
         if (shape?.label && !container) {
             appendSelectionTypography(form, this.control.shapeControl.selection, () => this.control.optimizer.requestDraw())
+        }
+
+        if ((shape || editing) && !container) {
+            this.appendTransform(form, transformFields(editing ?? shape, tool, editing))
         }
 
         const mobile = this.scene.getComponent('mobile')
         if (!form.childElementCount && mobile?.state.open === 'properties') {
             mobile.setState({open: null})
         }
+    }
+
+    appendTransform(form, fields) {
+        const toggle = document.createElement('button')
+        toggle.type = 'button'
+        toggle.className = 'transform-toggle'
+        toggle.innerHTML = 'Transform' + icon('down')
+        const section = document.createElement('div')
+        section.id = 'transform-fields'
+        toggle.setAttribute('aria-controls', section.id)
+        const render = () => {
+            section.hidden = !this.transformOpen
+            toggle.setAttribute('aria-expanded', String(this.transformOpen))
+        }
+
+        toggle.onclick = () => {
+            this.transformOpen = !this.transformOpen
+            render()
+        }
+
+        render()
+        this.appendFields(section, fields)
+        form.append(toggle, section)
     }
 
     appendSelectionStyles(form, selection) {
@@ -201,7 +249,7 @@ export default class Attribute extends GenComponent {
     }
 
     appendFields(form, attributeMap) {
-        this.fields = attributeMap
+        Object.assign(this.fields, attributeMap)
         for (const [key, field] of Object.entries(attributeMap)) {
             if (field.value == null && field.default == null) {
                 continue

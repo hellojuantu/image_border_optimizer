@@ -20,10 +20,6 @@ export default class GenStroke extends GenBox {
         return {
             'config.shapeBorder': config.shapeBorder,
             'config.shapeColor': config.shapeColor,
-            'config.shapeWidth': config.shapeWidth,
-            'config.shapeHeight': config.shapeHeight,
-            'config.shapeX': config.shapeX,
-            'config.shapeY': config.shapeY,
         }
     }
 

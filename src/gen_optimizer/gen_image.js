@@ -17,10 +17,6 @@ export default class GenImage extends GenBox {
         return {
             "config.shapeBorder": {...config.shapeBorder, min: 0},
             "config.shapeColor": config.shapeColor,
-            "config.shapeWidth": config.shapeWidth,
-            "config.shapeHeight": config.shapeHeight,
-            "config.shapeX": config.shapeX,
-            "config.shapeY": config.shapeY,
         }
     }
 
