@@ -30,7 +30,7 @@
 
 ## Try a diagram
 
-Open the [release flow](https://inktack.com/?demo=release), double-click **Prototype** to rename it, then drag the box. Its arrows follow. Each example saves separately from **My board**. To restore the original example, clear its only canvas and reload the page. If you have multiple canvases, InkTack keeps them even when they're empty.
+Open the [release flow](https://inktack.com/?demo=release). Double-click **Prototype** to rename it. Drag the box and watch the arrows follow.
 
 [Rail ticket app](https://inktack.com/?demo=rail-ticket) · [Cache miss and refill](https://inktack.com/?demo=cache-aside) · [Library seat heatmap](https://inktack.com/?demo=reading-room) · [Meeting decision tree](https://inktack.com/?demo=meeting-format)
 
