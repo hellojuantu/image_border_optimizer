@@ -1,0 +1,304 @@
+const {test} = require('node:test')
+const assert = require('node:assert/strict')
+const {openRuntime} = require('../test-support/runtime.cjs')
+
+test('a pending effect can unmount the root before the next render', async t => {
+    const page = await openRuntime(t)
+    const events = await page.evaluate(async () => {
+        const {createRoot, h, useEffect} = await import('/index.js')
+        const host = document.querySelector('output')
+        const root = createRoot(host)
+        const log = []
+
+        function Child() {
+            useEffect(() => root.unmount(), [])
+            return 'first'
+        }
+
+        root.render(h(Child))
+        log.push(host.textContent)
+        for (const text of ['second', 'third']) {
+            try {
+                root.render(text)
+            } catch (error) {
+                if (error.message !== 'Cannot render an unmounted root') {
+                    throw error
+                }
+            }
+
+            log.push(host.textContent)
+        }
+
+        return log
+    })
+
+    assert.deepEqual(events, ['first', '', ''])
+})
+
+test('a no-op hook update preserves child-first callbacks when the parent skips rendering', async t => {
+    const page = await openRuntime(t)
+    const result = await page.evaluate(async () => {
+        const {createRoot, GenComponent, h, useState} = await import('/index.js')
+        const host = document.querySelector('output')
+        const root = createRoot(host)
+        const events = []
+        let parent, child, dispatch
+
+        class Parent extends GenComponent {
+            componentDidMount() {
+                parent = this
+            }
+
+            shouldComponentUpdate() {
+                return false
+            }
+
+            render() {
+                return h(Middle)
+            }
+        }
+
+        function Middle() {
+            dispatch = useState(0)[1]
+            return h(Child)
+        }
+
+        class Child extends GenComponent {
+            componentDidMount() {
+                child = this
+            }
+
+            componentDidUpdate() {
+                events.push('child')
+            }
+
+            render() {
+                return this.state.n
+            }
+        }
+
+        root.render(h(Parent))
+        child.setState({n: 1})
+        dispatch(n => n)
+        parent.setState({}, () => events.push('parent'))
+        await Promise.resolve()
+        return {events, text: host.textContent}
+    })
+
+    assert.deepEqual(result, {events: ['child', 'parent'], text: '1'})
+})
+
+test('retry after a mount error replaces the failed row between its siblings', async t => {
+    const page = await openRuntime(t)
+    const result = await page.evaluate(async () => {
+        const {createRoot, GenComponent, h, useState} = await import('/index.js')
+        const host = document.querySelector('output')
+        const root = createRoot(host)
+        let retry, failure
+
+        class Row extends GenComponent {
+            componentDidMount() {
+                throw new Error('mount')
+            }
+
+            render() {
+                return 'A'
+            }
+        }
+
+        function List() {
+            const [ready, setReady] = useState(false)
+            retry = setReady
+            return ready ? 'ok' : h(Row, {key: 'a'})
+        }
+
+        try {
+            root.render(['[', h(List, {key: 'list'}), ']'])
+        } catch (error) {
+            failure = error.message
+        }
+
+        retry(true)
+        await Promise.resolve()
+        return {failure, text: host.textContent}
+    })
+
+    assert.deepEqual(result, {failure: 'mount', text: '[ok]'})
+})
+
+test('unmount from a layout effect cleans up earlier layout effects', async t => {
+    const page = await openRuntime(t)
+    const result = await page.evaluate(async () => {
+        const {createRoot, h, useLayoutEffect} = await import('/index.js')
+        const host = document.querySelector('output')
+        const root = createRoot(host)
+        const events = []
+
+        function Panel() {
+            useLayoutEffect(() => {
+                events.push('open')
+                return () => events.push('close')
+            }, [])
+
+            useLayoutEffect(() => root.unmount(), [])
+            return 'panel'
+        }
+
+        root.render(h(Panel))
+        return {events, text: host.textContent}
+    })
+
+    assert.deepEqual(result, {events: ['open', 'close'], text: ''})
+})
+
+test('failed child rendering cannot install parent handlers or styles', async t => {
+    const page = await openRuntime(t)
+    const result = await page.evaluate(async () => {
+        const {h, createRoot} = await import('/index.js')
+        const host = document.querySelector('output')
+        const root = createRoot(host)
+        const log = []
+        const view = h('button', null, 'Retry')
+        root.render(view)
+        function Broken() {
+            throw new Error('failed')
+        }
+
+        try {
+            root.render(h('button', {onClick: () => log.push('stale'), style: {color: 'red'}}, h(Broken)))
+        } catch (error) {
+            log.push(error.message)
+        }
+
+        root.render(view)
+        host.firstChild.click()
+        return [log, host.firstChild.style.color]
+    })
+
+    assert.deepEqual(result, [['failed'], ''])
+})
+
+test('a failed keyed ref transfer keeps the old owner until a successful retry', async t => {
+    const page = await openRuntime(t)
+    const result = await page.evaluate(async () => {
+        const {h, createRoot} = await import('/index.js')
+        const root = createRoot(document.querySelector('output'))
+        const events = []
+        const ref = node => events.push(node?.id ?? null)
+        function Broken() {
+            throw new Error('failed')
+        }
+
+        const next = h('input', {key: 'b', id: 'b', ref})
+        root.render([h('input', {key: 'a', id: 'a', ref}), h('input', {key: 'b', id: 'b'})])
+        try {
+            root.render([next, h(Broken)])
+        } catch (error) {
+            events.push(error.message)
+        }
+
+        root.render(next)
+        root.unmount()
+        return events
+    })
+
+    assert.deepEqual(result, ['a', 'failed', null, 'b', null])
+})
+
+test('reused function output restores controlled inputs after edits', async t => {
+    const page = await openRuntime(t)
+    const result = await page.evaluate(async () => {
+        const {h, createRoot} = await import('/index.js')
+        const host = document.querySelector('output')
+        const root = createRoot(host)
+        const view = h(() => [h('input', {value: 'abc'}), h('input', {type: 'checkbox', checked: true})])
+        root.render(view)
+        const [text, check] = host.children
+        text.value = 'edit'
+        check.checked = false
+        root.render(view)
+        return [text.value, check.checked]
+    })
+
+    assert.deepEqual(result, ['abc', true])
+})
+
+test('fractional display scaling preserves the last column at integral physical widths', async t => {
+    const page = await openRuntime(t)
+    const result = await page.evaluate(async () => {
+        const {GenOptimizer, GenScene} = await import('/index.js')
+        const canvas = document.querySelector('canvas')
+        let ratio = 1
+        const engine = new GenOptimizer(canvas, {pixelRatio: () => ratio})
+        const scene = new GenScene(engine)
+        scene.onResolutionChange = () => engine.updateCanvasHW(100, 100)
+        scene.draw = () => scene.context.fillRect(99, 0, 1, 100)
+        await engine.runWithScene(scene)
+        ratio = 1.15
+        engine.applyResolution()
+        const pixel = scene.context.getImageData(114, 50, 1, 1)
+        engine.destroy()
+        return [canvas.width, canvas.height, pixel.data[3]]
+    })
+
+    assert.deepEqual(result, [115, 115, 255])
+})
+
+test('nullable control props preserve initial form defaults', async t => {
+    const page = await openRuntime(t)
+    const result = await page.evaluate(async () => {
+        const {h, createRoot} = await import('/index.js')
+        const host = document.querySelector('output')
+        createRoot(host).render(h('form', null,
+            h('input', {value: null, defaultValue: 'A'}),
+            h('textarea', {value: null, defaultValue: 'A'}),
+            h('input', {type: 'checkbox', checked: null, defaultChecked: true}),
+            h('input', {type: 'radio', checked: null, defaultChecked: true})))
+
+        const form = host.firstChild
+        const read = () => Array.from(form.elements, field => ['checkbox', 'radio'].includes(field.type) ? field.checked : field.value)
+        const initial = read()
+        form.reset()
+        return [initial, read()]
+    })
+
+    assert.deepEqual(result, [['A', 'A', true, true], ['A', 'A', true, true]])
+})
+
+test('a rejected reducer action does not poison later batches', async t => {
+    const page = await openRuntime(t)
+    const result = await page.evaluate(async () => {
+        const {h, createRoot, useReducer} = await import('/index.js')
+        const host = document.querySelector('output')
+        const root = createRoot(host)
+        const events = []
+        let dispatch
+        function Counter() {
+            const [value, send] = useReducer((n, action) => {
+                events.push(action)
+                if (action < 0) {
+                    throw new Error('negative')
+                }
+
+                return n + action
+            }, 1)
+
+            dispatch = send
+            return value
+        }
+
+        window.addEventListener('error', event => {
+            events.push(event.error.message)
+            event.preventDefault()
+        })
+
+        root.render(h(Counter))
+        dispatch(-1)
+        await Promise.resolve()
+        dispatch(2)
+        await Promise.resolve()
+        return [events, host.textContent]
+    })
+
+    assert.deepEqual(result, [[-1, 'negative', 2], '3'])
+})

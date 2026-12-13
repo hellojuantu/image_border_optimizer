@@ -135,10 +135,6 @@ export class FunctionView extends GenComponent {
         this.type = type
     }
 
-    shouldComponentUpdate(props) {
-        return props !== this.props
-    }
-
     render(props) {
         const outer = current
         current = this
@@ -150,7 +146,7 @@ export class FunctionView extends GenComponent {
                 throw new Error('Rendered fewer hooks than expected')
             }
 
-            if (props === this.committedProps && this.next.every((hook, index) =>
+            if (props === this.committedProps && this.next.some(hook => hook.consumed) && this.next.every((hook, index) =>
                 !hook.queue || Object.is(hook.value, this.slots[index].value))) {
                 this.consumeActions()
                 this.next = null
@@ -158,6 +154,14 @@ export class FunctionView extends GenComponent {
             }
 
             return view
+        } catch (error) {
+            for (const hook of this.slots ?? []) {
+                if (hook.queue) {
+                    hook.queue.actions.length = 0
+                }
+            }
+
+            throw error
         } finally {
             current = outer
         }
@@ -178,6 +182,10 @@ export class FunctionView extends GenComponent {
         const previous = this.slots
         this.slots = this.next
         this.next = null
+        if (!previous && this.slots.some(hook => hook.effect)) {
+            this.onCleanup(() => this.releaseEffects())
+        }
+
         for (const [index, hook] of this.slots.entries()) {
             const old = previous?.[index].effect
             if (hook.effect && hook.effect !== old) {
@@ -193,7 +201,7 @@ export class FunctionView extends GenComponent {
         }
     }
 
-    componentWillUnmount() {
+    releaseEffects() {
         runAll(this.slots, hook => {
             if (hook.kind === 'layout') {
                 release(hook.effect)
