@@ -199,6 +199,10 @@ export default class Attribute extends GenComponent {
         }
     }
 
+    commitEdit() {
+        this.form.querySelector('.stroke-options input:focus')?.blur()
+    }
+
     keyDown = event => {
         if (event.key === 'Escape' && !event.isComposing && this.control.textControl.inputOpen) {
             event.preventDefault()
