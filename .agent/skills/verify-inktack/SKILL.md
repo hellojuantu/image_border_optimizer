@@ -28,7 +28,7 @@ Run the doctor before driving and after any failure. Check that the light and da
 "$skill/check.cjs" proof
 ```
 
-The proof finds an offscreen label, exports the selection with a transparent background and compares six PNG downloads and one SVG byte for byte across themes. It also runs the layout, mobile, crop, viewport, minimap, find, PNG and SVG preview and image picker tests. Touch and keyboard height are simulated.
+The proof finds an offscreen label, exports the selection with a transparent background and compares six PNG downloads and one SVG byte for byte across themes. It also checks keyboard shortcuts, delayed imports and pastes, mobile layout, crop, viewport, minimap, search and batch exports. Touch, keyboard height and clipboard access are simulated.
 
 Use the [feature map](features/README.md) for targeted checks and the [visual review](../editor-ui/SKILL.md) for layout changes. Run each listed suite with `node --test` from the repository root. Confirm the intended cases ran without skips.
 

@@ -366,6 +366,7 @@ async function main(mode) {
             path.join(__dirname, '../editor-ui/layout.test.cjs'),
             'test/welcome.test.cjs', 'test/mobile.test.cjs', 'test/crop.test.cjs', 'test/viewport.test.cjs', 'test/minimap.test.cjs',
             'test/find.test.cjs', 'test/export_image.test.cjs', 'test/export_batch.test.cjs', 'test/image_entry.test.cjs',
+            'test/file_menu.test.cjs', 'test/context_menu.test.cjs', 'test/clipboard.test.cjs',
             'test/export_svg.test.cjs', 'test/export_svg_image.test.cjs', 'test/export_svg_paths.test.cjs',
         ], {stdio: 'inherit'})
     }
