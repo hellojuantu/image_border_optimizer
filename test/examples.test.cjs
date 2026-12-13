@@ -148,3 +148,16 @@ test('switching examples preserves edits separately and My board returns to the 
     await rows.first().waitFor()
     assert.deepEqual(await rows.allInnerTexts(), ['Rectangle'])
 })
+
+test('example links still open when the browser cannot start preview observation', async t => {
+    const page = await editor(t, () => {
+        window.IntersectionObserver = undefined
+    })
+
+    await page.getByRole('link', {name: 'Browse examples'}).click()
+    const dialog = page.getByRole('dialog', {name: 'Examples'})
+    await dialog.locator('canvas').first().waitFor({state: 'detached'})
+    await dialog.getByRole('link', {name: 'Release flow'}).click()
+    await page.waitForURL('https://editor.test/?demo=release')
+    await page.locator('.layer-label').nth(7).waitFor()
+})
