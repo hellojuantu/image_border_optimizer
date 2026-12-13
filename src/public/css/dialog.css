@@ -182,11 +182,7 @@ dialog.shortcuts {
     margin-inline-end: auto;
 }
 
-.file-menu [data-shortcuts] kbd {
-    margin-inline-start: auto;
-}
-
-.shortcuts kbd, .file-menu [data-shortcuts] kbd {
+.shortcuts kbd {
     background: var(--control-bg);
     border-radius: 4px;
     font: 500 12px/22px system-ui;

@@ -55,8 +55,8 @@ class FileMenu extends CommandMenu {
                             board.value = ''
                         }}/>
                     <hr/>
-                    <button type="button" className="command" data-shortcuts onClick={showShortcuts} aria-label="Keyboard shortcuts" aria-keyshortcuts="?">
-                        <i data-icon="help">{icon('help')}</i>Keyboard shortcuts<kbd aria-hidden="true">?</kbd>
+                    <button type="button" className="command" onClick={showShortcuts} aria-label="Keyboard shortcuts" aria-keyshortcuts="?">
+                        <i data-icon="help">{icon('help')}</i>Keyboard shortcuts
                     </button>
                     <button type="button" data-value="action.showSettings" onClick={() => showSettings(page.scene)} className="command" aria-label="Settings" title="Settings">
                         <i data-icon="settings">{icon('settings')}</i><span>Settings</span>
