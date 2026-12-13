@@ -287,6 +287,32 @@ async function verify(page, scheme, output) {
     }, [...await readFile(file)])
     assert.deepEqual(samples, [460, 248, [0, 0, 0, 0], [22, 131, 91, 255], [214, 244, 228, 255]], file)
     console.log('Verified', file, 'transparent 2× selection')
+    await dialog.waitFor({state: 'hidden'})
+    await page.keyboard.press('Control+Shift+e')
+    await dialog.getByRole('button', {name: 'SVG', exact: true}).click()
+    await dialog.getByRole('button', {name: 'Transparent'}).click()
+    const markup = await dialog.getByAltText('SVG preview').evaluate(async image => {
+        await image.decode()
+        return (await fetch(image.src)).text()
+    })
+
+    await capture('svg-preview')
+    const [vector] = await Promise.all([
+        page.waitForEvent('download'),
+        dialog.getByRole('button', {name: 'Save SVG'}).click(),
+    ])
+
+    const svgFile = path.join(output, 'selection.svg')
+    await vector.saveAs(svgFile)
+    assert.equal(await readFile(svgFile, 'utf8'), markup)
+    const selection = await page.evaluate(source => {
+        const doc = new DOMParser().parseFromString(source, 'image/svg+xml')
+        const {width, height} = doc.documentElement.viewBox.baseVal
+        return [width, height, doc.querySelectorAll('rect').length, doc.querySelector('text').textContent, doc.querySelectorAll('image').length]
+    }, markup)
+
+    assert.deepEqual(selection, [230, 124, 1, 'Publish', 0])
+    console.log('Verified', svgFile, 'transparent SVG selection')
     assert.deepEqual(errors, [])
     return fingerprint
 }
@@ -329,9 +355,9 @@ async function main(mode) {
     }
 
     if (mode === 'proof') {
-        for (const name of ['export', 'rotated-export', 'restored-export', 'edited-export', 'import-export', 'selection']) {
-            const [light, dark] = await Promise.all(['light', 'dark'].map(theme => readFile(path.join(output, theme, name + '.png'))))
-            assert.ok(light.equals(dark), name + ' PNG changed with the editor theme')
+        for (const name of ['export.png', 'rotated-export.png', 'restored-export.png', 'edited-export.png', 'import-export.png', 'selection.png', 'selection.svg']) {
+            const [light, dark] = await Promise.all(['light', 'dark'].map(theme => readFile(path.join(output, theme, name))))
+            assert.ok(light.equals(dark), name + ' changed with the editor theme')
         }
 
         execFileSync(process.execPath, [
@@ -339,6 +365,7 @@ async function main(mode) {
             path.join(__dirname, '../editor-ui/layout.test.cjs'),
             'test/mobile.test.cjs', 'test/crop.test.cjs', 'test/viewport.test.cjs', 'test/minimap.test.cjs',
             'test/find.test.cjs', 'test/export_image.test.cjs', 'test/image_entry.test.cjs',
+            'test/export_svg.test.cjs', 'test/export_svg_image.test.cjs', 'test/export_svg_paths.test.cjs',
         ], {stdio: 'inherit'})
     }
 }

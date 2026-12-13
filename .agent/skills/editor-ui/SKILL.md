@@ -19,7 +19,7 @@ For layout changes alone, run `.agent/skills/editor-ui/layout.test.cjs`.
 | Selection controls, grouping order and minimap size | [Desktop checks](layout.test.cjs) |
 | Menu alignment, grid thumb and scrollbars | [Theme](../../../test/theme.test.cjs), [Menu](../../../test/file_menu.test.cjs), [Grid](../../../test/board.test.cjs) |
 | Touch selection, double taps and simulated keyboard overlap | [Quick colors](../../../test/mobile.test.cjs), [Crop controls](../../../test/crop.test.cjs) |
-| Offscreen navigation and selection export | [Viewport](../../../test/viewport.test.cjs), [Find](../../../test/find.test.cjs), [Preview](../../../test/export_image.test.cjs) |
+| Offscreen navigation and selection export | [Viewport](../../../test/viewport.test.cjs), [Find](../../../test/find.test.cjs), [PNG](../../../test/export_image.test.cjs), [SVG](../../../test/export_svg.test.cjs) |
 | Keyboard focus and panel transitions | [Focus](../../../test/focus.test.cjs), [Welcome](../../../test/welcome.test.cjs) |
 
 Compare the same state at the same size before and after a change. In the proof folders, **override** and **restored-edit** use the opposite theme to the folder name.

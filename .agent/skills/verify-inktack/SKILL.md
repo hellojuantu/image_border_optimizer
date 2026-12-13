@@ -28,13 +28,13 @@ Run the doctor before driving and after any failure. Check that the light and da
 "$skill/check.cjs" proof
 ```
 
-The proof finds an offscreen label, exports the selection with a transparent background and compares all six PNG downloads byte for byte across themes. It also runs the layout, mobile, crop, viewport, minimap, find, PNG preview and image picker tests. Touch and keyboard height are simulated.
+The proof finds an offscreen label, exports the selection with a transparent background and compares six PNG downloads and one SVG byte for byte across themes. It also runs the layout, mobile, crop, viewport, minimap, find, PNG and SVG preview and image picker tests. Touch and keyboard height are simulated.
 
 Use the [feature map](features/README.md) for targeted checks and the [visual review](../editor-ui/SKILL.md) for layout changes. Run each listed suite with `node --test` from the repository root. Confirm the intended cases ran without skips.
 
 ## Evidence
 
-Keep the printed evidence directory, even on failure. Inspect each `trace.zip`, the PNG downloads and the matching screenshots and accessibility snapshots in `light/` and `dark/`. Open saved boards in a fresh profile to check editability. Decoding a PNG cannot establish that the objects remain editable.
+Keep the printed evidence directory, even on failure. Inspect each `trace.zip`, the PNG and SVG downloads and the matching screenshots and accessibility snapshots in `light/` and `dark/`. Open saved boards in a fresh profile to check editability. Decoding a PNG cannot establish that the objects remain editable.
 
 For a failed or partial journey, report the command, browser, observed result and evidence path. Identify simulated clipboard, picker and device interactions.
 
