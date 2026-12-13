@@ -1,7 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
-const {editor, zoomAction, drag, showPanels} = require('../test-support/editor.cjs')
+const {zoomPercent, editor, zoomAction, drag, showPanels} = require('../test-support/editor.cjs')
 
 async function exportPng(page) {
     const [download] = await Promise.all([
@@ -14,7 +14,6 @@ async function exportPng(page) {
 
 test('an image fits on import and keeps independent zoom and PNG bounds after navigation', async t => {
     const page = await editor(t)
-    const zoom = page.getByLabel('Zoom percentage')
     const canvas = page.locator('#id-canvas')
     await zoomAction(page, 'Zoom in')
     const pixels = await page.evaluate(async () => {
@@ -32,7 +31,7 @@ test('an image fits on import and keeps independent zoom and PNG bounds after na
     })
 
     await page.locator('.image-block').nth(1).waitFor()
-    const fit = Number(await zoom.inputValue())
+    const fit = Number(await zoomPercent(page))
     assert.ok(fit > 0 && fit < 100)
     const [x, y] = await page.evaluate(() => {
         const area = document.querySelector('.center').getBoundingClientRect()
@@ -49,13 +48,13 @@ test('an image fits on import and keeps independent zoom and PNG bounds after na
     await page.keyboard.press('h')
     await drag(page, [x, y], [x + 80, y + 40])
     await zoomAction(page, 'Zoom in')
-    const after = await zoom.inputValue()
+    const after = await zoomPercent(page)
     await page.locator('.image-name').first().click()
-    assert.equal(await zoom.inputValue(), '125')
+    assert.equal(await zoomPercent(page), '125')
     await page.locator('.image-name').last().click()
     await page.reload()
     await page.locator('.image-block').nth(1).waitFor()
-    assert.equal(await zoom.inputValue(), after)
+    assert.equal(await zoomPercent(page), after)
     await canvas.click({position: {x: x + 120, y: y + 70}})
     assert.deepEqual(await page.locator('.layer-label[aria-pressed=true]').allInnerTexts(), ['Rectangle'])
     assert.deepEqual(await exportPng(page), png)
@@ -138,20 +137,19 @@ test('resizing a fitted desktop board keeps the drawing visible without overridi
     await page.setViewportSize({width: 1440, height: 900})
     await page.goto('https://editor.test/?demo=release')
     await page.getByRole('button', {name: 'Transform', exact: true}).waitFor()
-    const zoom = page.getByLabel('Zoom percentage')
-    assert.equal(await zoom.inputValue(), '100')
+    assert.equal(await zoomPercent(page), '100')
     await page.setViewportSize({width: 701, height: 610})
     const settled = () => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
     await settled()
-    const fit = Number(await zoom.inputValue())
+    const fit = Number(await zoomPercent(page))
     assert.ok(fit > 0 && fit < 100)
     await page.keyboard.press('Shift+1')
-    assert.equal(Number(await zoom.inputValue()), fit)
+    assert.equal(Number(await zoomPercent(page)), fit)
     await page.setViewportSize({width: 1440, height: 900})
     await settled()
-    assert.equal(await zoom.inputValue(), '100')
+    assert.equal(await zoomPercent(page), '100')
     await zoomAction(page, 'Zoom in')
     await page.setViewportSize({width: 800, height: 610})
     await settled()
-    assert.equal(await zoom.inputValue(), '125')
+    assert.equal(await zoomPercent(page), '125')
 })

@@ -225,19 +225,6 @@ export default class Viewport {
             this.updateCursor()
         })
 
-        const zoomKeys = {
-            Digit0: () => this.zoomAt(100),
-            Digit1: () => this.fit(),
-            Digit2: () => this.fit(true),
-        }
-
-        scene.listen(window, 'keydown', event => {
-            if (event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey && !event.isComposing
-                && !event.defaultPrevented && !optimizer.drawing && !event.target.closest('input, textarea, [contenteditable], dialog')) {
-                zoomKeys[event.code]?.()
-            }
-        })
-
         const reset = () => {
             this.space = false
             this.updateCursor()

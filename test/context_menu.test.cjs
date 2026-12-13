@@ -79,8 +79,8 @@ test('menu stays inside the window and leaves blank canvas and input menus nativ
     const native = element => element.dispatchEvent(new MouseEvent('contextmenu', {bubbles: true, cancelable: true, clientX: 40, clientY: 130}))
     assert.ok(await canvas.evaluate(native))
     await page.locator('[data-zoom-menu]').click()
-    await page.getByLabel('Zoom percentage').waitFor()
-    assert.ok(await page.getByLabel('Zoom percentage').evaluate(native))
+    await page.getByTitle('Zoom in').waitFor()
+    assert.ok(await page.getByTitle('Zoom in').evaluate(native))
     assert.equal(await menu.count(), 0)
 })
 

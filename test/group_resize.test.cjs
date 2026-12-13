@@ -1,7 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
-const {editor, drag} = require('../test-support/editor.cjs')
+const {zoomPercent, editor, drag} = require('../test-support/editor.cjs')
 
 async function layers(page) {
     const [download] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Control+s')])
@@ -48,7 +48,7 @@ test('zoomed corner handles use screen-size hit targets and resize in board coor
     const page = await boxes(t)
     const canvas = page.locator('#id-canvas')
     await canvas.dispatchEvent('wheel', {clientX: 640, clientY: 320, ctrlKey: true, deltaY: -139})
-    assert.equal(await page.getByLabel('Zoom percentage').inputValue(), '200')
+    assert.equal(await zoomPercent(page), '200')
     await page.mouse.move(648, 320)
     assert.equal(await canvas.evaluate(element => element.style.cursor), 'default')
     await drag(page, [644, 320], [764, 440])

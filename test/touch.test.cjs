@@ -1,7 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const path = require('node:path')
-const {getBrowser} = require('../test-support/editor.cjs')
+const {zoomPercent, getBrowser} = require('../test-support/editor.cjs')
 
 async function touchscreen(t, mobile = false) {
     const page = await getBrowser().newPage({
@@ -27,7 +27,7 @@ async function touchscreen(t, mobile = false) {
         return client.send('Input.dispatchTouchEvent', {type: 'touch' + action, touchPoints})
     }
 
-    return {page, touch, client, rows: page.locator('.layer-label'), zoom: page.locator('.zoom-input')}
+    return {page, touch, client, rows: page.locator('.layer-label')}
 }
 
 async function waitForInk(page, x, y) {
@@ -38,7 +38,7 @@ async function waitForInk(page, x, y) {
 }
 
 test('two-finger zoom and pan keep the same world point between the fingers without creating text', async t => {
-    const {page, touch, rows, zoom} = await touchscreen(t)
+    const {page, touch, rows} = await touchscreen(t)
     await page.keyboard.press('r')
     await touch('Start', [540, 280])
     await touch('Move', [660, 360])
@@ -47,14 +47,14 @@ test('two-finger zoom and pan keep the same world point between the fingers with
     await touch('Start', [500, 320], [700, 320])
     await touch('Move', [460, 360], [860, 360])
     await touch('End')
-    assert.equal(await zoom.inputValue(), '200')
+    assert.equal(await zoomPercent(page), '200')
     assert.equal(await page.locator('#id-text').count(), 0)
     await waitForInk(page, 779, 340)
     await page.keyboard.press('h')
     await touch('Start', [500, 360], [700, 360])
     await touch('Move', [560, 310], [760, 310])
     await touch('End')
-    assert.equal(await zoom.inputValue(), '200')
+    assert.equal(await zoomPercent(page), '200')
     await waitForInk(page, 839, 320)
     await page.keyboard.press('v')
     await page.touchscreen.tap(720, 310)
@@ -104,7 +104,7 @@ test('a pinch rolls back an accidental layer drag and restores the selection', a
 })
 
 test('rotating a phone after pinching preserves the center of the drawing', async t => {
-    const {page, touch, zoom} = await touchscreen(t, true)
+    const {page, touch} = await touchscreen(t, true)
     await page.keyboard.press('r')
     await touch('Start', [155, 340])
     await touch('Move', [235, 440])
@@ -113,16 +113,16 @@ test('rotating a phone after pinching preserves the center of the drawing', asyn
     await touch('Start', [145, 390], [245, 390])
     await touch('Move', [95, 390], [295, 390])
     await touch('End')
-    assert.equal(await zoom.inputValue(), '200')
+    assert.equal(await zoomPercent(page), '200')
     await waitForInk(page, 115, 390)
     await page.setViewportSize({width: 780, height: 390})
     await page.waitForFunction(() => document.getElementById('id-canvas').width === 780)
     await waitForInk(page, 310, 195)
-    assert.equal(await zoom.inputValue(), '200')
+    assert.equal(await zoomPercent(page), '200')
 })
 
 test('touch contacts do not interrupt a stylus drawing or change its viewport', async t => {
-    const {client, page, touch, rows, zoom} = await touchscreen(t)
+    const {client, page, touch, rows} = await touchscreen(t)
     const pen = (type, y) => client.send('Input.dispatchMouseEvent', {
         pointerType: 'pen', type, x: 440, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1,
     })
@@ -135,22 +135,22 @@ test('touch contacts do not interrupt a stylus drawing or change its viewport', 
     await touch('End')
     await pen('mouseMoved', 300)
     await pen('mouseReleased', 300)
-    assert.equal(await zoom.inputValue(), '100')
+    assert.equal(await zoomPercent(page), '100')
     assert.deepEqual(await rows.allInnerTexts(), ['Pen stroke'])
     await waitForInk(page, 440, 280)
 })
 
 test('a fitted drawing stays in view when rotating a phone to portrait', async t => {
-    const {page, zoom} = await touchscreen(t, true)
+    const {page} = await touchscreen(t, true)
     await page.setViewportSize({width: 844, height: 390})
     await page.getByRole('link', {name: 'Browse examples'}).click()
     await page.getByRole('link', {name: 'Release flow'}).click()
     await page.locator('.layer-label').nth(7).waitFor({state: 'attached'})
-    const before = Number(await zoom.inputValue())
+    const before = Number(await zoomPercent(page))
     await page.setViewportSize({width: 390, height: 844})
     await page.waitForFunction(() => document.getElementById('id-canvas').width === 390)
-    const after = Number(await zoom.inputValue())
+    const after = Number(await zoomPercent(page))
     assert.ok(after < before)
     await page.keyboard.press('Shift+1')
-    assert.equal(Number(await zoom.inputValue()), after)
+    assert.equal(Number(await zoomPercent(page)), after)
 })

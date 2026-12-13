@@ -1,3 +1,4 @@
+import {zoomCommands, zoomShortcut} from '../controls/zoom'
 import {icon} from './icons'
 import {config} from '../config/config'
 import CommandMenu from './command_menu'
@@ -66,12 +67,32 @@ function paint(canvas, panel, frame, {scale, dx, dy}) {
 class ZoomMenu extends CommandMenu {
     inline = compact
 
+    componentDidMount() {
+        super.componentDidMount()
+        this.listen(window, 'keydown', this.shortcut)
+    }
+
+    shortcut = event => {
+        const {page} = this.props
+        const action = zoomShortcut(event)
+        if (!action || page.optimizer.drawing || page.viewport.pan) {
+            return
+        }
+
+        event.preventDefault()
+        if (this.state.open) {
+            this.returnToTrigger()
+        }
+
+        action.run(page.viewport)
+    }
+
     render({page, open, toggle}) {
         return (
             <div className="canvas-zoom" role="group" aria-label="Zoom">
                 <button type="button" data-zoom-menu aria-controls="zoom-options" title="Zoom" {...this.triggerProps}>{Math.round(config.zoom.value)}%</button>
-                <section id="zoom-options" role="group" aria-label="Zoom controls" {...this.menuProps}>
-                    <ZoomOptions page={page}/>
+                <section id="zoom-options" role="group" aria-label="Zoom controls" onKeyDownCapture={this.shortcut} {...this.menuProps}>
+                    {compact.matches ? <InlineZoom page={page}/> : <ZoomOptions page={page}/>}
                 </section>
                 <button type="button" data-minimap data-icon="map" aria-label="Minimap" aria-pressed={open} aria-controls="minimap" title="Minimap" onClick={toggle}>{icon('map')}</button>
             </div>
@@ -80,6 +101,19 @@ class ZoomMenu extends CommandMenu {
 }
 
 function ZoomOptions({page}) {
+    return Object.entries(zoomCommands).map(([id, {name, icon: symbol, modifier, key, run}]) => {
+        const prefix = modifier === 'Cmd' ? 'Meta' : modifier === 'Ctrl' ? 'Control' : modifier
+        return (
+            <button key={id} type="button" className="command" data-zoom={id} title={name}
+                disabled={id === 'selection' && !page.shapeControl.selection.items.size}
+                aria-keyshortcuts={prefix + '+' + (key === '+' ? 'Plus' : key)} onClick={() => run(page.viewport)}>
+                {icon(symbol)}{name}<kbd aria-hidden="true">{modifier}+{key}</kbd>
+            </button>
+        )
+    })
+}
+
+function InlineZoom({page}) {
     const change = ({target}) => {
         if (target.valueAsNumber >= 1) {
             page.viewport.zoomAt(target.valueAsNumber)
@@ -88,12 +122,10 @@ function ZoomOptions({page}) {
 
     return (
         <>
-            <button type="button" className="command" data-zoom="out" onClick={() => page.viewport.step(.8)} title="Zoom out" aria-label="Zoom out"><i data-icon="minus">{icon('minus')}</i><span>Zoom out</span></button>
+            <button type="button" className="command" data-zoom="out" onClick={() => zoomCommands.out.run(page.viewport)} title="Zoom out" aria-label="Zoom out">{icon('minus')}</button>
             <label><input value={config.zoom.value} min="1" max="1600" aria-label="Zoom percentage" className="zoom-input" type="number" onInput={change} onChange={event => event.target.value = config.zoom.value}/>%</label>
-            <button type="button" className="command" data-zoom="in" onClick={() => page.viewport.step(1.25)} title="Zoom in" aria-label="Zoom in"><i data-icon="plus">{icon('plus')}</i><span>Zoom in</span></button>
-            <button type="button" className="command" data-value="action.fit" onClick={() => page.viewport.fit()} aria-keyshortcuts="Shift+1">Fit<kbd aria-hidden="true">⇧1</kbd></button>
-            <button type="button" className="command" data-zoom-selection disabled={!page.shapeControl.selection.items.size} onClick={() => page.viewport.fit(true)} aria-keyshortcuts="Shift+2">Zoom to selection<kbd aria-hidden="true">⇧2</kbd></button>
-            <button type="button" className="command" data-zoom-reset onClick={() => page.viewport.zoomAt(100)} aria-keyshortcuts="Shift+0">Reset zoom<kbd aria-hidden="true">⇧0</kbd></button>
+            <button type="button" className="command" data-zoom="in" onClick={() => zoomCommands.in.run(page.viewport)} title="Zoom in" aria-label="Zoom in">{icon('plus')}</button>
+            <button type="button" className="command" onClick={() => zoomCommands.fit.run(page.viewport)}>Fit</button>
         </>
     )
 }
