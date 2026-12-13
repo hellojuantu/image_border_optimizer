@@ -1,63 +1,73 @@
-import {createRoot, element} from '@inktack/gen-optimizer'
+import {createPortal, createRef, createRoot, useId, useImperativeHandle, useLayoutEffect, useRef} from '@inktack/gen-optimizer'
 
-export function createDialog(title, className, {children, onSubmit, focusTitle = false} = {}) {
-    const close = () => dialog.close()
-    const dialog = element(
-        <dialog className={className} aria-labelledby="dialog-title" onClick={event => {
-            if (event.target === dialog) {
+function Dialog({ref, title, className, children, onClose, signal, action, onSubmit, compact, destructive, submitValue = 'action.confirm'}) {
+    const titleId = useId()
+    const dialog = useRef(null)
+    const submit = useRef(null)
+    const close = () => dialog.current.close()
+
+    useImperativeHandle(ref, () => ({
+        submit: submit.current,
+        show: () => dialog.current.showModal(),
+    }), [])
+
+    useLayoutEffect(() => {
+        signal?.addEventListener('abort', close)
+        return () => signal?.removeEventListener('abort', close)
+    }, [signal])
+
+    function save(event) {
+        event.preventDefault()
+        if (onSubmit(event.currentTarget) !== false) {
+            close()
+        }
+    }
+
+    return (
+        <dialog ref={dialog} className={className} aria-labelledby={titleId} onClose={onClose} onClick={event => {
+            if (event.target === event.currentTarget) {
                 close()
             }
-        }}/>
+        }}>
+            <form onSubmit={onSubmit && save}>
+                <header>
+                    <h2 id={titleId} tabIndex="-1" autoFocus={action && !compact}>{title}</h2>
+                    <button type="button" aria-label="Close" onClick={close}>
+                        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+                            <path d="M3 3l10 10M13 3L3 13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+                        </svg>
+                    </button>
+                </header>
+                {children}
+                {action && (
+                    <div className="actions">
+                        <button type="button" data-value="action.cancel" autoFocus={compact && destructive}
+                            onClick={close}>Cancel</button>
+                        <button ref={submit} type="submit" className={destructive ? 'danger' : 'primary'}
+                            data-value={submitValue}>{action}</button>
+                    </div>
+                )}
+            </form>
+        </dialog>
     )
+}
 
-    const root = createRoot(dialog)
-    root.render(
-        <form onSubmit={onSubmit}>
-            <header>
-                <h2 id="dialog-title" tabIndex="-1" autoFocus={focusTitle}>{title}</h2>
-                <button type="button" aria-label="Close" onClick={close}>
-                    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-                        <path d="M3 3l10 10M13 3L3 13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
-                    </svg>
-                </button>
-            </header>
-            {children}
-        </form>
-    )
+export function createDialog(title, className, {onClose, ...props}) {
+    const root = createRoot(document.createDocumentFragment())
+    const ref = createRef()
+    root.render(createPortal(
+        <Dialog {...props} ref={ref} title={title} className={className} onClose={() => {
+            root.unmount()
+            onClose?.()
+        }}/>, document.body
+    ))
 
-    dialog.addEventListener('close', () => {
-        root.unmount()
-        dialog.remove()
-    }, {once: true})
-
-    return dialog
+    return ref.current
 }
 
 export function openDialog(title, action, onSubmit, options = {}) {
-    const {compact, destructive, children, submitValue = 'action.confirm'} = options
-    const dialog = createDialog(title, compact ? 'gen-pop-tips' : 'dialog', {
-        focusTitle: !compact,
-        onSubmit(event) {
-            event.preventDefault()
-            if (onSubmit(event.currentTarget) !== false) {
-                dialog.close()
-            }
-        },
-        children: <>
-            <div className="fields">{children}</div>
-            <div className="actions">
-                <button type="button" data-value="action.cancel" autoFocus={compact && destructive}
-                    onClick={() => dialog.close()}>Cancel</button>
-                <button type="submit" className={destructive ? 'danger' : 'primary'} data-value={submitValue}>{action}</button>
-            </div>
-        </>,
+    return createDialog(title, options.compact ? 'gen-pop-tips' : 'dialog', {
+        ...options, action, onSubmit,
+        children: <div className="fields">{options.children}</div>,
     })
-
-    return {
-        submit: dialog.querySelector('[type=submit]'),
-        show() {
-            document.body.append(dialog)
-            dialog.showModal()
-        },
-    }
 }

@@ -6,7 +6,6 @@ import "./public/css/editor.css"
 import {createRef, GenComponent, GenOptimizer} from '@inktack/gen-optimizer'
 import MainScene from "./scene/main_scene"
 import {App} from './components/app'
-import {bindTheme} from './components/theme'
 import './public/css/theme.css'
 
 function bindKeyboardFocus(scene) {
@@ -32,7 +31,6 @@ async function start(run, {canvas, area, wrapper}) {
     })
 
     const scene = new MainScene(optimizer, run)
-    bindTheme(scene)
     bindKeyboardFocus(scene)
     await optimizer.runWithScene(scene)
 }

@@ -24,7 +24,10 @@ export function scheduleEffect(cleanup, setup) {
     }
 
     if (setup) {
-        passive.cleanups.push(cleanup)
+        if (cleanup) {
+            passive.cleanups.push(cleanup)
+        }
+
         passive.setups.push(setup)
     } else {
         passive.removals.push(cleanup)
@@ -258,7 +261,9 @@ export function deferError(action) {
 }
 
 function release(item) {
-    if (item.component) {
+    if (item.view.type === createPortal) {
+        runAll(item.children, remove)
+    } else if (item.component) {
         item.removing = true
         item.anchor?.remove()
         item.component.unmount()
@@ -294,7 +299,7 @@ function visit(item, callback) {
     }
 }
 
-function patchComponent(parent, previous, view) {
+function patchComponent(parent, previous, view, owner) {
     if (previous) {
         previous.component.buildWith(view.props)
         previous.view = view
@@ -310,6 +315,7 @@ function patchComponent(parent, previous, view) {
     }
 
     component[mountView]({
+        owner,
         get node() {
             return item.node
         },
@@ -324,7 +330,7 @@ function patchComponent(parent, previous, view) {
                 views.push({type: null, text: ''})
             }
 
-            item.children = reconcile(parent, item.children, views, true)
+            item.children = reconcile(parent, item.children, views, component, true)
             component[didPatch]?.()
         },
         unmount() {
@@ -353,9 +359,40 @@ function selectOptions(node, value, initial) {
     }
 }
 
-function patch(parent, previous, view, transfers) {
+export function createPortal(children, container, key) {
+    if (container?.nodeType !== 1 && container?.nodeType !== 11) {
+        throw new TypeError('Expected a portal container')
+    }
+
+    return {type: createPortal, key, props: {container}, children: normalize([children])}
+}
+
+function patchPortal(parent, previous, view, owner) {
+    const {container} = view.props
+    const sameTarget = previous?.view.props.container === container
+    const before = sameTarget ? previous.children : []
+    const children = reconcile(container, before, view.children, owner, true)
+    if (!before.length) {
+        const nodes = []
+        collectNodes(children, nodes)
+        placeNodes(container, nodes, null)
+    }
+
+    if (previous && !sameTarget) {
+        deferError(() => runAll(previous.children, remove))
+    }
+
+    const node = previous?.node ?? parent.ownerDocument.createTextNode('')
+    return {node, view, children, live: true}
+}
+
+function patch(parent, previous, view, owner, transfers) {
+    if (view.type === createPortal) {
+        return patchPortal(parent, previous, view, owner)
+    }
+
     if (typeof view.type === 'function') {
-        return patchComponent(parent, previous, view)
+        return patchComponent(parent, previous, view, owner)
     }
 
     if (previous?.view === view && !previous.live && previous.ref?.ref === view.props?.ref) {
@@ -376,7 +413,7 @@ function patch(parent, previous, view, transfers) {
     const isSvg = view.type === 'svg' || (parent.namespaceURI === svg && parent.localName !== 'foreignObject')
     const node = previous?.node ?? (isSvg ? doc.createElementNS(svg, view.type) : doc.createElement(view.type))
     const {props} = view
-    const children = reconcile(node, previous?.children ?? [], view.children)
+    const children = reconcile(node, previous?.children ?? [], view.children, owner)
     patchProps(node, previous?.view.props ?? {}, props)
     if (!previous && props.defaultValue != null) {
         if (node.localName === 'select') {
@@ -431,7 +468,7 @@ function collectNodes(items, nodes) {
     }
 }
 
-function reconcile(parent, previous, views, nested = false) {
+function reconcile(parent, previous, views, owner, nested = false) {
     if (!previous.length && !views.length) {
         return previous
     }
@@ -440,7 +477,7 @@ function reconcile(parent, previous, views, nested = false) {
     if (previous.length === views.length && previous.every(({view, node, component}, i) =>
         view.type === views[i].type && Object.is(view.key, views[i].key) && !component?.signal.aborted
         && (nested || node === (i ? previous[i - 1].node?.nextSibling : parent.firstChild)))) {
-        return views.map((view, index) => patch(parent, previous[index], view))
+        return views.map((view, index) => patch(parent, previous[index], view, owner))
     }
 
     const keyed = new Map()
@@ -459,9 +496,9 @@ function reconcile(parent, previous, views, nested = false) {
             const item = view.key != null ? keyed.get(view.key) : previous[index]
             if (item && item.view.type === view.type && (view.key != null || item.view.key == null) && !item.component?.signal.aborted) {
                 removed.delete(item)
-                next.push(patch(parent, item, view, transfers))
+                next.push(patch(parent, item, view, owner, transfers))
             } else {
-                const created = patch(parent, null, view)
+                const created = patch(parent, null, view, owner)
                 added.push(created)
                 next.push(created)
             }

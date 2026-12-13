@@ -42,11 +42,11 @@ export async function bindExamples(scene) {
         return example
     }
 
+    const clearSearch = () => history.replaceState(null, '', location.pathname)
     if (entries) {
-        const dialog = showExamples(scene, entries)
-        dialog.addEventListener('close', () => history.replaceState(null, '', location.pathname), {once: true})
+        showExamples(scene, entries, clearSearch)
     } else {
-        history.replaceState(null, '', location.pathname)
+        clearSearch()
     }
 }
 
@@ -103,15 +103,10 @@ function Gallery({scene, examples}) {
     )
 }
 
-function showExamples(scene, examples) {
-    const dialog = createDialog('Examples', 'examples', {
+function showExamples(scene, examples, onClose) {
+    createDialog('Examples', 'examples', {
+        signal: scene.lifetime.signal,
+        onClose,
         children: <Gallery scene={scene} examples={examples}/>,
-    })
-
-    const close = () => dialog.close()
-    scene.lifetime.signal.addEventListener('abort', close, {once: true})
-    dialog.addEventListener('close', () => scene.lifetime.signal.removeEventListener('abort', close), {once: true})
-    document.body.append(dialog)
-    dialog.showModal()
-    return dialog
+    }).show()
 }
