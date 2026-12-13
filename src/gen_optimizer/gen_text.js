@@ -59,12 +59,22 @@ export default class GenText extends GenShape {
         const metrics = fontMetrics(this.context, this.font)
         this.context.save()
         this.context.font = metrics.font
+        this.context.textBaseline = 'alphabetic'
+        this.context.textAlign = 'left'
+        this.resolvedFont = metrics.font
         this.lineHeight = metrics.lineHeight
         this.ascent = metrics.ascent
         this.h = this.lines.length * this.lineHeight
         this.w = 0
+        this.overhang = 0
         for (const line of this.lines) {
-            this.w = Math.max(this.w, this.context.measureText(line).width)
+            const ink = this.context.measureText(line)
+            this.w = Math.max(this.w, ink.width)
+            const horizontal = Math.max(0, ink.actualBoundingBoxLeft, ink.actualBoundingBoxRight - ink.width)
+            const vertical = Math.max(0, ink.actualBoundingBoxAscent - this.ascent,
+                ink.actualBoundingBoxDescent - (this.lineHeight - this.ascent))
+
+            this.overhang = Math.max(this.overhang, Math.hypot(horizontal, vertical))
         }
 
         this.context.restore()
@@ -72,7 +82,7 @@ export default class GenText extends GenShape {
 
     draw(context = this.context) {
         context.save()
-        context.font = this.font
+        context.font = this.resolvedFont ?? this.font
         context.fillStyle = this.color
         context.textBaseline = 'alphabetic'
         context.textAlign = textAlignment(this)

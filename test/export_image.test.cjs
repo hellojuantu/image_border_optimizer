@@ -92,10 +92,10 @@ for (const save of ['Save ZIP', 'Save files']) {
 
 test('Export image previews the selection and downloads its transparent PNG at the chosen scale', async t => {
     const page = await editor(t)
-    for (const x of [330, 650]) {
-        await page.keyboard.press('r')
-        await drag(page, [x, 240], [x + 120, 320])
-    }
+    await page.keyboard.press('r')
+    await drag(page, [330, 240], [410, 300])
+    await page.keyboard.press('r')
+    await drag(page, [650, 240], [770, 320])
 
     await command(page, 'Export image')
     const dialog = page.getByRole('dialog', {name: 'Export image'})
@@ -309,7 +309,7 @@ test('canvas rows open the shared preview for the whole named canvas without swi
 
     await exportRow(0)
     assert.ok(await action('Selection').isDisabled())
-    assert.match(await preview.getByRole('status').innerText(), /Whiteboard.*220 × 150 px/)
+    assert.equal(await preview.getByRole('status').textContent(), 'Whiteboard · 220 × 150 px')
     await action('SVG').click()
     const [file] = await Promise.all([page.waitForEvent('download'), action('Save SVG').click()])
     assert.equal(file.suggestedFilename(), 'Whiteboard.svg')
@@ -352,4 +352,116 @@ test('a paste that finishes behind the preview cannot change the downloaded draw
     const [file] = await Promise.all([page.waitForEvent('download'), dialog.getByRole('button', {name: 'Save PNG'}).click()])
     const png = await readFile(await file.path())
     assert.equal(png.readUInt32BE(16) + ' × ' + png.readUInt32BE(20) + ' px', size)
+})
+
+test('a long canvas name leaves the dimensions visible at phone width', async t => {
+    const page = await editor(t)
+    await command(page, 'New canvas')
+    await page.locator('.image-name').last().press('F2')
+    await page.getByLabel('File name').fill('Customer onboarding plan - archived marketing designs')
+    await page.keyboard.press('Enter')
+    await page.setViewportSize({width: 320, height: 568})
+    await page.keyboard.press('Control+Shift+e')
+    const dialog = page.getByRole('dialog', {name: 'Export image'})
+    const output = dialog.getByRole('status')
+    for (const scale of [1, 2]) {
+        await dialog.getByRole('button', {name: scale + '×'}).click()
+        const size = 1000 * scale + ' × ' + 800 * scale + ' px'
+        assert.ok((await output.textContent()).endsWith(size))
+        assert.ok(await output.evaluate(node => {
+            const bounds = node.getBoundingClientRect()
+            const range = document.createRange()
+            range.selectNodeContents(node.lastChild)
+            const dimensions = range.getBoundingClientRect()
+            return dimensions.width > 0 && dimensions.left >= bounds.left && dimensions.right <= bounds.right
+        }))
+    }
+})
+
+test('display resolution uses the exact multiplier shown in the scale list', async t => {
+    for (const ratio of [1.6, 2.001]) {
+        const page = await getBrowser().newPage({deviceScaleFactor: ratio})
+        t.after(() => page.close())
+        await page.goto(pathToFileURL('dist/index.html').href)
+        await page.locator('.image-block').waitFor({state: 'attached'})
+        if (ratio === 1.6) {
+            await setZoom(page, 5)
+        }
+
+        await page.keyboard.press('r')
+        await drag(page, [350, 190], ratio === 1.6 ? [598, 438] : [510, 320])
+        await page.keyboard.press('Control+Shift+e')
+        const dialog = page.getByRole('dialog', {name: 'Export image'})
+        const selected = dialog.getByRole('button', {name: ratio + '×', pressed: true, exact: true})
+        assert.ok(await selected.isVisible())
+        assert.ok(await dialog.getByRole('button', {name: 'Save PNG'}).isEnabled())
+        assert.equal(await dialog.getByRole('status').textContent(), ratio === 1.6 ? '8000 × 8000 px' : '401 × 341 px')
+        assert.equal(await dialog.getByRole('button', {name: '2×', exact: true}).count(), 1)
+    }
+})
+
+test('a failed clipboard write reports an error after the preview closes', async t => {
+    const page = await editor(t, () => {
+        navigator.clipboard.writeText = () => new Promise((resolve, reject) => {
+            window.denyWrite = () => reject(new Error('Permission denied'))
+        })
+    })
+
+    await command(page, 'Export image')
+    const dialog = page.getByRole('dialog', {name: 'Export image'})
+    await dialog.getByRole('button', {name: 'SVG', exact: true}).click()
+    await dialog.getByRole('button', {name: 'Copy SVG code'}).click()
+    await page.keyboard.press('Escape')
+    await dialog.waitFor({state: 'detached'})
+    await page.evaluate(() => window.denyWrite())
+    assert.equal(await page.getByRole('alert').innerText(), 'Permission denied')
+})
+
+test('switching SVG background keeps the same embedded image encoding', async t => {
+    const page = await editor(t)
+    await page.locator('#layer-upload').setInputFiles('test/fixtures/tile.png')
+    await page.locator('.layer-label').waitFor()
+    await page.keyboard.press('Control+Shift+e')
+    await page.evaluate(() => {
+        window.encodes = 0
+        const encode = HTMLCanvasElement.prototype.toDataURL
+        HTMLCanvasElement.prototype.toDataURL = function(...args) {
+            window.encodes++
+            return encode.apply(this, args)
+        }
+    })
+
+    const dialog = page.getByRole('dialog', {name: 'Export image'})
+    for (const name of ['SVG', 'Transparent', 'Paper']) {
+        await dialog.getByRole('button', {name, exact: true}).click()
+        await dialog.getByAltText('SVG preview').evaluate(image => image.decode())
+        assert.equal(await page.evaluate(() => window.encodes), 1)
+    }
+})
+
+test('a decimal scale with an integral pixel count does not add a row or column', async t => {
+    const page = await editor(t, null, {deviceScaleFactor: 1.1})
+    await page.keyboard.press('r')
+    await drag(page, [300, 220], [360, 280])
+    await page.keyboard.press('Control+Shift+e')
+    assert.equal(await page.locator('dialog output').innerText(), '110 × 110 px')
+})
+
+test('transparent distant objects cannot enlarge the visible canvas or block PNG export', async t => {
+    const page = await editor(t)
+    for (const deltaX of [0, 200000]) {
+        await page.locator('#id-canvas').dispatchEvent('wheel', {deltaX})
+        await page.keyboard.press('r')
+        await drag(page, [400, 200], [520, 300])
+    }
+
+    await page.getByLabel('Opacity').fill('0')
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('Control+Shift+e')
+    const dialog = page.getByRole('dialog')
+    await dialog.getByRole('button', {name: 'Canvas', exact: true}).click()
+    assert.equal(await dialog.locator('output').innerText(), '160 × 140 px')
+    assert.ok(await dialog.getByText('Save PNG').isEnabled())
+    await dialog.getByText('SVG', {exact: true}).click()
+    assert.equal(await dialog.locator('output').innerText(), '160 × 140 px')
 })

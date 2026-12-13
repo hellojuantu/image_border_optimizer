@@ -2,7 +2,7 @@ const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
 const JSZip = require('jszip')
-const {editor, drag, command} = require('../test-support/editor.cjs')
+const {editor, drag, command, saveAllCanvases} = require('../test-support/editor.cjs')
 
 async function openBatch(t) {
     const page = await editor(t, () => {
@@ -84,4 +84,100 @@ test('a failed ZIP does not leave a stale error on the current canvas', async t 
     await button('Canvas').click()
     assert.ok(await dialog.getByRole('alert').isHidden())
     assert.ok(await button('Save PNG').isEnabled())
+})
+
+test('a pending batch keeps the previewed pixels after closing and deleting the selection', async t => {
+    const {page, dialog, button} = await openBatch(t)
+    const preview = await dialog.locator('canvas').evaluate(canvas => canvas.toDataURL())
+    await page.evaluate(() => {
+        const encode = HTMLCanvasElement.prototype.toBlob
+        HTMLCanvasElement.prototype.toBlob = function(callback, ...args) {
+            HTMLCanvasElement.prototype.toBlob = encode
+            encode.call(this, blob => {
+                window.finishFirst = () => callback(blob)
+            }, ...args)
+        }
+    })
+
+    await button('Save ZIP').click()
+    await page.waitForFunction(() => !!window.finishFirst)
+    await page.keyboard.press('Escape')
+    await dialog.waitFor({state: 'detached'})
+    await page.keyboard.press('Delete')
+    const [file] = await Promise.all([page.waitForEvent('download'), page.evaluate(() => window.finishFirst())])
+    const zip = await JSZip.loadAsync(await readFile(await file.path()), {checkCRC32: true})
+    const png = await zip.file('Whiteboard (2).png').async('base64')
+    assert.equal('data:image/png;base64,' + png, preview)
+})
+
+for (const save of ['Save ZIP', 'Save files']) {
+    test(save + ' reports a failed write after the preview closes', async t => {
+        const page = await editor(t, save === 'Save files' ? () => {
+            localStorage.setItem('EXPORT_MODE', JSON.stringify({value: 'separate'}))
+        } : undefined)
+
+        await page.evaluate(() => {
+            const file = {
+                createWritable: () => new WritableStream({
+                    close: () => new Promise((resolve, reject) => {
+                        window.failWrite = () => reject(new Error('Disk full'))
+                    }),
+                }),
+            }
+
+            window.showSaveFilePicker = async () => file
+            window.showDirectoryPicker = async () => ({
+                async getFileHandle(name, options) {
+                    if (!options?.create) {
+                        throw new DOMException(name, 'NotFoundError')
+                    }
+
+                    return file
+                },
+            })
+        })
+
+        await command(page, 'New canvas')
+        await saveAllCanvases(page, save)
+        await page.waitForFunction(() => !!window.failWrite)
+        const dialog = page.getByRole('dialog', {name: 'Export image'})
+        await dialog.getByRole('button', {name: 'Close'}).click()
+        await dialog.waitFor({state: 'detached'})
+        await page.evaluate(() => window.failWrite())
+        assert.equal(await page.getByRole('alert').innerText(), 'Disk full')
+        await page.locator('#app[aria-busy=false]').waitFor()
+        assert.ok(await page.getByText('Export complete').isHidden())
+    })
+}
+
+test('the preview and other canvases use the same relative font size in downloaded PNGs', async t => {
+    const page = await editor(t, () => {
+        window.showSaveFilePicker = undefined
+    })
+
+    const label = {text: 'ABC', font: '3em Arial', color: '#000000'}
+    const layers = [
+        {type: 'rect', x: 0, y: 0, w: 350, h: 160, color: '#000000', fill: 'none',
+            pattern: 'Solid', opacity: 100, nodeId: 'box', border: 2, groupIds: [], label},
+        {type: 'text', x: 30, y: 175, groupIds: [], ...label},
+    ]
+
+    const panels = ['First', 'Second'].map(name => ({name, layers, paper: {grid: false, color: '#ffffff'}}))
+    const header = Buffer.from(JSON.stringify({format: 'inktack', version: 3, index: 0, panels}))
+    const length = Buffer.alloc(4)
+    length.writeUInt32BE(header.length)
+    await page.locator('#board-upload').setInputFiles({
+        name: 'labels.board', mimeType: 'application/octet-stream', buffer: Buffer.concat([length, header]),
+    })
+
+    await page.getByLabel('Export canvas').first().click()
+    const dialog = page.getByRole('dialog', {name: 'Export image'})
+    await dialog.getByRole('button', {name: 'All', exact: true}).click()
+    const expected = await dialog.locator('canvas').evaluate(canvas => canvas.toDataURL().split(',')[1])
+    const [file] = await Promise.all([page.waitForEvent('download'), dialog.getByText('Save ZIP').click()])
+    const zip = await JSZip.loadAsync(await readFile(await file.path()))
+    assert.equal(Object.keys(zip.files).length, 2)
+    for (const entry of Object.values(zip.files)) {
+        assert.ok((await entry.async('nodebuffer')).equals(Buffer.from(expected, 'base64')), entry.name)
+    }
 })

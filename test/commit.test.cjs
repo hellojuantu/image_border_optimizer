@@ -1,7 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
-const {saveCanvasPng, editor, command, drag, openWidth, boardPanel} = require('../test-support/editor.cjs')
+const {editor, command, drag, openWidth, boardPanel} = require('../test-support/editor.cjs')
 
 async function addText(page) {
     await page.getByTitle('Text', {exact: true}).click()
@@ -10,16 +10,24 @@ async function addText(page) {
 }
 
 async function exportFirst(page) {
-    const file = await saveCanvasPng(page, 0)
+    await page.getByRole('button', {name: 'Export canvas'}).first().click()
+    const dialog = page.getByRole('dialog', {name: 'Export image'})
+    const [file] = await Promise.all([
+        page.waitForEvent('download'),
+        dialog.getByRole('button', {name: 'Save PNG'}).click(),
+    ])
+
+    await dialog.waitFor({state: 'hidden'})
 
     return readFile(await file.path())
 }
 
-test('switching back and exporting includes text entered just before switching boards', async t => {
+test('exporting an inactive canvas includes text entered just before switching canvases', async t => {
     const page = await editor(t)
     await addText(page)
     await command(page, 'New canvas')
     const title = await exportFirst(page)
+    assert.equal(await page.locator('.image-active').getAttribute('data-index'), '1')
     assert.ok(title.readUInt32BE(16) > 40)
     const boards = page.locator('.image-name')
     await boards.first().click()
@@ -28,6 +36,7 @@ test('switching back and exporting includes text entered just before switching b
     await page.locator('#id-text').fill('A much longer title')
     await boards.last().click()
     const revised = await exportFirst(page)
+    assert.equal(await page.locator('.image-active').getAttribute('data-index'), '1')
     assert.ok(revised.readUInt32BE(16) > title.readUInt32BE(16) + 50)
 })
 
@@ -42,7 +51,7 @@ test('export leaves the selected shape connected to its inspector', async t => {
     assert.equal(await opacity.inputValue(), '42')
 })
 
-test('copying through the preview uses the active canvas and keeps its selection', async t => {
+test('copying either canvas through the preview keeps the active canvas and its selection', async t => {
     const page = await editor(t)
     await page.evaluate(() => {
         navigator.clipboard.write = async ([item]) => {
@@ -56,13 +65,17 @@ test('copying through the preview uses the active canvas and keeps its selection
     await command(page, 'New canvas')
     await page.keyboard.press('d')
     await drag(page, [470, 240], [620, 390])
-    await page.getByRole('button', {name: 'Export', exact: true}).click()
     const dialog = page.getByRole('dialog', {name: 'Export image'})
-    await dialog.getByRole('button', {name: 'Canvas', exact: true}).click()
-    await dialog.getByRole('button', {name: 'Copy PNG'}).click()
-    await page.getByText('Image copied').waitFor()
-    assert.equal(await page.evaluate(() => window.copiedWidth), 190)
-    assert.deepEqual(await page.locator('.layer-label[aria-pressed=true]').allInnerTexts(), ['Diamond'])
+    for (const [entry, width] of [['Export', 190], ['Export canvas', 200]]) {
+        await page.getByRole('button', {name: entry, exact: true}).first().click()
+        await dialog.getByRole('button', {name: 'Canvas', exact: true}).click()
+        await dialog.getByRole('button', {name: 'Copy PNG'}).click()
+        await dialog.waitFor({state: 'hidden'})
+        await page.getByText('Image copied').last().waitFor()
+        assert.equal(await page.evaluate(() => window.copiedWidth), width)
+        assert.equal(await page.locator('.image-active').getAttribute('data-index'), '1')
+        assert.deepEqual(await page.locator('.layer-label[aria-pressed=true]').allInnerTexts(), ['Diamond'])
+    }
 })
 
 test('Enter edits the selected text layer but respects focus on the canvas name', async t => {

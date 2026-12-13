@@ -79,12 +79,12 @@ function measure(context, label, box) {
     return result
 }
 
-export function labelLayout(shape, label, context = shape.context) {
+export function labelLayout(shape, label) {
     const box = shape.labelBox()
     const {x, y, w, h} = box
     let cached = measurements.get(shape)
     if (!cached || cached.w !== w || cached.h !== h || cached.text !== label.text || cached.font !== label.font) {
-        cached = {w, h, text: label.text, font: label.font, layout: measure(context, label, box)}
+        cached = {w, h, text: label.text, font: label.font, layout: measure(shape.context, label, box)}
         measurements.set(shape, cached)
     }
 
@@ -102,7 +102,7 @@ export function drawLabel(shape, context, layout) {
         return
     }
 
-    layout ??= labelLayout(shape, shape.label, context)
+    layout ??= labelLayout(shape, shape.label)
     context.save()
     context.font = layout.font
     context.fillStyle = shape.label.color

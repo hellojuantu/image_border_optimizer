@@ -13,10 +13,16 @@ async function imageBoard(t, opacity, sizePx = 160) {
         <rect x="80" y="80" width="40" height="40" fill="white"/>
     </svg>`)
 
-    const layer = {
-        type: 'image', groupIds: [], x: -60, y: 90, w: 120, h: 80, border: 6, color: '#000000',
+    return openImage(page, asset, 'image/svg+xml', {
+        w: 120, h: 80, border: 6,
         rounded: true, opacity, flipX: true, flipY: true, crop: {x: 0.25, y: 0.25, w: 0.5, h: 0.5},
-        source: {name: 'tile.svg', file: {type: 'image/svg+xml', size: asset.length, id: 0}},
+    })
+}
+
+async function openImage(page, asset, type, frame) {
+    const layer = {
+        type: 'image', groupIds: [], x: -60, y: 90, border: 0, color: '#000000', opacity: 100, ...frame,
+        source: {name: 'tile.png', file: {type, size: asset.length, id: 0}},
     }
 
     const header = Buffer.from(JSON.stringify({
@@ -60,11 +66,92 @@ test('SVG embeds only the cropped pixels and preserves flips, rounded borders an
     }, markup)
 
     assert.ok(result.embedded)
-    assert.deepEqual(result.size, [80, 80])
+    assert.deepEqual(result.size, [120, 80])
     assert.deepEqual(result.pixels, [
         [0, 0, 0, 0], [0, 0, 0, 128], [255, 255, 255, 128],
         [0, 0, 255, 128], [0, 255, 0, 128], [255, 0, 0, 128],
     ])
+})
+
+async function savedPixels(page, format, points) {
+    await page.keyboard.press('Control+Shift+e')
+    const dialog = page.getByRole('dialog', {name: 'Export image'})
+    const button = name => dialog.getByRole('button', {name, exact: true})
+    await button('Transparent').click()
+    await button(format === 'SVG' ? 'SVG' : '3×').click()
+    const [download] = await Promise.all([page.waitForEvent('download'), button('Save ' + format).click()])
+    const bytes = await readFile(await download.path())
+    const mime = format === 'SVG' ? 'image/svg+xml' : 'image/png'
+    return page.evaluate(async ({src, points}) => {
+        const image = new Image()
+        image.src = src
+        await image.decode()
+        const context = new OffscreenCanvas(image.width, image.height).getContext('2d')
+        context.drawImage(image, 0, 0)
+        return points.map(([x, y]) => [...context.getImageData(x, y, 1, 1).data])
+    }, {src: 'data:' + mime + ';base64,' + bytes.toString('base64'), points})
+}
+
+test('a fractional crop keeps alternating single-pixel stripes distinct in the downloaded SVG', async t => {
+    const page = await editor(t)
+    const asset = await page.evaluate(async () => {
+        const context = new OffscreenCanvas(16, 16).getContext('2d')
+        for (let x = 0; x < 16; x++) {
+            context.fillStyle = x % 2 ? 'black' : 'white'
+            context.fillRect(x, 0, 1, 16)
+        }
+
+        return [...new Uint8Array(await (await context.canvas.convertToBlob()).arrayBuffer())]
+    })
+
+    await openImage(page, Buffer.from(asset), 'image/png', {
+        w: 300, h: 320, crop: {x: 0.5 / 16, y: 0, w: 15 / 16, h: 1},
+    })
+
+    const [black, white] = await savedPixels(page, 'SVG', [[40, 120], [60, 120]])
+    assert.ok(black[0] < 10 && white[0] > 245, JSON.stringify({black, white}))
+})
+
+test('SVG rasterizes an enlarged vector source at the visible resolution', async t => {
+    const asset = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 320 320">
+        <rect width="320" height="320" fill="white"/>
+        <rect x="156" y="20" width="8" height="280" fill="black"/>
+    </svg>`)
+
+    const page = await editor(t)
+    await openImage(page, asset, 'image/svg+xml', {w: 320, h: 320})
+    const pixels = await savedPixels(page, 'SVG', [[178, 128], [170, 128]])
+    assert.deepEqual(pixels, [[0, 0, 0, 255], [255, 255, 255, 255]])
+})
+
+test('enlarging a small SVG source cannot bypass the embedded pixel limit', async t => {
+    const page = await editor(t)
+    const asset = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"/>')
+    await openImage(page, asset, 'image/svg+xml', {w: 8001, h: 8000})
+    await page.keyboard.press('Control+Shift+e')
+    const dialog = page.getByRole('dialog', {name: 'Export image'})
+    await dialog.getByRole('button', {name: 'SVG', exact: true}).click()
+    assert.ok(await dialog.getByRole('button', {name: 'Save SVG'}).isDisabled())
+    assert.match(await dialog.getByRole('alert').innerText(), /too large to embed/)
+})
+
+test('3× PNG filtering stays inside the crop on every edge', async t => {
+    const page = await editor(t)
+    const asset = await page.evaluate(async () => {
+        const context = new OffscreenCanvas(120, 120).getContext('2d')
+        context.fillStyle = 'red'
+        context.fillRect(0, 0, 120, 120)
+        context.fillStyle = 'blue'
+        context.fillRect(30, 30, 60, 60)
+        return [...new Uint8Array(await (await context.canvas.convertToBlob()).arrayBuffer())]
+    })
+
+    await openImage(page, Buffer.from(asset), 'image/png', {
+        w: 60, h: 60, crop: {x: 0.25, y: 0.25, w: 0.5, h: 0.5},
+    })
+
+    const pixels = await savedPixels(page, 'PNG', [[60, 150], [239, 150], [150, 60], [150, 239]])
+    assert.deepEqual(pixels, Array(4).fill([0, 0, 255, 255]))
 })
 
 test('fully transparent images leave no recoverable pixels inside SVG', async t => {
