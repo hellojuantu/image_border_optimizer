@@ -13,7 +13,7 @@ export function bindClipboard(page) {
     let copied
     let style
     const ignored = event => event.defaultPrevented || page.exporting || page.optimizer.drawing
-        || event.target.closest('input, textarea, select, dialog, [contenteditable], [role=dialog], [role=listbox]')
+        || event.target.closest('input, textarea, select, dialog, [contenteditable], [role=dialog], [role=listbox], [role=search]')
 
     function copySelectionStyle() {
         style = copyStyle(shapeControl.selectedLayers()[0])

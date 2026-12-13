@@ -30,6 +30,7 @@ export function showShortcuts() {
     const board = [
         ['Open board', shortcuts.open],
         ['Save board', shortcuts.save],
+        ['Find on canvas', shortcuts.find],
         ['Undo', shortcuts.undo],
         ['Redo', shortcuts.redo],
     ]

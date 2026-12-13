@@ -526,3 +526,35 @@ test('phone drawing tools align with zoom and history even with More tools open'
         }
     }
 })
+
+test('find keeps the current match between the search bar and the on-screen keyboard', async t => {
+    const page = await phone(t)
+    await tap(page, 'Text')
+    await page.touchscreen.tap(150, 270)
+    await page.keyboard.type('Sample')
+    await page.keyboard.press('Escape')
+    await tap(page, 'Main menu')
+    await tap(page, 'Find on canvas')
+    await resizeKeyboard(page, 390, 0)
+    await page.getByRole('searchbox').fill('Sample')
+    for (const [height, offset] of [[390, 0], [220, 110]]) {
+        await resizeKeyboard(page, height, offset)
+        await page.evaluate(() => new Promise(requestAnimationFrame))
+        const bar = await page.getByRole('search').boundingBox()
+        const ink = await page.locator('#id-canvas').evaluate(canvas => {
+            const {width, height} = canvas
+            const pixels = canvas.getContext('2d').getImageData(0, 0, width, height).data
+            const rows = []
+            for (let i = 0; i < pixels.length; i += 4) {
+                if (pixels[i + 3] && pixels[i] < 100) {
+                    rows.push(Math.floor(i / 4 / width))
+                }
+            }
+
+            return [rows[0], rows.at(-1)]
+        })
+
+        assert.ok(bar.y >= offset)
+        assert.ok(ink[0] > bar.y + bar.height && ink[1] < offset + height, 'Ink rows ' + ink)
+    }
+})
