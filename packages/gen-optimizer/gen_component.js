@@ -2,10 +2,15 @@ export default class GenComponent {
     state = {}
     #lifetime
     #props
+    #committed
     #pending
 
     constructor(scene) {
         this.scene = scene
+    }
+
+    get props() {
+        return this.#props
     }
 
     get signal() {
@@ -21,31 +26,38 @@ export default class GenComponent {
         this.signal.addEventListener('abort', callback, {once: true})
     }
 
-    buildWith(...props) {
-        const mounting = !this.#lifetime
+    buildWith(props) {
         const lifetime = this.#lifetime ??= new AbortController()
+        const previous = this.#committed
         const pending = this.#pending
         this.#pending = null
+        this.#props = props
+        const state = this.state
         try {
-            this.builder?.(...props)
+            this.render?.(props)
             if (lifetime.signal.aborted) {
                 return this
             }
 
-            this.#props = props
-            if (mounting) {
-                this.setupEvents?.()
+            this.#committed = {props, state}
+            if (!previous) {
+                this.componentDidMount?.()
             }
         } catch (error) {
             if (this.#lifetime === lifetime) {
-                if (mounting) {
-                    this.unmount()
-                } else {
+                if (previous) {
+                    this.#props = previous.props
                     this.#pending ??= pending
+                } else {
+                    this.unmount()
                 }
             }
 
             throw error
+        }
+
+        if (previous) {
+            this.componentDidUpdate?.(previous.props, previous.state)
         }
 
         return this
@@ -57,7 +69,7 @@ export default class GenComponent {
             return
         }
 
-        const patch = typeof update === 'function' ? update(this.state) : update
+        const patch = typeof update === 'function' ? update(this.state, this.props) : update
         if (lifetime.signal.aborted || patch == null) {
             return
         }
@@ -74,7 +86,7 @@ export default class GenComponent {
         const render = () => {
             if (this.#pending === render) {
                 this.#pending = null
-                this.buildWith(...this.#props)
+                this.buildWith(this.props)
             }
         }
 
@@ -84,9 +96,25 @@ export default class GenComponent {
 
     unmount() {
         const lifetime = this.#lifetime
+        if (!lifetime) {
+            return
+        }
+
+        const committed = this.#committed
         this.#pending = null
-        this.#props = null
+        this.#committed = null
         this.#lifetime = null
-        lifetime?.abort()
+        this.#props = committed?.props
+        try {
+            if (committed) {
+                this.componentWillUnmount?.()
+            }
+        } finally {
+            if (!this.#lifetime) {
+                this.#props = undefined
+            }
+
+            lifetime.abort()
+        }
     }
 }

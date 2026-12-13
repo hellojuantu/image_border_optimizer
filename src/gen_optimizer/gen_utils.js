@@ -1,6 +1,5 @@
 export const e = selector => document.querySelector(selector)
 export const es = selector => document.querySelectorAll(selector)
-export const sel = className => '.' + className
 
 export function newId() {
     return crypto.getRandomValues(new Uint32Array(4)).join('-')

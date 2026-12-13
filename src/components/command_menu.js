@@ -1,4 +1,4 @@
-import GenComponent from '../gen_optimizer/gen_component'
+import {GenComponent} from '@inktack/gen-optimizer'
 import '../public/css/file_menu.css'
 
 export default class CommandMenu extends GenComponent {
@@ -16,10 +16,13 @@ export default class CommandMenu extends GenComponent {
         return Array.from(this.menu.querySelectorAll('.command:not(:disabled, [hidden])'))
     }
 
-    builder() {
+    render() {
+        this.expand(this.state.open)
+    }
+
+    componentDidUpdate(previousProps, previousState) {
         const {open, initialIndex} = this.state
-        this.expand(open)
-        if (open) {
+        if (open && (!previousState.open || initialIndex !== previousState.initialIndex)) {
             this.beforeOpen?.()
             this.commands.at(initialIndex).focus()
         }
@@ -45,12 +48,12 @@ export default class CommandMenu extends GenComponent {
         this.trigger.focus({preventScroll: true})
     }
 
-    setupEvents() {
-        this.onCleanup(() => {
-            this.state = {...this.state, open: false}
-            this.expand(false)
-        })
+    componentWillUnmount() {
+        this.state = {...this.state, open: false}
+        this.expand(false)
+    }
 
+    componentDidMount() {
         if (this.inline) {
             this.listen(this.inline, 'change', () => {
                 this.close()

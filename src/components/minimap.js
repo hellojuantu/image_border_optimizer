@@ -1,5 +1,5 @@
+import {GenComponent} from '@inktack/gen-optimizer'
 import {applyCanvasTheme} from './theme'
-import GenComponent from '../gen_optimizer/gen_component'
 import {shapeBounds} from '../controls/selection'
 import {drawingBounds, drawBackground} from '../scene/render'
 import '../public/css/minimap.css'
@@ -65,9 +65,12 @@ export default class Minimap extends GenComponent {
     canvas = document.createElement('canvas')
     viewport = document.createElement('span')
 
-    builder() {
+    render() {
         this.button.setAttribute('aria-pressed', String(this.state.open))
         this.map.hidden = !this.state.open
+    }
+
+    componentDidUpdate() {
         if (this.state.open) {
             this.refresh()
         } else {
@@ -75,7 +78,15 @@ export default class Minimap extends GenComponent {
         }
     }
 
-    setupEvents() {
+    componentWillUnmount() {
+        this.state = {open: false}
+        this.release()
+        this.button.setAttribute('aria-pressed', 'false')
+        this.button.removeAttribute('aria-controls')
+        this.map.remove()
+    }
+
+    componentDidMount() {
         this.map.className = this.map.id = 'minimap'
         this.map.setAttribute('aria-label', 'Canvas overview')
         this.button.setAttribute('aria-controls', this.map.id)
@@ -113,14 +124,6 @@ export default class Minimap extends GenComponent {
                 this.release()
                 this.refresh()
             }
-        })
-
-        this.onCleanup(() => {
-            this.state = {open: false}
-            this.release()
-            this.button.setAttribute('aria-pressed', 'false')
-            this.button.removeAttribute('aria-controls')
-            this.map.remove()
         })
     }
 

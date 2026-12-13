@@ -3,7 +3,7 @@ import {persistedConfig} from './config/config'
 import "./public/css/message.css"
 import "./public/css/dialog.css"
 import "./public/css/editor.css"
-import GenOptimizer from "./gen_optimizer/gen_optimizer"
+import {GenOptimizer} from '@inktack/gen-optimizer'
 import MainScene from "./scene/main_scene"
 import {icon} from "./components/icons"
 import {bindTheme} from './components/theme'
@@ -29,6 +29,7 @@ async function main() {
 
     loadSettings()
     const optimizer = new GenOptimizer(document.getElementById('id-canvas'), {
+        keyboardTarget: window,
         area: document.getElementById('id-canvas-area'),
         wrapper: document.getElementById('id-canvas-wrapper'),
         pixelRatio: () => persistedConfig.HIDPI_CANVAS_ENABLED.value === 'true' ? window.devicePixelRatio || 1 : 1,

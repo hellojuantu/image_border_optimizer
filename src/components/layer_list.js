@@ -1,6 +1,4 @@
-import GenList from '../gen_optimizer/gen_list'
-import {bindView} from '../gen_optimizer/gen_view'
-import GenComponent from '../gen_optimizer/gen_component'
+import {bindView, GenComponent, GenList} from '@inktack/gen-optimizer'
 import {showLayerMenu} from './context_menu'
 import {icon} from "./icons"
 import Sortable from "sortablejs"
@@ -18,7 +16,7 @@ export default class LayerList extends GenComponent {
         })
     }
 
-    setupEvents() {
+    componentDidMount() {
         const {canvas, shapeControl} = this.control
         canvas.tabIndex = 0
         canvas.setAttribute('aria-label', 'Drawing canvas')
@@ -141,7 +139,7 @@ export default class LayerList extends GenComponent {
         }
     }
 
-    builder(shapes = this.control.shapeControl.shapes) {
+    render(shapes = this.control.shapeControl.shapes) {
         this.editingGroup = this.control.shapeControl.selection.editingGroup
         const empty = shapes.length === 0
         if (this.list.parentElement.hidden !== empty) {

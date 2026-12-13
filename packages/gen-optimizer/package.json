@@ -1,0 +1,9 @@
+{
+  "name": "@inktack/gen-optimizer",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A class-based UI framework and Canvas rendering engine.",
+  "type": "module",
+  "exports": "./index.js",
+  "sideEffects": false
+}

@@ -1,13 +1,13 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
-const GenComponent = require('../src/gen_optimizer/gen_component.js').default
+const {GenComponent} = require('@inktack/gen-optimizer')
 
 test('state updates batch, explicit props supersede a queued render and unchanged state stays idle', async () => {
     const renders = []
     class Counter extends GenComponent {
         state = {value: 0}
 
-        builder(name) {
+        render(name) {
             renders.push([name, this.state.value])
         }
     }
@@ -28,7 +28,7 @@ test('state updates batch, explicit props supersede a queued render and unchange
 test('functional updates read the latest state synchronously and batch with object patches', async () => {
     const renders = []
     const count = new GenComponent()
-    count.builder = () => renders.push(count.state.value)
+    count.render = () => renders.push(count.state.value)
     count.buildWith()
     const increment = ({value}) => ({value: value + 1})
     count.setState({value: 1, label: 'Total'})
@@ -52,7 +52,7 @@ test('functional updates read the latest state synchronously and batch with obje
 test('updaters only run and apply within the same mount', async () => {
     let renders = 0
     const item = new GenComponent()
-    item.builder = () => renders++
+    item.render = () => renders++
     item.setState(() => assert.fail('before mount'))
     item.buildWith()
     item.setState(() => {
@@ -73,11 +73,11 @@ test('unmount removes listeners and pending work even on immediate remount', asy
     let builds = 0
     let cleanups = 0
     class Button extends GenComponent {
-        builder() {
+        render() {
             builds++
         }
 
-        setupEvents() {
+        componentDidMount() {
             this.listen(target, 'click', () => this.setState({value: ++clicks}), true)
             this.onCleanup(() => cleanups++)
         }
@@ -104,7 +104,7 @@ test('a failed mount releases partially bound events and allows retry', () => {
     let attempts = 0
     let handled = 0
     class Retry extends GenComponent {
-        setupEvents() {
+        componentDidMount() {
             this.listen(target, 'click', () => handled++)
             if (!attempts++) {
                 throw new Error('missing root')
@@ -121,35 +121,16 @@ test('a failed mount releases partially bound events and allows retry', () => {
     assert.equal(handled, 1)
 })
 
-test('a rejected props update keeps queued state and the last successful props', async () => {
-    const renders = []
-    class Label extends GenComponent {
-        builder(label) {
-            if (!label) {
-                throw new Error('missing label')
-            }
-
-            renders.push([label, this.state.count])
-        }
-    }
-
-    const label = new Label().buildWith('Total')
-    label.setState({count: 1})
-    assert.throws(() => label.buildWith(''), /missing label/)
-    await Promise.resolve()
-    assert.deepEqual(renders, [['Total', undefined], ['Total', 1]])
-})
-
 test('a component removed during its first render never sets up events', () => {
     let setups = 0
     class Optional extends GenComponent {
-        builder(visible) {
+        render(visible) {
             if (!visible) {
                 this.unmount()
             }
         }
 
-        setupEvents() {
+        componentDidMount() {
             setups++
         }
     }
@@ -158,4 +139,103 @@ test('a component removed during its first render never sets up events', () => {
     assert.equal(setups, 0)
     item.buildWith(true)
     assert.equal(setups, 1)
+})
+
+test('lifecycle hooks see the last rendered props and state across batched updates', async () => {
+    const events = []
+    class Counter extends GenComponent {
+        state = {count: 0}
+
+        render(props) {
+            assert.equal(this.props, props)
+            events.push(['render', props, this.state.count])
+        }
+
+        componentDidMount() {
+            events.push(['mount', this.props])
+            this.setState(({count}, step) => ({count: count + step}))
+        }
+
+        componentDidUpdate(previousProps, previousState) {
+            events.push(['update', previousProps, previousState.count])
+        }
+
+        componentWillUnmount() {
+            events.push(['unmount', this.props])
+        }
+    }
+
+    const counter = new Counter().buildWith(2)
+    counter.setState(({count}, step) => ({count: count + step}))
+    counter.buildWith(3)
+    counter.setState(({count}, step) => ({count: count + step}))
+    await Promise.resolve()
+    counter.unmount()
+    counter.unmount()
+    assert.deepEqual(events, [
+        ['render', 2, 0], ['mount', 2],
+        ['render', 3, 4], ['update', 2, 0],
+        ['render', 3, 7], ['update', 3, 4],
+        ['unmount', 3],
+    ])
+})
+
+test('a rejected props update preserves queued state and the last successful render', async () => {
+    const updates = []
+    const renders = []
+    class Label extends GenComponent {
+        render(name) {
+            if (!name) {
+                throw new Error('missing label')
+            }
+
+            renders.push([name, this.state.count])
+        }
+
+        componentDidUpdate(name, state) {
+            updates.push([name, state.count, this.props, this.state.count])
+        }
+    }
+
+    const label = new Label().buildWith('Total')
+    label.setState({count: 1})
+    assert.throws(() => label.buildWith(''), /missing label/)
+    assert.equal(label.props, 'Total')
+    await Promise.resolve()
+    assert.deepEqual(renders, [['Total', undefined], ['Total', 1]])
+    assert.deepEqual(updates, [['Total', undefined, 'Total', 1]])
+})
+
+test('a throwing unmount hook still releases listeners and cancels queued work', async () => {
+    const events = []
+    const item = new GenComponent()
+    item.render = name => events.push(name)
+    item.componentWillUnmount = () => {
+        item.unmount()
+        throw new Error('cleanup failed')
+    }
+
+    item.buildWith('first')
+    item.onCleanup(() => events.push('released'))
+    item.setState({queued: true})
+    assert.throws(() => item.unmount(), /cleanup failed/)
+    item.buildWith('next')
+    await Promise.resolve()
+    assert.deepEqual(events, ['first', 'released', 'next'])
+})
+
+test('removing a component during an update skips the update hook', () => {
+    const events = []
+    const item = new GenComponent()
+    item.render = visible => {
+        if (!visible) {
+            item.unmount()
+        }
+    }
+
+    item.componentDidMount = () => events.push('mounted')
+    item.componentDidUpdate = () => assert.fail('detached update')
+    item.componentWillUnmount = () => events.push('unmounted')
+    item.buildWith(true).buildWith(false).buildWith(true)
+    assert.deepEqual(events, ['mounted', 'unmounted', 'mounted'])
 })

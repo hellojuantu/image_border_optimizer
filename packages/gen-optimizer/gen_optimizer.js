@@ -2,7 +2,7 @@ export default class GenOptimizer {
     #lifetime = new AbortController()
     #ready = false
 
-    constructor(canvas, {area = canvas.parentElement, wrapper = canvas.parentElement, pixelRatio = () => 1} = {}) {
+    constructor(canvas, {area = canvas.parentElement, wrapper, keyboardTarget = canvas, pixelRatio = () => 1} = {}) {
         this.canvas = canvas
         this.canvasArea = area
         this.canvasWrapper = wrapper
@@ -10,8 +10,8 @@ export default class GenOptimizer {
         this.pixelRatio = pixelRatio
         this.applyResolution()
         window.addEventListener('resize', () => this.applyResolution(), {signal: this.#lifetime.signal})
-        this.setupKeys()
-        this.setupMouse()
+        this.setupKeys(keyboardTarget)
+        this.setupMouse(keyboardTarget)
     }
 
     destroy() {
@@ -33,8 +33,12 @@ export default class GenOptimizer {
             this.context.setTransform(this.ratio, 0, 0, this.ratio, 0, 0)
         }
 
-        this.canvasWrapper.style.width = this.canvas.style.width = w + 'px'
-        this.canvasWrapper.style.height = this.canvas.style.height = h + 'px'
+        this.canvas.style.width = w + 'px'
+        this.canvas.style.height = h + 'px'
+        if (this.canvasWrapper) {
+            this.canvasWrapper.style.width = this.canvas.style.width
+            this.canvasWrapper.style.height = this.canvas.style.height
+        }
     }
 
     applyResolution() {
@@ -63,12 +67,21 @@ export default class GenOptimizer {
         }, {signal: this.#lifetime.signal})
     }
 
-    setupKeys() {
+    setupKeys(target) {
         this.actions = new Map()
+        if (target === this.canvas && !target.hasAttribute('tabindex')) {
+            target.tabIndex = 0
+            this.#lifetime.signal.addEventListener('abort', () => {
+                if (target.getAttribute('tabindex') === '0') {
+                    target.removeAttribute('tabindex')
+                }
+            }, {once: true})
+        }
+
         for (const type of ['keydown', 'keyup']) {
-            this.#listenInput(window, type, event => {
+            this.#listenInput(target, type, event => {
                 const action = this.actions.get(event.key) || this.actions.get(event.key.toLowerCase())
-                if (!action || event.target.closest('input, textarea, select, dialog, [contenteditable]')) {
+                if (!action || event.target.closest?.('input, textarea, select, dialog, [contenteditable]')) {
                     return
                 }
 
@@ -78,7 +91,7 @@ export default class GenOptimizer {
         }
     }
 
-    setupMouse() {
+    setupMouse(keyboardTarget) {
         this.mouseActions = []
         let pointerId
         this.#lifetime.signal.addEventListener('abort', () => {
@@ -106,7 +119,12 @@ export default class GenOptimizer {
                 return
             }
 
-            document.activeElement?.blur()
+            if (keyboardTarget === this.canvas) {
+                this.canvas.focus({preventScroll: true})
+            } else {
+                document.activeElement?.blur()
+            }
+
             this.canvas.setPointerCapture(event.pointerId)
             pointerId = event.pointerId
             this.drawing = true

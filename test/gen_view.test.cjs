@@ -1,7 +1,8 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
+const {openRuntime} = require('../test-support/runtime.cjs')
+const {bindView} = require('@inktack/gen-optimizer')
 const {editor, drag, command} = require('../test-support/editor.cjs')
-const {bindView} = require('../src/gen_optimizer/gen_view.js')
 
 test('a view applies initial and changed fields independently, even when reusing the input object', () => {
     const writes = []
@@ -60,12 +61,9 @@ test('selection and locking only write to changed layer fields', async t => {
 })
 
 test('reordering a focused row keeps its input when moveBefore is unavailable', async t => {
-    const page = await editor(t)
-    await page.route('https://editor.test/gen_list', route =>
-        route.fulfill({path: 'src/gen_optimizer/gen_list.js', contentType: 'text/javascript'}))
-
+    const page = await openRuntime(t)
     const result = await page.evaluate(async () => {
-        const {default: GenList} = await import('/gen_list')
+        const {GenList} = await import('/index.js')
         const parent = document.createElement('div')
         document.body.append(parent)
         parent.moveBefore = undefined
