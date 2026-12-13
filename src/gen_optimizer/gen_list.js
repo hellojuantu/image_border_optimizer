@@ -37,7 +37,8 @@ export default class GenList {
             const node = this.#nodes.get(key) ?? this.create(item)
             this.#nodes.set(key, node)
             this.update(node, item, index, items)
-            if (node !== cursor) {
+            const followsCursor = node === cursor?.nextElementSibling
+            if (node !== cursor && !followsCursor) {
                 if (node.parentNode === parent && parent.moveBefore) {
                     parent.moveBefore(node, cursor)
                 } else {

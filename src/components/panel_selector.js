@@ -1,5 +1,6 @@
 import {icon} from "./icons"
 import GenList from '../gen_optimizer/gen_list'
+import {bindView} from '../gen_optimizer/gen_view'
 import GenComponent from "../gen_optimizer/gen_component"
 import {e} from "../gen_optimizer/gen_utils"
 import {config} from "../config/config"
@@ -11,19 +12,14 @@ export default class PanelSelector extends GenComponent {
         super(control.scene)
         this.control = control
         this.list = e('.image-list')
+        this.views = new WeakMap()
         this.rows = new GenList(this.list, {
             create: () => this.createRow(),
-            update: (row, panel, index) => {
-                row.dataset.index = index
-                const active = index === config.index.value
-                row.classList.toggle('image-active', active)
-                const name = row.querySelector('.image-name')
-                name.setAttribute('aria-current', String(active))
-                if (name.textContent !== panel.image.dataset.name) {
-                    name.textContent = panel.image.dataset.name
-                    name.title = name.textContent + ' · Double-click or press Enter to rename'
-                }
-            },
+            update: (row, panel, index) => this.views.get(row)({
+                index,
+                active: index === config.index.value,
+                name: panel.image.dataset.name,
+            }),
         })
     }
 
@@ -160,6 +156,19 @@ export default class PanelSelector extends GenComponent {
             <button type="button" aria-label="Copy image" title="Copy image" data-value="action.copyImage">${icon("copy")}</button>
             <button type="button" aria-label="Delete canvas" title="Delete canvas" data-value="action.delete">${icon("delete")}</button>
         `
+
+        const label = row.querySelector('.image-name')
+        this.views.set(row, bindView({
+            index: index => row.dataset.index = index,
+            active: active => {
+                row.classList.toggle('image-active', active)
+                label.setAttribute('aria-current', String(active))
+            },
+            name: name => {
+                label.textContent = name
+                label.title = name + ' · Double-click or press Enter to rename'
+            },
+        }))
 
         return row
     }

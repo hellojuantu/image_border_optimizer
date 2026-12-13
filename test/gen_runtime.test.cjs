@@ -178,3 +178,33 @@ test('destroy during restore cancels the first draw and pending frames', async t
 
     assert.deepEqual(events, ['unmount'])
 })
+
+test('moving one keyed row in either direction moves just one DOM node', async t => {
+    const page = await openRuntime(t)
+    const moves = await page.evaluate(async () => {
+        const {default: GenList} = await import('/gen_list')
+        const parent = document.createElement('ol')
+        document.body.append(parent)
+        const list = new GenList(parent, {
+            create: () => document.createElement('li'),
+            update: (node, key) => node.value = key,
+        })
+
+        const keys = Array.from({length: 100}, (_, i) => i)
+        list.render(keys)
+        const observer = new MutationObserver(() => {})
+        observer.observe(parent, {childList: true})
+        const reorder = order => {
+            list.render(order)
+            if (!order.every((key, i) => list.get(key) === parent.children[i])) {
+                throw new Error('unexpected row order')
+            }
+
+            return observer.takeRecords().flatMap(record => [...record.addedNodes]).length
+        }
+
+        return [reorder([...keys.slice(1), 0]), reorder(keys), reorder(keys)]
+    })
+
+    assert.deepEqual(moves, [1, 1, 0])
+})

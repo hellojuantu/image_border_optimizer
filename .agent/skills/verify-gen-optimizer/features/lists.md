@@ -21,6 +21,7 @@ Preconditions: Start each editor test on an empty desktop board at 100% zoom.
 - **Update rows.** Run `node --test test/keyed_layers.test.cjs`. Rename the moved rectangle to Build, move it down and delete Ellipse. The original row survives and both move buttons become disabled.
 - **Follow focus.** Run `.agent/skills/verify-gen-optimizer/check proof`. After Move up, the original Rectangle button has focus. Shift+F10 opens Layer actions. Escape returns to the pressed Rectangle button.
 - **Reload.** The last step reopens the page. Compare the restored list with the moved list. Both show Rectangle above Ellipse.
+- **Reorder cost.** Run `node --test test/gen_runtime.test.cjs test/keyed_layers.test.cjs`. Moving the first of 100 rows to the end and back adds one node each way. Repeating the order adds none. Switching canvases leaves unrelated rows untouched.
 - **Partial updates.** Run `node --test test/gen_view.test.cjs`. Watch DOM mutations when selecting and locking layers. Unchanged fields stay untouched and a detached button cannot act on a new canvas.
 
 ## Gotchas
