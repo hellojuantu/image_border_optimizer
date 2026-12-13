@@ -82,7 +82,7 @@ test('panning skips offscreen image draws and returns to identical pixels', asyn
     assert.equal(await canvas.evaluate(canvas => canvas.toDataURL()), original)
 })
 
-test('pen ink from imported vertices outside nominal frame remains visible', async t => {
+test('pen ink from imported vertices outside nominal frame stays visible and selectable', async t => {
     const page = await editor(t)
     const [file] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Control+s')])
     const bytes = await readFile(await file.path())
@@ -110,4 +110,8 @@ test('pen ink from imported vertices outside nominal frame remains visible', asy
     await canvas.dispatchEvent('wheel', {deltaX: -5000})
     await frame(page)
     assert.ok(await hasInk())
+    const center = await page.locator('.center').boundingBox()
+    await page.mouse.click(center.x + center.width / 2, center.y + center.height / 2, {button: 'right'})
+    assert.ok(await page.getByRole('menu', {name: 'Layer actions'}).isVisible())
+    assert.equal(await page.locator('.layer-label').getAttribute('aria-pressed'), 'true')
 })

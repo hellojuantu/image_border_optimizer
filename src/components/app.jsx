@@ -173,7 +173,11 @@ class Toolbar extends MobilePanels {
         return (
             <>
                 <FileMenu page={page} panel={page.panel}/>
-                <Find page={page} onOpen={this.closePanels}/>
+                <Find page={page} onOpen={this.closePanels} onCrampedClose={() => {
+                    if (!compact.matches) {
+                        this.setState({collapsed: true})
+                    }
+                }}/>
                 <div className={compact.matches ? 'mobile-panels' : 'mobile-panels sidebar-toggle'} role="group" aria-label="Panels">
                     <button type="button" data-panel="canvases" hidden={!this.hasPanels} aria-controls="canvases" aria-expanded={expanded} aria-label="Canvases and layers" title="Canvases and layers">
                         <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">

@@ -1,9 +1,10 @@
 import {showShortcuts} from '../components/shortcuts.jsx'
 import {applyCanvasTheme} from '../components/theme'
-import {intersects, shapeBounds} from './selection'
+import {shapeBounds, visibleBounds, visibleIntersection} from './selection'
 import {bindTouch} from './touch'
 import {config} from '../config/config'
 import {e} from '../gen_optimizer/gen_utils'
+import {worldPoint} from '../gen_optimizer/rotation'
 import '../public/css/board.css'
 
 const scale = () => config.zoom.value / 100
@@ -22,6 +23,27 @@ function fitView(bounds, area, limit = 100) {
         y: Math.round((bounds.y + bounds.h / 2) * factor - area.y) / factor,
         zoom,
     }
+}
+
+function fitContent(shapes, area) {
+    const bounds = visibleBounds(shapes)
+    if (!bounds) {
+        return null
+    }
+
+    const fits = box => box.w <= area.width * 100 && box.h <= area.height * 100
+    if (fits(bounds)) {
+        return fitView(bounds, area)
+    }
+
+    const first = shapes.find(shape => shape.opacity !== 0)
+    const frame = shapeBounds([first])
+    if (fits(frame)) {
+        return fitView(frame, area)
+    }
+
+    const [x, y] = first.segments?.()[0] ?? first.points?.()[0] ?? [first.x + first.w / 2, first.y]
+    return fitView({...worldPoint(first, x, y), w: 0, h: 0}, area)
 }
 
 export function prepareBoard(page) {
@@ -82,6 +104,11 @@ export default class Viewport {
             }
 
             this.covers = controls.map(control => control.getBoundingClientRect()).filter(rect => rect.width && rect.height)
+            const crop = document.querySelector('.home > .image-crop')
+            if (crop) {
+                this.covers.push(crop.getBoundingClientRect())
+            }
+
             if (previous && width === previous.width && height === previous.height) {
                 this.page.scene.getComponent('footer').updateVisibility()
                 return
@@ -95,10 +122,9 @@ export default class Viewport {
                         continue
                     }
 
-                    const bounds = shapeBounds(panel.shapes)
-                    const fitted = bounds && fitView(bounds, previous.area)
+                    const fitted = fitContent(panel.shapes, previous.area)
                     if (fitted && view.x === fitted.x && view.y === fitted.y && view.zoom === fitted.zoom) {
-                        Object.assign(view, fitView(bounds, area))
+                        Object.assign(view, fitContent(panel.shapes, area))
                         if (panel === this.page.panel) {
                             this.page.setZoom(view.zoom)
                         }
@@ -128,28 +154,18 @@ export default class Viewport {
             }
 
             hasContent = true
-            if (!intersects(shape, view)) {
+            const visiblePart = visibleIntersection(shape, view)
+            if (!visiblePart) {
                 return false
             }
 
-            if (!this.covers.length) {
-                return true
-            }
-
-            const {x, y, w, h} = shapeBounds([shape])
+            const {x, y, w, h} = visiblePart
             const left = (x - view.x) * scale, top = (y - view.y) * scale
             return !this.covers.some(rect => left >= rect.left && top >= rect.top
                 && left + w * scale <= rect.right && top + h * scale <= rect.bottom)
         })
 
         return hasContent && !visible
-    }
-
-    returnToContent() {
-        const bounds = shapeBounds(this.page.panel.shapes.filter(shape => shape.opacity !== 0))
-        if (bounds) {
-            this.fitBounds(bounds)
-        }
     }
 
     sync() {
@@ -175,23 +191,25 @@ export default class Viewport {
 
     fit(selectionOnly = false) {
         const {panel, shapeControl} = this.page
-        const bounds = selectionOnly ? shapeControl.selection.bounds() : shapeBounds(panel.shapes)
-        if (selectionOnly && !bounds) {
+        if (selectionOnly) {
+            const bounds = shapeControl.selection.bounds()
+            if (bounds) {
+                this.fitBounds(bounds, 1600)
+            }
+
             return
         }
 
-        if (!bounds) {
-            panel.view.x = panel.view.y = 0
-            this.page.setZoom(100)
-            return
-        }
-
-        this.fitBounds(bounds, selectionOnly ? 1600 : 100)
+        this.applyView(fitContent(panel.shapes, this.visibleArea()) ?? {x: 0, y: 0, zoom: 100})
     }
 
     fitBounds(bounds, limit = 100, area = this.visibleArea()) {
+        this.applyView(fitView(bounds, area, limit))
+    }
+
+    applyView(next) {
         const {view} = this.page.panel
-        Object.assign(view, fitView(bounds, area, limit))
+        Object.assign(view, next)
         this.page.setZoom(view.zoom)
         this.refresh()
     }

@@ -5,7 +5,7 @@ import {icon} from './icons'
 import '../public/css/find.css'
 
 function searchKey(text) {
-    return text.normalize().toLocaleLowerCase().replaceAll('ς', 'σ').replaceAll('ß', 'ss')
+    return text.normalize().toLowerCase().toUpperCase().normalize()
 }
 
 export default class Find extends GenComponent {
@@ -36,6 +36,15 @@ export default class Find extends GenComponent {
         this.setState({count, index: 0})
     }
 
+    search = event => {
+        if (event.isComposing || this.query === this.input.value) {
+            return
+        }
+
+        this.query = this.input.value
+        this.navigate(0)
+    }
+
     navigate(direction) {
         const {page} = this.props
         const query = searchKey(this.input.value.trim())
@@ -57,8 +66,11 @@ export default class Find extends GenComponent {
         const view = window.visualViewport
             ?? {width: innerWidth, height: innerHeight, offsetLeft: 0, offsetTop: 0}
 
-        this.bar.style.setProperty('--viewport-width', view.width + 'px')
-        this.bar.style.setProperty('--viewport-center', view.offsetLeft + view.width / 2 + 'px')
+        const sidebar = document.querySelector('.canvas-panel').getBoundingClientRect()
+        const left = view.width >= 600 ? Math.max(view.offsetLeft, sidebar.right) : view.offsetLeft
+        const width = view.offsetLeft + view.width - left
+        this.bar.style.setProperty('--viewport-width', width + 'px')
+        this.bar.style.setProperty('--viewport-center', left + width / 2 + 'px')
         this.bar.style.setProperty('--viewport-top', view.offsetTop + 'px')
         this.bar.toggleAttribute('data-short', view.height < 200)
         return view
@@ -130,6 +142,11 @@ export default class Find extends GenComponent {
     beforeToggle = event => {
         const {page, onOpen} = this.props
         if (event.newState === 'closed') {
+            if (this.match && this.bar.hasAttribute('data-cramped')) {
+                this.props.onCrampedClose()
+            }
+
+            this.query = ''
             this.input.value = ''
             this.clearMatch(null)
             return
@@ -156,7 +173,7 @@ export default class Find extends GenComponent {
                     }
                 }}>
                 <input type="search" aria-label="Find on canvas" placeholder="Find on canvas" autoFocus
-                    ref={node => this.input = node} onInput={() => this.navigate(0)}/>
+                    ref={node => this.input = node} onInput={this.search} onCompositionEnd={this.search}/>
                 <output>{count != null && (count ? (index + 1) + ' of ' + count : 'No results')}</output>
                 <button type="button" aria-label="Previous match" title="Previous match (Shift+Enter)"
                     disabled={!count} onClick={() => this.navigate(-1)}>{icon('up')}</button>

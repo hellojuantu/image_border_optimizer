@@ -5,7 +5,7 @@ import CommandMenu from './command_menu'
 import {compact} from './mobile'
 import {GenComponent} from '@inktack/gen-optimizer'
 import {applyCanvasTheme} from './theme'
-import {shapeBounds} from '../controls/selection'
+import {visibleBounds} from '../controls/selection'
 import '../public/css/minimap.css'
 
 function projection(canvas, view, bounds) {
@@ -41,7 +41,7 @@ function paint(canvas, panel, {scale, dx, dy}) {
     context.scale(scale, scale)
     for (let i = panel.shapes.length - 1; i >= 0; i--) {
         const shape = panel.shapes[i]
-        if (!shape.isDeleted()) {
+        if (!shape.isDeleted() && shape.opacity !== 0) {
             shape.render(context)
         }
     }
@@ -140,7 +140,7 @@ export default class Footer extends GenComponent {
                 </div>
                 {this.state.offscreen && (
                     <button type="button" className="return-to-content" onClick={() => {
-                        page.viewport.returnToContent()
+                        page.viewport.fit()
                         page.canvas.focus({preventScroll: true})
                     }}>{icon('fit')}Return to content</button>
                 )}
@@ -224,7 +224,7 @@ export default class Footer extends GenComponent {
         }
 
         if (!this.drag) {
-            this.transform = projection(this.canvas, view, shapeBounds(panel.shapes))
+            this.transform = projection(this.canvas, view, visibleBounds(panel.shapes))
             paint(this.canvas, panel, this.transform)
         }
 
