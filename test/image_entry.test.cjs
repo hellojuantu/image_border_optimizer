@@ -6,13 +6,15 @@ const {command, drag, editor, openTransform} = require('../test-support/editor.c
 for (const key of ['i', '9']) {
     test(`image shortcut ${key} opens the multi-file picker and one undo removes the batch`, async t => {
         const page = await editor(t)
+        const opened = page.waitForEvent('filechooser')
         await page.keyboard.press('r')
         await drag(page, [300, 180], [460, 240])
         const rows = page.locator('.layer-label')
         const buffer = await readFile('test/fixtures/tile.png')
         const files = ['first.png', 'second.png'].map(name => ({name, mimeType: 'image/png', buffer}))
         assert.equal(await page.locator('input[type=file][accept="image/*"]').count(), 1)
-        const [picker] = await Promise.all([page.waitForEvent('filechooser'), page.keyboard.press(key)])
+        await page.locator('#id-canvas').press(key)
+        const picker = await opened
         assert.ok(picker.isMultiple())
         await picker.setFiles(files)
         await rows.nth(2).waitFor()
