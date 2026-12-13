@@ -10,6 +10,27 @@ async function style(locator) {
 }
 
 for (const colorScheme of ['light', 'dark']) {
+    test(colorScheme + ' keeps the panel button selected while hovered and after a toolbar update', async t => {
+        const page = await editor(t)
+        await page.emulateMedia({colorScheme})
+        await page.getByTitle('Show panels').click()
+        const button = page.getByTitle('Focus mode')
+        const hover = await style(button)
+        await button.click()
+        assert.equal(await button.getAttribute('aria-pressed'), 'true')
+        const pressed = await style(button)
+        await page.mouse.move(550, 330)
+        assert.deepEqual(await style(button), pressed)
+        assert.notEqual(hover.backgroundColor, pressed.backgroundColor)
+        await page.keyboard.press('r')
+        assert.equal(await button.getAttribute('aria-pressed'), 'true')
+        await button.hover()
+        assert.deepEqual(await style(button), pressed)
+        await button.click()
+        assert.equal(await button.getAttribute('aria-pressed'), 'false')
+        assert.deepEqual(await style(button), hover)
+    })
+
     test(colorScheme + ' returns focus after Escape without outlining zoom, history, menus or fields', async t => {
         const page = await editor(t)
         await page.emulateMedia({colorScheme})
