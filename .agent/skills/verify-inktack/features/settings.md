@@ -23,7 +23,7 @@ Start in a fresh profile. The saved preference test seeds a previous naming choi
 - **Keyboard.** Run `node --test test/file_menu.test.cjs test/choice.test.cjs`. Open Settings from the menu. Arrow keys preview a choice. Escape closes the list while keeping Settings open. Enter accepts a choice and Tab moves focus without saving.
 - **Save and cancel.** Run `node --test --test-name-pattern='export mode changes|English settings' test/editor.test.cjs`. Cancel retains ZIP. Save followed by reload retains separate PNGs. The stored naming choice remains selected.
 - **Recover.** Run `node --test --test-name-pattern='settings keep actions|failed settings save' test/editor.test.cjs`. Save remains reachable in a short window. A storage failure leaves the dialog open and preserves the previous mode.
-- **Check density.** Run `node --test --test-name-pattern='saving resolution|HiDPI exports|high-resolution minimap' test/editor.test.cjs`. Check PNG dimensions at display and image resolution and confirm that the minimap keeps its CSS size.
+- **Check density.** Run `node --test --test-name-pattern='saving resolution|HiDPI exports|high-resolution minimap' test/editor.test.cjs`. Check PNG dimensions at display and 1× resolution and confirm that the minimap keeps its CSS size.
 
 ## Gotchas
 

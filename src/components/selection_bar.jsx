@@ -1,4 +1,52 @@
+import {GenComponent} from '@inktack/gen-optimizer'
+import {icon} from './icons'
 import '../public/css/selection.css'
+
+export class UnlockButton extends GenComponent {
+    refresh(bounds) {
+        if (bounds || this.props) {
+            this.buildWith(bounds)
+        }
+    }
+
+    unlock = () => {
+        const {shapeControl, canvas} = this.scene.page
+        if (shapeControl.selection.hasLocked) {
+            shapeControl.toggleLock()
+            canvas.focus({preventScroll: true})
+        }
+    }
+
+    render(bounds) {
+        if (!bounds) {
+            return null
+        }
+
+        const {view} = this.scene.panel
+        const {viewport, canvasArea} = this.scene.page
+        const scale = view.zoom / 100
+        const x = (bounds.x - view.x) * scale
+        const y = (bounds.y - view.y) * scale
+        const bottom = y + bounds.h * scale
+        if (x > canvasArea.clientWidth || y > canvasArea.clientHeight || x + bounds.w * scale < 0 || bottom < 0) {
+            return null
+        }
+
+        const area = viewport.visibleArea()
+        const size = 40
+        const minY = area.y - area.height / 2
+        const maxY = area.y + area.height / 2 - size
+        const above = y - size - 8
+        const left = Math.max(area.x - area.width / 2, Math.min(x, area.x + area.width / 2 - size))
+        const top = Math.max(minY, Math.min(maxY, above >= minY ? above : bottom + 8))
+        return (
+            <button type="button" className="canvas-unlock" title="Unlock selection" aria-label="Unlock selection"
+                style={{left: left + 'px', top: top + 'px', width: size + 'px'}} onClick={this.unlock}>
+                {icon('lock')}
+            </button>
+        )
+    }
+}
 
 const arrangement = [
     ['start', 'Align left', 'Align top', 'M3 3v18M7 6h14v4H7zM7 14h9v4H7z'],

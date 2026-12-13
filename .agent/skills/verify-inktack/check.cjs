@@ -5,7 +5,7 @@ const {mkdir, mkdtemp, readFile, writeFile} = require('node:fs/promises')
 const path = require('node:path')
 const {chromium} = require('playwright-core')
 
-async function checkExport(page, output, name, width, height, filename = 'Whiteboard.png') {
+async function checkExport(page, output, name, width, height, filename = 'Whiteboard.png', inset = 20) {
     const [download] = await Promise.all([
         page.waitForEvent('download'),
         page.locator('.image-active').getByRole('button', {name: 'Export PNG', exact: true}).click(),
@@ -16,7 +16,7 @@ async function checkExport(page, output, name, width, height, filename = 'Whiteb
     const png = await readFile(file)
     assert.equal(png.toString('ascii', 1, 4), 'PNG')
     assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [width, height], file)
-    const mismatch = await page.evaluate(async bytes => {
+    const mismatch = await page.evaluate(async ({bytes, inset}) => {
         const image = await createImageBitmap(new Blob([Uint8Array.from(bytes)], {type: 'image/png'}))
         const {width, height} = image
         const ctx = new OffscreenCanvas(width, height).getContext('2d')
@@ -26,7 +26,7 @@ async function checkExport(page, output, name, width, height, filename = 'Whiteb
         for (let y = 0; y < height; y++) {
             for (let x = 0; x < width; x++) {
                 const edge = Math.min(x, y, width - x - 1, height - y - 1)
-                const expected = edge === 20 || edge === 21 ? graphite : paper
+                const expected = edge === inset || edge === inset + 1 ? graphite : paper
                 const start = 4 * (y * width + x)
                 if (expected.some((value, i) => pixels[start + i] !== value)) {
                     return {x, y, expected, actual: [...pixels.slice(start, start + 4)]}
@@ -34,7 +34,7 @@ async function checkExport(page, output, name, width, height, filename = 'Whiteb
             }
         }
         return null
-    }, [...png])
+    }, {bytes: [...png], inset})
     assert.deepEqual(mismatch, null, file)
     console.log('Verified', file, width, height)
 }
@@ -224,15 +224,16 @@ async function verify(page, scheme, output) {
     await capture('settings')
     await button('Cancel').click()
     await button('Main menu').click()
-    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), button('Open images').click()])
+    await button('New canvas').click()
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), button('Insert image').click()])
     await chooser.setFiles(path.resolve(output, 'export.png'))
-    await page.locator('.image-active').getByText('export.png', {exact: true}).waitFor()
+    await page.locator('.layer-label').getByText('export.png', {exact: true}).waitFor()
     await capture('import')
-    await checkExport(page, output, 'import-export', 220, 140, 'export.png')
+    await checkExport(page, output, 'import-export', 260, 180, 'Canvas 2.png', 40)
     await button('Main menu').click()
     await theme.waitFor()
-    assert.ok(await paper.isHidden())
-    assert.ok(await grid.isHidden())
+    assert.ok(await paper.isVisible())
+    assert.ok(await grid.isVisible())
     await page.getByRole('link', {name: 'Examples', exact: true}).click()
     const gallery = page.getByRole('dialog', {name: 'Examples'})
     await gallery.locator('canvas').first().waitFor()

@@ -71,12 +71,13 @@ async function openFromWelcome(page, name, accept) {
     return chooser
 }
 
-test('Getting started opens images and editable boards through their own file choosers', async t => {
+test('Getting started inserts image layers and reopens them as an editable board', async t => {
     const source = await starter(t)
     const images = await openFromWelcome(source, 'Open images', 'image/*')
     assert.ok(images.isMultiple())
     await images.setFiles('test/fixtures/tile.png')
-    await source.locator('.image-active').getByText('tile.png', {exact: true}).waitFor()
+    await source.locator('.layer-label').getByText('tile.png', {exact: true}).waitFor()
+    assert.deepEqual(await source.locator('.image-name').allInnerTexts(), ['Whiteboard.png'])
     assert.ok(await welcome(source).isHidden())
     const [download] = await Promise.all([source.waitForEvent('download'), source.keyboard.press('Control+s')])
     const page = await starter(t)
@@ -86,8 +87,8 @@ test('Getting started opens images and editable boards through their own file ch
         name: download.suggestedFilename(), mimeType: 'application/octet-stream', buffer: await readFile(await download.path()),
     })
 
-    await page.locator('.image-block').nth(1).waitFor()
-    assert.deepEqual(await page.locator('.image-name').allInnerTexts(), ['Whiteboard.png', 'tile.png'])
+    await page.locator('.layer-label').getByText('tile.png', {exact: true}).waitFor()
+    assert.deepEqual(await page.locator('.image-name').allInnerTexts(), ['Whiteboard.png'])
     assert.ok(await welcome(page).isHidden())
 })
 
@@ -140,7 +141,7 @@ test('an empty board keeps its guide through menus, blank clicks and cancelled a
     assert.ok(await welcome(page).isHidden())
     await page.keyboard.press('Escape')
     await checkEmpty()
-    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), command(page, 'Open images')])
+    const chooser = await openFromWelcome(page, 'Open images', 'image/*')
     await chooser.setFiles([])
     await checkEmpty()
 })

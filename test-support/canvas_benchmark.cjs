@@ -10,15 +10,12 @@ function imageBoard(count) {
     const source = {name: 'tile.png', file: {id: 0, size: image.length, type: 'image/png'}}
     const side = Math.sqrt(count)
     const layers = Array.from({length: count}, (_, i) => ({
-        type: 'image', source, groupIds: [], w: 320, h: 180, border: 4, color: '#057b83',
+        type: 'image', source, groupIds: [], w: 320, h: 180, border: 4, opacity: 100, color: '#057b83',
         x: i % side * 480, y: Math.floor(i / side) * 320, rounded: true, angle: (i % 7 - 3) / 32,
     }))
 
-    const frame = {imageOffset: 0, borderLength: 0, borderColor: '#000000', shadowOffset: 0,
-        shadowColorAlpha: 0, shadowColor: '#000000', shadowBlur: 0}
-
-    const panel = {source: {name: 'Sheet'}, frame, width: 1000, height: 800, paper: {color: '#ffffff', grid: false}, layers}
-    const header = Buffer.from(JSON.stringify({format: 'image-border-optimizer', version: 2, panels: [panel], index: 0}))
+    const panel = {name: 'Sheet.png', paper: {color: '#ffffff', grid: false}, layers}
+    const header = Buffer.from(JSON.stringify({format: 'inktack', version: 3, panels: [panel], index: 0}))
     const size = Buffer.alloc(4)
     size.writeUInt32BE(header.length)
     return {name: 'Sheet.board', mimeType: 'application/octet-stream', buffer: Buffer.concat([size, header, image])}

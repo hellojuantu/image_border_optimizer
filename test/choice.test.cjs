@@ -44,7 +44,7 @@ test('a listbox near the bottom of a small dialog stays visible and clickable', 
     const list = page.getByRole('listbox')
     const bounds = await list.boundingBox()
     assert.ok(bounds.x >= 0 && bounds.y >= 0 && bounds.x + bounds.width <= 760 && bounds.y + bounds.height <= 280)
-    await list.getByRole('option', {name: 'Image resolution'}).click()
+    await list.getByRole('option', {name: '1× resolution'}).click()
     await resolution.click()
     await page.getByRole('heading', {name: 'Settings'}).click()
     assert.ok(await list.isHidden())

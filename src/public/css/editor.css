@@ -377,7 +377,7 @@ input[type=number]::-webkit-outer-spin-button {
     line-height: 16px;
 }
 
-.gen-input, footer input, .canvas-hw input {
+.gen-input {
     box-sizing: border-box;
     min-width: 0;
     width: 100%;
@@ -459,7 +459,7 @@ footer {
     gap: 10px;
 }
 
-.canvas-zoom, .history, .canvas-hw {
+.canvas-zoom, .history {
     background: var(--utility-bg);
     border-radius: 8px;
     box-shadow: var(--utility-shadow);
@@ -473,16 +473,6 @@ footer button {
 footer button:disabled {
     cursor: default;
     opacity: .4;
-}
-
-.canvas-hw {
-    gap: 6px;
-    padding: 3px 6px 3px 10px;
-}
-
-footer input, .canvas-hw input {
-    width: 72px;
-    height: 30px;
 }
 
 

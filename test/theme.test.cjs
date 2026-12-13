@@ -97,17 +97,18 @@ test('dark ink and map preserve inserted pixels, board data, PNG bytes and undo 
     assert.equal(await page.locator('.layer-label').count(), 1)
 })
 
-test('a framed image keeps its pixels when the surrounding workspace goes dark', async t => {
+test('an image layer keeps its pixels when the surrounding workspace goes dark', async t => {
     const page = await editor(t)
     await page.emulateMedia({colorScheme: 'light'})
-    await page.locator('#image-upload-input').setInputFiles('test/fixtures/tile.png')
-    await page.locator('.image-block').nth(1).waitFor()
+    await page.locator('#layer-upload').setInputFiles('test/fixtures/tile.png')
+    await page.locator('.layer-label').waitFor()
+    await page.keyboard.press('Escape')
     const frame = () => page.locator('#id-canvas').evaluate(async canvas => {
         await new Promise(requestAnimationFrame)
         return canvas.toDataURL()
     })
 
-    const surface = () => page.locator('#id-canvas-wrapper').evaluate(element => getComputedStyle(element).backgroundColor)
+    const surface = () => page.locator('#id-canvas-wrapper').evaluate(element => element.style.getPropertyValue('--ink-filter'))
     const before = await frame()
     const light = await surface()
     await page.emulateMedia({colorScheme: 'dark'})

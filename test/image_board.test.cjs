@@ -70,20 +70,14 @@ test('crop precedes mirroring and rounded borders have the same opacity as the p
     })
 })
 
-test('older image records default to full opacity', async t => {
-    const open = await fixture(t)
-    const page = await editor(t)
-    await open(page, {opacity: undefined})
-    await page.locator('.layer-label').click()
-    assert.equal(await page.getByLabel('Opacity').inputValue(), '100')
-})
-
 test('invalid image fields reject the entire board', async t => {
     const open = await fixture(t)
     for (const changes of [
         {link: 'javascript:alert(1)'},
         {rounded: 'true'},
+        {opacity: undefined},
         {opacity: -1},
+        {source: {name: 'missing.png'}},
         {crop: {x: 0.6, y: 0, w: 0.5, h: 1}},
         {crop: {x: 0, y: 0, w: 1, h: 0}},
     ]) {

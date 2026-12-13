@@ -17,8 +17,8 @@ export default class Welcome extends GenComponent {
             <aside className={contrast(this.scene.panel.paper.color)} aria-label="Getting started">
                 <div className="welcome-content">
                     <h1><span className="ink-logo">InkTack</span></h1>
-                    <p className="welcome-desktop">Drop an image, paste, or draw.</p>
-                    <p className="welcome-touch">Tap a tool or open an image.</p>
+                    <p className="welcome-desktop">Start drawing or open a board.</p>
+                    <p className="welcome-touch">Tap a tool to start drawing.</p>
                     <div className="welcome-actions">
                         <button type="button" onClick={() => images.current.click()}>
                             {icon('image')}Open images

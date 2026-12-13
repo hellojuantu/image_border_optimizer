@@ -6,7 +6,7 @@ import {shapeBounds} from './selection'
 import {copyStyle, pasteStyle} from './layer_style'
 import GenText from '../gen_optimizer/gen_text'
 
-const layerFormat = 'application/x-image-border-optimizer'
+const layerFormat = 'application/x-inktack'
 
 export function bindClipboard(page) {
     const {shapeControl, scene} = page
@@ -69,7 +69,7 @@ export function bindClipboard(page) {
         let shapes
         if (images.length) {
             event.preventDefault()
-            page.handleImageUpload(images, {center: true})
+            page.importImages(images)
             return
         } else if (copied && data.getData(layerFormat) === copied.id) {
             shapes = cloneLayers(scene, copied.shapes)

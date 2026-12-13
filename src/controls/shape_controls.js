@@ -76,13 +76,6 @@ export default class ShapeControls extends GenControls {
         this.showProperties()
     }
 
-    handleImageEvent(image, x, y) {
-        const shape = GenImage.new(this.scene, x, y, image)
-        shape.idle()
-        this.addLayer(shape)
-        this.select(shape)
-    }
-
     get single() {
         return this.selection.items.size === 1 ? this.selection.items.values().next().value : null
     }
@@ -334,6 +327,11 @@ export default class ShapeControls extends GenControls {
                 finish: type => {
                     if (this.marquee && type === 'pointerup') {
                         this.selection.marquee(x, y, x + this.marquee.w, y + this.marquee.h, additive)
+                    } else if (!additive && type === 'pointerup') {
+                        const shape = this.pointInShape(x, y)
+                        if (shape?.locked) {
+                            this.selection.select(shape)
+                        }
                     }
 
                     this.marquee = null
@@ -636,6 +634,8 @@ export default class ShapeControls extends GenControls {
         }
 
         this.eraser?.drawTrail()
+        const lockedBounds = this.selection.hasLocked ? this.selection.bounds() : null
+        this.scene.getComponent('unlock').refresh(lockedBounds)
         if (crop) {
             crop.draw(this.context)
             return
@@ -656,16 +656,16 @@ export default class ShapeControls extends GenControls {
             }
         }
 
-        if (this.single && !this.single.locked) {
+        if (lockedBounds) {
+            this.drawBounds(lockedBounds)
+        } else if (this.single) {
             withRotation(this.context, this.single, () => this.single.drawSelection())
         } else if (this.selection.items.size) {
             const bounds = this.rotation?.frame || this.selection.bounds()
             withRotation(this.context, bounds, () => {
                 this.drawBounds(bounds)
-                if (!this.selection.hasLocked) {
-                    for (const handle of resizeHandles(bounds)) {
-                        handle.draw(this.context)
-                    }
+                for (const handle of resizeHandles(bounds)) {
+                    handle.draw(this.context)
                 }
             })
         }

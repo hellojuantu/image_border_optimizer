@@ -194,16 +194,6 @@
         width: 36px;
     }
 
-    .home .canvas-hw:not([hidden]) {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        padding: 10px 14px;
-        border-top: 1px solid var(--line);
-        box-shadow: none;
-        border-radius: 0;
-    }
-
     .home .canvas-panel {
         overflow-y: auto;
         overscroll-behavior: contain;

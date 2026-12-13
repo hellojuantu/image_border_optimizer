@@ -3,8 +3,8 @@ import {snapshot, decodePanels} from '../scene/draft'
 import {readBoard, writeBoard} from '../scene/board_file'
 
 function isStarter(page) {
-    const {image, shapes, paper} = page.panel
-    return page.panels.length === 1 && !image.file && image.dataset.name === 'Whiteboard.png'
+    const {name, shapes, paper} = page.panel
+    return page.panels.length === 1 && name === 'Whiteboard.png'
         && !shapes.length && !paper.grid && paper.color === '#ffffff'
 }
 
@@ -52,7 +52,7 @@ export function bindBoardFiles(page) {
         }
 
         try {
-            const name = page.panel.image.dataset.name.replace(/\.png$/i, '')
+            const name = page.panel.name.replace(/\.png$/i, '')
             FileSaver.saveAs(writeBoard(snapshot(scene)), name + '.board')
         } catch {
             scene.message.error('Could not save this board.')

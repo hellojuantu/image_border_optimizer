@@ -1,7 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
-const {zoomPercent, editor, zoomAction, drag, showPanels} = require('../test-support/editor.cjs')
+const {zoomPercent, editor, zoomAction, drag, showPanels, command, openTransform} = require('../test-support/editor.cjs')
 
 async function exportPng(page) {
     const [download] = await Promise.all([
@@ -16,6 +16,7 @@ test('an image fits on import and keeps independent zoom and PNG bounds after na
     const page = await editor(t)
     const canvas = page.locator('#id-canvas')
     await zoomAction(page, 'Zoom in')
+    await command(page, 'New canvas')
     const pixels = await page.evaluate(async () => {
         const tile = document.createElement('canvas')
         tile.width = 1600
@@ -26,11 +27,13 @@ test('an image fits on import and keeps independent zoom and PNG bounds after na
         return tile.toDataURL().split(',')[1]
     })
 
-    await page.locator('#image-upload-input').setInputFiles({
+    await page.locator('#layer-upload').setInputFiles({
         name: 'wide.png', mimeType: 'image/png', buffer: Buffer.from(pixels, 'base64'),
     })
 
-    await page.locator('.image-block').nth(1).waitFor()
+    await page.locator('.layer-label').waitFor()
+    await openTransform(page)
+    const origin = Number(await page.getByLabel('X', {exact: true}).inputValue())
     const fit = Number(await zoomPercent(page))
     assert.ok(fit > 0 && fit < 100)
     const [x, y] = await page.evaluate(() => {
@@ -41,10 +44,10 @@ test('an image fits on import and keeps independent zoom and PNG bounds after na
 
     await page.keyboard.press('r')
     await drag(page, [x, y], [x + 50, y + 50])
-    assert.ok(Math.abs(Number(await page.getByLabel('X', {exact: true}).inputValue()) - 800) < 2)
+    assert.ok(Math.abs(Number(await page.getByLabel('X', {exact: true}).inputValue()) - origin - 800) < 2)
     const png = await exportPng(page)
-    assert.equal(png.readUInt32BE(16), 1600)
-    assert.equal(png.readUInt32BE(20), 800)
+    assert.equal(png.readUInt32BE(16), 1640)
+    assert.equal(png.readUInt32BE(20), 840)
     await page.keyboard.press('h')
     await drag(page, [x, y], [x + 80, y + 40])
     await zoomAction(page, 'Zoom in')
@@ -67,7 +70,7 @@ test('the old workspace resets once and new whiteboard edits survive reload', as
         }
 
         sessionStorage.seeded = 'yes'
-        const request = indexedDB.open('image-border-optimizer', 3)
+        const request = indexedDB.open('image-border-optimizer', 4)
         request.onupgradeneeded = () => {
             const workspace = request.result.createObjectStore('workspace')
             const panel = {
@@ -103,7 +106,7 @@ test('the old workspace resets once and new whiteboard edits survive reload', as
         }
     }))
 
-    assert.deepEqual(result, {version: 4, removed: true})
+    assert.deepEqual(result, {version: 5, removed: true})
     await page.keyboard.press('r')
     await drag(page, [350, 220], [450, 280])
     await layers.waitFor()
@@ -113,13 +116,27 @@ test('the old workspace resets once and new whiteboard edits survive reload', as
     await page.reload()
     await layers.waitFor()
     assert.deepEqual(await layers.allInnerTexts(), ['Rectangle'])
+    const keys = await page.evaluate(() => new Promise((resolve, reject) => {
+        const request = indexedDB.open('image-border-optimizer')
+        request.onerror = () => reject(request.error)
+        request.onsuccess = () => {
+            const db = request.result
+            const draft = db.transaction('workspace').objectStore('workspace').get('current')
+            draft.onerror = () => reject(draft.error)
+            draft.onsuccess = () => resolve(Object.keys(draft.result.panels[0]).sort())
+            db.close()
+        }
+    }))
+
+    assert.deepEqual(keys, ['id', 'layers', 'name', 'paper', 'view'])
     assert.deepEqual(await exportPng(page), png)
 })
 
-test('the image size fields accept pointer input and resize the exported frame', async t => {
+test('the image transform fields resize the layer and export its padded bounds', async t => {
     const page = await editor(t)
-    await page.locator('#image-upload-input').setInputFiles('test/fixtures/tile.png')
-    for (const [name, value] of [['Canvas width', '340'], ['Canvas height', '180']]) {
+    await page.locator('#layer-upload').setInputFiles('test/fixtures/tile.png')
+    await openTransform(page)
+    for (const [name, value] of [['Shape width', '340'], ['Shape height', '180']]) {
         const field = page.getByLabel(name)
         await field.click()
         assert.ok(await field.evaluate(input => input === document.activeElement))
@@ -128,8 +145,8 @@ test('the image size fields accept pointer input and resize the exported frame',
     }
 
     const png = await exportPng(page)
-    assert.equal(png.readUInt32BE(16), 340)
-    assert.equal(png.readUInt32BE(20), 180)
+    assert.equal(png.readUInt32BE(16), 380)
+    assert.equal(png.readUInt32BE(20), 220)
 })
 
 test('resizing a fitted desktop board keeps the drawing visible without overriding manual zoom', async t => {

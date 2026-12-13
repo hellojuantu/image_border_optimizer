@@ -70,7 +70,9 @@ test('text entry and property typing each produce one history entry', async t =>
 test('rapid undo and redo reuse decoded images and preserve panel navigation', async t => {
     const page = await editor(t)
     await rectangle(page)
-    await page.locator('#image-upload-input').setInputFiles('test/fixtures/tile.png')
+    await command(page, 'New canvas')
+    await page.locator('#layer-upload').setInputFiles('test/fixtures/tile.png')
+    await page.locator('.layer-label').waitFor()
     const panels = page.locator('.image-name')
     await panels.nth(1).waitFor()
     await page.evaluate(() => {
@@ -84,8 +86,11 @@ test('rapid undo and redo reuse decoded images and preserve panel navigation', a
     })
 
     assert.equal(await panels.count(), 2)
-    assert.equal(await page.locator('.image-name').last().innerText(), 'tile.png')
+    await panels.last().click()
+    assert.deepEqual(await page.locator('.layer-label').allInnerTexts(), ['tile.png'])
     await panels.first().click()
+    assert.deepEqual(await page.locator('.layer-label').allInnerTexts(), ['Rectangle'])
+    await page.keyboard.press('Control+z')
     assert.deepEqual(await page.locator('.layer-label').allInnerTexts(), ['Rectangle'])
     await page.keyboard.press('Control+z')
     assert.equal(await panels.count(), 1)
