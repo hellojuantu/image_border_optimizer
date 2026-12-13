@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Connect the dots · GenOptimizer</title>
+    <style>
+        body { margin: 0; background: #f3f6f5; color: #173533; font: 16px/1.5 system-ui, sans-serif }
+        main { width: min(640px, 90%); margin: 8vh auto }
+        h1 { margin: 0; font-size: clamp(1.6rem, 5vw, 2.2rem); letter-spacing: -.04em }
+        p { margin: .25rem 0 1.25rem; color: #476260 }
+        canvas {
+            display: block; width: 100%; height: auto; cursor: crosshair; touch-action: none;
+            border-radius: 16px; box-shadow: 0 0 0 1px #cbdad6, 0 8px 24px #1735330a;
+            background: white radial-gradient(#d6e1df 1px, transparent 1px) center / 20px 20px;
+        }
+        footer { display: flex; align-items: center; gap: 8px; margin-top: 16px }
+        output { margin-right: auto; font-variant-numeric: tabular-nums }
+        button {
+            min-height: 44px; padding: 0 16px; border: 0; border-radius: 10px;
+            background: #dbe8e5; color: inherit; font: inherit; font-weight: 600; cursor: pointer;
+        }
+        button:first-of-type { background: #096c63; color: white }
+        button:disabled { opacity: .5; cursor: default }
+        button:enabled:hover { filter: brightness(.92) }
+        :focus-visible { outline: 3px solid #c45324; outline-offset: 3px }
+    </style>
+</head>
+<body>
+<main>
+    <h1>Connect the dots</h1>
+    <p>Tap anywhere on the canvas to add a dot. Each new dot connects to the last.</p>
+    <canvas width="1280" height="800" aria-label="Drawing canvas"></canvas>
+    <div id="controls"></div>
+</main>
+<script type="module">
+    import {GenComponent, GenOptimizer, GenScene, h} from '../../packages/gen-optimizer/index.js'
+
+    class DotPad extends GenComponent {
+        state = {points: []}
+
+        componentDidMount() {
+            this.scene.optimizer.registerPointer((event, action, point) => {
+                if (action === 'down') {
+                    this.setState(({points}) => ({points: [...points, point]}))
+                }
+            })
+        }
+
+        componentDidUpdate() {
+            this.scene.optimizer.requestDraw()
+        }
+
+        render() {
+            const {points} = this.state
+            const disabled = points.length === 0
+            const undo = () => this.setState(({points}) => ({points: points.slice(0, -1)}))
+            const reset = () => this.setState({points: []})
+            return h('footer', null,
+                h('output', null, points.length, points.length === 1 ? ' dot' : ' dots'),
+                h('button', {type: 'button', onClick: undo, disabled}, 'Undo'),
+                h('button', {type: 'button', onClick: reset, disabled}, 'Reset'),
+            )
+        }
+    }
+
+    class DotScene extends GenScene {
+        coordinates(event) {
+            const box = this.canvas.getBoundingClientRect()
+            return {
+                x: (event.clientX - box.left) * this.canvas.width / box.width,
+                y: (event.clientY - box.top) * this.canvas.height / box.height,
+            }
+        }
+
+        draw() {
+            const {points} = this.getComponent('pad').state
+            const ctx = this.context
+            ctx.lineWidth = 6
+            ctx.strokeStyle = '#096c63'
+            ctx.beginPath()
+            for (const {x, y} of points) ctx.lineTo(x, y)
+            ctx.stroke()
+            for (const point of points) {
+                ctx.fillStyle = point === points.at(-1) ? '#de5b28' : ctx.strokeStyle
+                ctx.beginPath()
+                ctx.arc(point.x, point.y, 14, 0, 2 * Math.PI)
+                ctx.fill()
+            }
+        }
+    }
+
+    const optimizer = new GenOptimizer(document.querySelector('canvas'))
+    const scene = new DotScene(optimizer)
+    scene.bindComponent('pad', new DotPad(scene)).mount(document.querySelector('#controls'))
+    window.addEventListener('pagehide', event => {
+        if (!event.persisted) optimizer.destroy()
+    })
+    await optimizer.runWithScene(scene)
+</script>
+</body>
+</html>

@@ -1,19 +1,63 @@
 # GenOptimizer
 
-[GenOptimizer](../packages/gen-optimizer/) is a standalone UI component framework and Canvas rendering engine. It has no runtime dependencies. InkTack uses the local package through the same [public entry point](../packages/gen-optimizer/index.js) as the browser tests.
+GenOptimizer renders InkTack’s interface and schedules its Canvas frames. The [local ESM package](../packages/gen-optimizer/) has no runtime dependencies. Its UI layer works without a canvas.
 
-The UI layer writes directly to DOM nodes and can run without a canvas. The engine handles pointer input, pixel density and frame scheduling. InkTack owns the shapes, board files, menus and notifications.
+## Write a component
 
-```mermaid
-flowchart LR
-    Runtime[GenOptimizer] -->|input and frames| Scene[MainScene]
-    Scene --> Controls[Drawing controls]
-    Scene --> UI[GenComponent]
-    Scene --> Draft[Draft and board files]
-    UI -->|layers and canvases| List[GenList]
+InkTack’s [Babel configuration](../babel.config.json) compiles JSX to `@inktack/gen-optimizer/jsx-runtime`. Save views as `.jsx`. TypeScript consumers can use `"jsx": "react-jsx"` and `"jsxImportSource": "@inktack/gen-optimizer"` with the [package declarations](../packages/gen-optimizer/index.d.ts).
+
+```jsx
+import {createRoot, GenComponent} from '@inktack/gen-optimizer'
+
+function Count({value}) {
+    return <output>{value} clicks</output>
+}
+
+class Counter extends GenComponent {
+    state = {count: 0}
+
+    increment = () => this.setState(({count}) => ({count: count + 1}))
+
+    render({label}) {
+        return (
+            <section>
+                <button type="button" onClick={this.increment}>{label}</button>
+                <Count value={this.state.count}/>
+            </section>
+        )
+    }
+}
+
+const root = createRoot(document.querySelector('main'))
+root.render(<Counter label="Add"/>)
 ```
 
-## Start a scene
+Call `root.render` again to change props and `root.unmount()` to release the tree. A function component computes a view from props. Use a class for local state or a lifetime. Nested classes return one HTML or SVG element. A function or standalone root can also return an array or an unkeyed fragment.
+
+- **Lists** use unique sibling keys. Matching keys and types keep the same instance, input and focus. InkTack keys [layer rows](../src/components/layer_list.jsx) by shape identity.
+- **Events** use browser events. Use `onInput` for each edit and `onChange` for the browser’s change event. A controlled field takes its value from the view. Omit `value` for an uncontrolled field.
+- **Refs** receive the node after insertion and `null` on release. Use them for focus, layout and Canvas drawing. The [gallery](../src/components/examples.jsx) observes visible previews and keeps their canvases when switching categories.
+- **Styles** take an object. Use explicit units for lengths. SVG attributes such as `stroke-width` keep their native spelling.
+
+## Update state
+
+`setState` queues an object patch or an updater. Reading `this.state` during the event returns the committed snapshot. Updaters run in order with the accumulated state and latest props. Returning `null` skips the patch. An equal object patch still requests a render.
+
+| Method | Timing |
+| --- | --- |
+| `render(props)` | Produces the current view. Keep it free of effects. |
+| `componentDidMount()` | Runs once after the first commit, when refs are ready. |
+| `shouldComponentUpdate(nextProps, nextState)` | Return false to commit the values without repainting. |
+| `componentDidUpdate(previousProps, previousState)` | Runs after a repaint. |
+| `setState(patch, callback)` | Runs the callback after the batch, including skipped repaints. |
+| `forceUpdate(callback)` | Bypasses the update guard. |
+| `componentWillUnmount()` | Releases resources before the component detaches its listeners. |
+
+A microtask processes parents before their children. A parent supplying fresh props consumes the child’s pending patches in that render. Removing the child cancels its queued work. Updates scheduled by a commit callback run in a later batch.
+
+Use `this.listen` for external events and `this.onCleanup` for resources such as a Sortable instance. Re-entering a component during its own render throws. The [choice control](../src/components/choice.jsx) owns its popover and releases outside listeners when it closes.
+
+## Connect a canvas
 
 ```js
 import {GenOptimizer, GenScene} from '@inktack/gen-optimizer'
@@ -23,113 +67,12 @@ const scene = new GenScene(optimizer)
 await optimizer.runWithScene(scene)
 ```
 
-For a standalone browser page, serve the [package directory](../packages/gen-optimizer/) with the page and import from `./gen-optimizer/index.js`. The bare package name above resolves in InkTack after `npm ci`.
+Try [Connect the dots](examples/gen-optimizer.html) on a local static host serving the repository root. It imports the ESM package directly and uses `h` to construct views without a compiler. Each edit updates the counter and asks for one frame.
 
-By default, the canvas receives shortcuts while focused. Clicking or tabbing to a second canvas releases held keys on the first. Resizing affects only the canvas. InkTack opts into page-wide shortcuts with `keyboardTarget: window` and supplies a wrapper, area and pixel ratio in [main.js](../src/main.js).
+For a scene-owned component, call `scene.bindComponent(name, instance).mount(host, props)`. Use `instance.buildWith(nextProps)` for a synchronous props update. Components managing an existing element, such as [CommandMenu](../src/components/command_menu.js), can start with `buildWith` and handle the element directly. `childSlot` ties a single child to a parent and a key. [MainScene](../src/scene/main_scene.jsx) uses it to switch board settings when the active paper changes.
 
-While `scene.restore()` is pending, the runtime ignores registered keyboard and pointer input. The first draw uses the latest pixel ratio and covers any draw requests made during restore. Calling `destroy()` before restore finishes cancels that draw.
+By default the focused canvas receives shortcuts. [InkTack](../src/main.jsx) opts into window shortcuts and supplies a wrapper, area and pixel ratio. The engine waits for scene restoration before dispatching input or painting. `updateCanvasHW(height, width)` takes logical dimensions and restores the pixel scale. Calls to `requestDraw()` share a frame. `optimizer.destroy()` cancels pending frames and unmounts the scene.
 
-After startup, repeated `requestDraw()` calls share one animation frame. Use `updateCanvasHW(height, width)` with logical dimensions. The runtime restores the pixel scale when resizing clears the canvas.
+## Verify a change
 
-## Mount a component
-
-```js
-import {GenComponent} from '@inktack/gen-optimizer'
-
-class Counter extends GenComponent {
-    state = {count: 0}
-    button = document.querySelector('#counter')
-
-    render(label) {
-        this.button.textContent = label + ' ' + this.state.count
-    }
-
-    componentDidMount() {
-        this.listen(this.button, 'click', () => {
-            this.setState(({count}) => ({count: count + 1}))
-        })
-    }
-}
-
-const counter = new Counter().buildWith('Clicks')
-```
-
-Use `buildWith(props)` to render immediately. Pass a single value or an object. The component exposes that value as `this.props`.
-
-| Hook | When it runs |
-| --- | --- |
-| `render(props)` | On the initial build and each update. Write the current view here. |
-| `componentDidMount()` | Once after the first successful render. Bind listeners here. |
-| `componentDidUpdate(previousProps, previousState)` | After a subsequent render. Compare with the last committed values before moving focus or repainting. |
-| `componentWillUnmount()` | Once on teardown. Pending renders are cancelled and listeners are released even if the hook throws. |
-
-`setState(patch)` merges changes immediately. An updater function receives the latest state and props. Return `null` or unchanged values to skip the render. Keep props and state immutable so previous values stay meaningful.
-
-Each microtask processes a batch in mount order. If a parent renders a child with new props, that render includes the child's queued state. If the parent removes the child, its queued render is skipped. A failed props render leaves the previous props and pending work intact.
-
-See [CommandMenu](../src/components/command_menu.js) for the file and zoom menus, [Minimap](../src/components/minimap.js) for viewport navigation and [MobilePanels](../src/components/mobile.js) for compact layouts.
-
-Use `this.listen` for DOM events and `this.onCleanup` for resources such as Sortable. Call `counter.unmount()` to release a standalone instance. For scene ownership, register it with `scene.bindComponent('counter', counter)` and remove it with `scene.unbindComponent('counter')`. `optimizer.destroy()` releases the runtime and unmounts the scene's registered components.
-
-## Give a component one child
-
-Create a [child slot](../packages/gen-optimizer/gen_children.js) once per parent mount. The file menu owns the board settings for the active paper.
-
-```js
-import {childSlot} from '@inktack/gen-optimizer'
-
-const renderSettings = childSlot(menu, () => new BoardSettings(scene))
-renderSettings(panel.image.file ? null : panel.paper)
-```
-
-The same key reuses the child and forwards new props. Changing the key releases the previous child first. A null key clears the slot. Unmounting the parent releases the child and disables the old slot.
-
-## Keep list items stable
-
-```js
-import {GenList} from '@inktack/gen-optimizer'
-
-const list = new GenList(document.querySelector('ul'), {
-    key: item => item.id,
-    create: () => document.createElement('li'),
-    update: (row, item) => {
-        row.textContent = item.name
-    },
-})
-list.render([{id: 1, name: 'Draft'}])
-list.render([{id: 1, name: 'Published'}])
-```
-
-Each key must be unique among siblings. When the requested row immediately follows the cursor, the list leaves it in place. The skipped row moves when its own key comes up. This keeps a single reorder to one DOM move in either direction. The default key is the item itself. [LayerList](../src/components/layer_list.js) keeps a row per shape and recalculates its move targets after sorting. [PanelSelector](../src/components/panel_selector.js) reuses each canvas row across renames and reordering, updating its index and active state.
-
-Use [bindView](../packages/gen-optimizer/gen_view.js) once per row to update individual fields. Omitted fields keep their values. Each setter runs on first use and again when its value changes according to `Object.is`.
-
-```js
-import {bindView} from '@inktack/gen-optimizer'
-
-const render = bindView({
-    name: value => label.textContent = value,
-    selected: value => label.setAttribute('aria-pressed', String(value)),
-})
-
-render({name: 'Ellipse', selected: false})
-render({selected: true})
-```
-
-## Handle input
-
-```js
-optimizer.registerPointer((event, action, {x, y}) => {
-    if (action === 'down') {
-        startStroke(x, y)
-    }
-})
-
-optimizer.registerAction('Backspace', status => {
-    if (status === 'up') {
-        deleteSelection()
-    }
-})
-```
-
-Pointer coordinates default to canvas offsets. MainScene converts them to board units using pan and zoom. Export uses the drawing bounds or image frame independently of the viewport.
+Run `npm test` from the repository root, then follow the [framework verification guide](../.agent/skills/verify-gen-optimizer/SKILL.md). The JSX lint rule in [eslint.config.mjs](../eslint.config.mjs) rejects hand-built elements and HTML injection in editor views. [The lint fixture](../test/block_spacing.test.cjs) checks both the rejected and accepted patterns.

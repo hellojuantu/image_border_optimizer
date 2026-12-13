@@ -59,7 +59,7 @@ npm run dev
 
 Open [localhost:3000](http://localhost:3000/). Run `npm test` for lint, build and tests, or `npm run build` to generate the static site in `dist/`.
 
-InkTack runs on [GenOptimizer](doc/gen_optimizer.md), a standalone UI component framework and Canvas rendering engine.
+InkTack runs on [GenOptimizer](doc/gen_optimizer.md), a standalone JSX component framework and Canvas rendering engine. See the [editor components](src/components/app.jsx) or try [Connect the dots](doc/examples/gen-optimizer.html).
 
 [Brand artwork](doc/brand/) · [Verification guide](.agent/skills/verify-inktack/SKILL.md)
 
