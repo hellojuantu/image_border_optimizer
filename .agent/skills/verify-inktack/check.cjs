@@ -183,7 +183,7 @@ async function verify(page, scheme, output) {
     assert.ok(await github.isHidden())
     await button('Main menu').click()
     await github.waitFor()
-    assert.equal(await github.getAttribute('href'), 'https://github.com/hellojuantu/image-border-optimizer')
+    assert.equal(await github.getAttribute('href'), 'https://github.com/hellojuantu/InkTack')
     assert.ok(await radio('System').isChecked())
     await capture('menu')
     await checkInk(page, box, scheme)
