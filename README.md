@@ -1,4 +1,6 @@
-# Image Border Optimizer
+# InkTack
+
+Annotate screenshots, connect steps and export the whole set.
 
 [Draw on an infinite whiteboard](https://genoptimizer.cn/) or [browse 33 editable examples](https://genoptimizer.cn/?examples). Drop an image on the board to move it as a layer. Drop it on **Canvases** to add a frame.
 
@@ -23,4 +25,4 @@ Open [localhost:3000](http://localhost:3000).
 
 Run `npm test` to lint, build and test the editor. Use `npm run build` to produce the static site in `dist/`.
 
-See [GenOptimizer](doc/gen_optimizer.md) for the canvas and event APIs. Thanks to [@lzy2005](https://github.com/lzy2005) for the [file picker](https://github.com/hellojuantu/image-border-optimizer/pull/10).
+See [GenOptimizer](doc/gen_optimizer.md) for the canvas and event APIs and [InkTack artwork](doc/brand/) for the editable logo. Thanks to [@lzy2005](https://github.com/lzy2005) for the [file picker](https://github.com/hellojuantu/image-border-optimizer/pull/10).

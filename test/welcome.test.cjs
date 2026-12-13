@@ -20,6 +20,32 @@ async function checkPanels(page) {
     assert.ok(await page.locator('.attr-container').isHidden())
 }
 
+test('brand artwork renders from local vector paths without font files', async () => {
+    for (const name of ['inktack', 'wordmark']) {
+        const svg = await readFile(path.join(__dirname, '../src/public/img', name + '.svg'), 'utf8')
+        assert.match(svg, /<path\b/)
+        assert.doesNotMatch(svg, /<(text|image|font|foreignObject)\b|@font-face|href="(?!#)/i)
+    }
+})
+
+test('the page, welcome and file menu share the InkTack identity', async t => {
+    const page = await starter(t)
+    assert.equal(await page.title(), 'InkTack')
+    const icon = page.locator('link[rel=icon]')
+    assert.match(await icon.getAttribute('href'), /inktack\.svg$/)
+    assert.ok(await icon.evaluate(element => new Promise(resolve => {
+        const image = new Image()
+        image.onload = () => resolve(image.naturalWidth > 0)
+        image.onerror = () => resolve(false)
+        image.src = element.href
+    })))
+
+    const heading = welcome(page).getByRole('heading', {name: 'InkTack'})
+    assert.ok(await heading.isVisible())
+    await page.getByRole('button', {name: 'Main menu'}).click()
+    assert.ok(await page.getByRole('group', {name: 'InkTack', exact: true}).isVisible())
+})
+
 test('Show panels reveals desktop controls without creating an edit', async t => {
     const page = await starter(t)
     await showPanels(page)

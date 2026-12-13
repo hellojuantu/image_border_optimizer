@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1010 250" width="1010" height="250">
+    <title>InkTack</title>
+    <g transform="translate(0 7.5) scale(2.35)" fill="#141517" id="pin">
+        <path transform="translate(46 54) rotate(34) translate(-50 -52)" d="M30 5 H70 A7 7 0 0 1 70 19 H68 L70 35 C78 38 83 44 83 51 Q83 53 81 53 H74 L52.25 101.3 V73.63 A7 7 0 1 0 47.75 73.63 V101.3 L26 53 H19 Q17 53 17 51 C17 44 22 38 30 35 L32 19 H30 A7 7 0 0 1 30 5 Z" />
+    </g>
+    <g transform="translate(247.5 40) scale(2.5)" fill="#141517" id="lettering">
+        <path d="M0 4 H13 V66 H0 Z" id="letter-I" />
+        <path d="M21 20 H33 V26 C36 21 41 19 47 19 C57 19 63 26 63 37 V66 H50.5 V39 C50.5 33 48 30 43 30 C37.5 30 33.5 34 33.5 40 V66 H21 Z" id="letter-n" />
+        <path d="M70 2 H82.5 V38 L98 20 H114 L96 39 L114.2 66 H104.8 Q99.2 66 96.4 61.8 L87.5 47 L82.5 52 V66 H70 Z" id="letter-k" />
+        <path d="M112 4 H157 V15 H138.5 V66 H125.5 V15 H104.58 Z" id="letter-T" />
+        <g transform="translate(-2)">
+            <path fill-rule="evenodd" d="M154 34 C155 24 163 19 175 19 C188 19 195 25 195 36 V66 H183 V61 C180 65 175 67 168 67 C159 67 153 62 153 54 C153 45 159 41 171 39 L183 37.5 V36 C183 31 180 28.5 174.5 28.5 C170 28.5 167 30.5 166 34 Z M183 46 L174 47.3 C168 48 165.5 50 165.5 53.2 C165.5 56.4 168 58 172 58 C178 58 183 54.2 183 48.8 Z" id="letter-a" />
+            <path d="M245 36 H233 C232 31.5 229 29 224 29 C217 29 213.5 35 213.5 43 C213.5 51 217 57 224 57 C229 57 232 54 233 49.5 H245 C243.5 60 236.5 67 224 67 C210 67 201 57.5 201 43 C201 28.5 210 19 224 19 C236 19 244 25.5 245 36 Z" id="letter-c" />
+            <g transform="translate(181)" id="letter-final-k">
+                <path d="M70 2 H82.5 V38 L98 20 H114 L96 39 L114.2 66 H104.8 Q99.2 66 96.4 61.8 L87.5 47 L82.5 52 V66 H70 Z" />
+            </g>
+        </g>
+    </g>
+</svg>

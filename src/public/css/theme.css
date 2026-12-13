@@ -186,10 +186,10 @@
 }
 
 [data-theme=dark] .welcome h1 {
-    color: #e2dfff;
+    color: #faf9f6;
 }
 
-[data-theme=dark] .welcome :is(.welcome-menu, .welcome-tools, kbd) {
+[data-theme=dark] .welcome kbd {
     color: #9999ad;
 }
 
@@ -202,7 +202,7 @@
 }
 
 [data-theme=dark] .welcome.dark-paper,
-[data-theme=dark] .welcome.dark-paper :is(h1, .welcome-menu, .welcome-tools, kbd, button, a) {
+[data-theme=dark] .welcome.dark-paper :is(h1, kbd, button, a) {
     color: #17171c;
 }
 
@@ -211,7 +211,7 @@
 }
 
 [data-theme=dark] .welcome.tinted-paper,
-[data-theme=dark] .welcome.tinted-paper :is(h1, .welcome-menu, .welcome-tools, kbd, button, a) {
+[data-theme=dark] .welcome.tinted-paper :is(h1, kbd, button, a) {
     color: #fff;
 }
 
