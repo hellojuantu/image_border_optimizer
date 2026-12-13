@@ -36,8 +36,8 @@ export function commit(render) {
 
 function normalize(children) {
     const result = []
-    const keys = new Set()
-    for (const child of children.flat(Infinity)) {
+    let keys
+    for (const child of children.some(Array.isArray) ? children.flat(Infinity) : children) {
         if (child == null || typeof child === 'boolean') {
             continue
         }
@@ -52,6 +52,7 @@ function normalize(children) {
         }
 
         if (child.key != null) {
+            keys ??= new Set()
             if (keys.has(child.key)) {
                 throw new Error('Duplicate sibling key')
             }
@@ -250,6 +251,10 @@ function patch(parent, previous, view) {
         return patchComponent(parent, previous, view)
     }
 
+    if (previous?.view === view && !previous.live) {
+        return previous
+    }
+
     const doc = parent.ownerDocument
     if (!view.type) {
         const node = previous?.node ?? doc.createTextNode(view.text)
@@ -279,12 +284,19 @@ function patch(parent, previous, view) {
         node.checked = props.checked
     }
 
-    return {view, node, children}
+    const live = props.value != null || props.checked != null || children.some(child => child.component || child.live)
+    return {view, node, children, live}
 }
 
 function reconcile(parent, previous, views) {
     if (!previous.length && !views.length) {
         return previous
+    }
+
+    if (previous.length === views.length && previous.every(({view, node}, i) =>
+        view.type === views[i].type && Object.is(view.key, views[i].key)
+        && node === (i ? previous[i - 1].node.nextSibling : parent.firstChild))) {
+        return views.map((view, index) => patch(parent, previous[index], view))
     }
 
     const keyed = new Map()

@@ -47,6 +47,12 @@ const paths = {
     down: 'M6 9l6 6 6-6',
 }
 
+const icons = new Map()
+
 export function icon(name) {
-    return <svg className="icon" aria-hidden="true" viewBox="0 0 24 24"><path d={paths[name]}/></svg>
+    if (!icons.has(name)) {
+        icons.set(name, <svg className="icon" aria-hidden="true" viewBox="0 0 24 24"><path d={paths[name]}/></svg>)
+    }
+
+    return icons.get(name)
 }
