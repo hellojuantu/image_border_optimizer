@@ -101,6 +101,7 @@ export function restoreLayers(scene, records) {
 
         shapes[index].update()
     })
+
     return shapes
 }
 
@@ -121,6 +122,7 @@ export function cloneLayers(scene, shapes) {
             copy.nodeId = newId()
         }
     })
+
     return copies
 }
 
@@ -137,6 +139,7 @@ export function snapshot(scene) {
             ...layerData(shape, textControl), groupIds: shape.groupIds, locked: shape.locked || undefined,
         })),
     }))
+
     const index = config.index.value
     if (textControl.inputOpen && !textControl.container) {
         const layers = panels[index].layers
@@ -146,6 +149,7 @@ export function snapshot(scene) {
             type: 'text', x: Number(x), y: Number(y), color: config.textColor.value,
             text: value, font, ...textControl.alignment, ...rotation(textControl.editing), groupIds: textControl.editing?.groupIds ?? [],
         }
+
         const position = scene.panels[index].shapes.indexOf(textControl.editing)
         if (position >= 0) {
             layers.splice(position, 1)
@@ -175,6 +179,7 @@ function restorePanel(scene, {source, width, height, frame, layers, view, paper}
             panel.frame[key].value = value
         }
     }
+
     panel.shapes = restoreLayers(scene, layers)
     return panel
 }
@@ -188,6 +193,7 @@ function restoreHistory(scene, data) {
     for (const panel of panels) {
         panel.view = views.get(panel.image) ?? panel.view
     }
+
     const index = panels.findIndex(panel => panel.image === active)
     scene.panels.splice(0, scene.panels.length, ...panels)
     scene.page.switchPanel(index < 0 ? data.index : index)
@@ -201,6 +207,7 @@ export async function decodePanels(scene, panels) {
     await Promise.all(sources.filter(source => source?.file).map(async source => {
         images.set(source, await decodeImage(source.file, source.name))
     }))
+
     return panels.map(panel => restorePanel(scene, panel))
 }
 
@@ -215,6 +222,7 @@ async function openDraft(scene, key) {
         const workspace = db.createObjectStore('workspace')
         workspace.createIndex('revisionOf', 'revisionOf', {unique: true})
     }
+
     const db = await read(request)
     if (scene.lifetime.signal.aborted) {
         db.close()
@@ -239,6 +247,7 @@ async function openDraft(scene, key) {
             scene.autosavePaused(message)
         }
     }
+
     const unavailable = 'Autosave paused. Browser storage is unavailable.'
     const persist = (data, edited) => {
         if (failed) {
@@ -272,6 +281,7 @@ async function openDraft(scene, key) {
             fail(unavailable)
         }
     }
+
     return {persist, draft}
 }
 

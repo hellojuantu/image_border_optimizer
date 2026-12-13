@@ -149,6 +149,7 @@ export default class ShapeControls extends GenControls {
 
         const shape = additive ? this.pointInShape(x, y, {includeLocked: false})
             : this.selectionTarget(x, y, {includeLocked: false})
+
         return shape && {shape, target: shape}
     }
 
@@ -192,6 +193,7 @@ export default class ShapeControls extends GenControls {
                     for (const copy of copies) {
                         copy.deleted()
                     }
+
                     this.selection.items = originals
                 }
 
@@ -321,6 +323,7 @@ export default class ShapeControls extends GenControls {
         for (const shape of this.selection.items) {
             shape.deleted()
         }
+
         this.selection.clear()
         this.update()
         this.showProperties()
@@ -336,6 +339,7 @@ export default class ShapeControls extends GenControls {
         copies.forEach((copy, index) => {
             copy.groupIds = copy.groupIds.slice(0, this.selection.groupDepth(originals[index]))
         })
+
         return copies
     }
 
@@ -388,11 +392,13 @@ export default class ShapeControls extends GenControls {
                 this.showProperties()
             }
         })
+
         const remove = status => {
             if (status === 'down' && this.selection.items.size) {
                 this.deleteSelection()
             }
         }
+
         this.optimizer.registerAction('Backspace', remove)
         this.optimizer.registerAction('Delete', remove)
         this.optimizer.registerAction('Escape', status => {
@@ -406,6 +412,7 @@ export default class ShapeControls extends GenControls {
                 this.scene.page.exitTool()
             }
         })
+
         this.optimizer.registerAction('g', (status, event) => {
             if (status !== 'down' || !(event.ctrlKey || event.metaKey) || !this.selection.items.size) {
                 return
@@ -427,6 +434,7 @@ export default class ShapeControls extends GenControls {
                 return shape
             }
         }
+
         return null
     }
 
@@ -454,6 +462,7 @@ export default class ShapeControls extends GenControls {
                 this.selection.moveLayer(shape, index)
             }
         }
+
         this.refreshLayers()
     }
 
@@ -508,6 +517,7 @@ export default class ShapeControls extends GenControls {
                 shape.render()
             }
         }
+
         this.eraser?.drawTrail()
         if (this.scene.tool === 'arrow') {
             drawTarget(this.context, this.hoverTarget)

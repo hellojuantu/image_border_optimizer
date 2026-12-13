@@ -67,6 +67,7 @@ test('composition keys leave the editor open until the user submits', async t =>
         await field.dispatchEvent('keydown', event)
         assert.ok(await field.isVisible())
     }
+
     await client.send('Input.insertText', {text: 'かな'})
     await field.press('Control+Enter')
     assert.deepEqual(await page.locator('.layer-label').allInnerTexts(), ['かな'])

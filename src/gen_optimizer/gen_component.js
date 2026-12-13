@@ -67,6 +67,7 @@ export default class GenComponent {
                 this.buildWith(...this.#props)
             }
         }
+
         this.#pending = render
         queueMicrotask(render)
     }

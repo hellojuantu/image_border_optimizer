@@ -6,6 +6,7 @@ const pressed = async (page, tool) => {
     const button = page.locator('.tools').getByRole('button', {name: tool, exact: true})
     assert.equal(await button.getAttribute('aria-pressed'), 'true')
 }
+
 const selected = page => page.locator('.layer-label[aria-pressed=true]').allInnerTexts()
 
 test('one drag selects each new shape for immediate repositioning', async t => {
@@ -36,6 +37,7 @@ test('locked tools create repeated shapes without selecting or resizing the prev
         await new Promise(requestAnimationFrame)
         return canvas.getContext('2d').getImageData(558, 138, 1, 1).data[3]
     })
+
     assert.ok(await handleAlpha() > 0)
     await page.keyboard.press('q')
     assert.equal(await lock.getAttribute('aria-pressed'), 'true')

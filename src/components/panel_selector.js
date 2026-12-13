@@ -46,6 +46,7 @@ export default class PanelSelector extends GenComponent {
                 'action.copyImage': target => control.copyImage(index(target)),
             },
         }], this.signal)
+
         this.onCleanup(() => this.rows.render([]))
         this.listen(list, 'click', event => {
             const button = event.target.closest('button[data-value]')
@@ -53,17 +54,20 @@ export default class PanelSelector extends GenComponent {
                 button.blur()
             }
         })
+
         this.listen(list, 'dblclick', ({target}) => {
             if (target.matches('.image-name')) {
                 this.renameCanvas(target)
             }
         })
+
         this.listen(list, 'keydown', event => {
             if (event.target.matches('.image-name') && ['Enter', 'F2'].includes(event.key)) {
                 event.preventDefault()
                 this.renameCanvas(event.target)
             }
         })
+
         this.setupSortable()
     }
 
@@ -76,6 +80,7 @@ export default class PanelSelector extends GenComponent {
             image.dataset.name = name
             this.buildWith()
         }, {compact: true})
+
         dialog.fields.innerHTML = '<input class="gen-input" id="pop-tips-input" aria-label="File name" autocomplete="off" required autofocus>'
         dialog.submit.dataset.value = 'action.updateConfig'
         const input = dialog.fields.firstElementChild
@@ -83,6 +88,7 @@ export default class PanelSelector extends GenComponent {
         input.oninput = () => {
             dialog.submit.disabled = !input.value.trim().replace(/\.png$/i, '').trim()
         }
+
         dialog.show()
         input.setSelectionRange(0, input.value.replace(/\.png$/i, '').length)
     }
@@ -103,6 +109,7 @@ export default class PanelSelector extends GenComponent {
                 this.control.switchPanel(newIndex)
             },
         })
+
         this.onCleanup(() => sortable.destroy())
     }
 
@@ -132,6 +139,7 @@ export default class PanelSelector extends GenComponent {
             this.control.optimizer.requestDraw()
             this.scene.message.success('Canvas deleted')
         }, {compact: true, destructive: true})
+
         const name = document.createElement('p')
         name.textContent = this.control.panels[delId].image.dataset.name
         dialog.fields.append(name)
@@ -153,6 +161,7 @@ export default class PanelSelector extends GenComponent {
             <button type="button" aria-label="Copy image" title="Copy image" data-value="action.copyImage">${icon("copy")}</button>
             <button type="button" aria-label="Delete canvas" title="Delete canvas" data-value="action.delete">${icon("delete")}</button>
         `
+
         return row
     }
 }

@@ -29,6 +29,7 @@ export default class MobilePanels extends GenComponent {
 
             this.setState({open: null})
         }
+
         layout()
         this.listen(this.compact, 'change', layout)
         this.listen(matchMedia('(max-width: 549px)'), 'change', () => this.setState({open: null}))
@@ -37,17 +38,20 @@ export default class MobilePanels extends GenComponent {
             this.expand(null)
             this.footer.append(this.size)
         })
+
         this.listen(this.toolbar, 'click', event => {
             const panel = event.target.closest('[data-panel]')?.dataset.panel
             if (panel || this.state.open) {
                 this.setState({open: panel && panel !== this.state.open ? panel : null})
             }
         })
+
         this.listen(document, 'pointerdown', event => {
             if (this.state.open && !event.target.closest('[data-panel], .tools, .left, .right, .color-picker, .layer-menu, dialog')) {
                 this.setState({open: null})
             }
         }, true)
+
         this.listen(document, 'keydown', event => {
             if (this.state.open && event.key === 'Escape' && !event.target.closest('dialog, .layer-menu')) {
                 event.preventDefault()

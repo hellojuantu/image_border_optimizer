@@ -186,6 +186,7 @@ export default class GenArrow extends GenLine {
             [0, Math.max(...ys) + gap - box.y],
             [Math.min(...xs) - gap - box.x - box.w, 0],
         ]
+
         const [dx, dy] = shifts.reduce((best, next) => Math.hypot(...next) + 0.5 < Math.hypot(...best) ? next : best)
         return {...layout, x: layout.x + dx, y: layout.y + dy}
     }

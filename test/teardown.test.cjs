@@ -7,6 +7,7 @@ test('a cached page keeps its editor while final teardown releases shortcuts, pa
     const hide = persisted => page.evaluate(persisted => {
         window.dispatchEvent(new PageTransitionEvent('pagehide', {persisted}))
     }, persisted)
+
     await hide(true)
     await page.keyboard.press('r')
     await drag(page, [340, 160], [460, 270])
@@ -23,6 +24,7 @@ test('a cached page keeps its editor while final teardown releases shortcuts, pa
         document.body.dispatchEvent(undo)
         return [paste.defaultPrevented, undo.defaultPrevented]
     })
+
     assert.deepEqual(handled, [false, false])
     await page.reload()
     await page.getByText('Keep this edit', {exact: true}).waitFor()
@@ -37,6 +39,7 @@ test('leaving mid-drag releases the pointer and restores the last completed geom
     await canvas.evaluate(element => element.addEventListener('pointerdown', event => {
         element.dataset.pointer = event.pointerId
     }))
+
     await page.mouse.move(340, 160)
     await page.mouse.down()
     await page.mouse.move(280, 110)

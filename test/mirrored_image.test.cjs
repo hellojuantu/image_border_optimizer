@@ -12,10 +12,12 @@ async function fixture(t) {
             context.fillStyle = color
             context.fillRect(i % 2 * 50, Math.floor(i / 2) * 40, 50, 40)
         }
+
         const dataTransfer = new DataTransfer()
         dataTransfer.items.add(new File([await tile.convertToBlob()], 'colors.png', {type: 'image/png'}))
         canvas.dispatchEvent(new DragEvent('drop', {dataTransfer, clientX: 440, clientY: 220}))
     })
+
     await page.locator('.layer-label').waitFor()
     await page.keyboard.press('r')
     await drag(page, [410, 190], [570, 330])
@@ -94,6 +96,7 @@ test('PNG and board files preserve mirrored pixels and reject invalid orientatio
     const open = buffer => page.locator('#board-upload').setInputFiles({
         name: 'mirror.board', mimeType: 'application/octet-stream', buffer,
     })
+
     await open(board)
     await page.locator('.layer-label').last().waitFor()
     assert.deepEqual(await png(page), exported)

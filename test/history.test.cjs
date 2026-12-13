@@ -76,10 +76,12 @@ test('rapid undo and redo reuse decoded images and preserve panel navigation', a
         HTMLImageElement.prototype.decode = () => {
             throw new Error('History should reuse the original decoded image')
         }
+
         for (const key of ['z', 'z', 'y', 'y']) {
             document.body.dispatchEvent(new KeyboardEvent('keydown', {key, ctrlKey: true, bubbles: true}))
         }
     })
+
     assert.equal(await panels.count(), 2)
     assert.equal(await page.locator('.image-name').last().innerText(), 'tile.png')
     await panels.first().click()

@@ -7,6 +7,7 @@ let browser
 before(async () => {
     browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || 'chrome' })
 })
+
 after(() => browser?.close())
 
 async function editor(t, init) {
@@ -17,6 +18,7 @@ async function editor(t, init) {
         await page.close()
         assert.deepEqual(errors, [])
     })
+
     page.setDefaultTimeout(5000)
     await page.route('**/*', route => {
         const url = new URL(route.request().url())
@@ -27,6 +29,7 @@ async function editor(t, init) {
         const file = url.pathname === '/' ? 'index.html' : url.pathname
         return route.fulfill({ path: path.join(__dirname, '../dist', file) })
     })
+
     if (init) {
         await page.addInitScript(init)
     }

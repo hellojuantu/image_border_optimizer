@@ -13,6 +13,7 @@ async function nestedGroup(t) {
             await page.keyboard.press('Control+g')
         }
     }
+
     return page
 }
 

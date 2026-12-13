@@ -8,6 +8,7 @@ async function diagram(t) {
         await page.keyboard.press('r')
         await drag(page, [x, 160], [x + 100, 240])
     }
+
     await page.keyboard.press('a')
     return page
 }

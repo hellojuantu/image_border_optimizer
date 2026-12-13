@@ -9,6 +9,7 @@ async function rectangles(page, boxes) {
         await page.keyboard.press('r')
         await drag(page, [x, y], [x + w, y + h])
     }
+
     await page.keyboard.press('Control+a')
 }
 
@@ -21,6 +22,7 @@ async function positions(page) {
         const y = await page.getByLabel('Y', {exact: true}).inputValue()
         values.push([Number(x), Number(y)])
     }
+
     return values
 }
 

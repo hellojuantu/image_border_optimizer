@@ -24,6 +24,7 @@ export function createChoice({label, name, options, value, onChange, placeholder
         </button>
         <input type="hidden">
         <div class="choice-list" role="listbox" popover="manual"></div>`
+
     const [button, input, list] = root.children
     input.name = name
     list.id = 'choice-list-' + ++serial
@@ -76,6 +77,7 @@ export function createChoice({label, name, options, value, onChange, placeholder
                 close()
             }
         }, {signal, capture: true})
+
         window.addEventListener('resize', close, {signal})
         window.addEventListener('blur', close, {signal})
         document.addEventListener('scroll', event => {
@@ -121,6 +123,7 @@ export function createChoice({label, name, options, value, onChange, placeholder
         list.append(item)
         return item
     })
+
     let selected
     const initial = options.findIndex(([id]) => id === String(value))
     select(initial < 0 && !placeholder ? 0 : initial)
@@ -134,6 +137,7 @@ export function createChoice({label, name, options, value, onChange, placeholder
             open()
         }
     }
+
     button.onkeydown = event => {
         const {key} = event
         if (listeners) {
@@ -169,5 +173,6 @@ export function createChoice({label, name, options, value, onChange, placeholder
         const next = {ArrowUp: index - 1, ArrowDown: index + 1, Home: 0, End: items.length - 1}
         highlight(Math.max(0, Math.min(items.length - 1, next[key])))
     }
+
     return root
 }

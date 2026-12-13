@@ -21,6 +21,7 @@ export const genRandomString = function (n) {
     for (let i = 0; i < n; i++) {
         result += characters.charAt(Math.floor(Math.random() * charactersLength))
     }
+
     return result
 }
 
@@ -30,5 +31,6 @@ export function base64ToBlob(base64) {
     for (let i = 0; i < binary.length; i++) {
         array.push(binary.charCodeAt(i))
     }
+
     return new Blob([new Uint8Array(array)], {type: "image/png"})
 }

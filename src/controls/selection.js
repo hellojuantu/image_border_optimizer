@@ -55,6 +55,7 @@ function rotatedBounds(shape) {
             right = Math.max(right, px)
             bottom = Math.max(bottom, py)
         }
+
         return {x: left - border / 2, y: top - border / 2, w: right - left + border, h: bottom - top + border}
     }
 
@@ -72,6 +73,7 @@ function rotatedBounds(shape) {
 
         return w * u + h * v
     }
+
     const width = extent(cos, sin), height = extent(sin, cos)
     return {x: x + (w - width) / 2, y: y + (h - height) / 2, w: width, h: height}
 }
@@ -94,6 +96,7 @@ function rotatedIntersection(shape, area) {
         const u = (point.x - cx) * 2 / shape.w, v = (point.y - cy) * 2 / shape.h
         return shape instanceof GenDiamond ? [u + v, u - v] : [u, v]
     })
+
     return corners.some((start, index) => {
         const end = corners[(index + 1) % corners.length]
         return shape instanceof GenCircle
@@ -256,6 +259,7 @@ export default class Selection {
                 return true
             }
         }
+
         return false
     }
 
@@ -287,6 +291,7 @@ export default class Selection {
             const bounds = shapeBounds(members)
             return {members, start: bounds[axis], size: bounds[size], center: bounds[axis] + bounds[size] / 2}
         })
+
         if (groups.length < (action === 'distribute' ? 3 : 2)) {
             return
         }
@@ -295,6 +300,7 @@ export default class Selection {
         const targets = action === 'distribute'
             ? distribute(groups, bounds[axis], bounds[size])
             : groups.map(group => bounds[axis] + (bounds[size] - group.size) * {start: 0, center: 0.5, end: 1}[action])
+
         groups.forEach(({members, start}, index) => {
             const delta = targets[index] - start
             for (const shape of members) {

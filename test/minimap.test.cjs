@@ -33,6 +33,7 @@ async function boardInk(page) {
                 bottom = Math.max(bottom, y)
             }
         }
+
         return left > right ? null : {x: (left + right) / 2, y: (top + bottom) / 2}
     })
 }
@@ -53,6 +54,7 @@ test('the map sits above zoom, reserves space for layers and yields Escape to an
         assert.ok(box.y + box.height < tools.y)
         assert.ok(panel.y + panel.height < box.y)
     }
+
     await page.locator('[data-zoom-menu]').click()
     await page.keyboard.press('Escape')
     assert.ok(await map.isVisible())
@@ -78,6 +80,7 @@ test('a long canvas list leaves the first layer reachable above the minimap', as
     await page.locator('#image-upload-input').setInputFiles(Array.from({length: 8}, (_, index) => ({
         name: `Background ${index}.png`, mimeType: 'image/png', buffer,
     })))
+
     await page.locator('.image-name').nth(8).waitFor()
     await page.getByRole('button', {name: 'Whiteboard.png'}).click()
     const layer = page.locator('.layer-label')
@@ -133,6 +136,7 @@ test('dragging the viewport tracks pointer movement and idle hover leaves the ov
         context.fillStyle = '#00ff00'
         context.fillRect(0, 0, 1, 1)
     })
+
     await page.mouse.move(640, 440, {steps: 10})
     assert.deepEqual(await canvas.evaluate(element => Array.from(element.getContext('2d').getImageData(0, 0, 1, 1).data)), [0, 255, 0, 255])
 })

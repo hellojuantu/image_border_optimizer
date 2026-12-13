@@ -61,12 +61,14 @@ export default class GenBox extends GenShape {
 
                     const center = alt ? {x: cx, y: cy}
                         : rotatePoint(cx + (width - w) * dx / 2, cy + (height - h) * dy / 2, cx, cy, angle)
+
                     this.w = Math.abs(width)
                     this.h = Math.abs(height)
                     this.x = center.x - this.w / 2
                     this.y = center.y - this.h / 2
                 }
             }
+
             const offset = right === bottom ? 1 : 3
             const cursor = () => cursors[(Math.round(this.angle * 4 / Math.PI) + offset) & 3]
             this.draggers.push(new GenDragger(position, startDrag, cursor))

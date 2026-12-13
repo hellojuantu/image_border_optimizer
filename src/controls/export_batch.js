@@ -16,6 +16,7 @@ async function chooseDestination(mode) {
             suggestedName: name,
             types: [{description: 'ZIP archive', accept: {'application/zip': ['.zip']}}],
         })
+
         return {file, name}
     } catch (error) {
         if (error.name === 'AbortError') {

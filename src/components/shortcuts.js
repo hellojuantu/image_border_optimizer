@@ -19,8 +19,10 @@ function section(title, entries, separator = '+') {
             badge.textContent = key
             row.append(badge)
         }
+
         group.append(row)
     }
+
     return group
 }
 
@@ -31,6 +33,7 @@ export function showShortcuts() {
     const alt = mac ? '⌥' : 'Alt'
     const tools = Array.from(document.querySelectorAll('.tools [aria-keyshortcuts]'), button =>
         [button.getAttribute('aria-label'), ...button.getAttribute('aria-keyshortcuts').split(' ')])
+
     const fields = document.createElement('div')
     fields.className = 'fields'
     fields.append(section('Tools', tools, 'or'), section('Editing', [
@@ -47,6 +50,7 @@ export function showShortcuts() {
         ['Fit drawing', 'Shift', '1'],
         ['Zoom to selection', 'Shift', '2'],
     ]))
+
     dialog.querySelector('form').append(fields)
     document.body.append(dialog)
     dialog.showModal()

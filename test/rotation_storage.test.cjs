@@ -22,6 +22,7 @@ function withAngles(board, angles) {
     for (const layer of header.panels[0].layers) {
         layer.angle = angles[layer.type]
     }
+
     const data = Buffer.from(JSON.stringify(header))
     const size = Buffer.alloc(4)
     size.writeUInt32BE(data.length)
@@ -54,6 +55,7 @@ test('one undo reverses a rotation and redo restores the angle across reload and
             document.body.dispatchEvent(new ClipboardEvent(type, {bubbles: true, cancelable: true, clipboardData}))
         }
     })
+
     const copies = layers(await save(page))
     assert.equal(copies.length, 4)
     assert.ok(copies.every(layer => layer.angle === rotated[0].angle && layer.groupIds[0]))
@@ -69,6 +71,7 @@ test('board files preserve signed rotations and live text without rotating line 
         const x = 300 + i * 110
         await drag(source, [x, 150], [x + 75, 230])
     }
+
     await source.locator('#layer-upload').setInputFiles('test/fixtures/tile.png')
     await source.locator('.layer-label').nth(6).waitFor()
     await source.keyboard.press('t')

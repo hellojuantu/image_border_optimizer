@@ -24,8 +24,11 @@ export default [
             '@stylistic/no-trailing-spaces': 'error',
             '@stylistic/eol-last': ['error', 'always'],
             '@stylistic/padding-line-between-statements': ['error',
-                {blankLine: 'always', prev: ['if', 'try'], next: '*'},
-                {blankLine: 'always', prev: ['for', 'while', 'do'], next: ['if', 'for', 'while', 'do']},
+                {
+                    blankLine: 'always',
+                    prev: ['if', 'try', 'multiline-block-like', 'multiline-expression', 'multiline-const', 'multiline-let', 'multiline-var'],
+                    next: '*',
+                },
             ],
             '@stylistic/comma-spacing': 'error',
             '@stylistic/keyword-spacing': 'error',

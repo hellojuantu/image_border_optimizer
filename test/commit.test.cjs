@@ -14,6 +14,7 @@ async function exportFirst(page) {
         page.waitForEvent('download'),
         page.getByTitle('Export PNG', {exact: true}).first().click(),
     ])
+
     return readFile(await file.path())
 }
 
@@ -52,6 +53,7 @@ test('copying an inactive board keeps the current shape selected and copies the 
             window.copiedWidth = (await createImageBitmap(png)).width
         }
     })
+
     await page.keyboard.press('r')
     await drag(page, [410, 220], [570, 350])
     await command(page, 'New canvas')

@@ -20,6 +20,7 @@ async function group(t, nested = false) {
             await page.keyboard.press('Control+g')
         }
     }
+
     return page
 }
 
@@ -77,6 +78,7 @@ test('duplicates inside a group stay in that group, clipboard copies leave it', 
             document.body.dispatchEvent(new ClipboardEvent(type, {clipboardData, bubbles: true, cancelable: true}))
         }
     })
+
     const pasted = await layers(page)
     assert.equal(pasted.length, 4)
     assert.deepEqual(pasted[0].groupIds, [])

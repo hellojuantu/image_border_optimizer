@@ -12,6 +12,7 @@ export function showLayerMenu(control, trigger, x, y) {
         listeners.abort()
         menu.remove()
     }
+
     const mac = /Mac|iPad|iPhone/.test(navigator.platform)
 
     function item(label, run, shortcut, disabled = false) {
@@ -33,6 +34,7 @@ export function showLayerMenu(control, trigger, x, y) {
             trigger.focus({preventScroll: true})
             run()
         }
+
         menu.append(button)
         return button
     }
@@ -87,11 +89,13 @@ export function showLayerMenu(control, trigger, x, y) {
             remove?.click()
         }
     }
+
     const outside = event => {
         if (!menu.contains(event.target)) {
             close()
         }
     }
+
     document.addEventListener('pointerdown', outside, {signal, capture: true})
     document.addEventListener('focusin', outside, {signal})
     window.addEventListener('blur', close, {signal})

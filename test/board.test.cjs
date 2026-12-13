@@ -8,6 +8,7 @@ async function png(page) {
         page.waitForEvent('download'),
         page.getByTitle('Export PNG').first().click(),
     ])
+
     return readFile(await file.path())
 }
 
@@ -57,6 +58,7 @@ test('ink choices follow drawing tools and invalid numeric edits preserve the or
         await page.keyboard.press(key)
         assert.equal(await page.locator('.gen-attribute .color-trigger').first().getAttribute('value'), '#202124')
     }
+
     const pen = page.getByLabel('Pen width')
     await pen.fill('0')
     await pen.blur()
@@ -105,6 +107,7 @@ test('an edited text position and dark paper survive reload in both the minimap 
     const background = await page.locator('.minimap canvas').evaluate(canvas => {
         return Array.from(canvas.getContext('2d').getImageData(94, 6, 1, 1).data)
     })
+
     assert.deepEqual(background, [0, 66, 101, 255])
     assert.deepEqual(await pixel(page, await png(page), 0, 0), background)
 })

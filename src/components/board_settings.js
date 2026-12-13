@@ -12,14 +12,17 @@ export default class BoardSettings extends GenComponent {
             root.replaceChildren()
             root.hidden = true
         })
+
         root.innerHTML = `
             <div class="property-row"><label for="board-color">Background</label></div>
             <div class="property-row"><label for="board-grid">Grid</label></div>`
+
         colorControl('board.color', {label: 'Background', value: paper.color}, root.firstElementChild, root, 'board-color')
         const grid = createChoice({
             label: 'Grid', name: 'grid', value: paper.grid ? 'Dots' : 'Off',
             options: [['Off', 'Off'], ['Dots', 'Dots']],
         })
+
         grid.querySelector('button').id = 'board-grid'
         root.lastElementChild.append(grid)
         this.listen(root, 'input', ({target}) => {

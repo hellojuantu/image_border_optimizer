@@ -29,6 +29,7 @@ export default class MainScene extends GenScene {
                 document.querySelector('[data-zoom-selection]').disabled = !shapeControl.selection.items.size
             },
         })).buildWith()
+
         this.bindComponent('minimap', new Minimap(this)).buildWith()
     }
 

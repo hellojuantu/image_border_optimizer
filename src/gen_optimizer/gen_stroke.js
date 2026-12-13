@@ -87,6 +87,7 @@ export default class GenStroke extends GenBox {
             const [nx, ny] = points[i + 1]
             path.quadraticCurveTo(x, y, (x + nx) / 2, (y + ny) / 2)
         }
+
         path.lineTo(...points.at(-1))
         if (vertices) {
             this.cache = {x, y, w, h, vertices, path}

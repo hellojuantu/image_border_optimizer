@@ -77,10 +77,12 @@ test('shortcut help follows the toolbar, leaves text input alone and fits a phon
     await help.waitFor()
     const tools = await page.locator('.tools [aria-keyshortcuts]').evaluateAll(nodes =>
         nodes.map(node => [node.getAttribute('aria-label'), node.getAttribute('aria-keyshortcuts')]))
+
     for (const [name, keys] of tools) {
         const row = help.getByText(name, {exact: true}).locator('..')
         assert.deepEqual(await row.locator('kbd').allTextContents(), keys.split(' '))
     }
+
     await page.keyboard.press('Escape')
     await help.waitFor({state: 'hidden'})
     assert.ok(await page.locator('.welcome').isVisible())

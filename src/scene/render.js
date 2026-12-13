@@ -68,5 +68,6 @@ export function renderPanel(panel, ratio) {
             shape.render(context)
         }
     }
+
     return output
 }

@@ -59,6 +59,7 @@ export default class Viewport {
                 document.activeElement.blur()
             }
         })
+
         this.bindKeys()
         bindTouch(this)
         this.bindPan()
@@ -69,6 +70,7 @@ export default class Viewport {
                 this.zoomAt(zoomStep(button.dataset.zoom === 'in' ? 1.25 : 0.8))
             })
         }
+
         scene.listen(e('[data-zoom-selection]'), 'click', () => this.fit(true))
         scene.listen(e('[data-zoom-reset]'), 'click', () => this.zoomAt(100))
         const focus = e('[data-focus-mode]')
@@ -118,6 +120,7 @@ export default class Viewport {
             previous = {width, height, area}
             this.refresh()
         })
+
         observer.observe(this.area)
         this.page.scene.lifetime.signal.addEventListener('abort', () => observer.disconnect(), {once: true})
     }
@@ -224,6 +227,7 @@ export default class Viewport {
                 })
             }
         }
+
         scene.listen(e('[data-shortcuts]'), 'click', showShortcuts)
         optimizer.registerAction('?', (status, event) => {
             if (status === 'down' && !event.defaultPrevented && !event.repeat && !event.isComposing
@@ -231,6 +235,7 @@ export default class Viewport {
                 showShortcuts()
             }
         })
+
         optimizer.registerAction(' ', (status, event) => {
             if (event.target.matches('button:focus-visible') && !this.space) {
                 return
@@ -240,21 +245,25 @@ export default class Viewport {
             this.space = status === 'down'
             this.updateCursor()
         })
+
         const zoomKeys = {
             Digit0: () => this.zoomAt(100),
             Digit1: () => this.fit(),
             Digit2: () => this.fit(true),
         }
+
         scene.listen(window, 'keydown', event => {
             if (event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey && !event.isComposing
                 && !event.defaultPrevented && !optimizer.drawing && !event.target.closest('input, textarea, [contenteditable], dialog')) {
                 zoomKeys[event.code]?.()
             }
         })
+
         const reset = () => {
             this.space = false
             this.updateCursor()
         }
+
         scene.listen(window, 'blur', reset)
         scene.listen(window, 'keyup', event => {
             if (event.key === ' ') {
@@ -282,8 +291,10 @@ export default class Viewport {
             const {view} = this.page.panel
             this.pan = {id: event.pointerId, x: event.clientX, y: event.clientY,
                 left: view.x, top: view.y}
+
             this.updateCursor()
         }, true)
+
         scene.listen(this.area, 'pointermove', event => {
             if (this.pan?.id !== event.pointerId) {
                 return
@@ -296,15 +307,18 @@ export default class Viewport {
             view.y = this.pan.top + dy / scale()
             this.refresh()
         })
+
         const finish = event => {
             if (this.pan?.id === event.pointerId) {
                 this.pan = null
                 this.updateCursor()
             }
         }
+
         for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
             scene.listen(this.area, type, finish)
         }
+
         scene.lifetime.signal.addEventListener('abort', () => {
             if (this.pan?.id != null && this.area.hasPointerCapture(this.pan.id)) {
                 this.area.releasePointerCapture(this.pan.id)

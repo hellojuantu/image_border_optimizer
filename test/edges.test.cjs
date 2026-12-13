@@ -11,10 +11,12 @@ test('empty space around floating controls remains drawable on narrow and wide b
             const canvas = document.getElementById('id-canvas')
             return canvas.clientWidth === innerWidth && canvas.clientHeight === innerHeight
         })
+
         const blocked = await page.evaluate(() => {
             const points = [[75, 20], [40, innerHeight - 95], [innerWidth - 40, innerHeight - 95], [innerWidth - 240, innerHeight - 15]]
             return points.filter(([x, y]) => document.elementFromPoint(x, y)?.id !== 'id-canvas')
         })
+
         assert.deepEqual(blocked, [])
     }
 })
@@ -34,6 +36,7 @@ test('a rectangle crossing the inspector edge renders and can be selected below 
         const context = canvas.getContext('2d')
         return [1030, 1202, 1300, 1419].map(x => Array.from(context.getImageData(x, 480, 1, 1).data))
     })
+
     for (const pixel of pixels) {
         assert.deepEqual(pixel, [32, 33, 36, 255])
     }
@@ -50,6 +53,7 @@ test('zoom and history share the menu gutter below the canvas list', async t => 
         const [menu, zoom, history, panel, trigger, minimap] = await Promise.all(
             ['.menu-trigger', '.canvas-zoom', '.history', '.canvas-panel', '[data-zoom-menu]', '[data-minimap]'].map(selector => page.locator(selector).boundingBox())
         )
+
         assert.equal(zoom.x, menu.x)
         assert.equal(zoom.y, history.y)
         assert.ok(trigger)
@@ -73,6 +77,7 @@ test('header actions and drawing tools share a center line on both sides of brea
         const [menu, tools, commands] = await Promise.all(
             ['.menu-trigger', '.tools', '.commands'].map(selector => page.locator(selector).boundingBox())
         )
+
         const middle = box => box.y + box.height / 2
         assert.equal(menu.height, tools.height)
         assert.equal(commands.height, tools.height)

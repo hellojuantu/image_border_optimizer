@@ -29,6 +29,7 @@ export function startTransform(selection, target, x, y) {
     for (const shape of selection.items) {
         before.set(shape, geometry(shape))
     }
+
     const move = target ? target.startDrag(x, y, before) : selection.startMove(x, y)
     return {
         move,
@@ -130,6 +131,7 @@ export function resizeHandles({x, y, w, h}) {
                 }
             }
         }
+
         return new GenDragger(position, start, right === bottom ? 'nwse-resize' : 'nesw-resize')
     })
 }

@@ -9,12 +9,14 @@ async function touchscreen(t, mobile = false) {
         isMobile: mobile,
         viewport: mobile ? {width: 390, height: 780} : {width: 1280, height: 720},
     })
+
     const errors = []
     page.on('pageerror', error => errors.push(error.message))
     t.after(async () => {
         await page.close()
         assert.deepEqual(errors, [])
     })
+
     page.setDefaultTimeout(5000)
     await page.route('https://**/*', route => route.abort())
     await page.goto('file://' + path.resolve('dist/index.html'))
@@ -124,6 +126,7 @@ test('touch contacts do not interrupt a stylus drawing or change its viewport', 
     const pen = (type, y) => client.send('Input.dispatchMouseEvent', {
         pointerType: 'pen', type, x: 440, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1,
     })
+
     await page.keyboard.press('p')
     await pen('mousePressed', 180)
     await pen('mouseMoved', 215)

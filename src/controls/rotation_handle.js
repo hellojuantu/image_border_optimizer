@@ -12,6 +12,7 @@ function rotate(before, cx, cy, delta) {
                 shape[end + 'Y'] = point.y
                 shape[end + 'Target'] = !delta || before.has(target) ? target : null
             }
+
             shape.inside = original.inside
             continue
         }
@@ -47,6 +48,7 @@ export default class RotationHandle extends GenDragger {
                 rotate(before, cx, cy, normalizeAngle(frame.angle - angle))
             }
         }
+
         super(position, start, 'grab')
         this.frame = frame
     }

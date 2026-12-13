@@ -48,6 +48,7 @@ export function bindTouch(viewport) {
                 items: new Set(shapeControl.selection.items),
                 editingGroup: shapeControl.selection.editingGroup,
             }
+
             remember(event)
             return
         }
@@ -128,12 +129,14 @@ export function bindTouch(viewport) {
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
         scene.listen(area, type, finish, true)
     }
+
     scene.listen(window, 'blur', () => {
         if (touches.size || viewport.pan) {
             optimizer.drawing = false
             reset()
         }
     })
+
     scene.lifetime.signal.addEventListener('abort', () => {
         for (const id of touches.keys()) {
             for (const target of [area, page.canvas]) {

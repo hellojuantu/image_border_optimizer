@@ -11,6 +11,7 @@ async function tabs(t) {
         await context.close()
         assert.deepEqual(errors, [])
     })
+
     context.setDefaultTimeout(5000)
     await context.route('**/*', route => {
         const url = new URL(route.request().url())
@@ -21,11 +22,13 @@ async function tabs(t) {
         const file = url.pathname === '/' ? 'index.html' : url.pathname
         return route.fulfill({path: path.join(__dirname, '../dist', file)})
     })
+
     const pages = [await context.newPage(), await context.newPage()]
     for (const page of pages) {
         await page.goto('https://editor.test/')
         await page.locator('#id-loading-area.hide').waitFor({state: 'attached'})
     }
+
     return pages
 }
 

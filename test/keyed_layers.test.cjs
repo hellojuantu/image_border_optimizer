@@ -13,6 +13,7 @@ test('a layer keeps its row and updated move targets through insertion, reorder,
     const checkRow = async index => {
         assert.equal(await rows.nth(index).evaluate((row, original) => row === original, first), true)
     }
+
     await checkRow(1)
     await rows.last().getByTitle('Move up').click()
     await checkRow(0)

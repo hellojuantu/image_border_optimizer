@@ -29,6 +29,7 @@ export default class LayerList extends GenComponent {
                 this.openMenu(event, shape, canvas)
             }
         })
+
         this.listen(document, 'keydown', event => {
             if (event.target !== canvas && event.target !== document.body) {
                 return
@@ -39,12 +40,14 @@ export default class LayerList extends GenComponent {
                 this.openMenu(event, shape, canvas)
             }
         })
+
         const sortable = Sortable.create(this.list, {
             handle: '.layer-handle',
             onEnd: ({oldIndex, newIndex}) => {
                 this.move(shapeControl.shapes[oldIndex], newIndex)
             },
         })
+
         this.onCleanup(() => {
             this.closeMenu?.()
             sortable.destroy()
@@ -159,6 +162,7 @@ export default class LayerList extends GenComponent {
                     <path d="M5 12h.1M12 12h.1M19 12h.1" style="stroke-width: 3.5"/>
                 </svg>
             </button>`
+
         const [label, lock] = row.querySelectorAll('button')
         const actions = row.querySelector('.layer-actions')
         actions.onclick = event => this.openMenu(event, shape, actions)
@@ -172,6 +176,7 @@ export default class LayerList extends GenComponent {
                 lock.focus({preventScroll: true})
             }
         }
+
         return row
     }
 

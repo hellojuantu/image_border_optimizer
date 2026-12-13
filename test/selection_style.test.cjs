@@ -81,6 +81,7 @@ test('group styles preserve free text and affect only supported shape and line f
         const style = {...layer, color, border: 4, pattern: 'Dotted', opacity: 61}
         return layer.type === 'line' ? style : {...style, fill: '#dceaff'}
     }))
+
     await page.reload()
     await page.locator('.layer-label').first().click()
     assert.equal(await button(page, 'Fill Sky').getAttribute('aria-pressed'), 'true')

@@ -18,6 +18,7 @@ async function png(page) {
         page.waitForEvent('download'),
         page.getByTitle('Export PNG').click(),
     ])
+
     return readFile(await download.path())
 }
 
@@ -47,6 +48,7 @@ test('locking protects geometry, label and PNG, with one undo and a persistent l
     for (const key of ['ArrowLeft', 'Shift+ArrowDown', 'Delete', 'Backspace', 'Control+d', 'Enter']) {
         await page.keyboard.press(key)
     }
+
     assert.equal(await page.locator('#id-text').count(), 0)
     await drag(page, [490, 280], [650, 360])
     await drag(page, [410, 230], [610, 350])
@@ -132,10 +134,12 @@ test('cancelled eraser previews never fade locked group members or add an undo s
         const ctx = element.getContext('2d')
         return [330, 450, 590].map(x => ctx.getImageData(x, 200, 1, 1).data[3])
     })
+
     await page.keyboard.press('p')
     for (const x of [330, 450, 590]) {
         await drag(page, [x, 160], [x, 300])
     }
+
     await page.keyboard.press('v')
     await drag(page, [300, 130], [490, 330])
     await page.keyboard.press('Control+g')
@@ -157,6 +161,7 @@ test('cancelled eraser previews never fade locked group members or add an undo s
         await page.mouse.up()
         assert.deepEqual(await samples(), [255, 255, 255])
     }
+
     await page.keyboard.press('Control+z')
     assert.equal(await page.getByRole('button', {name: 'Unlock layer'}).count(), 0)
     assert.equal(await page.locator('.layer-label').count(), 3)
@@ -175,6 +180,7 @@ test('idle desktop layers reserve the row for names and reveal the lock on hover
         const label = list.getByText(name, {exact: true})
         assert.ok(await label.evaluate(el => el.scrollWidth <= el.clientWidth), name)
     }
+
     await row.hover()
     assert.ok(await lock.isVisible())
     await page.mouse.move(500, 400)

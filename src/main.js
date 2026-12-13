@@ -33,6 +33,7 @@ async function main() {
         wrapper: document.getElementById('id-canvas-wrapper'),
         pixelRatio: () => persistedConfig.HIDPI_CANVAS_ENABLED.value === 'true' ? window.devicePixelRatio || 1 : 1,
     })
+
     const scene = new MainScene(optimizer)
     bindTheme(scene)
     bindKeyboardFocus(scene)

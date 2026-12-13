@@ -23,6 +23,7 @@ function hex({h, s, v}) {
         const value = v * (1 - s * clamp(Math.min(k, 4 - k)))
         return Math.round(value * 255).toString(16).padStart(2, '0')
     }
+
     return '#' + channel(5) + channel(3) + channel(1)
 }
 
@@ -36,6 +37,7 @@ function picker(trigger, set, initial) {
         <div class="color-field" tabindex="0" role="slider" aria-label="Saturation and brightness"><i></i></div>
         <input type="range" min="0" max="359" aria-label="Hue">
         <label>HEX<input type="text" aria-label="Hex color" autocomplete="off" spellcheck="false" maxlength="7"></label>`
+
     const field = popup.querySelector('.color-field')
     const [hue, code] = popup.querySelectorAll('input')
     let value = initial === 'none' ? '#ffffff' : initial
@@ -54,31 +56,37 @@ function picker(trigger, set, initial) {
             code.value = value.toUpperCase()
         }
     }
+
     function change() {
         dirty = true
         code.removeAttribute('aria-invalid')
         value = hex(state)
         refresh()
     }
+
     hue.oninput = () => {
         state.h = hue.valueAsNumber
         change()
     }
+
     function pick(event) {
         const box = field.getBoundingClientRect()
         state.s = clamp((event.clientX - box.left) / box.width)
         state.v = 1 - clamp((event.clientY - box.top) / box.height)
         change()
     }
+
     field.onpointerdown = event => {
         field.setPointerCapture(event.pointerId)
         pick(event)
     }
+
     field.onpointermove = event => {
         if (field.hasPointerCapture(event.pointerId)) {
             pick(event)
         }
     }
+
     field.onkeydown = event => {
         const step = event.shiftKey ? 0.1 : 0.01
         const offsets = {ArrowRight: [step, 0], ArrowLeft: [-step, 0], ArrowUp: [0, step], ArrowDown: [0, -step]}
@@ -90,6 +98,7 @@ function picker(trigger, set, initial) {
             change()
         }
     }
+
     code.oninput = () => {
         const match = code.value.match(/^#?([0-9a-f]{6})$/i)
         code.setAttribute('aria-invalid', String(!match))
@@ -100,6 +109,7 @@ function picker(trigger, set, initial) {
             refresh(true)
         }
     }
+
     popup.onkeydown = event => {
         event.stopPropagation()
         if (event.key === 'Escape' || event.key === 'Enter') {
@@ -114,6 +124,7 @@ function picker(trigger, set, initial) {
             trigger.focus({preventScroll: true})
         }
     }
+
     popup.addEventListener('beforetoggle', event => {
         if (event.newState === 'closed') {
             if (dirty && !cancelled && code.getAttribute('aria-invalid') !== 'true' && trigger.isConnected && value !== trigger.value) {
@@ -125,6 +136,7 @@ function picker(trigger, set, initial) {
             queueMicrotask(() => popup.remove())
         }
     })
+
     const listeners = new AbortController()
     const menu = trigger.closest('.file-menu')
     const panel = menu || trigger.closest('.attr-container')
@@ -147,6 +159,7 @@ function picker(trigger, set, initial) {
         popup.style.left = Math.max(8, Math.min(left, innerWidth - popup.offsetWidth - 8)) + 'px'
         popup.style.top = Math.max(8, Math.min(top, innerHeight - popup.offsetHeight - 8)) + 'px'
     }
+
     window.addEventListener('resize', place, {signal: listeners.signal})
     const scroller = menu || trigger.closest('form')
     scroller.addEventListener('scroll', place, {signal: listeners.signal})
@@ -155,6 +168,7 @@ function picker(trigger, set, initial) {
             popup.hidePopover()
         }
     }
+
     document.addEventListener('pointerdown', dismiss, {signal: listeners.signal, capture: true})
     document.addEventListener('focusin', dismiss, {signal: listeners.signal})
     if (menu) {
@@ -198,12 +212,14 @@ export function colorControl(key, field, row, form, id) {
             trigger.dispatchEvent(new Event('input', {bubbles: true}))
         }
     }
+
     trigger.dataset.value = key
     trigger.name = key.split('.')[1]
     let closing = false
     trigger.onpointerdown = () => {
         closing = trigger.getAttribute('aria-expanded') === 'true'
     }
+
     trigger.onclick = event => {
         if (!closing || !event.detail) {
             picker(trigger, set, trigger.value || field.value)
@@ -211,6 +227,7 @@ export function colorControl(key, field, row, form, id) {
 
         closing = false
     }
+
     row.append(trigger)
     if (fill || ['shapeColor', 'penColor', 'textColor'].includes(trigger.name)) {
         for (const [label, value] of Object.entries(fill ? fills : inks)) {
@@ -223,6 +240,7 @@ export function colorControl(key, field, row, form, id) {
             button.onclick = () => set(value)
             palette.append(button)
         }
+
         form.append(palette)
     }
 

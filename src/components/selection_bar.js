@@ -24,6 +24,7 @@ function arrangementRow(axis, count, arrange) {
         button.onclick = () => arrange(axis, action)
         row.append(button)
     }
+
     return row
 }
 
@@ -50,6 +51,7 @@ export function showSelection(selection, attribute, actions) {
         ['Lock', lockKey, true, actions.toggleLock],
         ['Delete', mac ? '⌫' : 'Del', true, actions.remove],
     ]
+
     for (const [label, shortcut, enabled, run] of buttons) {
         const button = document.createElement('button')
         button.type = 'button'

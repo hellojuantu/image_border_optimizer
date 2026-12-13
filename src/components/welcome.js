@@ -28,6 +28,7 @@ export default class Welcome extends GenComponent {
                     <a href="?examples">${icon('examples')}Browse examples</a>
                 </div>
             </div>`
+
         document.querySelector('.center').append(root)
         const app = document.getElementById('app')
         const toggle = app.querySelector('[data-focus-mode]')
@@ -37,6 +38,7 @@ export default class Welcome extends GenComponent {
             toggle.title = show ? 'Focus mode' : 'Show panels'
             toggle.setAttribute('aria-label', toggle.title)
         }
+
         const layout = () => panels(compact.matches || app.classList.contains('focus-mode'))
         layout()
         this.listen(compact, 'change', layout)
@@ -44,6 +46,7 @@ export default class Welcome extends GenComponent {
             root.remove()
             panels(true)
         })
+
         const contrast = () => {
             const color = this.scene.panel.paper.color
             const [r, g, b] = color.slice(1).match(/../g).map(pair => parseInt(pair, 16) / 255)
@@ -52,6 +55,7 @@ export default class Welcome extends GenComponent {
             root.classList.toggle('dark-paper', luminance < .18)
             root.classList.toggle('tinted-paper', luminance >= .18 && luminance < .92)
         }
+
         contrast()
         this.listen(document.querySelector('.board-settings'), 'input', contrast)
         const dismiss = () => this.scene.unbindComponent('welcome')

@@ -59,6 +59,7 @@ test('a listbox near the bottom of a small dialog stays visible and clickable', 
     await page.locator('dialog .fields').evaluate(fields => {
         fields.scrollTop = fields.scrollHeight
     })
+
     await list.waitFor({state: 'hidden'})
     assert.equal(await mode.getAttribute('aria-expanded'), 'false')
 })
