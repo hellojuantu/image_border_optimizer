@@ -1,11 +1,9 @@
 # Editor verification map
 
-Run the [doctor check](../SKILL.md#doctor) first. Run the selected tests from the repository root against that build. The tests supply a small PNG in `test/fixtures/tile.png` and generate colored tiles for overlap checks. Use Cmd on macOS for the Ctrl shortcuts below.
+Run the [doctor](../SKILL.md#doctor) first. Use a fresh browser profile and the same build throughout. Use Cmd on macOS for Ctrl shortcuts.
 
-- [Canvases](canvases.md) covers the welcome guide, board background, grid, compact list, minimap, navigation, resizing, touch, draft recovery and editable `.board` files.
-- [Image layers and paste](import.md) covers inserting layers, clipboard handling and both drop targets.
-- [Layers and drawing](layers.md) covers tools, rotation, labels, connectors, grouping, locking, stacking and undo.
-- [Settings](settings.md) covers System, Light and Dark themes, keyboard controls, cancellation, saving, resolution and preference recovery.
-- [Export](export.md) covers rotated PNGs in both themes, ZIP, folder and clipboard output.
-
-Confirm the named tests ran. Record missing fixtures, skipped paths and failures separately. Keep evidence from different runs in separate directories. Report native device and permission checks separately from emulation.
+- [Canvases](canvases.md) covers onboarding, examples, navigation, drafts and board files.
+- [Image layers and paste](import.md) covers the file chooser, clipboard and drop targets.
+- [Layers and drawing](layers.md) covers object editing, groups and history.
+- [Settings](settings.md) covers themes, preferences and resolution.
+- [Export](export.md) covers PNG, ZIP, folder and clipboard output.
