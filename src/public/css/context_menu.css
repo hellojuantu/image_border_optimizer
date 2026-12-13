@@ -41,9 +41,9 @@
 }
 
 .layer-menu hr {
-    margin: 4px;
+    margin: 4px 0;
     border: 0;
-    border-top: 1px solid var(--line);
+    border-top: 1px solid var(--menu-divider);
 }
 
 .layer-menu button:last-child {
