@@ -40,16 +40,25 @@ test('a standalone ESM consumer can import and run the framework without InkTack
     assert.deepEqual(events, [0, 'mounted', 1, 'updated', 'unmounted'])
 })
 
-test('the project JSX transform preserves spread keys and explicit overrides', async () => {
+test('the project JSX transform respects key order on inputs and Fragments', () => {
     const {transformSync} = require('@babel/core')
     const source = `
+        const {Fragment} = require('@inktack/gen-optimizer/jsx-runtime')
         const props = {key: 'first', title: 'row'}
-        const rows = [<input {...props}/>, <input {...props} key="second"/>]
-        module.exports = rows.map(row => [row.key, row.props.title])
+        const rows = [<input {...props}/>, <input {...props} key="second"/>, <input key="second" {...props}/>]
+        const group = {key: 'first'}
+        const fragments = [<Fragment {...group} key="second"/>, <Fragment key="second" {...group}/>]
+        module.exports = {
+            rows: rows.map(row => [row.key, row.props.title]),
+            fragments: fragments.map(fragment => fragment.key),
+        }
     `
 
     const {code} = transformSync(source, {filename: 'rows.jsx'})
     const consumer = {}
     new Function('require', 'module', code)(require, consumer)
-    assert.deepEqual(consumer.exports, [['first', 'row'], ['second', 'row']])
+    assert.deepEqual(consumer.exports, {
+        rows: [['first', 'row'], ['second', 'row'], ['first', 'row']],
+        fragments: ['second', 'first'],
+    })
 })
