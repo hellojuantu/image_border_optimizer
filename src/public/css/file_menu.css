@@ -64,7 +64,7 @@
     background: transparent;
     font-size: 13px;
     width: 100%;
-    height: 36px;
+    height: var(--control-height);
     padding: 0 10px;
     gap: 11px;
     font-weight: 450;
@@ -93,7 +93,7 @@
 }
 
 .file-menu :is(.theme-options, #board-grid) {
-    height: var(--property-height);
+    height: var(--control-height);
 }
 
 .home .file-menu .property-row {

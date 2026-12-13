@@ -58,10 +58,11 @@ test('touch menu and rectangle properties share a compact control height', async
     const page = await phone(t)
     const checkHeight = async selector => {
         const box = await page.locator(selector).boundingBox()
-        assert.equal(box.height, 38, selector)
+        assert.equal(box.height, 32, selector)
     }
 
     await tap(page, 'Main menu')
+    await checkHeight('#file-menu [data-open-board]')
     await checkHeight('.theme-options')
     await checkHeight('#board-color')
     await checkHeight('#board-grid')
@@ -74,6 +75,18 @@ test('touch menu and rectangle properties share a compact control height', async
     await checkHeight('#config-shapeBorder')
     await checkHeight('.stroke-pattern button[value=Solid]')
     await checkHeight('.opacity-slider input')
+})
+
+test('touch settings actions match the height of the fields', async t => {
+    const page = await phone(t)
+    await tap(page, 'Main menu')
+    await tap(page, 'Settings')
+    const dialog = page.getByRole('dialog', {name: 'Settings'})
+    const field = await dialog.getByRole('combobox', {name: 'Export mode'}).boundingBox()
+    for (const name of ['Cancel', 'Save']) {
+        const button = await dialog.getByRole('button', {name}).boundingBox()
+        assert.equal(button.height, field.height)
+    }
 })
 
 test('the compact toolbar draws, edits and navigates layers without using the keyboard', async t => {

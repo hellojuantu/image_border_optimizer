@@ -1,4 +1,5 @@
 dialog {
+    --dialog-inset: 20px;
     width: min(440px, 100vw - 32px);
     max-width: none;
     max-height: calc(100dvh - 24px);
@@ -30,12 +31,12 @@ dialog form {
 dialog header, dialog .actions {
     display: flex;
     align-items: center;
-    padding: 16px 20px;
+    padding: 16px var(--dialog-inset);
 }
 
 dialog header {
     justify-content: space-between;
-    padding-right: 14px;
+    padding-right: calc(var(--dialog-inset) - 6px);
 }
 
 dialog h2 {
@@ -48,7 +49,7 @@ dialog h2 {
 
 dialog button {
     border: 0;
-    border-radius: 5px;
+    border-radius: 6px;
     cursor: pointer;
     background: none;
 }
@@ -64,7 +65,7 @@ dialog header button {
 dialog .fields {
     display: grid;
     gap: 12px;
-    padding: 0 20px 2px;
+    padding: 0 var(--dialog-inset) 2px;
     overflow: auto;
     overscroll-behavior: contain;
 }
@@ -104,7 +105,7 @@ dialog .actions {
 
 dialog .actions button {
     padding: 0 14px;
-    height: 32px;
+    height: var(--control-height);
     border: 1px solid var(--line);
     font-size: 13px;
     font-weight: 550;
