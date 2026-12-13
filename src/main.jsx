@@ -3,9 +3,9 @@ import {persistedConfig} from './config/config'
 import "./public/css/message.css"
 import "./public/css/dialog.css"
 import "./public/css/editor.css"
-import {GenOptimizer} from '@inktack/gen-optimizer'
+import {createRoot, GenOptimizer} from '@inktack/gen-optimizer'
 import MainScene from "./scene/main_scene"
-import {icon} from "./components/icons"
+import {App} from './components/app'
 import {bindTheme} from './components/theme'
 import './public/css/theme.css'
 
@@ -23,10 +23,7 @@ function bindKeyboardFocus(scene) {
 }
 
 async function main() {
-    for (const element of document.querySelectorAll('[data-icon]')) {
-        element.innerHTML = icon(element.dataset.icon)
-    }
-
+    createRoot(document.getElementById('app')).render(<App/>)
     loadSettings()
     const optimizer = new GenOptimizer(document.getElementById('id-canvas'), {
         keyboardTarget: window,

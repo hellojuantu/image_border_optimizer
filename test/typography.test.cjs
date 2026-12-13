@@ -120,3 +120,13 @@ test('group typography changes only the chosen property on free and attached tex
     await button(page, 'Lock').click()
     assert.ok(await family(page).isHidden())
 })
+
+test('typing a fractional font size keeps the trailing zero until the next digit', async t => {
+    const page = await editor(t)
+    await write(page, 'Sample')
+    const field = size(page)
+    await field.fill('')
+    await field.pressSequentially('12.05')
+    assert.equal(await field.inputValue(), '12.05')
+    assert.match(await page.locator('#id-text').getAttribute('data-font'), /12\.05px/)
+})

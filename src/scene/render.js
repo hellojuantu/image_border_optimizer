@@ -47,7 +47,7 @@ export function drawBackground(context, panel, bounds, ratio) {
     }
 }
 
-export function renderPanel(panel, ratio) {
+export function renderPanel(panel, ratio, output = document.createElement('canvas')) {
     const bounds = drawingBounds(panel)
     const width = Math.ceil(bounds.w * ratio)
     const height = Math.ceil(bounds.h * ratio)
@@ -55,7 +55,6 @@ export function renderPanel(panel, ratio) {
         throw new Error('Drawing too large to export. Reduce the resolution or bring the objects closer together.')
     }
 
-    const output = document.createElement('canvas')
     output.width = width
     output.height = height
     const context = output.getContext('2d')

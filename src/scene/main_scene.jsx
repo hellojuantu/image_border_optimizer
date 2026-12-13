@@ -1,5 +1,5 @@
 import {config, createFrame} from '../config/config'
-import {bindExamples} from '../components/examples'
+import {bindExamples} from '../components/examples.jsx'
 import BoardSettings from '../components/board_settings'
 import Welcome from '../components/welcome'
 import CommandMenu from '../components/command_menu'
@@ -39,19 +39,7 @@ export default class MainScene extends GenScene {
             },
         })).buildWith()
 
-        this.bindComponent('minimap', new Minimap(this)).buildWith()
-    }
-
-    bindActions(selector, type, actions, signal = this.lifetime.signal) {
-        for (const element of document.querySelectorAll(selector)) {
-            element.addEventListener(type, event => {
-                const target = event.target.closest('[data-value]')
-                if (target && element.contains(target) && Object.hasOwn(actions, target.dataset.value)) {
-                    actions[target.dataset.value](target, event)
-                    this.optimizer.requestDraw()
-                }
-            }, {signal})
-        }
+        this.bindComponent('minimap', new Minimap(this)).mount(document.getElementById('minimap'))
     }
 
     get panel() {
@@ -83,18 +71,13 @@ export default class MainScene extends GenScene {
     }
 
     autosavePaused(reason) {
-        const alert = this.message.show('error', reason, 0)
-        const button = document.createElement('button')
-        button.type = 'button'
-        button.textContent = 'Save board'
-        this.listen(button, 'click', this.page.boardFiles.save)
-        alert.append(button)
+        this.message.show('error', <>{reason}<button type="button" onClick={this.page.boardFiles.save}>Save board</button></>, 0)
     }
 
     syncWelcome() {
         const empty = !this.panel.image.file && !this.panel.shapes.length
         if (empty && !this.getComponent('welcome') && this.tool === 'select' && !this.page.textControl.inputOpen) {
-            this.bindComponent('welcome', new Welcome(this)).buildWith()
+            this.bindComponent('welcome', new Welcome(this)).mount(document.getElementById('onboarding'))
         } else if (!empty) {
             this.unbindComponent('welcome')
         }
@@ -112,7 +95,7 @@ export default class MainScene extends GenScene {
         this.page.cancelGesture()
         this.saveDraft?.()
         this.page.textControl.closeInput()
-        this.message.stack.remove()
+        this.message.unmount()
         super.unmount()
     }
 

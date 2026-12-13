@@ -3,24 +3,30 @@ import {icon} from './icons'
 import '../public/css/welcome.css'
 
 export default class Welcome extends GenComponent {
-    componentDidMount() {
-        const root = document.createElement('aside')
-        root.className = 'welcome'
-        root.setAttribute('aria-label', 'Getting started')
+    render() {
         const modifier = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl+'
-        root.innerHTML = `
-            <div class="welcome-content">
-                <h1><span class="ink-logo">InkTack</span></h1>
-                <p class="welcome-desktop">Drop an image, paste, or draw.</p>
-                <p class="welcome-touch">Tap a tool or open an image.</p>
-                <div class="welcome-actions">
-                    <button type="button">${icon('image')}Open images</button>
-                    <button type="button">${icon('open')}Open board<kbd aria-hidden="true">${modifier}O</kbd></button>
-                    <a href="?examples">${icon('examples')}Browse examples</a>
+        return (
+            <aside className="welcome" aria-label="Getting started" ref={root => this.root = root}>
+                <div className="welcome-content">
+                    <h1><span className="ink-logo">InkTack</span></h1>
+                    <p className="welcome-desktop">Drop an image, paste, or draw.</p>
+                    <p className="welcome-touch">Tap a tool or open an image.</p>
+                    <div className="welcome-actions">
+                        <button type="button" onClick={() => document.getElementById('image-upload-input').click()}>
+                            {icon('image')}Open images
+                        </button>
+                        <button type="button" onClick={() => document.getElementById('board-upload').click()}>
+                            {icon('open')}Open board<kbd aria-hidden="true">{modifier}O</kbd>
+                        </button>
+                        <a href="?examples">{icon('examples')}Browse examples</a>
+                    </div>
                 </div>
-            </div>`
+            </aside>
+        )
+    }
 
-        document.querySelector('.center').append(root)
+    componentDidMount() {
+        const {root} = this
         const app = document.getElementById('app')
         const toggle = app.querySelector('[data-focus-mode]')
         const {compact} = this.scene.getComponent('mobile')
@@ -33,10 +39,7 @@ export default class Welcome extends GenComponent {
         const layout = () => panels(compact.matches || app.classList.contains('focus-mode'))
         layout()
         this.listen(compact, 'change', layout)
-        this.onCleanup(() => {
-            root.remove()
-            panels(true)
-        })
+        this.onCleanup(() => panels(true))
 
         const contrast = () => {
             const color = this.scene.panel.paper.color
@@ -50,9 +53,6 @@ export default class Welcome extends GenComponent {
         contrast()
         this.listen(document.querySelector('.board-settings'), 'input', contrast)
         const dismiss = () => this.scene.unbindComponent('welcome')
-        const [images, board] = root.querySelectorAll('button')
-        this.listen(images, 'click', () => document.getElementById('image-upload-input').click())
-        this.listen(board, 'click', () => document.getElementById('board-upload').click())
         this.listen(this.scene.canvas, 'pointerdown', dismiss, true)
         this.listen(document, 'keydown', event => {
             if (event.key === 'Escape' && !event.defaultPrevented && !event.target.closest('dialog, [role=listbox]')) {

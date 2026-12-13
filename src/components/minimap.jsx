@@ -61,13 +61,15 @@ function paint(canvas, panel, frame, {scale, dx, dy}) {
 export default class Minimap extends GenComponent {
     state = {open: false}
     button = document.querySelector('[data-minimap]')
-    map = document.createElement('aside')
-    canvas = document.createElement('canvas')
-    viewport = document.createElement('span')
+    map = document.getElementById('minimap')
 
     render() {
         this.button.setAttribute('aria-pressed', String(this.state.open))
         this.map.hidden = !this.state.open
+        return <>
+            <canvas ref={canvas => this.canvas = canvas}/>
+            <span className="minimap-viewport" ref={viewport => this.viewport = viewport}/>
+        </>
     }
 
     componentDidUpdate() {
@@ -87,12 +89,7 @@ export default class Minimap extends GenComponent {
     }
 
     componentDidMount() {
-        this.map.className = this.map.id = 'minimap'
-        this.map.setAttribute('aria-label', 'Canvas overview')
         this.button.setAttribute('aria-controls', this.map.id)
-        this.viewport.className = 'minimap-viewport'
-        this.map.append(this.canvas, this.viewport)
-        this.button.closest('.view-controls').append(this.map)
         this.listen(this.button, 'click', () => this.setState(({open}) => ({open: !open})))
         this.listen(document, 'keydown', event => {
             if (this.state.open && event.key === 'Escape' && !event.defaultPrevented && !this.scene.optimizer.drawing

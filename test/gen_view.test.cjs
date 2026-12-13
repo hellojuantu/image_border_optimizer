@@ -34,7 +34,15 @@ test('selection and locking only write to changed layer fields', async t => {
         const [first, last] = list.children
         const label = first.querySelector('.layer-label')
         const move = last.querySelector('.layer-move')
-        const onMove = move.onclick
+        const changes = []
+        for (const method of ['addEventListener', 'removeEventListener']) {
+            const original = move[method]
+            move[method] = function (...args) {
+                changes.push(args[0])
+                return original.apply(this, args)
+            }
+        }
+
         label.click()
         label.focus()
         const observer = new MutationObserver(() => {})
@@ -49,14 +57,14 @@ test('selection and locking only write to changed layer fields', async t => {
         return {
             repeatedSelection,
             unrelatedWrites: unrelatedWrites.map(record => record.attributeName),
-            handlerRetained: move.onclick === onMove,
+            changes,
             locked: first.classList.contains('locked'),
             focused: document.activeElement === first.querySelector('.layer-lock'),
         }
     })
 
     assert.deepEqual(result, {
-        repeatedSelection: [], unrelatedWrites: [], handlerRetained: true, locked: true, focused: true,
+        repeatedSelection: [], unrelatedWrites: [], changes: [], locked: true, focused: true,
     })
 })
 

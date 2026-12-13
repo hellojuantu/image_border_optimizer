@@ -4,7 +4,7 @@ const MiniCssExtractPlugin = require("mini-css-extract-plugin")
 
 module.exports = {
     mode: 'development',
-    entry: './src/main.js',
+    entry: './src/main.jsx',
     output: {
         path: path.resolve(__dirname, '.cache/dev'),
         filename: '[name].bundle.js'
@@ -51,18 +51,14 @@ module.exports = {
                 }
             },
             {
-                test: /\.js$/,
-                use: {
-                    loader: 'babel-loader',
-                    options: {
-                        presets: ['@babel/preset-env']
-                    }
-                },
+                test: /\.jsx?$/,
+                use: 'babel-loader',
                 exclude: /node_modules/
             },
         ]
     },
     resolve: {
+        extensions: ['.jsx', '...'],
         fallback: {
             crypto: false,
             http: false,
