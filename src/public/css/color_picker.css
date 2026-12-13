@@ -143,11 +143,6 @@
     border-top-style: dotted;
 }
 
-.stroke-pattern [aria-pressed=true], .stroke-pattern button:hover {
-    color: var(--accent);
-    background: var(--active-bg);
-}
-
 .home .property-row:has(> .opacity-slider) {
     grid-template-columns: auto minmax(0, 1fr);
     column-gap: 12px;

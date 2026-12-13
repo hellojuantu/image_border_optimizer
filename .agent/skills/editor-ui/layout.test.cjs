@@ -136,3 +136,30 @@ test('menu, toolbar, sidebar, inspector and dialog use the same section divider'
         await page.keyboard.press('Escape')
     }
 })
+
+test('menu commands keep a gap and keyboard navigation distinguishes focus from selection', async t => {
+    const page = await editor(t)
+    const menu = page.getByRole('button', {name: 'Main menu'})
+    const button = name => page.getByRole('button', {name, exact: true})
+    const color = button => button.evaluate(node => getComputedStyle(node).backgroundColor)
+    for (const colorScheme of ['light', 'dark']) {
+        await page.emulateMedia({colorScheme})
+        await page.locator(`html[data-theme="${colorScheme}"]`).waitFor({state: 'attached'})
+        await menu.press('ArrowUp')
+        const save = await button('Save board').boundingBox()
+        const exportImage = await button('Export image').boundingBox()
+        assert.equal(exportImage.y - save.y - save.height, 2)
+        await page.keyboard.press('Shift+Tab')
+        assert.ok(await page.locator('#board-grid:focus-visible').isVisible())
+        assert.equal(await page.locator('label[for=board-grid]').evaluate(node => getComputedStyle(node).textDecorationLine), 'underline')
+        await page.keyboard.press('Escape')
+        await button('Export').click()
+        const selected = await color(button('PNG'))
+        await button('PNG').hover()
+        assert.equal(await color(button('PNG')), selected)
+        await button('PNG').press('Tab')
+        assert.ok(await button('SVG').evaluate(node => node.matches(':focus-visible')))
+        assert.notEqual(await color(button('SVG')), selected)
+        await page.keyboard.press('Escape')
+    }
+})

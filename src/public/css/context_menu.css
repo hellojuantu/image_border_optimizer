@@ -40,8 +40,12 @@
     color: var(--muted);
 }
 
+.layer-menu button:disabled kbd {
+    color: inherit;
+}
+
 .layer-menu hr {
-    margin: 4px 0;
+    margin: 5px 0;
     border: 0;
     border-top: 1px solid var(--divider);
 }

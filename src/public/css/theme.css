@@ -96,8 +96,7 @@
     background-color: var(--active-bg);
 }
 
-[data-theme=dark] .selection-bar > button:enabled:hover,
-[data-theme=dark] dialog button:not(.danger, .primary):enabled:hover {
+[data-theme=dark] .selection-bar > button:enabled:hover {
     background-color: var(--hover-bg);
 }
 

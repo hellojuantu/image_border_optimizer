@@ -26,8 +26,6 @@ dialog.examples {
 }
 
 .example-filters button[aria-pressed=true] {
-    color: var(--accent);
-    background: var(--active-bg);
     font-weight: 600;
 }
 

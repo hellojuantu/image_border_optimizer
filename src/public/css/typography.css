@@ -51,7 +51,7 @@
     cursor: default;
 }
 
-.typography button:enabled:hover, .typography button[aria-pressed=true] {
+.typography button:not([aria-pressed]):enabled:hover {
     background: var(--active-bg);
     color: var(--accent);
 }

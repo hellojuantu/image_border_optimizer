@@ -111,8 +111,8 @@ dialog .actions button {
     font-weight: 550;
 }
 
-dialog button:enabled:hover {
-    background: #f3f4f6;
+dialog button:enabled:hover:where(:not([aria-pressed=true])) {
+    background: var(--hover-bg);
 }
 
 dialog .actions .primary, dialog .actions .danger {
