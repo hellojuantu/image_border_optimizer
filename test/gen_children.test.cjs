@@ -112,3 +112,35 @@ test('a newer child requested during cleanup keeps its own props', () => {
     assert.deepEqual(events, [['first', 'initial'], ['nested', 'latest']])
     parent.unmount()
 })
+
+test('a child queued first renders once with the new parent props', async () => {
+    const renders = []
+    const parent = new GenComponent()
+    const child = new GenComponent()
+    child.render = label => renders.push([label, child.state.value])
+    parent.componentDidMount = () => {
+        parent.show = childSlot(parent, () => child)
+        parent.show('row', 'before')
+    }
+
+    parent.componentDidUpdate = () => parent.show('row', parent.state.label)
+    parent.buildWith()
+    child.setState({value: 1})
+    parent.setState({label: 'after'})
+    await Promise.resolve()
+    assert.deepEqual(renders, [['before', undefined], ['after', 1]])
+})
+
+test('a parent can remove a queued child without committing a stale update', async () => {
+    const parent = new GenComponent().buildWith()
+    const show = childSlot(parent, () => new GenComponent())
+    const child = show('row')
+    let updates = 0
+    child.componentDidUpdate = () => updates++
+    parent.render = () => show(null)
+    child.setState({value: 1})
+    parent.setState({visible: false})
+    await Promise.resolve()
+    assert.equal(updates, 0)
+    assert.ok(child.signal.aborted)
+})

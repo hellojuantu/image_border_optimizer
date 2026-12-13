@@ -1,6 +1,25 @@
+let nextOrder = 0
+let updates = []
+
+function flushUpdates() {
+    const batch = updates
+    updates = []
+    batch.sort((a, b) => a.order - b.order)
+    for (const {render} of batch) {
+        try {
+            render()
+        } catch (error) {
+            queueMicrotask(() => {
+                throw error
+            })
+        }
+    }
+}
+
 export default class GenComponent {
     state = {}
     #lifetime
+    #order
     #props
     #committed
     #pending
@@ -27,7 +46,12 @@ export default class GenComponent {
     }
 
     buildWith(props) {
-        const lifetime = this.#lifetime ??= new AbortController()
+        if (!this.#lifetime) {
+            this.#lifetime = new AbortController()
+            this.#order = nextOrder++
+        }
+
+        const lifetime = this.#lifetime
         const previous = this.#committed
         const pending = this.#pending
         this.#pending = null
@@ -91,7 +115,11 @@ export default class GenComponent {
         }
 
         this.#pending = render
-        queueMicrotask(render)
+        if (!updates.length) {
+            queueMicrotask(flushUpdates)
+        }
+
+        updates.push({order: this.#order, render})
     }
 
     unmount() {

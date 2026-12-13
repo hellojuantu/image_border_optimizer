@@ -239,3 +239,21 @@ test('removing a component during an update skips the update hook', () => {
     item.buildWith(true).buildWith(false).buildWith(true)
     assert.deepEqual(events, ['mounted', 'unmounted', 'mounted'])
 })
+
+test('state queued during an update renders in the next batch', async () => {
+    const renders = []
+    const view = new GenComponent()
+    view.render = () => renders.push(view.state.value)
+    view.componentDidUpdate = () => {
+        if (view.state.value === 1) {
+            view.setState({value: 2})
+        }
+    }
+
+    view.buildWith()
+    view.setState({value: 1})
+    await Promise.resolve()
+    assert.deepEqual(renders, [undefined, 1])
+    await Promise.resolve()
+    assert.deepEqual(renders, [undefined, 1, 2])
+})
