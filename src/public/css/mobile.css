@@ -151,7 +151,7 @@
         right: var(--side);
     }
 
-    .home .left, .home .attr-container, .home:has(.toolbar [aria-expanded=true]) .quick-colors {
+    .home .left, .home .attr-container, .home:has(.toolbar [aria-expanded=true], #canvas-find:popover-open) .quick-colors {
         display: none;
     }
 

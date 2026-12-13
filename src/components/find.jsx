@@ -61,7 +61,7 @@ export default class Find extends GenComponent {
 
         const {page} = this.props
         const area = page.viewport.visibleArea()
-        const top = Math.max(area.y - area.height / 2, this.bar.getBoundingClientRect().bottom + 12)
+        const top = Math.max(area.y - area.height / 2, this.bar.getBoundingClientRect().bottom + 32)
         const bottom = Math.min(area.y + area.height / 2, view ? view.offsetTop + view.height - 12 : innerHeight)
         area.y = (top + bottom) / 2
         area.height = Math.max(1, bottom - top)
