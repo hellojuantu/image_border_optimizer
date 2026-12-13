@@ -1,54 +1,36 @@
-# Components
+# Class components and child ownership
 
-Run the [doctor](../SKILL.md#doctor) from the repository root. The browser fixtures load local package sources. The editor and one child ownership test also need a matching production build.
+## Sub-features
 
-## JSX, DOM updates and package consumers
+- Mount a class, update its props and release listeners when its lifetime ends.
+- Compare object patches, functional updaters, skipped renders and forced updates.
+- Check which child owns a slot and what each callback can see during a batch.
 
-If TypeScript 5.9 is outside your PATH, set `TSC` to the compiler path before running `check types`.
+## How to get to it
 
-```sh
-node --test test/gen_package.test.cjs test/gen_dom.test.cjs test/gen_forms.test.cjs test/block_spacing.test.cjs
-.agent/skills/verify-gen-optimizer/check types
-```
+Import `GenComponent` and `childSlot` from `@inktack/gen-optimizer`. For a standalone component, call `instance.mount(host, props)` and update it with `instance.buildWith(nextProps)`. The [editor toolbar](../../../../src/components/app.jsx) follows this path. Its JSX child `BoardSettings` gets a new key when the active paper changes.
 
-- Compile inputs and Fragments with a spread before or after an explicit key. The last key wins. Check the isolated ESM import and the [strict TSX consumer](../SKILL.md#strict-tsx) in Bundler and NodeNext modes.
-- Reorder a focused field. The same key and type preserve the node, focus and edits. Change the type and check the old handler is inert. A reused view restores controlled values while uncontrolled fields keep edits until form reset.
-- Transfer an object ref between hosts. Only a successful commit can transfer ownership. Releasing the old root must leave the new ref intact.
+For a parent that manages its own DOM, start with `parent.buildWith()` and create `show = childSlot(parent, create)` during that lifetime. The [manual parent fixture](../../../../test/gen_batch.test.cjs) reads a committed ref before passing its text to the child.
 
-## Batches, Hooks and recovery
+## Driving it
 
-```sh
-node --test test/gen_component.test.cjs test/gen_batch.test.cjs test/gen_children.test.cjs test/gen_cleanup.test.cjs
-node --test test/gen_hooks.test.cjs test/gen_commit.test.cjs test/gen_boundary.test.cjs
-```
-
-- Queue the child first, then update its parent. The child consumes incoming props once. A skipped parent still waits for child callbacks. Removing the child cancels its queued updater.
-- Check the reducer trace from `6` to `15`. Both actions use the new step of three. Layout cleanup sees a live node on unmount and passive cleanup sees a cleared ref.
-- Compare [keyed moves](lists.md) for JSX and `GenList`. Rotating `abcdef` to `bcdefa` moves one node and reversing it moves five. Use the React trace **effects after reorder and deletion** to check cleanup and setup order.
-- After a child throws, click the valid button twice. The parent should render `[0, 1]` then `[0, 2]` without replaying the failed update. A boundary reports its committed fallback once and a new key resets it.
-
-## Context, memo, portals and stores
+Run from the repository root after the [doctor](../SKILL.md#doctor). The board settings case needs the matching editor build.
 
 ```sh
-node --test test/gen_context.test.cjs test/gen_portal.test.cjs test/gen_store.test.cjs
+node --test test/gen_component.test.cjs test/gen_children.test.cjs
+node --test test/gen_batch.test.cjs test/gen_commit.test.cjs
 ```
 
-- Change the outer provider through a skipped ancestor. Only its consumers update. Nested providers and independent roots retain their values. Repeated `NaN` compares equal, while `0` and `-0` differ. A custom `memo` comparator sees the last rendered props after a skip.
-- Click a portal button under a dark provider. Expect `capture → dark → bubble` at the target, with no click at the source section. Moving to another target resets local state and releases the old handler. Unmount leaves unrelated target nodes intact.
-- Put the target before the parent in the document and queue the child first. Expect `2/2` after the parent changes the step. Check keyed label IDs across moves, old handle release before assignment, and store changes during subscription and after unmount.
+1. Start at zero and queue two object patches computed from the same count. Expect one after the microtask. Start a fresh batch at one and queue two functional increments. Expect three. Queue a regular function updater and call `buildWith` to change the step from one to two before the flush. The updater sees one in `this.props.step` and two in `props.step`.
+2. Return `false` from `shouldComponentUpdate`. The callback sees the new props and state even though the render and update hook were skipped. Queue `forceUpdate` twice in one batch. Expect one render, then `componentDidUpdate`, then callbacks in enqueue order.
+3. Call `show(0, 'first')` and `show(0, 'updated')`. Check instance identity. Switch to key `1` and check that cleanup precedes the new render. Queue a functional update and call `show(null)` before the flush. The updater must never run.
+4. Queue the child first with value `1`, then change the parent label from `before` to `after`. Expect one additional child render with `['after', 1]`. In a JSX tree, let the parent skip rendering. The child update hook and callback must finish before the parent callback reads the new text.
+5. Update sibling counters in reverse order. Both update hooks should read `11`. Queue a second change from the first counter's callback. The text stays `11` through the first microtask and becomes `12` in the next.
+6. In InkTack, enable Grid, create a canvas and click the saved Grid button from the first canvas through the fixture. Insert an image. Grid stays off on the new canvas and on when you return to the first. Final page teardown removes the control.
+7. In `componentDidMount`, use `this.listen` for clicks and `this.onCleanup` for a release counter. Click once, call `unmount()` twice and click again. Expect one release and one handled click. Remount immediately. The pending render stays cancelled and the next click runs once.
 
-## React evidence
+## Gotchas
 
-```sh
-.agent/skills/verify-gen-optimizer/check react .cache/react/node_modules
-```
-
-Use [production React DOM 18.3.1](../SKILL.md#react-comparison). Expect 13 class `Match` lines and 22 named subtests covering 10 Hooks, 7 composition and 5 DOM scenarios. The TAP total of 23 includes the parent test. Report [35 named comparisons](../../../../doc/gen_optimizer.md#how-to-measure-agreement-with-react) only for a complete run with no skips. Record the first differing trace entry on failure. Native portal bubbling and move counts have separate assertions above.
-
-## Editor integration and keyboard navigation
-
-```sh
-node --test --test-concurrency=3 test/examples.test.cjs test/typography.test.cjs test/board.test.cjs test/file_menu.test.cjs test/welcome.test.cjs test/focus.test.cjs test/theme.test.cjs
-```
-
-Filter examples, close the gallery and check that preview observers disconnect. If observation fails, example links must still open. Toggle the OS theme in System mode, persist a keyboard override across reload, then return to System. Follow the [recorded keyboard journey](../SKILL.md#drive) to check focus on the original Rectangle button after both reordering and Escape.
+- Starting with `buildWith` alone leaves the component responsible for displaying its output. The renderer ignores the return value of `render` in this mode.
+- Slot keys use `Object.is`. Zero is valid. A nullish key clears the slot. If cleanup requests another child, the newest request keeps its own props.
+- Remounting an instance retains its state but creates a new signal. A slot saved from the old lifetime must stay inert. See [errors and cleanup](boundaries.md) for failed mounts and retries.

@@ -1,0 +1,27 @@
+# Selection and duplication
+
+## Sub-features
+
+- Pick objects on the canvas or in Layers, toggle individual members and extend a marquee.
+- Nudge, duplicate, delete, align and distribute the selection.
+
+## How to get to it
+
+On a blank canvas at 100%, draw a rectangle with R, an ellipse with O and a diamond with D. Leave gaps. Press V for **Select**. Open **Canvases and layers** to track the selected rows.
+
+## Driving it
+
+1. Drag from empty space across part of the rectangle and ellipse. Both rows should be pressed. Shift-click Rectangle to remove it, then Shift-drag a marquee around Diamond. Only Ellipse and Diamond should be selected. Right-click either selected row and press Escape. Both stay selected.
+2. Press Ctrl+D, Shift+Right and Left. Only the copies move, first 10 units right and then one left. At 100% their saved x positions should be 25 units beyond the originals including the duplication offset. Delete removes the two copies. Undo restores both.
+3. Press Escape and select one original. Alt-click and then Alt-drag one pixel. Neither creates a copy. Alt-drag across the board and press Escape before release. The preview disappears, the original stays selected and Undo still targets the preceding edit. Repeat and release to select one new copy.
+4. On a fresh canvas draw three rectangles with left edges at 340, 360 and 430 and widths 100, 80 and 100. Stagger them vertically. Press Ctrl+A and choose **Distribute horizontally** in Properties. The middle left edge moves to 395. **Align left** then moves all three to 340. Undo twice to recover the original positions.
+
+```sh
+node --test test/drawing.test.cjs test/alt_drag.test.cjs test/alignment.test.cjs test/context_menu.test.cjs
+```
+
+## Gotchas
+
+- Start a marquee on blank space. Dragging a selected shape moves the selection. A click in empty space between diagonal pen strokes should select neither stroke.
+- Distribution needs three independent objects. Expect equal gaps unless the objects’ combined widths exceed the horizontal span or their combined heights exceed the vertical span. In that axis expect equal center spacing. A [group](groups.md) counts once and keeps its member offsets.
+- Ctrl+A and the blank canvas menu's **Select all** skip [locked layers](locking.md). Keep focus out of text and number fields for board shortcuts.

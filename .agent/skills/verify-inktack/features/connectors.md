@@ -1,0 +1,29 @@
+# Arrows and connectors
+
+## Sub-features
+
+Arrow routes, shaft styles, arrowheads, labels, endpoint binding and independent copies of connected diagrams.
+
+## How to get to it
+
+At 100% zoom draw two rectangles from (300, 160) to (400, 240) and (700, 160) to (800, 240). Press A for **Arrow**. Drag between their centers. Select the shaft to change **Route** and stroke style in Properties. Use Cmd for Ctrl on macOS.
+
+## Driving it
+
+1. With **Straight** selected, expect endpoints near (406, 200) and (694, 200). Move one box, resize the other, undo the resize and reload. Both ends should follow the outlines. Repeat diagonally between an ellipse and a rotated diamond and check the sloping edge.
+2. Drag the tip into blank space and press Escape. Move its box to confirm the binding survived. Reselect the arrow by its shaft, then drag the tip again and release in blank space. The tip now stays put. Drop it back on the box, delete the box and check the tip stays at its last position. Undo and move the restored box to verify rebinding.
+3. Hold Ctrl over a box with Arrow active. Its highlight disappears. Draw through both centers with Ctrl held and move both boxes. The arrow stays put. Start a fresh arrow without Ctrl and press Ctrl only at the far box. Only the end being placed detaches. Release Ctrl without moving the pointer and drop to bind again.
+4. On the original pair choose **Loopback**. Click the return segment below the boxes at (550, 336). Move the right box 80 pixels down, reload and select the new segment at (550, 416). Switch to **Elbow** and click the vertical bend between the offset boxes. Switch back to **Straight** and check that the bends disappear.
+5. Try **Solid**, **Dashed** and **Dotted**. Both arrowhead wings stay solid. On a short elbow they should stop before the bend. Select an 80-pixel horizontal arrow, press Enter, type `Yes` and press Escape. The label sits above the shaft. On a 300-pixel arrow it sits in a gap at the center.
+6. Select both boxes and their arrow. Alt-drag the selection down, then move one copied box alone. Only its copied arrow should follow. Reload and move an original box to check the reverse.
+
+```sh
+node --test test/connectors.test.cjs test/arrow_modifier.test.cjs test/arrow_gestures.test.cjs test/rotated_bindings.test.cjs test/alt_drag.test.cjs test/arrow_labels.test.cjs test/arrow_label_gap.test.cjs
+node --test .agent/skills/verify-inktack/geometry.test.cjs .agent/skills/verify-inktack/label-position.test.cjs
+```
+
+## Gotchas
+
+- Check the middle of a rectangle edge. The binding highlight reaches 10 screen pixels outside it and disappears at 11. The attached tip leaves a gap of 6 canvas units. [Move guides](snapping.md) have a separate threshold.
+- Group the original side-by-side boxes and their Loopback arrow. Rotate the group 90° and reload. The return path should run to the right of the stacked boxes without crossing either one.
+- Draw both ends inside one box. They stay inside as the box moves or rotates. Dragging a bound arrow by its shaft alone detaches it from both boxes.

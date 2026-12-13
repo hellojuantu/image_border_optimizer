@@ -1,31 +1,30 @@
-# Find, zoom and return to content
+# Zoom and pan
+
+## Sub-features
+
+- Zoom around the pointer, fit the drawing or enlarge a selection
+- Pan with Hand, Space, the wheel or two fingers
+- Keep independent views across canvas switches, resizing and reload
+
+## How to get to it
+
+On a blank desktop board open the **100%** menu beside **Minimap**. Press H for **Hand** or hold Space while dragging with a drawing tool active. At 390 × 844 the zoom buttons, percentage field and **Fit** appear inline.
+
+## Driving it
 
 ```sh
-.agent/skills/verify-inktack/check.cjs run navigation
+node --test test/zoom_menu.test.cjs test/history_navigation.test.cjs test/viewport.test.cjs test/touch.test.cjs
+node --test test/board.test.cjs test/canvas_frames.test.cjs test/edges.test.cjs
 ```
 
-## Find on canvas
+1. Check that **Zoom to selection** is disabled. Choose **Zoom in** for 125%. Reopen the menu and press End to focus **Reset zoom**. Escape closes the menu and focuses the percentage button. Shift+0 restores 100% and Undo stays disabled.
+2. Draw a 160 × 90 rectangle. Shift+2 centers it and enlarges it above 100%. Shift+1 fits the whole drawing at 100%. Repeat Shift+2, focus the stroke width field and press Shift+0. Zoom stays unchanged.
+3. Close the width field and reset to 100%. Press V, hold Space and drag 80 pixels right and 40 down. Release Space and select the rectangle at its new screen position. Pan back with Hand. Scroll vertically and use Shift+wheel to pan horizontally. Ctrl+wheel over a corner keeps that corner under the pointer while zooming. One Undo removes the rectangle.
+4. Set the first canvas to 125%. Create a second canvas and import a 1600 × 800 image at 1280 × 720. It fits below 100%. Pan, zoom in once and record the percentage. Switch back for 125%, reopen the second canvas and reload. Its position and recorded zoom persist.
+5. On a touch screen at 100% draw a rectangle and select Text. Place two fingers 200 pixels apart across a rectangle and spread them to 400 pixels apart. Expect 200% with the same point between the fingers and no text editor. Move both fingers together to pan without changing zoom.
 
-- Save an empty board. Add text `Review one` and a rectangle labeled `Review two`. Press Ctrl+F and type `review`. Expect **1 of 2**. Drop the saved `.board` onto the drawing while Find is open. The appended empty canvas becomes active and Find closes. Search again for `review`. Expect **No results** and disabled navigation buttons.
-- Return to the first canvas. Add an arrow labeled `Review review`. Search again. Expect three matching layers. Enter and Shift+Enter wrap in both directions. Check the selected row and visible label at each step. Group and lock two layers, pan away and find one of their labels. Escape then Delete must leave the locked group intact.
-- Try `STRASSE` against `Straße`, `ΚΟΣ` against `ΚΟΣΜΟΣ` and `OFFICE` against `oﬃce`. On the second of two matches, start composing `ni` with a Chinese input method and cancel composition. Both the query and the second selection should survive.
-- Press Ctrl+F from the main, zoom and context menus. Each menu closes and focus moves to Find. Repeat from a theme radio after typing a new label. The label should be searchable. With the caret still editing canvas text, Ctrl+F should leave that edit alone.
-- In Find, Ctrl+S downloads a board and preserves the query. Tab to **Previous match**. Cut and paste must leave the layers intact. Ctrl+Shift+E opens **Selection**. Check the actual label in the preview, then press Escape and check canvas focus. If a pending paste completes during Find, expect the old search to close. See [Import](import.md).
+## Gotchas
 
-## Browser magnification
-
-Use page magnification for these checks. Keep the editor zoom at 100% before searching.
-
-- At 1280 × 720 and 2×, then 390 × 720 and 3×, find a short word such as `hello`. Read the count and operate Previous, Next and Close. Every control must fit inside the visible screen. At 701 × 600 and 1×, the canvas row’s **Export canvas** button must still accept a click.
-- With the word selected at 3×, rotate from 320 × 540 to 540 × 320. Check every letter below the search bar. At 720 × 390, exit with Escape, then repeat by tabbing past Close. The sidebar must leave the word visible after both exits.
-
-## Canvas zoom and minimap
-
-- Open the percentage menu on a blank board. **Zoom to selection** is disabled. Zoom in to 125%, then reset with Shift+0. Undo stays disabled. Draw a small rectangle and use Shift+2 to center and enlarge it. Shift+1 fits the drawing. Give two canvases different zoom levels. Switch between them and reload to check that each keeps its own zoom.
-- In a fresh board, draw one rectangle and save a canvas PNG. Open **Minimap** on desktop and pan away with Hand. Click the distant mark in the map, then drag the viewport box. The drawing follows and its layer coordinates stay unchanged. Compare PNG exports before and after navigation. A single Undo should remove the rectangle.
-- At 701 × 500 with a long canvas list, select the first layer above the map. Open the zoom menu. Escape closes the menu and returns focus to its trigger. A second Escape closes the map. At phone width, expect inline zoom buttons and no map toggle.
-
-## Return to content
-
-- Pan until the last stroke just leaves the screen, zoom into the hollow center of an outline, or hide a small image under the phone crop toolbar. Each blank view should offer **Return to content**. Click once. Visible artwork returns and the button disappears.
-- Draw a small rectangle at 100%. Zoom out to 1%, pan 2,000 screen pixels and zoom back in to draw another. Pan halfway back. Even at the 1% limit, one click must reveal at least one rectangle. Set one rectangle to 0% opacity and reload while facing it. Return and Shift+1 must each reveal the visible rectangle. The transparent layer must leave the minimap viewport at its normal size. Set both to 0% and check that the return button stays hidden.
+- At phone width enter `1` in **Zoom percentage**. Zoom out stays at 1%. Zoom in reaches 2%. Repeat with Ctrl+wheel on desktop. Use Cmd on macOS.
+- Open the **Release flow** example at 1440 × 900. Shrink to 701 × 610 and expect a fit below 100%. Enlarge the window again for 100%. Zoom in manually and resize to 800 × 610. The view stays at 125%.
+- Ctrl+= and Ctrl+- work from the board and the open zoom menu. With the shortcuts dialog open, Ctrl+= leaves editor zoom unchanged. Use [Find](find.md) for browser magnification checks.
