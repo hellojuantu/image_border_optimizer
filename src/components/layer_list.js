@@ -1,4 +1,5 @@
 import GenList from '../gen_optimizer/gen_list'
+import {bindView} from '../gen_optimizer/gen_view'
 import GenComponent from '../gen_optimizer/gen_component'
 import {showLayerMenu} from './context_menu'
 import {icon} from "./icons"
@@ -10,7 +11,7 @@ export default class LayerList extends GenComponent {
         super(control.scene)
         this.control = control
         this.list = document.querySelector('.layer-list')
-        this.buttons = new Map()
+        this.views = new WeakMap()
         this.rows = new GenList(this.list, {
             create: shape => this.createRow(shape),
             update: (row, shape, index, shapes) => this.updateRow(row, shape, index, shapes),
@@ -51,7 +52,6 @@ export default class LayerList extends GenComponent {
         this.onCleanup(() => {
             this.closeMenu?.()
             sortable.destroy()
-            this.buttons.clear()
             this.rows.render([])
             this.list.parentElement.hidden = true
             canvas.removeAttribute('aria-haspopup')
@@ -75,7 +75,7 @@ export default class LayerList extends GenComponent {
         }
 
         if (!trigger.isConnected) {
-            trigger = this.buttons.get(shape)
+            trigger = this.labelFor(shape)
         }
 
         const rect = trigger.getBoundingClientRect()
@@ -114,7 +114,11 @@ export default class LayerList extends GenComponent {
         }
 
         this.control.shapeControl.moveLayer(shape, index)
-        this.buttons.get(shape)?.focus()
+        this.labelFor(shape)?.focus()
+    }
+
+    labelFor(shape) {
+        return this.rows.get(shape)?.querySelector('.layer-label')
     }
 
     highlight(items) {
@@ -123,12 +127,12 @@ export default class LayerList extends GenComponent {
             return
         }
 
-        for (const [shape, button] of this.buttons) {
-            button.setAttribute('aria-pressed', String(items.has(shape)))
+        for (const [shape, row] of this.rows.entries()) {
+            this.views.get(row)({selected: items.has(shape)})
         }
 
         if (items.size === 1) {
-            const active = this.buttons.get(items.values().next().value)
+            const active = this.labelFor(items.values().next().value)
             if (this.list.contains(document.activeElement) && document.activeElement.matches('.layer-label')) {
                 active?.focus({preventScroll: true})
             }
@@ -139,8 +143,11 @@ export default class LayerList extends GenComponent {
 
     builder(shapes = this.control.shapeControl.shapes) {
         this.editingGroup = this.control.shapeControl.selection.editingGroup
-        this.list.parentElement.hidden = !shapes.length
-        this.buttons.clear()
+        const empty = shapes.length === 0
+        if (this.list.parentElement.hidden !== empty) {
+            this.list.parentElement.hidden = empty
+        }
+
         this.rows.render(shapes)
         this.highlight(this.control.shapeControl.selection.items)
     }
@@ -151,7 +158,7 @@ export default class LayerList extends GenComponent {
         row.className = 'layer-row'
         row.innerHTML = `
             <i class="layer-handle" aria-hidden="true">${icon("grip")}</i>
-            <button type="button" class="layer-label" aria-pressed="false">
+            <button type="button" class="layer-label" aria-haspopup="menu">
                 ${icon(symbol)}<span></span>
             </button>
             <button type="button" class="layer-lock"></button>
@@ -163,42 +170,52 @@ export default class LayerList extends GenComponent {
                 </svg>
             </button>`
 
-        const [label, lock] = row.querySelectorAll('button')
-        const actions = row.querySelector('.layer-actions')
-        actions.onclick = event => this.openMenu(event, shape, actions)
-        label.setAttribute('aria-haspopup', 'menu')
-        row.oncontextmenu = event => this.openMenu(event, shape, label)
-        row.onkeydown = event => this.openMenu(event, shape, label)
-        label.onclick = event => this.select(shape, {additive: event.shiftKey})
-        lock.onclick = () => {
+        const [label, lock, up, down, actions] = row.querySelectorAll('button')
+        const whenCurrent = handler => event => {
+            if (this.rows.get(shape) === row) {
+                handler(event)
+            }
+        }
+
+        actions.onclick = whenCurrent(event => this.openMenu(event, shape, actions))
+        row.oncontextmenu = row.onkeydown = whenCurrent(event => this.openMenu(event, shape, label))
+        label.onclick = whenCurrent(event => this.select(shape, {additive: event.shiftKey}))
+        lock.onclick = whenCurrent(() => {
             if (this.select(shape)) {
                 this.control.shapeControl.toggleLock()
                 lock.focus({preventScroll: true})
             }
-        }
+        })
+
+        const targets = {}
+        up.onclick = whenCurrent(() => this.move(shape, targets.above))
+        down.onclick = whenCurrent(() => this.move(shape, targets.below))
+        this.views.set(row, bindView({
+            name: name => {
+                label.querySelector('span').textContent = name
+                label.title = name
+            },
+            selected: selected => label.setAttribute('aria-pressed', String(selected)),
+            grouped: grouped => row.classList.toggle('grouped', grouped),
+            locked: locked => {
+                const title = locked ? 'Unlock layer' : 'Lock layer'
+                lock.title = title
+                lock.setAttribute('aria-label', title)
+                lock.innerHTML = icon(locked ? 'lock' : 'unlock')
+                row.classList.toggle('locked', locked)
+                row.firstElementChild.classList.toggle('layer-handle', !locked)
+                row.firstElementChild.hidden = locked
+            },
+            disableUp: disabled => up.disabled = disabled,
+            disableDown: disabled => down.disabled = disabled,
+            above: index => targets.above = index,
+            below: index => targets.below = index,
+        }))
 
         return row
     }
 
     updateRow(row, shape, index, shapes) {
-        const [label, lock, up, down] = row.querySelectorAll('button')
-        const name = shape.image?.dataset.name || shape.label?.text || shape.text || layers[layerId(shape)].name
-        if (label.title !== name) {
-            label.querySelector('span').textContent = name
-            label.title = name
-        }
-
-        const title = shape.locked ? 'Unlock layer' : 'Lock layer'
-        if (lock.title !== title) {
-            lock.title = title
-            lock.setAttribute('aria-label', title)
-            lock.innerHTML = icon(shape.locked ? 'lock' : 'unlock')
-            row.classList.toggle('locked', !!shape.locked)
-            row.firstElementChild.classList.toggle('layer-handle', !shape.locked)
-            row.firstElementChild.hidden = !!shape.locked
-        }
-
-        row.classList.toggle('grouped', !!shape.groupId)
         let above = index - 1
         let below = index + 1
         const {selection} = this.control.shapeControl
@@ -213,10 +230,13 @@ export default class LayerList extends GenComponent {
             }
         }
 
-        up.disabled = shape.locked || above < 0 || (selection.contains(shape) && !selection.contains(shapes[above]))
-        down.disabled = shape.locked || below >= shapes.length || (selection.contains(shape) && !selection.contains(shapes[below]))
-        up.onclick = () => this.move(shape, above)
-        down.onclick = () => this.move(shape, below)
-        this.buttons.set(shape, label)
+        this.views.get(row)({
+            name: shape.image?.dataset.name || shape.label?.text || shape.text || layers[layerId(shape)].name,
+            locked: !!shape.locked,
+            grouped: !!shape.groupId,
+            disableUp: shape.locked || above < 0 || (selection.contains(shape) && !selection.contains(shapes[above])),
+            disableDown: shape.locked || below >= shapes.length || (selection.contains(shape) && !selection.contains(shapes[below])),
+            above, below,
+        })
     }
 }
