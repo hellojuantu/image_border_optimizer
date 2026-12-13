@@ -119,6 +119,23 @@ test('stroke presets follow exact widths, mixed selections and undo', async t =>
     assert.equal(await medium.getAttribute('aria-pressed'), 'true')
 })
 
+test('clicking a stroke preset replaces a pending custom width in one undo step', async t => {
+    const page = await editor(t)
+    await pair(page)
+    const thick = button(page, '4 px')
+    await thick.click()
+    await page.keyboard.press('Control+a')
+    assert.equal(await thick.getAttribute('aria-pressed'), 'mixed')
+    await (await openWidth(page)).pressSequentially('8')
+    await thick.click()
+    assert.equal(await page.locator('.layer-label[aria-pressed=true]').count(), 2)
+    assert.deepEqual((await layers(page)).map(layer => layer.border), [4, 4])
+    assert.equal(await thick.getAttribute('aria-pressed'), 'true')
+    assert.equal(await button(page, 'Custom width').getAttribute('title'), 'Custom width · 4 px')
+    await button(page, 'Undo').click()
+    assert.deepEqual((await layers(page)).map(layer => layer.border), [4, 2])
+})
+
 test('custom width commits the entire number and discards cancelled or invalid input', async t => {
     const page = await editor(t)
     await pair(page)

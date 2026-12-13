@@ -48,7 +48,7 @@ function selectionFields(selection) {
     return fields
 }
 
-function StrokeOptions({field, onChange, children}) {
+function StrokeOptions({field, onChange, editing, children}) {
     const pattern = field.type === 'pattern'
     const options = pattern ? Object.keys(strokePatterns) : widthPresets
     return (
@@ -59,6 +59,7 @@ function StrokeOptions({field, onChange, children}) {
                 const pressed = field.mixed && field.values.has(value) ? 'mixed' : field.value === value
                 return (
                     <button key={value} type="button" title={label} value={value} aria-label={label} aria-pressed={pressed}
+                        onMouseDown={editing ? event => event.preventDefault() : null}
                         onClick={() => onChange(value)}>
                         <svg width="20" height="16" aria-hidden="true">
                             <path d="M2 8h16" stroke="currentColor" stroke-width={pattern ? 1.6 : value}
@@ -72,7 +73,7 @@ function StrokeOptions({field, onChange, children}) {
     )
 }
 
-function CustomWidth({field, input, onChange}) {
+function WidthOptions({field, input, onChange}) {
     const [open, setOpen] = useState(false)
     const number = useRef(null)
     const trigger = useRef(null)
@@ -82,6 +83,15 @@ function CustomWidth({field, input, onChange}) {
             number.current.select()
         }
     }, [open])
+
+    const choose = value => {
+        if (open) {
+            number.current.value = value
+            number.current.blur()
+        } else {
+            onChange(value)
+        }
+    }
 
     const finish = event => {
         if (event.key === 'Enter' || event.key === 'Escape') {
@@ -97,7 +107,7 @@ function CustomWidth({field, input, onChange}) {
     }
 
     return (
-        <>
+        <StrokeOptions field={field} onChange={choose} editing={open}>
             <button type="button" ref={trigger} aria-label="Custom width" hidden={open}
                 title={field.mixed ? 'Custom width' : 'Custom width · ' + field.value + ' px'}
                 aria-pressed={!field.mixed && !widthPresets.includes(field.value)}
@@ -117,7 +127,7 @@ function CustomWidth({field, input, onChange}) {
 
                     setOpen(false)
                 }}/>
-        </>
+        </StrokeOptions>
     )
 }
 
@@ -150,11 +160,7 @@ function FieldInput({field, id, fieldKey, name, onChange}) {
         )
     }
 
-    return (
-        <StrokeOptions field={field} onChange={onChange}>
-            <CustomWidth field={field} input={input} onChange={onChange}/>
-        </StrokeOptions>
-    )
+    return <WidthOptions field={field} input={input} onChange={onChange}/>
 }
 
 function Property({fieldKey, field, change}) {
@@ -168,8 +174,8 @@ function Property({fieldKey, field, change}) {
     return (
         <div className="property-row">
             <span>{field.label}</span>
-            {field.mixed && field.type !== 'range' && <span className="property-value">Mixed</span>}
             <FieldInput id={id} fieldKey={fieldKey} field={field} name={name} onChange={onChange}/>
+            {field.mixed && field.type !== 'range' && <span className="property-value">Mixed</span>}
         </div>
     )
 }
