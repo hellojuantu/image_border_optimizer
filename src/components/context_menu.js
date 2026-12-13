@@ -15,12 +15,11 @@ export function showLayerMenu(control, trigger, x, y) {
 
     const mac = /Mac|iPad|iPhone/.test(navigator.platform)
 
-    function item(label, run, shortcut, disabled = false) {
+    function item(label, run, shortcut) {
         const button = document.createElement('button')
         button.type = 'button'
         button.setAttribute('role', 'menuitem')
         button.tabIndex = -1
-        button.disabled = disabled
         button.textContent = label
         if (shortcut) {
             const key = document.createElement('kbd')
@@ -54,8 +53,12 @@ export function showLayerMenu(control, trigger, x, y) {
         }
 
         item('Lock', () => control.toggleLock(), lockKey)
-        item('Move up', () => control.moveSelection(-1), null, !control.canMoveSelection(-1))
-        item('Move down', () => control.moveSelection(1), null, !control.canMoveSelection(1))
+        for (const [step, label] of [[-1, 'Move up'], [1, 'Move down']]) {
+            if (control.canMoveSelection(step)) {
+                item(label, () => control.moveSelection(step))
+            }
+        }
+
         menu.append(document.createElement('hr'))
         remove = item('Delete', () => control.deleteSelection(), mac ? '⌫' : 'Del')
     }
@@ -63,7 +66,7 @@ export function showLayerMenu(control, trigger, x, y) {
     document.body.append(menu)
     menu.style.left = Math.max(6, Math.min(x, innerWidth - menu.offsetWidth - 6)) + 'px'
     menu.style.top = Math.max(6, Math.min(y, innerHeight - menu.offsetHeight - 6)) + 'px'
-    const buttons = Array.from(menu.querySelectorAll('button:enabled'))
+    const buttons = Array.from(menu.querySelectorAll('button'))
     buttons[0].focus({preventScroll: true})
     menu.oncontextmenu = event => event.preventDefault()
     menu.onkeydown = event => {

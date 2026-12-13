@@ -14,11 +14,14 @@ function arrangementRow(axis, count, arrange) {
     row.setAttribute('role', 'group')
     row.setAttribute('aria-label', axis === 'x' ? 'Horizontal arrangement' : 'Vertical arrangement')
     for (const [action, horizontal, vertical, path] of arrangement) {
+        if (action === 'distribute' && count < 3) {
+            continue
+        }
+
         const button = document.createElement('button')
         button.type = 'button'
         button.title = axis === 'x' ? horizontal : vertical
         button.setAttribute('aria-label', button.title)
-        button.disabled = action === 'distribute' && count < 3
         const transform = axis === 'x' ? '' : 'rotate(90 12 12)'
         button.innerHTML = `<svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path transform="${transform}" d="${path}"/></svg>`
         button.onclick = () => arrange(axis, action)
@@ -29,14 +32,10 @@ function arrangementRow(axis, count, arrange) {
 }
 
 export function showSelection(selection, attribute, actions) {
-    document.querySelector('.attr-container .title').textContent = 'Selection'
+    document.querySelector('.attr-container .title').textContent = `${selection.items.size} selected`
     const form = document.querySelector('.gen-attribute')
     const bar = document.createElement('div')
     bar.className = 'selection-bar'
-    const count = document.createElement('div')
-    count.setAttribute('role', 'status')
-    count.textContent = `${selection.items.size} selected`
-    bar.append(count)
 
     const groups = selection.groups.size
     if (groups > 1 && !selection.hasLocked) {
@@ -53,11 +52,14 @@ export function showSelection(selection, attribute, actions) {
     ]
 
     for (const [label, shortcut, enabled, run] of buttons) {
+        if (!enabled) {
+            continue
+        }
+
         const button = document.createElement('button')
         button.type = 'button'
         button.textContent = label
         button.title = label + ' (' + shortcut + ')'
-        button.disabled = !enabled
         button.onclick = run
         if (mac) {
             const key = document.createElement('kbd')

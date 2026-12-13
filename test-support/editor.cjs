@@ -85,7 +85,11 @@ async function choose(page, label, value) {
 
 async function setGrid(page, value) {
     await page.getByRole('button', {name: 'Main menu'}).click()
-    await choose(page, 'Grid', value)
+    const grid = page.getByRole('switch', {name: 'Grid'})
+    if (await grid.getAttribute('aria-checked') !== String(value === 'Dots')) {
+        await grid.click()
+    }
+
     await page.keyboard.press('Escape')
 }
 

@@ -17,7 +17,7 @@ Select an object to edit it. Its position in the stack changes only when you reo
 
 Drag with **Rectangle**, **Diamond**, **Ellipse**, **Arrow** or **Line**. A completed shape switches to **Select**. Press Q to keep the tool active. **Pen** and **Eraser** already stay active. Use **Text** for standalone text. Double-click a shape or arrow, or select it and press Enter, for an attached label.
 
-Drag from empty canvas to select several objects. Shift-click objects or layer names to toggle membership. Group with Ctrl+G. Ctrl+Shift+G removes the outer group and keeps any inner groups together. Double-click to enter one group level at a time. Escape leaves the group. Duplicate with Alt-drag or Ctrl+D, nudge with arrow keys and remove with Delete. Use **Move up**, **Move down** or the row handle to reorder.
+Drag from empty canvas to select several objects. Shift-click objects or layer names to toggle membership. Group with Ctrl+G. Ctrl+Shift+G removes the outer group and keeps any inner groups together. Double-click to enter one group level at a time. Escape leaves the group. Duplicate with Alt-drag or Ctrl+D, nudge with arrow keys and remove with Delete. Hover or focus a layer to reorder it with **Move up** or **Move down**, or drag the row handle. Select two independent objects to align them and three to distribute them.
 
 Select a rectangle, diamond, ellipse, stroke, image or standalone text. Drag the round handle above it to rotate. Hold Shift to snap to 15° steps. Drag an endpoint to change the direction of a line or arrow. Hold Ctrl or Cmd to suspend arrow binding.
 

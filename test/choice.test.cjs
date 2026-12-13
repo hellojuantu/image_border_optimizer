@@ -1,6 +1,6 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
-const {editor, showPanels, command, choose} = require('../test-support/editor.cjs')
+const {editor, showPanels, command} = require('../test-support/editor.cjs')
 
 const choice = (page, name) => page.getByRole('combobox', {name, exact: true})
 
@@ -60,23 +60,22 @@ test('a listbox near the bottom of a small dialog stays visible and clickable', 
     assert.equal(await mode.getAttribute('aria-expanded'), 'false')
 })
 
-test('main menu choices update the board without triggering canvas keyboard commands', async t => {
+test('the grid switch updates the board without triggering canvas keyboard commands', async t => {
     const page = await editor(t)
     await showPanels(page)
     await page.getByRole('button', {name: 'Main menu'}).click()
-    const grid = choice(page, 'Grid')
+    const grid = page.getByRole('switch', {name: 'Grid'})
     assert.equal(await page.locator('select').count(), 0)
-    await grid.press('End')
+    await grid.focus()
     await page.keyboard.press('r')
     assert.equal(await page.locator('[data-icon=select]').getAttribute('aria-pressed'), 'true')
     await page.keyboard.press('Enter')
     await page.locator('#id-canvas-wrapper.grid').waitFor()
-    assert.equal(await grid.getAttribute('value'), 'Dots')
-    await grid.click()
+    assert.equal(await grid.getAttribute('aria-checked'), 'true')
     await page.locator('[data-zoom-menu]').focus()
     assert.ok(await page.locator('#file-menu').isHidden())
     await page.getByRole('button', {name: 'Main menu'}).click()
-    assert.equal(await grid.getAttribute('aria-expanded'), 'false')
-    await choose(page, 'Grid', 'Off')
+    assert.equal(await grid.getAttribute('aria-checked'), 'true')
+    await grid.click()
     await page.locator('#id-canvas-wrapper.grid').waitFor({state: 'detached'})
 })

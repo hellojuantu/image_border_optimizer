@@ -155,8 +155,8 @@ export default class LayerList extends GenComponent {
                 ${icon(symbol)}<span></span>
             </button>
             <button type="button" class="layer-lock"></button>
-            <button type="button" aria-label="Move up" title="Move up">${icon("up")}</button>
-            <button type="button" aria-label="Move down" title="Move down">${icon("down")}</button>
+            <button type="button" class="layer-move" aria-label="Move up" title="Move up">${icon("up")}</button>
+            <button type="button" class="layer-move" aria-label="Move down" title="Move down">${icon("down")}</button>
             <button type="button" class="layer-actions" aria-label="Layer actions" aria-haspopup="menu">
                 <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
                     <path d="M5 12h.1M12 12h.1M19 12h.1" style="stroke-width: 3.5"/>

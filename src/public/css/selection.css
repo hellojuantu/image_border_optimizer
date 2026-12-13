@@ -6,13 +6,8 @@
     color: var(--muted);
 }
 
-.selection-bar > div, .selection-bar > button:only-of-type {
+.selection-bar > div, .selection-bar > button:first-of-type:nth-last-of-type(odd) {
     grid-column: 1 / -1;
-}
-
-.selection-bar [role=status] {
-    margin-bottom: 4px;
-    font-variant-numeric: tabular-nums;
 }
 
 .selection-bar button {
@@ -45,11 +40,6 @@
     background: #f1f4f9;
 }
 
-.selection-bar button:disabled {
-    opacity: .5;
-    cursor: default;
-}
-
 .selection-bar > button:last-child:not(:only-of-type) {
     color: #b22828;
     border-color: transparent;
@@ -61,7 +51,8 @@
 
 .arrangement {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
     gap: 4px;
 }
 
@@ -112,17 +103,23 @@
         min-width: 24px;
     }
 
+    .layer-row:not(:hover, :focus-within) .layer-move {
+        opacity: 0;
+    }
+
     .layer-row:not(.locked, :hover, :focus-within) .layer-lock {
         display: none;
     }
 }
 
+.layer-row:only-child .layer-handle, .layer-row:not(:has(.layer-move:enabled)) .layer-move,
 .layer-row .layer-actions {
     display: none;
 }
 
 @media (any-pointer: coarse) {
-    .layer-row .layer-actions {
+    .layer-row:only-child .layer-handle, .layer-row:not(:has(.layer-move:enabled)) .layer-move,
+.layer-row .layer-actions {
         display: grid;
     }
 

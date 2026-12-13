@@ -7,6 +7,8 @@ test('a layer keeps its row and updated move targets through insertion, reorder,
     const rows = page.locator('.layer-row')
     await page.keyboard.press('r')
     await drag(page, [340, 160], [460, 270])
+    assert.ok(await page.getByTitle('Delete canvas').isHidden())
+    assert.ok(await rows.first().locator('.layer-handle').isHidden())
     const first = await rows.first().elementHandle()
     await page.keyboard.press('o')
     await drag(page, [600, 190], [720, 320])
@@ -28,8 +30,8 @@ test('a layer keeps its row and updated move targets through insertion, reorder,
     await page.keyboard.press('Delete')
     await rows.nth(1).waitFor({state: 'detached'})
     await checkRow(0)
-    assert.ok(await rows.first().getByTitle('Move up').isDisabled())
-    assert.ok(await rows.first().getByTitle('Move down').isDisabled())
+    assert.ok(await rows.first().getByTitle('Move up').isHidden())
+    assert.ok(await rows.first().getByTitle('Move down').isHidden())
 })
 
 test('drag handles reorder layers and canvases without losing either order on reload', async t => {

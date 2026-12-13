@@ -78,7 +78,7 @@ test('the menu saves and reopens editable grouped connectors and framed images i
     assert.deepEqual(await page.locator('.image-name').allInnerTexts(), ['Whiteboard.png', 'map.png'])
     assert.equal(await page.locator('.image-active').getAttribute('data-index'), '0')
     await page.getByRole('button', {name: 'Main menu'}).click()
-    assert.equal(await page.getByRole('combobox', {name: 'Grid'}).getAttribute('value'), 'Dots')
+    assert.equal(await page.getByRole('switch', {name: 'Grid'}).getAttribute('aria-checked'), 'true')
     await page.keyboard.press('Escape')
     assert.deepEqual(await png(page), first)
     assert.deepEqual(await png(page, 1), second)
