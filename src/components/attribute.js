@@ -12,7 +12,7 @@ import {e} from "../gen_optimizer/gen_utils"
 const inkFields = new Set(['shapeColor', 'penColor', 'textColor'])
 
 function transformFields(shape, tool, editing) {
-    const number = (label, value, min) => ({label, value, min, type: 'number', valueType: 'number'})
+    const number = (label, value, min, shortLabel) => ({label, value, min, shortLabel, type: 'number', valueType: 'number'})
     const fields = {
         'config.shapeX': number('X', shape.x),
         'config.shapeY': number('Y', shape.y),
@@ -23,11 +23,11 @@ function transformFields(shape, tool, editing) {
     }
 
     if (tool === 'circle') {
-        fields['config.shapeRadiusX'] = number('Shape radius x', shape.w / 2, 1)
-        fields['config.shapeRadiusY'] = number('Shape radius y', shape.h / 2, 1)
+        fields['config.shapeRadiusX'] = number('Shape radius x', shape.w / 2, 1, 'Rx')
+        fields['config.shapeRadiusY'] = number('Shape radius y', shape.h / 2, 1, 'Ry')
     } else if (!shape.isText) {
-        fields['config.shapeWidth'] = number('Shape width', shape.w, 1)
-        fields['config.shapeHeight'] = number('Shape height', shape.h, 1)
+        fields['config.shapeWidth'] = number('Shape width', shape.w, 1, 'W')
+        fields['config.shapeHeight'] = number('Shape height', shape.h, 1, 'H')
     }
 
     fields['config.rotation'] = number('Rotation', shape.angle * 180 / Math.PI)
@@ -208,6 +208,9 @@ export default class Attribute extends GenComponent {
         toggle.onclick = () => {
             this.transformOpen = !this.transformOpen
             render()
+            if (this.transformOpen) {
+                section.scrollIntoView({block: 'start'})
+            }
         }
 
         render()
@@ -272,7 +275,7 @@ export default class Attribute extends GenComponent {
             const row = document.createElement('div')
             row.className = 'property-row'
             const label = document.createElement('label')
-            label.textContent = field.label
+            label.textContent = field.shortLabel ?? field.label
             const id = key.replace('.', '-')
             const name = key.split('.')[1]
             label.htmlFor = id
@@ -297,6 +300,11 @@ export default class Attribute extends GenComponent {
                 input.id = id
                 input.dataset.value = key
                 input.name = name
+                if (field.shortLabel) {
+                    input.title = field.label
+                    input.setAttribute('aria-label', field.label)
+                }
+
                 input.autocomplete = 'off'
                 input.type = field.type || field.valueType
                 if (input.type === 'number') {

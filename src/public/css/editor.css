@@ -303,11 +303,29 @@ input[type=number]::-webkit-outer-spin-button {
     transform: rotate(180deg);
 }
 
-#transform-fields {
+#transform-fields:not([hidden]) {
+    display: grid;
+    grid-template-columns: repeat(2, 18px minmax(0, 1fr));
+    gap: 8px;
     padding-top: 8px;
 }
 
-.gen-attribute > :last-child, #transform-fields > :last-child {
+#transform-fields .property-row {
+    margin: 0;
+    grid-column: span 2;
+    grid-template-columns: subgrid;
+    column-gap: inherit;
+}
+
+#transform-fields .property-row:has(#config-rotation) {
+    grid-column: 1 / -1;
+}
+
+#transform-fields label[for=config-rotation] {
+    grid-column: span 3;
+}
+
+.gen-attribute > :last-child {
     margin-bottom: 0;
 }
 
