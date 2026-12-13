@@ -57,7 +57,7 @@ test('file actions remain readable on narrow screens and outside clicks dismiss 
     assert.deepEqual(await labels.allInnerTexts(), ['Open images', 'New canvas', 'Paste image', 'Open board', 'Save board', 'Settings'])
     const link = menu.getByRole('link', {name: 'GitHub', exact: true})
     assert.equal(await link.innerText(), 'GitHub')
-    assert.equal(await link.getAttribute('href'), 'https://github.com/hellojuantu/image-border-optimizer')
+    assert.equal(await link.getAttribute('href'), 'https://github.com/hellojuantu/InkTack')
     assert.equal(await page.locator('.github-badge, img[src*="shields.io"]').count(), 0)
     await link.scrollIntoViewIfNeeded()
     const bounds = await link.boundingBox()
