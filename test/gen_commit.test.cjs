@@ -363,3 +363,46 @@ test('page shortcuts ignore edits inside a shadow root', async t => {
     await page.keyboard.press('k')
     assert.equal(await page.locator('output').innerText(), 'downup')
 })
+
+test('a child render error drops only the failed parent batch', async t => {
+    const page = await openRuntime(t)
+    const result = await page.evaluate(async () => {
+        const {h, createRoot, useState} = await import('/index.js')
+        const host = document.querySelector('output')
+        const root = createRoot(host)
+        const events = []
+        window.addEventListener('error', event => {
+            events.push(event.error.message)
+            event.preventDefault()
+        })
+
+        function Child({value}) {
+            if (value) {
+                throw new Error('child')
+            }
+
+            return value
+        }
+
+        function Parent() {
+            const [value, setValue] = useState(0)
+            const [count, setCount] = useState(0)
+            events.push([value, count])
+            return [
+                h('button', {id: 'bad', onClick: () => setValue(1)}),
+                h('button', {id: 'ok', onClick: () => setCount(n => n + 1)}, count),
+                h(Child, {value}),
+            ]
+        }
+
+        root.render(h(Parent))
+        for (const target of ['#bad', '#ok', '#ok']) {
+            host.querySelector(target).click()
+            await Promise.resolve()
+        }
+
+        return [events, host.textContent]
+    })
+
+    assert.deepEqual(result, [[[0, 0], [1, 0], 'child', [0, 1], [0, 2]], '20'])
+})
