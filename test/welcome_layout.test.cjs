@@ -29,18 +29,14 @@ test('the canvas list leaves Open images fully visible on a short desktop', asyn
     assert.ok(open.x >= list.x + list.width)
 })
 
-test('the menu hint leaves a gap before the drawing toolbar', async t => {
+test('empty board guidance stays centered and clear of the toolbar', async t => {
     const page = await editor(t)
     for (const width of [1011, 1080, 1081, 1440]) {
         await page.setViewportSize({width, height: 800})
-        const hint = await page.locator('.welcome-menu').boundingBox()
+        const logo = await page.locator('.welcome .ink-logo').boundingBox()
         const tools = await page.locator('.tools').boundingBox()
-        if (width === 1440) {
-            assert.ok(hint)
-        }
-
-        if (hint) {
-            assert.ok(hint.x + hint.width + 8 <= tools.x)
-        }
+        assert.equal(await page.locator('.welcome > :not(.welcome-content)').count(), 0)
+        assert.ok(Math.abs(logo.x + logo.width / 2 - width / 2) < 1)
+        assert.ok(logo.y > tools.y + tools.height)
     }
 })

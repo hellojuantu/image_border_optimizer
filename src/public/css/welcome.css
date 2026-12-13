@@ -36,15 +36,13 @@
 }
 
 .welcome h1 {
-    display: flex;
-    gap: 14px;
-    justify-content: center;
-    align-items: center;
     margin: 0;
-    color: #27282c;
-    letter-spacing: -.04em;
-    font-weight: 680;
-    font-size: clamp(20px, 2.2vw, 31px);
+    color: #141517;
+}
+
+.welcome .ink-logo {
+    height: clamp(44px, 4vw, 56px);
+    margin-inline: auto;
 }
 
 .welcome p {
@@ -86,57 +84,7 @@
     color: #757986;
 }
 
-.welcome-tools, .welcome-menu {
-    position: fixed;
-    color: #797f8a;
-    font: 17px/1.3 'Bradley Hand', 'Segoe Print', cursive;
-    transform: rotate(-3deg);
-}
-
-.welcome-tools {
-    left: calc(50% - 96px);
-    top: 114px;
-}
-
-.welcome-menu {
-    top: 34px;
-    left: 122px;
-}
-
-.welcome-tools svg, .welcome-menu svg {
-    position: absolute;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 2;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-    opacity: .8;
-}
-
-.welcome-tools svg {
-    width: 60px;
-    left: calc(100% + 6px);
-    bottom: 6px;
-}
-
-.welcome-menu svg {
-    width: 51px;
-    right: calc(100% + 5px);
-    bottom: 7px;
-}
-
-@media (max-width: 1080px), (max-height: 590px) {
-    .welcome-menu, .welcome-tools {
-        display: none;
-    }
-}
-
 @media (max-width: 875px) {
-    .welcome h1 {
-        flex-direction: column;
-        gap: 8px;
-    }
-
     .welcome p {
         font-size: 13px;
         margin: 10px 0 0;
@@ -152,12 +100,20 @@
         display: none;
     }
 
+    .welcome .ink-logo {
+        height: 40px;
+    }
+
+    .welcome p {
+        margin-top: 16px;
+    }
+
     .welcome-touch {
         display: block;
     }
 
     .welcome-content {
-        transform: translateY(34px);
+        transform: translateY(44px);
     }
 
     .welcome-actions {
@@ -175,14 +131,8 @@
         transform: none;
     }
 
-    .welcome h1 {
-        flex-direction: row;
-        font-size: 18px;
-    }
-
-    .welcome h1 img {
-        width: 32px;
-        height: 32px;
+    .welcome .ink-logo {
+        height: 34px;
     }
 
     .welcome-actions {
@@ -211,7 +161,7 @@
     color: black;
 }
 
-.welcome:is(.dark-paper, .tinted-paper) :is(h1, .welcome-menu, .welcome-tools, kbd, button, a) {
+.welcome:is(.dark-paper, .tinted-paper) :is(h1, kbd, button, a) {
     color: inherit;
 }
 

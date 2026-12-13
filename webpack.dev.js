@@ -22,7 +22,7 @@ module.exports = {
         new HtmlWebpackPlugin({
             template: path.resolve(__dirname, './src/index.html'),
             filename: 'index.html',
-            favicon: path.resolve('./src/favicon.ico')
+            favicon: path.resolve('./src/public/img/inktack.svg')
         }),
         new MiniCssExtractPlugin({
             filename: '[name].bundle.css',
@@ -40,7 +40,11 @@ module.exports = {
                 loader: 'html-withimg-loader'
             },
             {
-                test: /\.(png|jpg|gif|jpeg|ico)$/,
+                test: /\.svg$/,
+                type: 'asset/inline'
+            },
+            {
+                test: /\.(png|jpg|gif|jpeg)$/,
                 type: "asset/resource",
                 generator: {
                     filename: "images/[name]_[hash:8][ext]"

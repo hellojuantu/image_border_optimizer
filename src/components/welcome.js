@@ -1,6 +1,5 @@
 import GenComponent from '../gen_optimizer/gen_component'
 import {icon} from './icons'
-import mark from '../public/img/juanto.png'
 import '../public/css/welcome.css'
 
 export default class Welcome extends GenComponent {
@@ -10,18 +9,10 @@ export default class Welcome extends GenComponent {
         root.setAttribute('aria-label', 'Getting started')
         const modifier = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl+'
         root.innerHTML = `
-            <div class="welcome-tools" aria-hidden="true">
-                <svg viewBox="0 0 66 54"><path d="M4 51Q64 51 55 5M47 14L55 4L63 15"/></svg>
-                Pick a tool and draw
-            </div>
-            <div class="welcome-menu" aria-hidden="true">
-                <svg viewBox="0 0 56 26"><path d="M54 21Q15 25 3 4M3 16L3 3L15 6"/></svg>
-                Files and settings
-            </div>
             <div class="welcome-content">
-                <h1><img src="${mark}" alt="" width="48" height="48">Image Border Optimizer</h1>
-                <p class="welcome-desktop">Drop an image here or start drawing.</p>
-                <p class="welcome-touch">Pick a tool below and draw with your finger.</p>
+                <h1><span class="ink-logo">InkTack</span></h1>
+                <p class="welcome-desktop">Drop an image, paste, or draw.</p>
+                <p class="welcome-touch">Tap a tool or open an image.</p>
                 <div class="welcome-actions">
                     <button type="button">${icon('image')}Open images</button>
                     <button type="button">${icon('open')}Open board<kbd aria-hidden="true">${modifier}O</kbd></button>

@@ -22,12 +22,25 @@
 
 .file-menu .menu-heading {
     padding: 7px 8px 9px;
-    display: flex;
-    gap: 8px;
-    align-items: center;
-    font-size: 13px;
-    font-weight: 650;
-    letter-spacing: -.2px;
+}
+
+@supports (mask: url('') no-repeat) {
+    .ink-logo {
+        display: block;
+        height: 24px;
+        aspect-ratio: 4.04;
+        font-size: 0;
+        background: currentColor;
+        mask: url('../img/inktack.svg') left center / auto 94% no-repeat,
+            url('../img/wordmark.svg') right center / auto 68% no-repeat;
+    }
+}
+
+@media (forced-colors: active) {
+    .ink-logo {
+        background: CanvasText;
+        forced-color-adjust: none;
+    }
 }
 
 .file-menu hr {
