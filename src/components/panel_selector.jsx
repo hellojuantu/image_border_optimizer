@@ -22,13 +22,12 @@ export default class PanelSelector extends GenComponent {
             ghostClass: 'image-ghost',
             swapThreshold: 1,
             fallbackTolerance: 3,
-            onStart: () => this.control.savePanel(),
             onEnd: ({oldIndex, newIndex}) => {
                 if (oldIndex !== newIndex) {
+                    this.control.savePanel()
                     this.control.movePanel(oldIndex, newIndex)
+                    this.control.switchPanel(newIndex)
                 }
-
-                this.control.switchPanel(newIndex)
             },
         })
 
