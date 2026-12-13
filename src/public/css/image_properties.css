@@ -1,0 +1,74 @@
+.image-actions, .image-crop {
+    display: grid;
+    gap: 12px;
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.image-actions {
+    border-top: 1px solid var(--line);
+    padding-block: 10px 12px;
+}
+
+.image-buttons {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 4px;
+}
+
+.image-actions .image-buttons {
+    margin-top: 6px;
+}
+
+.image-buttons :is(button, a) {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 32px;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    color: var(--muted);
+    background: var(--control-bg);
+    cursor: pointer;
+}
+
+.image-buttons button:disabled {
+    opacity: .4;
+    cursor: default;
+}
+
+.image-buttons button:is(:enabled:hover, [aria-pressed=true]),
+.image-crop button:last-child {
+    color: var(--accent);
+    background: var(--active-bg);
+}
+
+.image-link {
+    grid-template-columns: minmax(0, 1fr) 36px;
+}
+
+.image-link a {
+    gap: 6px;
+    justify-content: start;
+    padding: 0 8px;
+    color: var(--accent);
+    text-decoration: none;
+}
+
+.image-link a:hover {
+    text-decoration: underline;
+}
+
+.image-link span {
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    overflow: hidden;
+}
+
+@media (any-pointer: coarse) {
+    .image-buttons :is(button, a) {
+        min-height: 40px;
+    }
+}

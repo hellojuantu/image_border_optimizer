@@ -1,0 +1,106 @@
+const {test} = require('node:test')
+const assert = require('node:assert/strict')
+const {readFile} = require('node:fs/promises')
+const {editor, drag} = require('../test-support/editor.cjs')
+
+async function fixture(t) {
+    const page = await editor(t)
+    await page.locator('#id-canvas').evaluate(async canvas => {
+        const tile = new OffscreenCanvas(120, 80)
+        const context = tile.getContext('2d')
+        context.fillStyle = 'red'
+        context.fillRect(0, 0, 60, 80)
+        context.fillStyle = 'blue'
+        context.fillRect(60, 0, 60, 80)
+        const dataTransfer = new DataTransfer()
+        dataTransfer.items.add(new File([await tile.convertToBlob()], 'colors.png', {type: 'image/png'}))
+        canvas.dispatchEvent(new DragEvent('drop', {dataTransfer, clientX: 440, clientY: 220}))
+    })
+
+    await page.getByRole('button', {name: 'Crop image'}).waitFor()
+    return page
+}
+
+async function layer(page) {
+    const [file] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Control+s')])
+    const bytes = await readFile(await file.path())
+    return JSON.parse(bytes.subarray(4, 4 + bytes.readUInt32BE(0))).panels[0].layers.find(item => item.type === 'image')
+}
+
+test('several crop drags commit as one edit and re-opening can recover the entire source', async t => {
+    const page = await fixture(t)
+    const initial = await layer(page)
+    await page.mouse.dblclick(500, 260)
+    await drag(page, [440, 260], [500, 260])
+    await drag(page, [530, 220], [530, 240])
+    await page.keyboard.press('Enter')
+    const cropped = await layer(page)
+    assert.deepEqual(cropped, {...initial, x: 500, y: 240, w: 60, h: 60, crop: {x: .5, y: .25, w: .5, h: .75}})
+    await page.keyboard.press('Control+z')
+    assert.deepEqual(await layer(page), initial)
+    await page.keyboard.press('Control+y')
+    assert.deepEqual(await layer(page), cropped)
+    await page.mouse.click(530, 270)
+    await page.keyboard.press('Enter')
+    await drag(page, [500, 240], [400, 190])
+    await page.mouse.click(600, 380)
+    assert.deepEqual(await layer(page), initial)
+})
+
+test('crop previews can be cancelled even mid-drag, and rotated handles track zoom and local axes', async t => {
+    const page = await fixture(t)
+    await drag(page, [500, 196], [564, 260])
+    const initial = await layer(page)
+    assert.equal(initial.angle, Math.PI / 2)
+    await page.getByRole('button', {name: 'Crop image'}).click()
+    await drag(page, [540, 200], [520, 230])
+    await page.mouse.move(460, 320)
+    await page.mouse.down()
+    await page.mouse.move(480, 300)
+    await page.keyboard.press('Escape')
+    await page.mouse.up()
+    assert.deepEqual(await layer(page), initial)
+    await page.keyboard.press('Enter')
+    await page.locator('#id-canvas').dispatchEvent('wheel', {clientX: 500, clientY: 260, ctrlKey: true, deltaY: -139})
+    await drag(page, [580, 140], [540, 200])
+    await page.getByRole('button', {name: 'Apply crop'}).click()
+    assert.deepEqual(await layer(page), {
+        ...initial, x: 445, y: 245, w: 90, h: 60, crop: {x: .25, y: .25, w: .75, h: .75},
+    })
+})
+
+test('moving the crop stays inside the source, and cancelling leaves the last committed frame intact', async t => {
+    const page = await fixture(t)
+    await page.keyboard.press('Enter')
+    await drag(page, [560, 300], [500, 260])
+    await drag(page, [470, 240], [620, 360])
+    await page.keyboard.press('Enter')
+    const image = await layer(page)
+    assert.deepEqual(image.crop, {x: .5, y: .5, w: .5, h: .5})
+    await page.keyboard.press('Enter')
+    await drag(page, [530, 280], [450, 220])
+    await page.getByRole('button', {name: 'Cancel crop'}).click()
+    assert.deepEqual(await layer(page), image)
+})
+
+test('mirrored crop maps the visible left edge to the right side of the source', async t => {
+    const page = await fixture(t)
+    await page.keyboard.press('r')
+    await drag(page, [410, 310], [590, 330])
+    await page.keyboard.press('Control+a')
+    await page.keyboard.press('Control+g')
+    await page.keyboard.down('Alt')
+    await drag(page, [590, 330], [410, 330])
+    await page.keyboard.up('Alt')
+    await page.mouse.dblclick(500, 260)
+    await page.keyboard.press('Enter')
+    await drag(page, [440, 260], [500, 260])
+    await page.keyboard.press('Enter')
+    const image = await layer(page)
+    assert.equal(image.flipX, true)
+    assert.deepEqual(image.crop, {x: 0, y: 0, w: .5, h: 1})
+    const pixel = await page.locator('#id-canvas').evaluate(canvas =>
+        Array.from(canvas.getContext('2d').getImageData(510, 250, 1, 1).data))
+
+    assert.deepEqual(pixel, [255, 0, 0, 255])
+})

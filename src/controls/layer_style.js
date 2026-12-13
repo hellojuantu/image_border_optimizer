@@ -1,10 +1,11 @@
 import {textAlignment} from '../gen_optimizer/gen_text'
 
 export const styleProperties = {shapeColor: 'color', shapeFill: 'fill', shapeBorder: 'border', pattern: 'pattern', opacity: 'opacity'}
+const properties = [...Object.values(styleProperties), 'rounded']
 
 export function copyStyle(shape) {
     const style = {}
-    for (const key of Object.values(styleProperties)) {
+    for (const key of properties) {
         if (shape[key] != null) {
             style[key] = shape[key]
         }
@@ -22,13 +23,16 @@ export function copyStyle(shape) {
 }
 
 export function pasteStyle(shape, style) {
-    for (const key of Object.values(styleProperties)) {
+    for (const key of properties) {
         if (style[key] == null || shape[key] == null) {
             continue
         }
 
-        if (key === 'border' && style.border < shape.constructor.configAttribute()['config.shapeBorder'].min) {
-            continue
+        if (key === 'border' || key === 'opacity') {
+            const field = key === 'border' ? 'config.shapeBorder' : 'config.opacity'
+            if (style[key] < shape.constructor.configAttribute()[field].min) {
+                continue
+            }
         }
 
         shape[key] = style[key]

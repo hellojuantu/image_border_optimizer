@@ -1,4 +1,5 @@
 import {config, createFrame, uploadConfig} from '../config/config'
+import {parseImageLink} from './image_link'
 
 const format = 'image-border-optimizer'
 const version = 2
@@ -92,11 +93,30 @@ function readLayer(layer, source) {
     if (type === 'image') {
         record.source = source(layer.source)
         check(record.source.file)
-        for (const key of ['flipX', 'flipY']) {
+        for (const key of ['flipX', 'flipY', 'rounded']) {
             if (layer[key] !== undefined) {
                 check(typeof layer[key] === 'boolean')
                 record[key] = layer[key]
             }
+        }
+
+        if (layer.opacity !== undefined) {
+            record.opacity = number(layer.opacity, 0, 100)
+        }
+
+        if (layer.crop !== undefined) {
+            const {x, y, w, h} = layer.crop
+            record.crop = {
+                x: number(x, 0, 1), y: number(y, 0, 1),
+                w: number(w, Number.MIN_VALUE, 1), h: number(h, Number.MIN_VALUE, 1),
+            }
+
+            check(x + w <= 1 && y + h <= 1)
+        }
+
+        if (layer.link !== undefined) {
+            record.link = parseImageLink(layer.link)
+            check(record.link)
         }
 
         return record

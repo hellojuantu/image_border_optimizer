@@ -42,18 +42,27 @@ export default class TextControls extends GenControls {
             const shape = this.shapeControl.single
             if (status !== 'down' || event.defaultPrevented || event.isComposing || event.keyCode === 229
                 || this.inputOpen || this.optimizer.drawing
-                || shape?.locked || !(shape?.isText || shape?.labelBox)) {
+                || shape?.locked || !(shape?.isText || shape?.labelBox || shape?.image)) {
                 return
             }
 
-            if (event.target.matches('body, #id-canvas, .layer-label[aria-pressed=true]')) {
-                event.preventDefault()
+            if (!event.target.matches('body, #id-canvas, .layer-label[aria-pressed=true]')
+                || (shape.image && (event.repeat || event.ctrlKey || event.metaKey || event.altKey))) {
+                return
+            }
+
+            event.preventDefault()
+            if (this.shapeControl.crop) {
+                this.shapeControl.finishCrop(true)
+            } else if (shape.image) {
+                this.shapeControl.startCrop()
+            } else {
                 this.edit(shape)
             }
         })
 
         this.optimizer.registerPointer((event, action, {x, y}) => {
-            if (action !== 'dblclick' || this.inputOpen || this.scene.tool !== 'select') {
+            if (action !== 'dblclick' || this.inputOpen || this.shapeControl.crop || this.scene.tool !== 'select') {
                 return
             }
 
@@ -70,6 +79,8 @@ export default class TextControls extends GenControls {
 
         if (shape && this.scene.tool === 'select' && this.shapeControl.selection.enterGroup(shape)) {
             this.shapeControl.showProperties()
+        } else if (shape?.image && shape === this.shapeControl.single) {
+            this.shapeControl.startCrop()
         } else if (shape?.isText || shape?.labelBox) {
             this.edit(shape)
         } else if (this.scene.tool === 'text' || !shape) {

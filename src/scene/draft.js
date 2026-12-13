@@ -55,12 +55,14 @@ function layerData(shape, textControl) {
     const layer = {type, x, y, w, h, ...rotation(shape), ...style, fill, vertices: shape.vertices, nodeId: shape.nodeId}
     if (shape.image) {
         layer.source = imageData(shape.image)
-        if (shape.flipX) {
-            layer.flipX = true
+        if (shape.crop) {
+            layer.crop = {...shape.crop}
         }
 
-        if (shape.flipY) {
-            layer.flipY = true
+        for (const key of ['flipX', 'flipY', 'rounded', 'link']) {
+            if (shape[key]) {
+                layer[key] = shape[key]
+            }
         }
     }
 
@@ -72,6 +74,11 @@ function restoreLayer(scene, {type, source, label, fromId, toId, ...data}) {
     let shape
     if (type === 'image') {
         shape = new Shape(scene, data.x, data.y, images.get(source))
+        // Older IndexedDB drafts include an explicit undefined opacity.
+        data.opacity ??= shape.opacity
+        if (data.crop) {
+            data.crop = {...data.crop}
+        }
     } else if (type === 'text') {
         shape = new Shape(scene, data.text, data.x, data.y)
     } else if (type === 'line' || type === 'arrow') {
