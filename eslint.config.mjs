@@ -4,7 +4,7 @@ import globals from 'globals'
 export default [
     {ignores: ['dist/**', 'src/public/**']},
     {
-        files: ['src/**/*.js', 'packages/**/*.js', 'test/**/*.cjs', 'test-support/**/*.cjs', '*.mjs', 'webpack.*.js'],
+        files: ['src/**/*.{js,jsx}', 'packages/**/*.js', 'test/**/*.cjs', 'test-support/**/*.cjs', '*.mjs', 'webpack.*.js'],
         plugins: {'@stylistic': stylistic},
         rules: {
             curly: ['error', 'all'],
@@ -37,9 +37,24 @@ export default [
         },
     },
     {
-        files: ['src/**/*.js', 'packages/**/*.js'],
+        files: ['src/**/*.{js,jsx}', 'packages/**/*.js'],
         rules: {'no-console': 'error'},
-        languageOptions: {globals: globals.browser},
+        languageOptions: {globals: globals.browser, parserOptions: {ecmaFeatures: {jsx: true}}},
+    },
+    {
+        files: ['src/components/**/*.{js,jsx}', 'src/**/*.jsx'],
+        rules: {
+            'no-restricted-syntax': ['error',
+                {
+                    selector: 'AssignmentExpression[left.property.name=/^(innerHTML|outerHTML|onclick)$/]',
+                    message: 'Use JSX children and event props.',
+                },
+                {
+                    selector: 'CallExpression[callee.property.name=/^(createElement|createElementNS|insertAdjacentHTML)$/]',
+                    message: 'Render JSX with GenOptimizer.',
+                },
+            ],
+        },
     },
     {
         files: ['webpack.*.js', 'test/**/*.cjs', 'test-support/**/*.cjs'],

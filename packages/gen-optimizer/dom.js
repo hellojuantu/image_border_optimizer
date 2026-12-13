@@ -1,4 +1,38 @@
 import {moveNode} from './gen_list.js'
+import {runAll} from './run_all.js'
+
+export const mountView = Symbol('mountView')
+
+let effects
+
+export function afterRender(effect) {
+    if (effects) {
+        effects.push(effect)
+    } else {
+        effect()
+    }
+}
+
+export function commit(render) {
+    if (effects) {
+        return render()
+    }
+
+    const queue = effects = []
+    let result
+    try {
+        result = render()
+    } catch (error) {
+        queue.push(() => {
+            throw error
+        })
+    } finally {
+        effects = null
+    }
+
+    runAll(queue, effect => effect())
+    return result
+}
 
 function normalize(children) {
     const result = []
@@ -13,7 +47,7 @@ function normalize(children) {
             continue
         }
 
-        if (typeof child.type !== 'string' || !Array.isArray(child.children)) {
+        if ((typeof child.type !== 'string' && typeof child.type !== 'function') || !Array.isArray(child.children)) {
             throw new TypeError('Expected a text or element child')
         }
 
@@ -32,11 +66,37 @@ function normalize(children) {
 }
 
 export function h(type, props, ...children) {
+    if (typeof type === 'function') {
+        const {key, ...input} = props ?? {}
+        if (children.length) {
+            input.children = children.length === 1 ? children[0] : children
+        }
+
+        if (type.prototype?.[mountView]) {
+            return {type, key, props: input, children: []}
+        }
+
+        const view = type(input)
+        if (key == null || view == null) {
+            return view
+        }
+
+        if (!view.type) {
+            throw new TypeError('A keyed component must return one element')
+        }
+
+        return {...view, key}
+    }
+
     if (typeof type !== 'string' || !/^[a-z][a-z0-9-]*$/i.test(type)) {
         throw new TypeError('Expected an HTML tag name')
     }
 
     const {key, ...attributes} = props ?? {}
+    if (attributes.ref != null && typeof attributes.ref !== 'function') {
+        throw new TypeError('Expected a callback ref')
+    }
+
     if (attributes.style != null && typeof attributes.style !== 'object') {
         throw new TypeError('Expected a style object')
     }
@@ -68,17 +128,41 @@ function eventType(name) {
     return name === 'onDoubleClick' ? 'dblclick' : name.slice(2).toLowerCase()
 }
 
+const handlers = new WeakMap()
+
+function dispatch(event) {
+    handlers.get(this)[event.type].call(this, event)
+}
+
+function setHandler(node, name, handler) {
+    const type = eventType(name)
+    let events = handlers.get(node)
+    if (!events) {
+        events = Object.create(null)
+        handlers.set(node, events)
+    }
+
+    if (!handler) {
+        node.removeEventListener(type, dispatch)
+        delete events[type]
+    } else {
+        if (!events[type]) {
+            node.addEventListener(type, dispatch)
+        }
+
+        events[type] = handler
+    }
+}
+
 function patchProps(node, previous, next) {
     changes(previous, next, (name, value, old) => {
-        if (/^on/i.test(name)) {
-            const type = eventType(name)
-            if (old) {
-                node.removeEventListener(type, old)
-            }
-
+        if (name === 'ref') {
+            old?.(null)
             if (value) {
-                node.addEventListener(type, value)
+                afterRender(() => value(node))
             }
+        } else if (/^on/i.test(name)) {
+            setHandler(node, name, value)
         } else if (name === 'style') {
             changes(old ?? {}, value ?? {}, (field, style) => {
                 if (field.includes('-')) {
@@ -92,7 +176,7 @@ function patchProps(node, previous, next) {
                 node[name] = name === 'checked' ? false : ''
             }
         } else {
-            const attr = name === 'className' ? 'class' : name
+            const attr = name === 'className' ? 'class' : name === 'htmlFor' ? 'for' : name
             const flag = typeof value === 'boolean' && !/^(aria|data)-/.test(attr)
             if (value == null || (flag && !value)) {
                 node.removeAttribute(attr)
@@ -104,18 +188,68 @@ function patchProps(node, previous, next) {
 }
 
 function release(item) {
-    if (item.view.type) {
+    if (item.component) {
+        item.component.unmount()
+    } else if (item.view.type) {
         for (const [name, handler] of Object.entries(item.view.props)) {
             if (/^on/i.test(name) && handler) {
-                item.node.removeEventListener(eventType(name), handler)
+                setHandler(item.node, name, null)
             }
         }
 
-        item.children.forEach(release)
+        runAll([
+            () => item.view.props.ref?.(null),
+            () => runAll(item.children, release),
+        ], cleanup => cleanup())
     }
 }
 
+function patchComponent(parent, previous, view) {
+    if (previous && !previous.component.signal.aborted) {
+        previous.component.buildWith(view.props)
+        previous.view = view
+        return previous
+    }
+
+    const component = new view.type()
+    const item = {view, component}
+    let child
+    component[mountView]({
+        render(output) {
+            commit(() => {
+                const [next, ...rest] = normalize([output])
+                if (rest.length || !next || typeof next.type !== 'string') {
+                    throw new TypeError('A nested class component must return one host element')
+                }
+
+                if (child && (child.view.type !== next.type || child.view.key !== next.key)) {
+                    const old = child
+                    child = patch(parent, null, next)
+                    old.node.replaceWith(child.node)
+                    release(old)
+                } else {
+                    child = patch(parent, child, next)
+                }
+
+                item.node = child.node
+            })
+        },
+        unmount() {
+            if (child) {
+                child.node.remove()
+                release(child)
+            }
+        },
+    }, view.props)
+
+    return item
+}
+
 function patch(parent, previous, view) {
+    if (typeof view.type === 'function') {
+        return patchComponent(parent, previous, view)
+    }
+
     const doc = parent.ownerDocument
     if (!view.type) {
         const node = previous?.node ?? doc.createTextNode(view.text)
@@ -126,12 +260,19 @@ function patch(parent, previous, view) {
         return {view, node}
     }
 
-    const node = previous?.node ?? doc.createElement(view.type)
+    const svg = 'http://www.w3.org/2000/svg'
+    const isSvg = view.type === 'svg' || (parent.namespaceURI === svg && parent.localName !== 'foreignObject')
+    const node = previous?.node ?? (isSvg ? doc.createElementNS(svg, view.type) : doc.createElement(view.type))
     const {props} = view
     patchProps(node, previous?.view.props ?? {}, props)
     const children = reconcile(node, previous?.children ?? [], view.children)
     if (props.value != null && 'value' in node && node.value !== String(props.value)) {
-        node.value = props.value
+        const editingNumber = node.type === 'number' && doc.activeElement === node && node.value !== ''
+            && props.value !== '' && node.valueAsNumber === Number(props.value)
+
+        if (!editingNumber) {
+            node.value = props.value
+        }
     }
 
     if (props.checked != null && 'checked' in node && node.checked !== props.checked) {
@@ -154,20 +295,29 @@ function reconcile(parent, previous, views) {
     }
 
     const removed = new Set(previous)
-    const next = views.map((view, index) => {
-        const item = view.key != null ? keyed.get(view.key) : previous[index]
-        if (item && item.view.type === view.type && (view.key != null || item.view.key == null)) {
-            removed.delete(item)
-            return patch(parent, item, view)
+    const next = []
+    const added = []
+    try {
+        for (const [index, view] of views.entries()) {
+            const item = view.key != null ? keyed.get(view.key) : previous[index]
+            if (item && item.view.type === view.type && (view.key != null || item.view.key == null)) {
+                removed.delete(item)
+                next.push(patch(parent, item, view))
+            } else {
+                const created = patch(parent, null, view)
+                added.push(created)
+                next.push(created)
+            }
         }
+    } catch (error) {
+        runAll(added, release)
+        throw error
+    }
 
-        return patch(parent, null, view)
-    })
-
-    for (const item of removed) {
+    runAll(removed, item => {
         item.node.remove()
         release(item)
-    }
+    })
 
     let cursor = parent.firstChild
     for (const {node} of next) {
@@ -194,7 +344,9 @@ export function createRoot(container) {
                 container.replaceChildren()
             }
 
-            items = reconcile(container, items ?? [], children)
+            commit(() => {
+                items = reconcile(container, items ?? [], children)
+            })
         },
 
         unmount() {
@@ -205,9 +357,17 @@ export function createRoot(container) {
             const mounted = items
             items = null
             if (mounted) {
-                mounted.forEach(release)
                 container.replaceChildren()
+                runAll(mounted, release)
             }
         },
     }
+}
+
+export function element(view) {
+    if (typeof view?.type !== 'string') {
+        throw new TypeError('Expected a host element')
+    }
+
+    return commit(() => patch(document.createDocumentFragment(), null, view).node)
 }

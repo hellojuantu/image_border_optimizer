@@ -136,3 +136,135 @@ test('mixed text nodes and numeric keys keep distinct positions during edits', a
 
     assert.deepEqual(result, {text: 'new / secondfirst', reordered: true, error: 'Cannot render an unmounted root', empty: true})
 })
+
+test('a nested editor keeps its instance but resets a keyed input for a new record', async t => {
+    const page = await openRuntime(t, '<main></main>')
+    const result = await page.evaluate(async () => {
+        const {GenComponent, h, createRoot} = await import('/index.js')
+        const log = []
+        class Editor extends GenComponent {
+            render({id}) {
+                return h('input', {key: id, ref: input => this.input = input})
+            }
+
+            componentDidMount() {
+                log.push(this.input.isConnected)
+            }
+
+            componentWillUnmount() {
+                log.push(this.input.value)
+            }
+        }
+
+        const main = document.querySelector('main')
+        const root = createRoot(main)
+        root.render(h(Editor, {id: 1}))
+        main.firstChild.value = 'draft'
+        root.render(h(Editor, {id: 1}))
+        log.push(main.firstChild.value)
+        root.render(h(Editor, {id: 2}))
+        log.push(main.firstChild.value)
+        root.unmount()
+        return log
+    })
+
+    assert.deepEqual(result, [true, 'draft', '', ''])
+})
+
+test('nested mount failures release listeners and allow a fresh mount', async t => {
+    const page = await openRuntime(t, '<main></main>')
+    const result = await page.evaluate(async () => {
+        const {GenComponent, createRoot, h} = await import('/index.js')
+        const main = document.querySelector('main')
+        const root = createRoot(main)
+        let clicks = 0
+        let mounts = 0
+        class Child extends GenComponent {
+            render() {
+                return h('button', null, 'Run')
+            }
+
+            componentDidMount() {
+                this.listen(window, 'click', () => clicks++)
+                if (++mounts === 1) {
+                    throw new Error('mount')
+                }
+            }
+        }
+
+        const ref = node => {
+            if (!node) {
+                throw new Error('detach')
+            }
+        }
+
+        const errors = []
+        try {
+            root.render(h(Child))
+        } catch (error) {
+            errors.push(error.message)
+        }
+
+        const empty = !main.firstChild
+        main.click()
+        root.render(h(Child))
+        main.firstChild.click()
+        root.render(h('div', {ref}, h(Child)))
+        try {
+            root.unmount()
+        } catch (error) {
+            errors.push(error.message)
+        }
+
+        main.click()
+        return {mounts, clicks, empty, errors}
+    })
+
+    assert.deepEqual(result, {mounts: 3, clicks: 1, empty: true, errors: ['mount', 'detach']})
+})
+
+test('a sibling render failure does not swallow completed updates and callbacks', async t => {
+    const page = await openRuntime(t, '<main></main>')
+    const result = await page.evaluate(async () => {
+        const {GenComponent, h, createRoot} = await import('/index.js')
+        const main = document.querySelector('main')
+        const root = createRoot(main)
+        const log = []
+        class Counter extends GenComponent {
+            state = {count: 0}
+
+            render({label}) {
+                const increment = () => this.setState({count: 1}, () => log.push('callback'))
+                return h('button', {onClick: increment}, label, this.state.count)
+            }
+
+            componentDidUpdate() {
+                log.push(main.firstChild.textContent)
+            }
+        }
+
+        class Other extends GenComponent {
+            render({fail}) {
+                if (fail) {
+                    throw new Error('sibling')
+                }
+
+                return h('span')
+            }
+        }
+
+        root.render([h(Counter, {label: 'A'}), h(Other, {fail: false})])
+        main.firstChild.click()
+        try {
+            root.render([h(Counter, {label: 'B'}), h(Other, {fail: true})])
+        } catch (error) {
+            log.push(error.message)
+        }
+
+        await Promise.resolve()
+        root.unmount()
+        return log
+    })
+
+    assert.deepEqual(result, ['B1', 'callback', 'sibling'])
+})

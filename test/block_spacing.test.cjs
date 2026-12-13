@@ -23,3 +23,16 @@ this.listen(document, 'focusin', dismissOutside)
     assert.equal(fixed.output, source.replaceAll(/^(?:\}\)|\}, true\)|\})$/gm, '$&\n'))
     assert.deepEqual(fixed.messages, [])
 })
+
+test('editor templates use JSX instead of writing HTML or building nodes by hand', async () => {
+    const eslint = new ESLint()
+    const options = {filePath: 'src/components/dialog.jsx'}
+    const [legacy] = await eslint.lintText(`const dialog = document.createElement('dialog')
+dialog.innerHTML = '<form></form>'
+dialog.insertAdjacentHTML('beforeend', '<footer></footer>')
+`, options)
+
+    assert.deepEqual(legacy.messages.map(message => message.ruleId), Array(3).fill('no-restricted-syntax'))
+    const [component] = await eslint.lintText('export const Dialog = () => <dialog><form/></dialog>\n', options)
+    assert.deepEqual(component.messages, [])
+})

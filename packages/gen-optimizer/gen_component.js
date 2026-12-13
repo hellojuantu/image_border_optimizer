@@ -1,4 +1,4 @@
-import {createRoot} from './dom.js'
+import {afterRender, commit, createRoot, mountView} from './dom.js'
 import {runAll} from './run_all.js'
 
 let nextOrder = 0
@@ -39,11 +39,15 @@ export default class GenComponent {
     }
 
     mount(container, props) {
+        return this[mountView](createRoot(container), props)
+    }
+
+    [mountView](root, props) {
         if (this.#lifetime) {
             throw new Error('Component already mounted')
         }
 
-        return this.#commit(props, true, createRoot(container))
+        return this.#commit(props, true, root)
     }
 
     buildWith(props) {
@@ -51,6 +55,10 @@ export default class GenComponent {
     }
 
     #commit(props, explicit, root) {
+        return commit(() => this.#render(props, explicit, root))
+    }
+
+    #render(props, explicit, root) {
         const mounting = !this.#lifetime
         const lifetime = this.#lifetime ??= {
             order: nextOrder++, controller: new AbortController(), cleanup: [], root,
@@ -100,17 +108,21 @@ export default class GenComponent {
 
             lifetime.rendering = false
             if (mounting && this.#lifetime === lifetime) {
-                lifetime.mounted = true
-                this.componentDidMount?.()
+                afterRender(() => {
+                    if (this.#lifetime === lifetime) {
+                        lifetime.mounted = true
+                        try {
+                            this.componentDidMount?.()
+                        } catch (error) {
+                            this.#failedMount(error)
+                        }
+                    }
+                })
             }
         } catch (error) {
             if (this.#lifetime === lifetime) {
                 if (mounting) {
-                    try {
-                        this.unmount()
-                    } catch (cleanup) {
-                        throw new AggregateError([error, cleanup], 'Mount and cleanup failed')
-                    }
+                    this.#failedMount(error)
                 } else {
                     this.state = oldState
                     this.#props = oldProps
@@ -126,18 +138,32 @@ export default class GenComponent {
         }
 
         if (!mounting && repaint && this.#lifetime === lifetime) {
-            this.componentDidUpdate?.(oldProps, oldState)
-        }
-
-        if (pending?.callbacks.length) {
-            runAll(pending.callbacks, callback => {
+            afterRender(() => {
                 if (this.#lifetime === lifetime) {
-                    callback.call(this)
+                    this.componentDidUpdate?.(oldProps, oldState)
                 }
             })
         }
 
+        if (pending?.callbacks.length) {
+            afterRender(() => runAll(pending.callbacks, callback => {
+                if (this.#lifetime === lifetime) {
+                    callback.call(this)
+                }
+            }))
+        }
+
         return this
+    }
+
+    #failedMount(error) {
+        try {
+            this.unmount()
+        } catch (cleanup) {
+            throw new AggregateError([error, cleanup], 'Mount and cleanup failed')
+        }
+
+        throw error
     }
 
     #restore(pending) {
