@@ -1,4 +1,5 @@
-const mac = /Mac|iPhone|iPad/.test(navigator.platform)
+import {mac} from './shortcuts'
+
 const primary = mac ? 'Cmd' : 'Ctrl'
 
 export const zoomCommands = {

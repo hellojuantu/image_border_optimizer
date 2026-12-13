@@ -1,0 +1,29 @@
+export const mac = /Mac|iPhone|iPad/.test(navigator.platform)
+const cmd = mac ? '⌘' : 'Ctrl'
+const shift = mac ? ['⇧', cmd] : [cmd, 'Shift']
+const alt = mac ? ['⌥', cmd] : [cmd, 'Alt']
+
+export const shortcuts = {
+    open: [cmd, 'O'],
+    save: [cmd, 'S'],
+    undo: [cmd, 'Z'],
+    redo: [...shift, 'Z'],
+    selectAll: [cmd, 'A'],
+    cut: [cmd, 'X'],
+    copy: [cmd, 'C'],
+    paste: [cmd, 'V'],
+    duplicate: [cmd, 'D'],
+    duplicateDrag: [mac ? '⌥' : 'Alt', 'Drag'],
+    delete: [mac ? '⌫' : 'Del'],
+    group: [cmd, 'G'],
+    ungroup: [...shift, 'G'],
+    lock: [...shift, 'L'],
+    copyStyle: [...alt, 'C'],
+    pasteStyle: [...alt, 'V'],
+    snap: [cmd, 'Drag'],
+    finish: [cmd, 'Enter'],
+}
+
+export function shortcutLabel(action) {
+    return shortcuts[action].join(mac ? '' : '+')
+}
