@@ -45,7 +45,7 @@ function penPoints(shape) {
     })
 }
 
-function rotatedBounds(shape) {
+function worldBounds(shape) {
     const {x, y, w, h, border, angle} = shape
     if (shape.vertices) {
         let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity
@@ -122,7 +122,7 @@ export function intersects(shape, area) {
     }
 
     if (shape.angle) {
-        return overlaps(rotatedBounds(shape), area) && rotatedIntersection(shape, area)
+        return overlaps(worldBounds(shape), area) && rotatedIntersection(shape, area)
     }
 
     if (!overlaps(shape, area)) {
@@ -145,8 +145,8 @@ function layerBounds(shape) {
         return bounds
     }
 
-    if (shape.angle) {
-        return [rotatedBounds(shape)]
+    if (shape.angle || shape.overflow) {
+        return [worldBounds(shape)]
     }
 
     if (shape.vertices) {
