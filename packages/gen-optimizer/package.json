@@ -2,7 +2,7 @@
   "name": "@inktack/gen-optimizer",
   "version": "0.1.0",
   "private": true,
-  "description": "A class-based UI framework and Canvas rendering engine.",
+  "description": "A JSX component framework with Hooks, class components and a Canvas rendering engine.",
   "type": "module",
   "types": "./index.d.ts",
   "exports": {

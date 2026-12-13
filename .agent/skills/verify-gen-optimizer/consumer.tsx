@@ -1,4 +1,7 @@
-import {createRef, createRoot, GenComponent, GenOptimizer, GenScene, type Child} from '@inktack/gen-optimizer'
+import {
+    createRef, createRoot, GenComponent, GenOptimizer, GenScene, type Child,
+    useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState
+} from '@inktack/gen-optimizer'
 
 type Props = {step: number, children?: Child}
 
@@ -21,10 +24,51 @@ function Options(): Child {
     return ['one', 'two'].map(value => <option key={value}>{value}</option>)
 }
 
+function LayerEditor({name}: {name: string}) {
+    const input = useRef<HTMLInputElement>(null)
+    const edits = useRef(0)
+    const [label, setLabel] = useState(() => name.trim())
+    const [opacity, adjust] = useReducer((value, delta: number) => value + delta, 100)
+    const [visible, toggle] = useReducer((value: boolean) => !value, name, text => !!text)
+    const summary = useMemo(() => `${label} (${opacity.toFixed()}%)`, [label, opacity] as const)
+    const rename = useCallback((text: string) => {
+        edits.current++
+        setLabel(previous => text.trim() || previous)
+    }, [])
+    useLayoutEffect(() => input.current?.select(), [])
+    useEffect(() => {
+        const reset = () => setLabel(name)
+        window.addEventListener('pagehide', reset)
+        return () => window.removeEventListener('pagehide', reset)
+    }, [name])
+
+    // @ts-expect-error updates must preserve the label type
+    setLabel(previous => previous.length)
+    // @ts-expect-error the reducer requires a numeric delta
+    adjust('10')
+    // @ts-expect-error the initializer must produce the reducer's state type
+    useReducer((value: boolean) => !value, name, text => text.length)
+    // @ts-expect-error the memoized summary is a string
+    summary.toFixed()
+    // @ts-expect-error memoized callbacks retain their parameter types
+    rename(1)
+    // @ts-expect-error effects can only return a cleanup function or nothing
+    useEffect(async () => {})
+    // @ts-expect-error the ref can only hold an input
+    root.render(<canvas ref={input}/>)
+
+    return <>
+        <input ref={input} value={label} onInput={event => rename(event.currentTarget.value)}/>
+        <button onClick={() => adjust(-10)}>{summary}</button>
+        <button onClick={() => toggle()}>{visible ? 'Hide' : 'Show'}</button>
+    </>
+}
+
 const root = createRoot(document.createDocumentFragment())
 const canvas = createRef<HTMLCanvasElement>()
 root.render(<>
     <canvas ref={canvas}/>
+    <LayerEditor name="Rectangle"/>
     <Counter key={{}} step={1}>Add</Counter>
     <input defaultValue="1" ref={input => input?.select()}
         onInput={event => event.currentTarget.value}

@@ -1,10 +1,33 @@
 import {moveNode} from './gen_list.js'
 import {runAll} from './run_all.js'
 
+export const skipPatch = Symbol('skipPatch')
+export const didPatch = Symbol('didPatch')
 export const mountView = Symbol('mountView')
 export const visitChildren = Symbol('visitChildren')
 
 let effects
+let passive
+
+function flushPassive() {
+    const batch = passive
+    passive = null
+    if (batch) {
+        runAll([...batch.cleanups, ...batch.setups], action => action())
+    }
+}
+
+export function scheduleEffect(cleanup, setup) {
+    if (!passive) {
+        passive = {cleanups: [], setups: []}
+        queueMicrotask(flushPassive)
+    }
+
+    passive.cleanups.push(cleanup)
+    if (setup) {
+        passive.setups.push(setup)
+    }
+}
 
 export function afterRender(effect) {
     if (effects) {
@@ -21,6 +44,10 @@ export function commit(render, isolated = false) {
     }
 
     const queue = effects = []
+    if (!outer && passive) {
+        deferError(flushPassive)
+    }
+
     let result
     try {
         result = render()
@@ -72,29 +99,7 @@ export function createRef() {
     return {current: null}
 }
 
-export function h(type, props, ...children) {
-    if (typeof type === 'function') {
-        const {key, ...input} = props ?? {}
-        if (children.length) {
-            input.children = children.length === 1 ? children[0] : children
-        }
-
-        if (type.prototype?.[mountView]) {
-            return {type, key, props: input, children: []}
-        }
-
-        const view = type(input)
-        if (key == null || view == null) {
-            return view
-        }
-
-        if (!view.type) {
-            throw new TypeError('A keyed component must return one element')
-        }
-
-        return {...view, key}
-    }
-
+export function host(type, props, children) {
     if (typeof type !== 'string' || !/^[a-z][a-z0-9-]*$/i.test(type)) {
         throw new TypeError('Expected an HTML tag name')
     }
@@ -257,7 +262,9 @@ function remove(item) {
     try {
         release(item)
     } finally {
-        item.node.remove()
+        if (!item.component) {
+            item.node.remove()
+        }
     }
 }
 
@@ -278,36 +285,35 @@ function patchComponent(parent, previous, view) {
         return previous
     }
 
-    const component = new view.type()
-    const item = {view, component}
-    let child
+    const component = view.create(view.type)
+    const item = {
+        view, component, children: [],
+        get node() {
+            return this.children[0]?.node
+        },
+    }
+
     component[mountView]({
         [visitChildren](callback) {
-            visit(child, callback)
+            for (const child of item.children) {
+                visit(child, callback)
+            }
         },
         render(output) {
-            commit(() => {
-                const [next, ...rest] = normalize([output])
-                if (rest.length || !next || typeof next.type !== 'string') {
-                    throw new TypeError('A nested class component must return one host element')
-                }
+            if (output === skipPatch) {
+                return
+            }
 
-                if (child && (child.view.type !== next.type || child.view.key !== next.key)) {
-                    const old = child
-                    child = patch(parent, null, next)
-                    deferError(() => release(old))
-                    old.node.replaceWith(child.node)
-                } else {
-                    child = patch(parent, child, next)
-                }
+            const views = normalize([output])
+            if (!views.length) {
+                views.push({type: null, text: ''})
+            }
 
-                item.node = child.node
-            })
+            item.children = reconcile(parent, item.children, views, true)
+            component[didPatch]?.()
         },
         unmount() {
-            if (child) {
-                remove(child)
-            }
+            runAll(item.children, remove)
         },
     }, view.props)
 
@@ -390,14 +396,31 @@ function patch(parent, previous, view) {
     return item
 }
 
-function reconcile(parent, previous, views) {
+function place(parent, item, cursor) {
+    if (item.component) {
+        for (const child of item.children) {
+            cursor = place(parent, child, cursor)
+        }
+
+        return cursor
+    }
+
+    if (item.node !== cursor && item.node !== cursor?.nextSibling) {
+        moveNode(parent, item.node, cursor)
+    }
+
+    return item.node.nextSibling
+}
+
+function reconcile(parent, previous, views, nested = false) {
     if (!previous.length && !views.length) {
         return previous
     }
 
+    const anchor = nested && previous.length ? previous[0].node.previousSibling : null
     if (previous.length === views.length && previous.every(({view, node, component}, i) =>
         view.type === views[i].type && Object.is(view.key, views[i].key) && !component?.signal.aborted
-        && node === (i ? previous[i - 1].node.nextSibling : parent.firstChild))) {
+        && (nested || node === (i ? previous[i - 1].node?.nextSibling : parent.firstChild)))) {
         return views.map((view, index) => patch(parent, previous[index], view))
     }
 
@@ -430,13 +453,11 @@ function reconcile(parent, previous, views) {
 
     deferError(() => runAll(removed, remove))
 
-    let cursor = parent.firstChild
-    for (const {node} of next) {
-        if (node !== cursor && node !== cursor?.nextSibling) {
-            moveNode(parent, node, cursor)
+    if (!nested || previous.length) {
+        let cursor = anchor ? anchor.nextSibling : parent.firstChild
+        for (const item of next) {
+            cursor = place(parent, item, cursor)
         }
-
-        cursor = node.nextSibling
     }
 
     return next
@@ -473,7 +494,7 @@ export function createRoot(container) {
             const mounted = items
             items = null
             if (mounted) {
-                runAll(mounted, remove)
+                commit(() => runAll(mounted, remove))
             }
         },
     }
