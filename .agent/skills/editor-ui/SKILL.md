@@ -11,7 +11,7 @@ Start with the [verification skill](../verify-inktack/SKILL.md). Use a fresh bro
 
 On an empty board, including a restored blank draft, check that **Open images**, **Open board** and **Browse examples** are reachable on desktop and phone. The example should open in the same tab.
 
-- Check a single blank desktop canvas. Both panels start hidden. **Show panels** or Escape reveals the compact canvas list and restores **Focus mode**. The right inspector stays hidden until there are properties to edit. With multiple canvases the left list stays visible. Check that **Clear** is hidden without layers and **Delete canvas** appears only with multiple canvases. Switch by name and reorder by dragging the grip. Check for a single overview in **Minimap**.
+- Check a single blank desktop canvas. Both panels start hidden. Opening the menu, pressing Escape and tapping empty space keep the guide visible. **Show panels** reveals the compact canvas list and restores **Focus mode**. The right inspector stays hidden until there are properties to edit. With multiple canvases the left list stays visible. Check that **Clear** is hidden without layers and **Delete canvas** appears only with multiple canvases. Switch by name and reorder by dragging the grip. Check for a single overview in **Minimap**.
 - Select **Pen** and start a stroke where a welcome button used to be. Verify the entire stroke appears and reload to check that the drawing returns without hints. Check the guide clears the tools, zoom controls and canvas list in short windows. Run `node --test test/welcome.test.cjs test/welcome_layout.test.cjs`.
 
 ## Appearance

@@ -52,12 +52,5 @@ export default class Welcome extends GenComponent {
 
         contrast()
         this.listen(document.querySelector('.board-settings'), 'input', contrast)
-        const dismiss = () => this.scene.unbindComponent('welcome')
-        this.listen(this.scene.canvas, 'pointerdown', dismiss, true)
-        this.listen(document, 'keydown', event => {
-            if (event.key === 'Escape' && !event.defaultPrevented && !event.target.closest('dialog, [role=listbox]')) {
-                dismiss()
-            }
-        })
     }
 }

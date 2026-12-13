@@ -15,7 +15,7 @@ Each canvas has an independent view. Blank boards expand around the drawing. Imp
 
 ## How to get to it (user POV)
 
-On a fresh board, choose **Open images** for image files or **Open board** for a saved `.board` file. **Browse examples** opens the gallery. Choose **Release flow** to open `?demo=release` in the same tab. Each example has a separate draft. Use **My board** to return to the main draft. On desktop the guide hides both side panels when there is only one canvas. With multiple canvases, the list stays visible. Choose **Show panels**, press Escape, touch the blank canvas or pick a drawing tool to dismiss the guide. **Focus mode** returns in place of **Show panels**.
+On a fresh board, choose **Open images** for image files or **Open board** for a saved `.board` file. **Browse examples** opens the gallery. Choose **Release flow** to open `?demo=release` in the same tab. Each example has a separate draft. Use **My board** to return to the main draft. On desktop the guide hides both side panels when there is only one canvas. With multiple canvases, the list stays visible. Opening the menu, cancelling a file chooser, pressing Escape or tapping blank space keeps the guide visible. Drawing tools hide it until you return to Select on an empty board. Choose **Show panels** to reveal the canvas list. **Focus mode** returns in place of **Show panels**.
 
 Choose **Main menu → New canvas**. Click a canvas name to switch or drag its grip to reorder it. Double-click the name or focus it and press F2 or Enter to rename it. **Delete canvas** keeps at least one canvas open.
 
