@@ -7,9 +7,12 @@ const path = require('node:path')
 const {chromium} = require('playwright-core')
 
 async function checkExport(page, output, name, width, height, filename = 'Whiteboard.png', inset = 20) {
+    await page.getByRole('button', {name: 'Export', exact: true}).click()
+    const dialog = page.getByRole('dialog', {name: 'Export image'})
+    await dialog.getByRole('button', {name: 'Canvas', exact: true}).click()
     const [download] = await Promise.all([
         page.waitForEvent('download'),
-        page.locator('.image-active').getByRole('button', {name: 'Export PNG', exact: true}).click(),
+        dialog.getByRole('button', {name: 'Save PNG'}).click(),
     ])
 
     const file = path.join(output, name + '.png')
@@ -124,7 +127,7 @@ async function verify(page, scheme, output) {
     await checkTheme(page, scheme)
     assert.ok(await row.isHidden())
     assert.ok(await page.locator('.attr-container').isHidden())
-    assert.ok(await page.locator('[data-focus-mode]').isHidden())
+    assert.ok(await button('Canvases and layers').isHidden())
     assert.ok(await button('Undo').isDisabled())
     const menu = page.locator('#file-menu')
     const grid = menu.getByRole('switch', {name: 'Grid'})
@@ -137,7 +140,7 @@ async function verify(page, scheme, output) {
     await menu.waitFor({state: 'hidden'})
     await draw.click()
     assert.ok(await row.isHidden())
-    assert.ok(await page.locator('[data-focus-mode]').isHidden())
+    assert.ok(await button('Canvases and layers').isHidden())
     const box = await canvas.boundingBox()
     const drag = async (x, y, endX, endY) => {
         await page.mouse.move(box.x + x, box.y + y)
@@ -154,7 +157,12 @@ async function verify(page, scheme, output) {
     assert.equal(await rectangle.count(), 1, 'New rectangle missing on immediate reload')
     await guide.waitFor({state: 'hidden'})
     await row.waitFor()
-    await button('Focus mode').waitFor()
+    const layers = button('Canvases and layers')
+    await layers.click()
+    await row.waitFor({state: 'hidden'})
+    await layers.click()
+    await row.waitFor()
+    assert.equal(await row.getByRole('button').count(), 1)
     assert.equal(await row.locator('canvas').count(), 0)
     assert.equal(await button('Whiteboard.png').getAttribute('aria-current'), 'true')
     await capture('panels')
@@ -365,7 +373,7 @@ async function main(mode) {
             '--test', '--test-concurrency=2',
             path.join(__dirname, '../editor-ui/layout.test.cjs'),
             'test/welcome.test.cjs', 'test/mobile.test.cjs', 'test/crop.test.cjs', 'test/viewport.test.cjs', 'test/minimap.test.cjs',
-            'test/find.test.cjs', 'test/export_image.test.cjs', 'test/image_entry.test.cjs',
+            'test/find.test.cjs', 'test/export_image.test.cjs', 'test/export_batch.test.cjs', 'test/image_entry.test.cjs',
             'test/export_svg.test.cjs', 'test/export_svg_image.test.cjs', 'test/export_svg_paths.test.cjs',
         ], {stdio: 'inherit'})
     }

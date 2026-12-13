@@ -1,7 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
-const {editor, drag, zoomAction, command} = require('../test-support/editor.cjs')
+const {saveCanvasPng, editor, drag, zoomAction, command} = require('../test-support/editor.cjs')
 
 const toggle = page => page.getByRole('button', {name: 'Minimap', exact: true})
 const viewport = page => page.locator('.minimap-viewport')
@@ -13,7 +13,7 @@ async function rectangle(page) {
 }
 
 async function png(page) {
-    const [file] = await Promise.all([page.waitForEvent('download'), page.getByTitle('Export PNG').first().click()])
+    const file = await saveCanvasPng(page)
     return readFile(await file.path())
 }
 

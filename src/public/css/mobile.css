@@ -258,10 +258,6 @@
         flex: none;
         max-height: none;
     }
-
-    .home:has([data-focus-mode=focused]) .mobile-panels, .home:has([data-focus-mode=focused]) .view-controls {
-        display: none;
-    }
 }
 
 @media (max-width: 549px) {

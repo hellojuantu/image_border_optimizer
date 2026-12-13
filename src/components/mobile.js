@@ -15,7 +15,8 @@ export default class MobilePanels extends GenComponent {
 
     componentDidMount() {
         this.listen(compact, 'change', () => {
-            this.setState({open: null})
+            this.closePanels()
+            this.forceUpdate()
             this.scene.getComponent('attribute').forceUpdate()
             this.scene.getComponent('footer').forceUpdate()
         })
@@ -23,7 +24,9 @@ export default class MobilePanels extends GenComponent {
         this.listen(matchMedia('(max-width: 549px)'), 'change', this.closePanels)
         this.listen(this.toolbar, 'click', event => {
             const panel = event.target.closest('[data-panel]')?.dataset.panel
-            if (panel || this.state.open) {
+            if (panel === 'canvases' && !compact.matches) {
+                this.setState(({collapsed}) => ({collapsed: !collapsed}))
+            } else if (panel || this.state.open) {
                 this.setState(({open}) => ({open: panel && panel !== open ? panel : null}))
             }
         })

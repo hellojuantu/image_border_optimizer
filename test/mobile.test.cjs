@@ -273,9 +273,9 @@ test('landscape controls clear the safe area and leave the hidden inspector draw
         const panels = await page.getByRole('group', {name: 'Panels'}).boundingBox()
         const zoom = await page.getByRole('group', {name: 'Zoom', exact: true}).boundingBox()
         const history = await page.getByRole('group', {name: 'History'}).boundingBox()
-        const exportAll = await page.getByRole('button', {name: 'Export all'}).boundingBox()
+        const exportButton = await page.getByRole('button', {name: 'Export', exact: true}).boundingBox()
         assert.ok(panels.x + panels.width < zoom.x)
-        assert.ok(history.x + history.width < exportAll.x)
+        assert.ok(history.x + history.width < exportButton.x)
         const colors = await page.getByRole('group', {name: 'Quick colors'}).boundingBox()
         const tools = await page.getByRole('group', {name: 'Drawing tools'}).boundingBox()
         assert.ok(colors.y + colors.height < tools.y)
@@ -283,33 +283,30 @@ test('landscape controls clear the safe area and leave the hidden inspector draw
     }
 })
 
-async function checkPanelButtons(page, visible) {
-    for (const name of ['Canvases and layers', 'Focus mode']) {
-        assert.equal(await page.getByRole('button', {name, exact: true}).isVisible(), visible, name)
-    }
-
-    assert.ok(await page.getByRole('button', {name: 'Show panels'}).isHidden())
+async function checkPanelButton(page, visible) {
+    const canvases = page.getByRole('button', {name: 'Canvases and layers'})
+    assert.equal(await canvases.count(), visible ? 1 : 0)
 }
 
-test('a single empty canvas keeps tool properties available without panel or focus buttons', async t => {
+test('a single empty canvas keeps tool properties available without a layers button', async t => {
     const page = await phone(t)
     await tap(page, 'Main menu')
     await tap(page, 'New canvas')
-    await checkPanelButtons(page, true)
+    await checkPanelButton(page, true)
     await tap(page, 'Canvases and layers')
     await page.getByRole('button', {name: 'Delete canvas'}).first().tap()
     await tap(page, 'Delete')
     assert.ok(await page.locator('.canvas-panel').isHidden())
-    await checkPanelButtons(page, false)
+    await checkPanelButton(page, false)
 
     await tap(page, 'Rectangle')
-    await checkPanelButtons(page, false)
+    await checkPanelButton(page, false)
     assert.ok(await page.getByRole('button', {name: 'Properties'}).isVisible())
     await drag(page, [80, 160], [220, 240])
-    await checkPanelButtons(page, true)
+    await checkPanelButton(page, true)
     await tap(page, 'Main menu')
     await tap(page, 'Clear')
-    await checkPanelButtons(page, false)
+    await checkPanelButton(page, false)
 })
 
 test('phone and landscape layouts leave the entire workspace drawable between the controls', async t => {
@@ -335,7 +332,7 @@ test('phone and landscape layouts leave the entire workspace drawable between th
         assert.ok(await page.locator('[data-minimap]').isHidden())
         assert.ok(await page.locator('[data-zoom-menu]').isHidden())
         assert.ok(await page.getByLabel('Zoom percentage').isVisible())
-        await checkPanelButtons(page, false)
+        await checkPanelButton(page, false)
         await tap(page, 'Main menu')
         const link = page.locator('#file-menu').getByRole('link', {name: 'GitHub', exact: true})
         await link.scrollIntoViewIfNeeded()
@@ -403,10 +400,12 @@ test('the compact toolbar draws, edits and navigates layers without using the ke
     assert.equal(await page.getByLabel('Zoom percentage').inputValue(), '125')
     await tap(page, 'Fit')
     assert.equal(await page.getByLabel('Zoom percentage').inputValue(), '100')
-    await tap(page, 'Focus mode')
-    assert.ok(await page.locator('.mobile-panels').isHidden())
-    await tap(page, 'Focus mode')
-    assert.ok(await page.locator('.mobile-panels').isVisible())
+    await tap(page, 'Canvases and layers')
+    assert.ok(await page.locator('.canvas-panel').isVisible())
+    assert.ok(await page.getByRole('button', {name: 'Undo'}).isVisible())
+    assert.ok(await page.getByRole('button', {name: 'Zoom in'}).isVisible())
+    await tap(page, 'Canvases and layers')
+    assert.ok(await page.locator('.canvas-panel').isHidden())
 })
 
 test('image layer dimensions stay in the properties panel and stay editable after rotation', async t => {

@@ -53,6 +53,30 @@ async function command(page, name) {
     await page.locator('#file-menu').getByRole('button', {name, exact: true}).click()
 }
 
+async function saveAllCanvases(page, name = 'Save ZIP') {
+    await page.getByRole('button', {name: 'Export', exact: true}).click()
+    const dialog = page.getByRole('dialog', {name: 'Export image'})
+    await dialog.getByRole('button', {name: 'All', exact: true}).click()
+    await dialog.getByRole('button', {name, exact: true}).click()
+}
+
+async function saveCanvasPng(page, index) {
+    if (index !== undefined) {
+        await page.locator('.image-name').nth(index).click()
+    }
+
+    await page.getByRole('button', {name: 'Export', exact: true}).click()
+    const dialog = page.getByRole('dialog', {name: 'Export image'})
+    await dialog.getByRole('button', {name: 'Canvas', exact: true}).click()
+    const [file] = await Promise.all([
+        page.waitForEvent('download'),
+        dialog.getByRole('button', {name: 'Save PNG'}).click(),
+    ])
+
+    await dialog.waitFor({state: 'hidden'})
+    return file
+}
+
 async function openTransform(page) {
     const toggle = page.getByRole('button', {name: 'Transform', exact: true})
     if (await toggle.getAttribute('aria-expanded') === 'false') {
@@ -99,4 +123,4 @@ async function setGrid(page, value) {
     await page.keyboard.press('Escape')
 }
 
-module.exports = {editor, openTransform, command, choose, setGrid, zoomAction, zoomPercent, setZoom, drag: dragOnCanvas, getBrowser: () => browser}
+module.exports = {editor, saveCanvasPng, saveAllCanvases, openTransform, command, choose, setGrid, zoomAction, zoomPercent, setZoom, drag: dragOnCanvas, getBrowser: () => browser}

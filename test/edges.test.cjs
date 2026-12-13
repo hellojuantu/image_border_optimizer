@@ -13,7 +13,9 @@ test('empty space around floating controls remains drawable on narrow and wide b
         })
 
         const blocked = await page.evaluate(() => {
-            const points = [[75, 20], [40, innerHeight - 95], [innerWidth - 40, innerHeight - 95], [innerWidth - 240, innerHeight - 15]]
+            const menu = document.querySelector('.menu-trigger').getBoundingClientRect()
+            const layers = document.querySelector('[data-panel=canvases]').getBoundingClientRect()
+            const points = [[(menu.right + layers.left) / 2, menu.y + menu.height / 2], [40, innerHeight - 95], [innerWidth - 40, innerHeight - 95], [innerWidth - 240, innerHeight - 15]]
             return points.filter(([x, y]) => document.elementFromPoint(x, y)?.id !== 'id-canvas')
         })
 

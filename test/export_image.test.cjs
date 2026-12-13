@@ -198,3 +198,59 @@ test('Copy SVG code retries with the preview source after a denied clipboard wri
     await dialog.waitFor({state: 'hidden'})
     assert.deepEqual(await page.evaluate(() => [window.attempt, window.copied]), [source, source])
 })
+
+test('the toolbar opens the export preview and canvas rows only manage canvases', async t => {
+    const page = await editor(t)
+    await page.keyboard.press('r')
+    await drag(page, [350, 200], [530, 310])
+    await command(page, 'New canvas')
+    const rows = page.locator('.image-block')
+    assert.equal(await rows.count(), 2)
+    for (const row of await rows.all()) {
+        assert.equal(await row.getByRole('button').count(), 2)
+        assert.ok(await row.getByRole('button', {name: 'Delete canvas'}).isVisible())
+    }
+
+    await rows.first().getByRole('button', {name: /Whiteboard/}).click()
+    await page.getByRole('button', {name: 'Export', exact: true}).click()
+    const dialog = page.getByRole('dialog', {name: 'Export image'})
+    await dialog.getByRole('button', {name: 'Copy PNG'}).waitFor()
+    await dialog.getByRole('button', {name: 'SVG', exact: true}).click()
+    await dialog.getByRole('button', {name: 'Save SVG'}).waitFor()
+    await page.keyboard.press('Escape')
+    assert.equal(await page.locator('.image-active').getAttribute('data-index'), '0')
+})
+
+test('file and zoom menus pass the export shortcut through to the same preview', async t => {
+    const page = await editor(t)
+    for (const trigger of [page.getByRole('button', {name: 'Main menu'}), page.locator('[data-zoom-menu]')]) {
+        await trigger.press('ArrowDown')
+        await page.keyboard.press('Control+Shift+e')
+        const dialog = page.getByRole('dialog', {name: 'Export image'})
+        await dialog.waitFor()
+        assert.equal(await trigger.getAttribute('aria-expanded'), 'false')
+        await page.keyboard.press('Escape')
+        await dialog.waitFor({state: 'hidden'})
+    }
+})
+
+test('a paste that finishes behind the preview cannot change the downloaded drawing', async t => {
+    const page = await editor(t)
+    await page.evaluate(() => {
+        navigator.clipboard.read = () => new Promise(resolve => {
+            window.finishPaste = () => resolve([{types: ['text/plain'], getType: () => new Blob(['Later'])}])
+        })
+    })
+
+    await page.mouse.click(460, 250, {button: 'right'})
+    await page.getByRole('menuitem', {name: 'Paste', exact: true}).click()
+    await page.keyboard.press('Control+Shift+e')
+    const dialog = page.getByRole('dialog', {name: 'Export image'})
+    await dialog.waitFor()
+    await page.evaluate(() => window.finishPaste())
+    await page.locator('.layer-label').waitFor()
+    const size = await dialog.getByRole('status').innerText()
+    const [file] = await Promise.all([page.waitForEvent('download'), dialog.getByRole('button', {name: 'Save PNG'}).click()])
+    const png = await readFile(await file.path())
+    assert.equal(png.readUInt32BE(16) + ' × ' + png.readUInt32BE(20) + ' px', size)
+})

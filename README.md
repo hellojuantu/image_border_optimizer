@@ -49,12 +49,12 @@ Open the [release flow](https://inktack.com/?demo=release). Double-click **Proto
 
 InkTack saves drafts in this browser. Use **Save board** to keep an editable copy of all canvases in a `.board` file. It includes the original pixels of cropped images.
 
-Choose **Export image** from the main menu to preview a selection or the whole canvas. Choose a paper or transparent background.
+Click **Export** or press **Ctrl+Shift+E** (**⌘⇧E** on Mac) to preview a selection or the whole canvas. Choose a paper or transparent background.
 
 - **PNG** saves or copies the image at 1×, 2× or 3×.
 - **SVG** saves a scalable file or copies its markup. Shapes and text stay editable in vector tools. Imported images are embedded as PNGs after cropping. Text uses fonts available on the viewing device.
 
-For a quick download, choose **Export PNG** beside a canvas name. **Export all** saves a ZIP or separate PNGs, depending on **Settings → Export mode** and browser support.
+With multiple canvases, choose **All** in the export preview. InkTack applies the same format and background choice to every canvas. **Settings → Export mode** lets you save a ZIP or separate files in browsers with folder access.
 
 ## Run locally
 

@@ -1,6 +1,6 @@
 # Export
 
-Use the [editor proof](../SKILL.md#drive) to inspect downloaded PNGs. To exercise a different output path, change **Settings → Export mode**, save and choose **Export all**.
+Use the [editor proof](../SKILL.md#drive) to inspect downloaded PNGs. With two canvases, try **Export → All** in both formats. Change **Settings → Export mode** to check folder output.
 
 ## Selection and canvas previews
 
@@ -22,7 +22,7 @@ node --test test/rotated_hits.test.cjs test/rotation.test.cjs test/commit.test.c
 ## ZIP, folders, clipboard and failure recovery
 
 ```sh
-node --test test/editor.test.cjs
+node --test test/editor.test.cjs test/export_batch.test.cjs
 ```
 
 The browser suite substitutes picker and clipboard responses. For a native run, use an empty temporary folder. Check files on disk before reporting a successful write. Use [Save board](canvases.md) when objects must remain editable.

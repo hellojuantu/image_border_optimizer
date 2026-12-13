@@ -1,7 +1,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
-const {editor, drag} = require('../test-support/editor.cjs')
+const {saveCanvasPng, editor, drag} = require('../test-support/editor.cjs')
 
 async function saveSVG(page, dialog, filename) {
     const preview = await dialog.getByAltText('SVG preview').evaluate(async image => {
@@ -73,7 +73,7 @@ test('paper SVG renders the complete Release flow, including pen, connectors and
     await code.press('Enter')
     await page.keyboard.press('Escape')
 
-    const [file] = await Promise.all([page.waitForEvent('download'), page.getByTitle('Export PNG').click()])
+    const file = await saveCanvasPng(page)
     const png = await readFile(await file.path())
     await page.keyboard.press('Control+Shift+e')
     const dialog = page.getByRole('dialog', {name: 'Export image'})

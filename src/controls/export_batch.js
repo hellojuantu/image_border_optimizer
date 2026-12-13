@@ -60,9 +60,10 @@ export async function exportBatch(mode, count, render, progress) {
     const taken = directory ? name => exists(directory, name) : name => Object.hasOwn(files, name)
     for (let i = 0; i < count; i++) {
         const {name, blob} = await render(i)
+        const extension = name.lastIndexOf('.')
         let entry = name
         for (let copy = 2; await taken(entry); copy++) {
-            entry = `${name.slice(0, -4)} (${copy}).png`
+            entry = `${name.slice(0, extension)} (${copy})${name.slice(extension)}`
         }
 
         if (directory) {

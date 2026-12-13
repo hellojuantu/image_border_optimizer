@@ -1,14 +1,8 @@
-.home:has([data-focus-mode=welcome]) .right,
-.home:has([data-focus-mode][hidden]) .canvas-panel,
-.home .toolbar :is([data-panel], [data-focus-mode])[hidden] {
-    display: none;
-}
-
-.home:has([data-focus-mode=welcome]) .center {
+.home:has(.sidebar-toggle) .center:has(.welcome) {
     grid-column: 2 / -1;
 }
 
-.home:has([data-focus-mode=welcome]):not(:has(.image-block ~ .image-block)) .welcome {
+.home:has(.sidebar-toggle [data-panel=canvases][aria-expanded=false]) .welcome {
     position: fixed;
     inset: 72px 8px 64px;
 }
@@ -27,7 +21,7 @@
     color: #686e79;
 }
 
-.home:has([data-focus-mode=focused]) .welcome, .welcome-touch {
+.welcome-touch {
     display: none;
 }
 

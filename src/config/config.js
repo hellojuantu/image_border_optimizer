@@ -68,12 +68,12 @@ export const persistedConfig = {
     EXPORT_MODE: {
         label: 'Export mode',
         value: 'zip',
-        choices: {zip: 'ZIP archive', separate: 'Separate PNGs'},
+        choices: {zip: 'ZIP archive', separate: 'Separate files'},
     },
     EXPORT_IMAGE_RULE: {
         label: 'File names',
         value: 'original',
-        choices: {original: 'Canvas names', number: 'Numbered (1.png, 2.png)'},
+        choices: {original: 'Canvas names', number: 'Numbered (1, 2, …)'},
     },
     HIDPI_CANVAS_ENABLED: {
         label: 'Resolution',

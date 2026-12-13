@@ -1,7 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
-const {editor, drag} = require('../test-support/editor.cjs')
+const {saveCanvasPng, editor, drag} = require('../test-support/editor.cjs')
 
 async function download(page, action) {
     const [file] = await Promise.all([page.waitForEvent('download'), action()])
@@ -55,7 +55,8 @@ test('crop precedes mirroring and rounded borders have the same opacity as the p
     const [image] = (await save(page)).data.panels[0].layers
     assert.deepEqual(image.crop, crop)
     assert.equal(image.link, 'https://example.org/')
-    const png = await download(page, () => page.getByTitle('Export PNG').click())
+    const file = await saveCanvasPng(page)
+    const png = await readFile(await file.path())
     const colors = await page.evaluate(async bytes => {
         const bitmap = await createImageBitmap(new Blob([Uint8Array.from(bytes)]))
         const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d')

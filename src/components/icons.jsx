@@ -22,7 +22,6 @@ const paths = {
     plus: 'M4 12h16M12 4v16',
     paste: 'M8 5H5v16h14V5h-3M8 3h8v4H8zM9 12h6M9 16h4',
     clear: 'M3 4h18v16H3z M9 9l6 6M15 9l-6 6',
-    focus: 'M6 4h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM14 4v16',
     undo: 'M9 5 3 11l6 6M3 11h11a7 7 0 0 1 7 7',
     redo: 'M15 5l6 6-6 6m6-6H10a7 7 0 0 0-7 7',
     infinity: 'M12 12C10 9 8.5 7 6 7a5 5 0 0 0 0 10c5 0 7-10 12-10a5 5 0 0 1 0 10c-2.5 0-4-2-6-5z',

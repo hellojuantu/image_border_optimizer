@@ -245,7 +245,7 @@ export default class PageConfigControls extends GenControls {
         }
     }
 
-    canvasBlob(panel = this.panel, scale = this.ratio) {
+    canvasBlob(panel, scale) {
         const canvas = renderPanel(panel, scale)
         return new Promise((resolve, reject) => {
             canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Could not create a PNG.')))
@@ -264,18 +264,6 @@ export default class PageConfigControls extends GenControls {
         this.optimizer.updateAndDraw()
     }
 
-    copyImage(index) {
-        return this.scene.run('Copying image', async () => {
-            try {
-                this.prepareExport()
-                await this.copyDrawing(this.panels[index], this.ratio)
-                this.scene.message.success('Image copied')
-            } catch (error) {
-                this.scene.message.error(error.message)
-            }
-        })
-    }
-
     async copyDrawing(drawing, scale) {
         const png = this.canvasBlob(drawing, scale)
         try {
@@ -287,61 +275,44 @@ export default class PageConfigControls extends GenControls {
         }
     }
 
-    exportName(index) {
-        const panel = this.panels[index]
-        return persistedConfig.EXPORT_IMAGE_RULE.value === 'original'
-            ? panel.name.replace(/[\\/]/g, '_')
-            : `${index + 1}.png`
+    exportName(index, format) {
+        const base = persistedConfig.EXPORT_IMAGE_RULE.value === 'original'
+            ? this.panels[index].name.replace(/\.png$/i, '').replace(/[\\/]/g, '_')
+            : index + 1
+
+        return base + '.' + format.toLowerCase()
     }
 
-    saveSvg(blob) {
-        const name = this.exportName(config.index.value).replace(/\.png$/i, '')
-        FileSaver.saveAs(blob, name + '.svg')
+    saveDrawing(blob, format) {
+        FileSaver.saveAs(blob, this.exportName(config.index.value, format))
     }
 
-    async saveDrawing(drawing, scale, index = config.index.value) {
-        const name = this.exportName(index)
-        FileSaver.saveAs(await this.canvasBlob(drawing, scale), name)
+    get separateFiles() {
+        return persistedConfig.EXPORT_MODE.value === 'separate' && !!window.showDirectoryPicker
     }
 
-    async exportImage(index) {
-        const name = this.exportName(index)
-        return {blob: await this.canvasBlob(this.panels[index]), name}
-    }
-
-    async downloadImages(index) {
-        if (this.exporting) {
-            return
-        }
+    async saveAll(panels, format, encode) {
+        const mode = this.separateFiles ? 'separate' : 'zip'
+        const render = async index => ({
+            name: this.exportName(index, format),
+            blob: await encode(panels[index]),
+        })
 
         this.exporting = true
         try {
-            await this.scene.run('Exporting images', progress => this.exportImages(index, progress))
-        } catch (error) {
-            this.scene.message.error(error.message || 'Export failed.')
+            const saved = await this.scene.run('Exporting images', progress => exportBatch(mode, panels.length, render, progress))
+            if (saved) {
+                if (mode !== persistedConfig.EXPORT_MODE.value) {
+                    this.scene.message.warning('Folder access is unavailable. Saved a ZIP instead.')
+                } else {
+                    this.scene.message.success('Export complete')
+                }
+            }
+
+            return saved
         } finally {
             this.exporting = false
         }
-    }
-
-    async exportImages(index, progress) {
-        this.prepareExport()
-        if (index !== undefined) {
-            await this.saveDrawing(this.panels[index], this.ratio, index)
-        } else {
-            let mode = persistedConfig.EXPORT_MODE.value
-            if (mode === 'separate' && !window.showDirectoryPicker) {
-                mode = 'zip'
-                this.scene.message.warning('Folder access is unavailable. Saving a ZIP instead.')
-            }
-
-            const saved = await exportBatch(mode, this.panels.length, i => this.exportImage(i), progress)
-            if (!saved) {
-                return
-            }
-        }
-
-        this.scene.message.success('Export complete')
     }
 
     setupCanvasGestures() {

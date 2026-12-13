@@ -113,11 +113,19 @@ input[type=number]::-webkit-outer-spin-button {
 }
 
 .file-actions {
+    grid-area: 1 / 1;
     position: relative;
     justify-self: start;
 }
 
-.mobile-panels, .tools [data-panel] {
+.sidebar-toggle {
+    grid-area: 1 / 1;
+    justify-self: start;
+    margin-left: calc(var(--action-size) + 12px);
+    pointer-events: auto;
+}
+
+.sidebar-toggle [data-panel=properties], .tools [data-panel], .home .toolbar [data-panel][hidden] {
     display: none;
 }
 
@@ -126,7 +134,7 @@ input[type=number]::-webkit-outer-spin-button {
     gap: 12px;
 }
 
-.menu-trigger, .commands button, .tools button, footer button {
+.menu-trigger, .commands button, .sidebar-toggle button, .tools button, footer button {
     cursor: pointer;
     border: none;
     background: transparent;
@@ -139,12 +147,14 @@ input[type=number]::-webkit-outer-spin-button {
     font-weight: 500;
 }
 
-.menu-trigger, .commands button {
+.menu-trigger, .commands button, .sidebar-toggle button {
     width: var(--action-size);
     height: var(--action-size);
 }
 
-.menu-trigger, .commands [data-focus-mode] {
+.menu-trigger, .sidebar-toggle button {
+    display: flex;
+    align-items: center;
     background: var(--utility-bg);
     box-shadow: var(--utility-shadow);
 }
@@ -230,12 +240,12 @@ input[type=number]::-webkit-outer-spin-button {
 }
 
 .menu-trigger:hover:where([aria-expanded=false]),
-.commands [data-focus-mode]:hover:where([aria-pressed=false]),
+.sidebar-toggle button:hover:where([aria-expanded=false]),
 .view-controls button:hover:where(:enabled):not([aria-pressed=true], [aria-expanded=true]) {
     background: var(--hover-bg);
 }
 
-.tools button[aria-pressed=true], .commands button[aria-pressed=true], footer button[aria-pressed=true] {
+.tools button[aria-pressed=true], .sidebar-toggle button[aria-expanded=true], footer button[aria-pressed=true] {
     background: var(--active-bg);
     color: var(--accent);
 }
@@ -260,17 +270,17 @@ input[type=number]::-webkit-outer-spin-button {
     display: grid;
     --footer-control: 36px;
     grid-template-rows: minmax(0, 1fr) auto;
-    grid-template-columns: 216px minmax(0, 1fr) 268px;
+    grid-template-columns: var(--canvas-column, 216px) minmax(0, 1fr) 268px;
     flex: 1;
     min-height: 0;
 }
 
-.home:has([data-focus-mode=focused]) main {
-    grid-template-columns: minmax(0, 1fr);
+.home:has(.sidebar-toggle [aria-controls=canvases][aria-expanded=false]:not([hidden])) main {
+    --canvas-column: 0px;
 }
 
 .home:has(.gen-attribute:empty) :is(.right, [data-panel=properties]),
-.home:has([data-focus-mode=focused]) .left, .home:has([data-focus-mode=focused]) .right {
+.home:has([data-panel=canvases][aria-expanded=false]) .canvas-panel {
     display: none;
 }
 
@@ -453,10 +463,6 @@ footer {
     font-size: 13px;
 }
 
-.home:has([data-focus-mode=focused]) footer {
-    grid-column-end: -1;
-}
-
 .view-controls {
     gap: 10px;
 }
@@ -490,7 +496,7 @@ footer button:disabled {
 
 @media (max-width: 930px) {
     .home main {
-        grid-template-columns: 204px minmax(0, 1fr) 212px;
+        grid-template-columns: var(--canvas-column, 204px) minmax(0, 1fr) 212px;
     }
 
     .attr-container .title, .gen-attribute {

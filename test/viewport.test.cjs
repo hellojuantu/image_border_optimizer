@@ -1,13 +1,10 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
-const {zoomPercent, editor, zoomAction, drag, command, openTransform} = require('../test-support/editor.cjs')
+const {saveCanvasPng, zoomPercent, editor, zoomAction, drag, command, openTransform} = require('../test-support/editor.cjs')
 
 async function exportPng(page) {
-    const [download] = await Promise.all([
-        page.waitForEvent('download'),
-        page.locator('.image-active').getByTitle('Export PNG').click(),
-    ])
+    const download = await saveCanvasPng(page)
 
     return readFile(await download.path())
 }
@@ -50,9 +47,9 @@ test('return to content accounts for the visible panels without treating the ent
     await back.waitFor({state: 'hidden'})
     await pan(0, 120)
     await back.waitFor()
-    await page.getByTitle('Focus mode').click()
+    await page.getByRole('button', {name: 'Canvases and layers'}).click()
     await back.waitFor({state: 'hidden'})
-    await page.getByTitle('Focus mode').click()
+    await page.getByRole('button', {name: 'Canvases and layers'}).click()
     await back.waitFor()
     await page.locator('.layer-label').click()
     await pan(-950)
