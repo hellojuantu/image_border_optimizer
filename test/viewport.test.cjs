@@ -233,3 +233,29 @@ test('return to content notices a label behind either the tools or zoom controls
         y = center.y + center.height / 2
     }
 })
+
+test('transparent layers do not hide the return to content action after reload', async t => {
+    const page = await editor(t)
+    const back = page.getByRole('button', {name: 'Return to content'})
+    const rectangle = async () => {
+        await page.keyboard.press('r')
+        await drag(page, [400, 200], [520, 300])
+    }
+
+    await rectangle()
+    await page.locator('#id-canvas').dispatchEvent('wheel', {deltaX: 200000})
+    await rectangle()
+    await page.getByLabel('Opacity').fill('0')
+    await page.keyboard.press('Escape')
+    await page.reload()
+    await page.locator('.layer-label').first().waitFor()
+    await back.waitFor({timeout: 1500})
+    await back.click()
+    await back.waitFor({state: 'hidden'})
+    assert.equal(await zoomPercent(page), '100')
+    await page.keyboard.press('Control+a')
+    await page.getByLabel('Opacity').fill('0')
+    await page.keyboard.press('Escape')
+    await page.locator('#id-canvas').dispatchEvent('wheel', {deltaX: 5000})
+    assert.ok(await back.isHidden())
+})
