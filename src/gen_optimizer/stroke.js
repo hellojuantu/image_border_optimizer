@@ -10,15 +10,25 @@ export function strokeFields(closed = false) {
     }
 }
 
+export function strokeDash({pattern, border}) {
+    if (pattern === 'Dashed') {
+        return [border * 4, border * 3]
+    }
+
+    return pattern === 'Dotted' ? [0, border * 2.5] : null
+}
+
 export function applyStroke(context, shape) {
     const {color, border, pattern, opacity} = shape
     context.strokeStyle = color
     context.lineWidth = border
     context.globalAlpha *= opacity / 100
-    if (pattern === 'Dashed') {
-        context.setLineDash([border * 4, border * 3])
-    } else if (pattern === 'Dotted') {
+    const dash = strokeDash(shape)
+    if (dash) {
+        context.setLineDash(dash)
+    }
+
+    if (pattern === 'Dotted') {
         context.lineCap = 'round'
-        context.setLineDash([0, border * 2.5])
     }
 }

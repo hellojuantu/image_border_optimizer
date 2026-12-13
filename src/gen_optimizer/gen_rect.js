@@ -31,12 +31,16 @@ export default class GenRect extends GenBox {
         context.rect(this.x + inset, this.y + inset, this.w - inset * 2, this.h - inset * 2)
     }
 
+    get tiny() {
+        return Math.min(this.w, this.h) <= 2 * this.border
+    }
+
     draw(context = this.context) {
         if (this.w <= 0 || this.h <= 0) {
             return
         }
 
-        const tiny = Math.min(this.w, this.h) <= 2 * this.border
+        const {tiny} = this
         context.save()
         applyStroke(context, this)
         context.beginPath()

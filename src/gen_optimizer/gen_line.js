@@ -71,8 +71,7 @@ export default class GenLine extends GenShape {
         return [[this.fromX, this.fromY, this.toX, this.toY]]
     }
 
-    path(segments = this.segments()) {
-        const path = new Path2D()
+    path(segments = this.segments(), path = new Path2D()) {
         let endX, endY
         for (const [x1, y1, x2, y2] of segments) {
             if (x1 !== endX || y1 !== endY) {

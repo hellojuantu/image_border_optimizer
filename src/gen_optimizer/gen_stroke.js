@@ -87,6 +87,18 @@ export default class GenStroke extends GenBox {
         return this.samples || this.vertices.map(([u, v]) => [this.x + u * this.w, this.y + v * this.h])
     }
 
+    trace(path, points) {
+        path.moveTo(...points[0])
+        for (let i = 0; i < points.length - 1; i++) {
+            const [x, y] = points[i]
+            const [nx, ny] = points[i + 1]
+            curve(path, x, y, nx, ny)
+        }
+
+        path.lineTo(...points.at(-1))
+        return path
+    }
+
     path() {
         if (this.preview) {
             // Only the straight tail changes when the next sample arrives.
@@ -100,16 +112,7 @@ export default class GenStroke extends GenBox {
             return cache.path
         }
 
-        const points = this.points()
-        const path = new Path2D()
-        path.moveTo(...points[0])
-        for (let i = 0; i < points.length - 1; i++) {
-            const [x, y] = points[i]
-            const [nx, ny] = points[i + 1]
-            curve(path, x, y, nx, ny)
-        }
-
-        path.lineTo(...points.at(-1))
+        const path = this.trace(new Path2D(), this.points())
         if (vertices) {
             this.cache = {x, y, w, h, vertices, path}
         }

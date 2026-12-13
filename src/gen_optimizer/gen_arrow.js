@@ -201,6 +201,11 @@ export default class GenArrow extends GenLine {
             || super.pointInShapeFrame(x, y)
     }
 
+    strokeWidth(segments) {
+        const [x1, y1, x2, y2] = segments.at(-3)
+        return Math.min(this.border, Math.max(1, Math.hypot(x2 - x1, y2 - y1) / 6))
+    }
+
     draw(context = this.context) {
         if (this.candidate && context === this.context) {
             drawTarget(context, this.candidate)
@@ -222,8 +227,7 @@ export default class GenArrow extends GenLine {
         }
 
         applyStroke(context, this)
-        const [x1, y1, x2, y2] = segments.at(-3)
-        context.lineWidth = Math.min(this.border, Math.max(1, Math.hypot(x2 - x1, y2 - y1) / 6))
+        context.lineWidth = this.strokeWidth(segments)
         context.lineJoin = 'round'
         context.lineCap = 'round'
         if (this.pattern === 'Solid') {

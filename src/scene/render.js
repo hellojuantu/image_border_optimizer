@@ -33,12 +33,15 @@ export function renderPanel(panel, ratio, output = document.createElement('canva
 
     context.scale(ratio, ratio)
     context.translate(-bounds.x, -bounds.y)
+    paintLayers(panel, shape => shape.render(context))
+    return output
+}
+
+export function paintLayers(panel, draw) {
     for (let index = panel.shapes.length - 1; index >= 0; index--) {
         const shape = panel.shapes[index]
         if (!shape.isDeleted()) {
-            shape.render(context)
+            draw(shape, index)
         }
     }
-
-    return output
 }

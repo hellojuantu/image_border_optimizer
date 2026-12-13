@@ -288,6 +288,11 @@ export default class PageConfigControls extends GenControls {
             : `${index + 1}.png`
     }
 
+    saveSvg(blob) {
+        const name = this.exportName(config.index.value).replace(/\.png$/i, '')
+        FileSaver.saveAs(blob, name + '.svg')
+    }
+
     async saveDrawing(drawing, scale, index = config.index.value) {
         const name = this.exportName(index)
         FileSaver.saveAs(await this.canvasBlob(drawing, scale), name)

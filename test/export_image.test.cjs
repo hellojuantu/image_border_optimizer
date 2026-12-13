@@ -150,3 +150,51 @@ test('pending and failed clipboard writes keep Delete inside the dialog', async 
         assert.ok(await dialog.evaluate(node => node.contains(document.activeElement)), state)
     }
 })
+
+test('switching export formats on short and narrow screens keeps every choice visible and restores PNG scale', async t => {
+    const page = await editor(t)
+    await page.keyboard.press('r')
+    await drag(page, [330, 240], [450, 320])
+    await page.keyboard.press('Control+Shift+e')
+    const dialog = page.getByRole('dialog', {name: 'Export image'})
+    const button = name => dialog.getByRole('button', {name, exact: true})
+    await button('3×').click()
+    for (const [width, height] of [[844, 390], [750, 375], [320, 568]]) {
+        await page.setViewportSize({width, height})
+        for (const format of ['SVG', 'PNG']) {
+            await button(format).click()
+            assert.ok(await dialog.locator('.fields').evaluate(fields =>
+                fields.scrollHeight <= fields.clientHeight && fields.scrollWidth <= fields.clientWidth
+            ), format + ' controls clipped at ' + width)
+
+            assert.equal(await dialog.getByRole('status').innerText(), format === 'SVG' ? '160 × 120 px' : '480 × 360 px')
+        }
+    }
+})
+
+test('Copy SVG code retries with the preview source after a denied clipboard write', async t => {
+    const page = await editor(t)
+    await page.keyboard.press('r')
+    await drag(page, [330, 240], [450, 320])
+    await page.evaluate(() => {
+        navigator.clipboard.writeText = async source => {
+            if (!window.attempt) {
+                window.attempt = source
+                throw new DOMException('Denied', 'NotAllowedError')
+            }
+
+            window.copied = source
+        }
+    })
+
+    await page.keyboard.press('Control+Shift+e')
+    const dialog = page.getByRole('dialog', {name: 'Export image'})
+    await dialog.getByRole('button', {name: 'SVG', exact: true}).click()
+    const source = await dialog.getByAltText('SVG preview').evaluate(async image => (await fetch(image.src)).text())
+    const copy = dialog.getByRole('button', {name: 'Copy SVG code'})
+    await copy.click()
+    await dialog.getByRole('alert').waitFor()
+    await copy.click()
+    await dialog.waitFor({state: 'hidden'})
+    assert.deepEqual(await page.evaluate(() => [window.attempt, window.copied]), [source, source])
+})
