@@ -85,21 +85,8 @@
     color: var(--accent);
 }
 
-.layer-list .layer-handle {
-    padding-inline: 0;
-}
-
-.layer-list .layer-row .layer-label {
-    gap: 4px;
-    padding-inline: 2px;
-}
-
 .layer-row .layer-lock {
     color: #78808d;
-}
-
-.layer-row.locked {
-    padding-left: 17px;
 }
 
 .layer-row.locked .layer-lock {
@@ -107,7 +94,7 @@
 }
 
 @media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
-    .layer-row button:not(.layer-label) {
+    .panel-row button:not(.layer-label, .image-name) {
         min-width: 24px;
         height: 24px;
     }
@@ -138,7 +125,7 @@
 
 .selection-style {
     margin-top: 12px;
-    border-top: 1px solid var(--line);
+    border-top: 1px solid var(--divider);
     padding-top: 12px;
 }
 

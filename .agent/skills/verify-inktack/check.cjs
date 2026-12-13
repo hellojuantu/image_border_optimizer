@@ -7,9 +7,9 @@ const path = require('node:path')
 const {chromium} = require('playwright-core')
 
 async function checkExport(page, output, name, width, height, filename = 'Whiteboard.png', inset = 20) {
-    await page.getByRole('button', {name: 'Export', exact: true}).click()
+    await page.locator('.image-active').getByRole('button', {name: 'Export canvas'}).click()
     const dialog = page.getByRole('dialog', {name: 'Export image'})
-    await dialog.getByRole('button', {name: 'Canvas', exact: true}).click()
+    assert.equal(await dialog.getByRole('button', {name: 'Canvas', exact: true}).getAttribute('aria-pressed'), 'true')
     const [download] = await Promise.all([
         page.waitForEvent('download'),
         dialog.getByRole('button', {name: 'Save PNG'}).click(),
@@ -162,7 +162,8 @@ async function verify(page, scheme, output) {
     await row.waitFor({state: 'hidden'})
     await layers.click()
     await row.waitFor()
-    assert.equal(await row.getByRole('button').count(), 1)
+    assert.ok(await row.getByRole('button', {name: 'Export canvas'}).isVisible())
+    assert.ok(await row.getByRole('button', {name: 'Delete canvas'}).isHidden())
     assert.equal(await row.locator('canvas').count(), 0)
     assert.equal(await button('Whiteboard.png').getAttribute('aria-current'), 'true')
     await capture('panels')

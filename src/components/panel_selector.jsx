@@ -115,12 +115,19 @@ export default class PanelSelector extends GenComponent {
         }
 
         return (
-            <div key={panel} className={active ? 'image-block image-active' : 'image-block'}
+            <div key={panel} className={'panel-row image-block' + (active ? ' image-active' : '')}
                 data-index={index} data-value="config.index" onClick={select}>
                 <i className="image-handle" title="Drag to reorder canvases" aria-hidden="true">{icon('grip')}</i>
                 <button type="button" className="image-name" aria-keyshortcuts="F2 Enter" aria-current={active}
                     title={name + ' · Double-click or press Enter to rename'} onDoubleClick={rename} onKeyDown={rename}>
                     {name}
+                </button>
+                <button type="button" aria-label="Export canvas" title="Export canvas"
+                    onClick={event => {
+                        event.stopPropagation()
+                        control.boardFiles.exportImage(event, panel)
+                    }}>
+                    {icon('download')}
                 </button>
                 <button type="button" aria-label="Delete canvas" title="Delete canvas" data-value="action.delete"
                     onClick={event => {

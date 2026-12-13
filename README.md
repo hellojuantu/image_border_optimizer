@@ -54,7 +54,7 @@ Click **Export** or press **Ctrl+Shift+E** (**⌘⇧E** on Mac) to preview a sel
 - **PNG** saves or copies the image at 1×, 2× or 3×.
 - **SVG** saves a scalable file or copies its markup. Shapes and text stay editable in vector tools. Imported images are embedded as PNGs after cropping. Text uses fonts available on the viewing device.
 
-With multiple canvases, choose **All** in the export preview. InkTack applies the same format and background choice to every canvas. **Settings → Export mode** lets you save a ZIP or separate files in browsers with folder access.
+Use the export button beside a canvas name to preview that canvas without switching to it. To export every canvas, choose **All** in the preview. InkTack applies the same format and background choice to every canvas. **Settings → Export mode** lets you save a ZIP or separate files in browsers with folder access.
 
 ## Run locally
 

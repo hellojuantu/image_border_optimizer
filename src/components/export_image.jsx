@@ -31,10 +31,11 @@ function previewVector(drawing) {
     }
 }
 
-function ExportImage({page, panels, panel, selection}) {
+function ExportImage({page, panels, index, selection, initialArea}) {
+    const panel = panels[index]
     const preview = useRef(null)
     const [format, setFormat] = useState('PNG')
-    const [area, setArea] = useState(selection.length ? 'selection' : 'canvas')
+    const [area, setArea] = useState(initialArea)
     const [background, setBackground] = useState(true)
     const [scale, setScale] = useState([2, 3].includes(page.ratio) ? page.ratio : 1)
     const [pending, setPending] = useState(false)
@@ -97,7 +98,7 @@ function ExportImage({page, panels, panel, selection}) {
                     return
                 }
             } else {
-                page.saveDrawing(await encode(panel), format)
+                page.saveDrawing(await encode(panel), format, index)
             }
 
             preview.current?.closest('dialog')?.close()
@@ -114,7 +115,7 @@ function ExportImage({page, panels, panel, selection}) {
                     {!vector && <canvas ref={preview} aria-label="PNG preview"/>}
                     {vector?.blob && <img ref={preview} alt="SVG preview"/>}
                 </div>
-                <output>{all && panel.name.replace(/\.png$/i, '') + ' · '}{width} × {height} px</output>
+                <output>{panels.length > 1 && area !== 'selection' && panel.name.replace(/\.png$/i, '') + ' · '}{width} × {height} px</output>
                 <Options label="Format" choices={[['PNG', 'PNG'], ['SVG', 'SVG']]} value={format} change={setFormat}/>
                 <Options label="Area" choices={areas} value={area} change={setArea}/>
                 <Options label="Background" choices={[[true, 'Paper'], [false, 'Transparent']]}
@@ -133,11 +134,14 @@ function ExportImage({page, panels, panel, selection}) {
     )
 }
 
-export function showExportImage(page) {
+export function showExportImage(page, target) {
     const panels = page.panels.map(panel => ({...panel, shapes: panel.shapes.slice()}))
-    const panel = panels[page.panels.indexOf(page.panel)]
+    const index = page.panels.indexOf(target ?? page.panel)
+    const selection = target && target !== page.panel ? [] : page.shapeControl.selectedLayers()
+    const initialArea = !target && selection.length ? 'selection' : 'canvas'
+
     createDialog('Export image', 'export-image', {
         signal: page.scene.lifetime.signal,
-        children: <ExportImage page={page} panels={panels} panel={panel} selection={page.shapeControl.selectedLayers()}/>,
+        children: <ExportImage page={page} panels={panels} index={index} selection={selection} initialArea={initialArea}/>,
     }).show()
 }
