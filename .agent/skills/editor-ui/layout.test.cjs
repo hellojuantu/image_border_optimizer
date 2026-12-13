@@ -41,3 +41,40 @@ test('the minimap keeps its desktop size on a high-density display', async t => 
     const {width, height} = await page.locator('.minimap canvas').boundingBox()
     assert.deepEqual([width, height], [200, 140])
 })
+
+test('layer names share the row hover and stay clear of the selected row in both themes', async t => {
+    const page = await editor(t)
+    await page.goto('https://editor.test/?demo=release')
+    const layers = page.getByRole('region', {name: 'Layers'})
+    const label = name => layers.getByRole('button', {name, exact: true})
+    const ready = label('Ready?')
+    for (const colorScheme of ['dark', 'light']) {
+        await page.emulateMedia({colorScheme})
+        await page.locator(`html[data-theme="${colorScheme}"]`).waitFor({state: 'attached'})
+        await ready.hover()
+        const style = await ready.evaluate(button => {
+            const row = button.parentElement
+            const selected = row.nextElementSibling
+            return {
+                background: getComputedStyle(button).backgroundColor,
+                hover: getComputedStyle(row).backgroundColor,
+                active: getComputedStyle(selected).backgroundColor,
+                gap: selected.getBoundingClientRect().top - row.getBoundingClientRect().bottom,
+                title: button.title,
+            }
+        })
+
+        assert.equal(style.background, 'rgba(0, 0, 0, 0)')
+        assert.notEqual(style.hover, style.active)
+        assert.notEqual(style.hover, style.background)
+        assert.ok(style.gap >= 2)
+        assert.equal(style.title, '')
+    }
+
+    const name = 'A long layer name that cannot fit in the list'
+    await page.mouse.dblclick(600, 160)
+    await page.locator('#id-text').fill(name)
+    await page.keyboard.press('Escape')
+    await label(name).hover()
+    assert.equal(await label(name).getAttribute('title'), name)
+})

@@ -102,8 +102,7 @@
     background-color: var(--hover-bg);
 }
 
-[data-theme=dark] .layer-menu button:enabled:is(:hover, :focus-visible),
-[data-theme=dark] .layer-row button:enabled:hover {
+[data-theme=dark] .layer-menu button:enabled:is(:hover, :focus-visible) {
     background: var(--active-bg);
 }
 

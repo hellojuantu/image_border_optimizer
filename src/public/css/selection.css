@@ -109,6 +109,7 @@
 @media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
     .layer-row button:not(.layer-label) {
         min-width: 24px;
+        height: 24px;
     }
 
     .layer-row:not(:hover, :focus-within) .layer-move {

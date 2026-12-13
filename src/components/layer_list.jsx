@@ -186,6 +186,12 @@ class LayerRow extends PureComponent {
         const lockTitle = locked ? 'Unlock layer' : 'Lock layer'
         const className = 'layer-row' + (grouped ? ' grouped' : '') + (locked ? ' locked' : '')
         const open = event => list.openMenu(event, shape, list.labelFor(shape))
+        const showName = event => {
+            const button = event.currentTarget
+            const label = button.querySelector('span')
+            button.title = label.scrollWidth > label.clientWidth ? name : ''
+        }
+
         const toggle = event => {
             if (list.select(shape)) {
                 list.control.shapeControl.toggleLock()
@@ -197,7 +203,7 @@ class LayerRow extends PureComponent {
             <div className={className} onContextMenu={open} onKeyDown={open}>
                 <i className={locked ? null : 'layer-handle'} hidden={locked} aria-hidden="true">{icon('grip')}</i>
                 <button type="button" className="layer-label" aria-haspopup="menu"
-                    ref={node => list.labels.set(shape, node)} title={name} aria-pressed={selected}
+                    ref={node => list.labels.set(shape, node)} onMouseEnter={showName} aria-pressed={selected}
                     onClick={event => list.select(shape, {additive: event.shiftKey})}>
                     {icon(symbol)}<span>{name}</span>
                 </button>

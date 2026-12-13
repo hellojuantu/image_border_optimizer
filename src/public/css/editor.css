@@ -550,8 +550,12 @@ footer button:disabled {
     display: flex;
     align-items: center;
     border-radius: 5px;
-    padding: 2px;
+    padding: 1px 2px;
     color: var(--muted);
+}
+
+.layer-row + .layer-row {
+    margin-top: 2px;
 }
 
 .layer-row:hover {
@@ -580,8 +584,8 @@ footer button:disabled {
     cursor: default;
 }
 
-.layer-row button:enabled:hover {
-    background: #d9ecff;
+.layer-row button:not(.layer-label):enabled:hover {
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
     color: var(--accent);
 }
 
