@@ -13,8 +13,9 @@ export function afterRender(effect) {
     }
 }
 
-export function commit(render) {
-    if (effects) {
+export function commit(render, isolated = false) {
+    const outer = effects
+    if (outer && !isolated) {
         return render()
     }
 
@@ -27,7 +28,7 @@ export function commit(render) {
             throw error
         })
     } finally {
-        effects = null
+        effects = outer
     }
 
     runAll(queue, effect => effect())
@@ -125,43 +126,48 @@ function changes(previous, next, apply) {
     }
 }
 
-function eventType(name) {
-    return name === 'onDoubleClick' ? 'dblclick' : name.slice(2).toLowerCase()
-}
-
 const handlers = new WeakMap()
 
-function dispatch(event) {
-    handlers.get(this)[event.type].call(this, event)
-}
-
 function setHandler(node, name, handler) {
-    const type = eventType(name)
     let events = handlers.get(node)
+    const current = events?.[name]
+    if (current && handler) {
+        current.handler = handler
+        return
+    }
+
+    const capture = name.endsWith('Capture') && name !== 'onGotPointerCapture' && name !== 'onLostPointerCapture'
+    const event = capture ? name.slice(0, -7) : name
+    const type = event === 'onDoubleClick' ? 'dblclick' : event.slice(2).toLowerCase()
+    if (!handler) {
+        if (current) {
+            node.removeEventListener(type, current, capture)
+            delete events[name]
+        }
+
+        return
+    }
+
     if (!events) {
         events = Object.create(null)
         handlers.set(node, events)
     }
 
-    if (!handler) {
-        node.removeEventListener(type, dispatch)
-        delete events[type]
-    } else {
-        if (!events[type]) {
-            node.addEventListener(type, dispatch)
-        }
-
-        events[type] = handler
+    const listener = {
+        handler,
+        handleEvent(event) {
+            this.handler.call(node, event)
+        },
     }
+
+    events[name] = listener
+    node.addEventListener(type, listener, capture)
 }
 
 function patchProps(node, previous, next) {
     changes(previous, next, (name, value, old) => {
-        if (name === 'ref') {
-            old?.(null)
-            if (value) {
-                afterRender(() => value(node))
-            }
+        if (name === 'ref' || name === 'defaultValue' || name === 'defaultChecked') {
+            return
         } else if (/^on/i.test(name)) {
             setHandler(node, name, value)
         } else if (name === 'style') {
@@ -173,12 +179,14 @@ function patchProps(node, previous, next) {
                 }
             })
         } else if ((name === 'value' || name === 'checked') && name in node) {
-            if (value == null) {
+            if (value == null && node.localName === 'select' && node.multiple) {
+                node.selectedIndex = -1
+            } else if (value == null) {
                 node[name] = name === 'checked' ? false : ''
             }
         } else {
             const attr = name === 'className' ? 'class' : name === 'htmlFor' ? 'for' : name
-            const flag = typeof value === 'boolean' && !/^(aria|data)-/.test(attr)
+            const flag = typeof value === 'boolean' && !/^(aria-|data-|draggable$|spellcheck$|contenteditable$)/i.test(attr)
             if (value == null || (flag && !value)) {
                 node.removeAttribute(attr)
             } else {
@@ -188,25 +196,50 @@ function patchProps(node, previous, next) {
     })
 }
 
+function setRef(item, ref) {
+    const previous = item.ref
+    item.ref = null
+    if (ref) {
+        const binding = item.ref = {}
+        afterRender(() => {
+            if (item.ref === binding) {
+                binding.callback = ref
+                ref(item.node)
+            }
+        })
+    }
+
+    previous?.callback?.(null)
+}
+
+// Finish transferring ownership of the new tree before surfacing cleanup failures.
+function cleanupDuringRender(cleanup) {
+    try {
+        cleanup()
+    } catch (error) {
+        afterRender(() => {
+            throw error
+        })
+    }
+}
+
 function release(item) {
     if (item.component) {
         item.component.unmount()
     } else if (item.view.type) {
-        for (const [name, handler] of Object.entries(item.view.props)) {
-            if (/^on/i.test(name) && handler) {
-                setHandler(item.node, name, null)
-            }
+        for (const name of Object.keys(handlers.get(item.node) ?? {})) {
+            setHandler(item.node, name, null)
         }
 
         runAll([
-            () => item.view.props.ref?.(null),
+            () => setRef(item, null),
             () => runAll(item.children, release),
         ], cleanup => cleanup())
     }
 }
 
 function patchComponent(parent, previous, view) {
-    if (previous && !previous.component.signal.aborted) {
+    if (previous) {
         previous.component.buildWith(view.props)
         previous.view = view
         return previous
@@ -227,7 +260,7 @@ function patchComponent(parent, previous, view) {
                     const old = child
                     child = patch(parent, null, next)
                     old.node.replaceWith(child.node)
-                    release(old)
+                    cleanupDuringRender(() => release(old))
                 } else {
                     child = patch(parent, child, next)
                 }
@@ -244,6 +277,18 @@ function patchComponent(parent, previous, view) {
     }, view.props)
 
     return item
+}
+
+function selectOptions(node, value, initial) {
+    const selected = new Set(Array.isArray(value) ? value.map(String) : [String(value)])
+    for (const option of node.options) {
+        const match = selected.has(option.value)
+        if (initial) {
+            option.defaultSelected = match
+        } else if (option.selected !== match) {
+            option.selected = match
+        }
+    }
 }
 
 function patch(parent, previous, view) {
@@ -271,7 +316,21 @@ function patch(parent, previous, view) {
     const {props} = view
     patchProps(node, previous?.view.props ?? {}, props)
     const children = reconcile(node, previous?.children ?? [], view.children)
-    if (props.value != null && 'value' in node && node.value !== String(props.value)) {
+    if (!previous && props.defaultValue != null) {
+        if (node.localName === 'select') {
+            selectOptions(node, props.defaultValue, true)
+        } else if ('defaultValue' in node) {
+            node.defaultValue = props.defaultValue
+        }
+    }
+
+    if (!previous && props.defaultChecked != null && 'defaultChecked' in node) {
+        node.defaultChecked = props.defaultChecked
+    }
+
+    if (props.value != null && node.localName === 'select' && node.multiple) {
+        selectOptions(node, props.value, false)
+    } else if (props.value != null && 'value' in node && node.value !== String(props.value)) {
         const editingNumber = node.type === 'number' && doc.activeElement === node && node.value !== ''
             && props.value !== '' && node.valueAsNumber === Number(props.value)
 
@@ -284,8 +343,16 @@ function patch(parent, previous, view) {
         node.checked = props.checked
     }
 
-    const live = props.value != null || props.checked != null || children.some(child => child.component || child.live)
-    return {view, node, children, live}
+    const item = previous ?? {node}
+    const oldRef = item.view?.props.ref
+    item.view = view
+    item.children = children
+    item.live = props.value != null || props.checked != null || children.some(child => child.component || child.live)
+    if (oldRef !== props.ref) {
+        cleanupDuringRender(() => setRef(item, props.ref))
+    }
+
+    return item
 }
 
 function reconcile(parent, previous, views) {
@@ -293,8 +360,8 @@ function reconcile(parent, previous, views) {
         return previous
     }
 
-    if (previous.length === views.length && previous.every(({view, node}, i) =>
-        view.type === views[i].type && Object.is(view.key, views[i].key)
+    if (previous.length === views.length && previous.every(({view, node, component}, i) =>
+        view.type === views[i].type && Object.is(view.key, views[i].key) && !component?.signal.aborted
         && node === (i ? previous[i - 1].node.nextSibling : parent.firstChild))) {
         return views.map((view, index) => patch(parent, previous[index], view))
     }
@@ -312,7 +379,7 @@ function reconcile(parent, previous, views) {
     try {
         for (const [index, view] of views.entries()) {
             const item = view.key != null ? keyed.get(view.key) : previous[index]
-            if (item && item.view.type === view.type && (view.key != null || item.view.key == null)) {
+            if (item && item.view.type === view.type && (view.key != null || item.view.key == null) && !item.component?.signal.aborted) {
                 removed.delete(item)
                 next.push(patch(parent, item, view))
             } else {
@@ -322,14 +389,14 @@ function reconcile(parent, previous, views) {
             }
         }
     } catch (error) {
-        runAll(added, release)
+        cleanupDuringRender(() => runAll(added, release))
         throw error
     }
 
-    runAll(removed, item => {
+    cleanupDuringRender(() => runAll(removed, item => {
         item.node.remove()
         release(item)
-    })
+    }))
 
     let cursor = parent.firstChild
     for (const {node} of next) {

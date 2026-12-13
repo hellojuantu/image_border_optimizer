@@ -1,11 +1,9 @@
 import {config, createFrame} from '../config/config'
 import {bindExamples} from '../components/examples.jsx'
-import BoardSettings from '../components/board_settings'
 import Welcome from '../components/welcome'
-import CommandMenu from '../components/command_menu'
 import Minimap from '../components/minimap'
 import MobilePanels from '../components/mobile'
-import {childSlot, GenScene} from '@inktack/gen-optimizer'
+import {GenScene} from '@inktack/gen-optimizer'
 import GenMessage from '../gen_optimizer/gen_message'
 import {restoreDraft} from "./draft"
 import TextControls from "../controls/text_controls"
@@ -25,21 +23,7 @@ export default class MainScene extends GenScene {
         const shapeControl = ShapeControls.new(this).addElement()
         const textControl = TextControls.new(this, shapeControl).addElement()
         this.page = PageConfigControls.new(this, imageControl, textControl, shapeControl)
-        const mobile = this.bindComponent('mobile', new MobilePanels(this)).buildWith()
-        const menu = this.bindComponent('menu', new CommandMenu(this, '.menu-trigger', {
-            beforeOpen: () => {
-                document.querySelector('[data-value="config.penClearButton"]').hidden = !this.panel.shapes.length && !textControl.inputOpen
-            },
-        })).buildWith()
-
-        this.renderBoardSettings = childSlot(menu, () => new BoardSettings(this))
-        this.bindComponent('zoom', new CommandMenu(this, '[data-zoom-menu]', {
-            inline: mobile.compact,
-            beforeOpen: () => {
-                document.querySelector('[data-zoom-selection]').disabled = !shapeControl.selection.items.size
-            },
-        })).buildWith()
-
+        this.bindComponent('mobile', new MobilePanels(this)).buildWith()
         this.bindComponent('minimap', new Minimap(this)).mount(document.getElementById('minimap'))
     }
 

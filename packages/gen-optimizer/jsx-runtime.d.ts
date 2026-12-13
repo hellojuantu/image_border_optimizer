@@ -2,10 +2,12 @@ import type {Component, GenComponent, Child, DOMProps, VNode} from './index.js'
 
 export namespace JSX {
     type Element = VNode
+    type ElementType = keyof IntrinsicElements | Component<any>
     type ElementClass = GenComponent<any, any, any>
     interface ElementAttributesProperty { props: unknown }
+    type Tags = HTMLElementTagNameMap & Omit<SVGElementTagNameMap, keyof HTMLElementTagNameMap>
     type IntrinsicElements = {
-        [Tag in keyof HTMLElementTagNameMap | keyof SVGElementTagNameMap]: DOMProps & {children?: Child}
+        [Tag in keyof Tags]: DOMProps<Tags[Tag]> & {children?: Child}
     }
     interface ElementChildrenAttribute { children: unknown }
     interface IntrinsicAttributes { key?: DOMProps['key'] }

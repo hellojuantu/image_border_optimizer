@@ -8,7 +8,7 @@ function flushUpdates() {
     const batch = updates
     updates = []
     batch.sort((a, b) => a.order - b.order)
-    runAll(batch, job => job.render())
+    commit(() => runAll(batch, job => job.render()))
 }
 
 export default class GenComponent {
@@ -55,7 +55,9 @@ export default class GenComponent {
     }
 
     #commit(props, explicit, root) {
-        return commit(() => this.#render(props, explicit, root))
+        // Manual parents can use updated refs to supply props to a queued child in componentDidUpdate.
+        const isolated = !explicit && !this.#lifetime.root
+        return commit(() => this.#render(props, explicit, root), isolated)
     }
 
     #render(props, explicit, root) {
@@ -77,7 +79,7 @@ export default class GenComponent {
         lifetime.rendering = true
         try {
             for (const update of pending?.patches ?? []) {
-                const patch = typeof update === 'function' ? update(nextState, props) : update
+                const patch = typeof update === 'function' ? update.call(this, nextState, props) : update
                 if (this.#lifetime !== lifetime) {
                     return this
                 }
