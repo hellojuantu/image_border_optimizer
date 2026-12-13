@@ -45,6 +45,17 @@ export default class GenComponent {
         this.signal.addEventListener('abort', callback, {once: true})
     }
 
+    #shouldUpdate(props, state, lifetime) {
+        this.state = this.#committed.state
+        try {
+            return this.shouldComponentUpdate(props, state) !== false
+        } finally {
+            if (this.#lifetime === lifetime) {
+                this.state = state
+            }
+        }
+    }
+
     buildWith(props) {
         if (!this.#lifetime) {
             this.#lifetime = new AbortController()
@@ -55,10 +66,21 @@ export default class GenComponent {
         const previous = this.#committed
         const pending = this.#pending
         this.#pending = null
-        this.#props = props
         const state = this.state
+        let repaint = true
         try {
-            this.render?.(props)
+            if (previous && !pending?.force && this.shouldComponentUpdate) {
+                repaint = this.#shouldUpdate(props, state, lifetime)
+                if (lifetime.signal.aborted) {
+                    return this
+                }
+            }
+
+            this.#props = props
+            if (repaint) {
+                this.render?.(props)
+            }
+
             if (lifetime.signal.aborted) {
                 return this
             }
@@ -71,7 +93,14 @@ export default class GenComponent {
             if (this.#lifetime === lifetime) {
                 if (previous) {
                     this.#props = previous.props
-                    this.#pending ??= pending
+                    if (pending?.queued) {
+                        if (this.#pending) {
+                            pending.callbacks.push(...this.#pending.callbacks)
+                            pending.force ||= this.#pending.force
+                        }
+
+                        this.#pending = pending
+                    }
                 } else {
                     this.unmount()
                 }
@@ -80,14 +109,37 @@ export default class GenComponent {
             throw error
         }
 
-        if (previous) {
+        if (previous && repaint) {
             this.componentDidUpdate?.(previous.props, previous.state)
+        }
+
+        if (pending?.callbacks.length) {
+            this.#runCallbacks(pending.callbacks, lifetime)
         }
 
         return this
     }
 
-    setState(update) {
+    #runCallbacks(callbacks, lifetime) {
+        const errors = []
+        for (const callback of callbacks) {
+            if (lifetime.signal.aborted) {
+                break
+            }
+
+            try {
+                callback.call(this)
+            } catch (error) {
+                errors.push(error)
+            }
+        }
+
+        if (errors.length) {
+            throw errors.length === 1 ? errors[0] : new AggregateError(errors, 'Update callbacks failed')
+        }
+    }
+
+    setState(update, callback) {
         const lifetime = this.#lifetime
         if (!lifetime) {
             return
@@ -103,23 +155,36 @@ export default class GenComponent {
         }
 
         this.state = {...this.state, ...patch}
-        if (this.#pending) {
-            return
-        }
+        this.#enqueue(callback)
+    }
 
-        const render = () => {
-            if (this.#pending === render) {
-                this.#pending = null
-                this.buildWith(this.props)
+    forceUpdate(callback) {
+        if (this.#lifetime) {
+            this.#enqueue(callback, true)
+        }
+    }
+
+    #enqueue(callback, force = false) {
+        if (!this.#pending) {
+            const pending = this.#pending = {callbacks: [], force: false, queued: true}
+            const render = () => {
+                if (this.#pending === pending) {
+                    pending.queued = false
+                    this.buildWith(this.props)
+                }
             }
+
+            if (!updates.length) {
+                queueMicrotask(flushUpdates)
+            }
+
+            updates.push({order: this.#order, render})
         }
 
-        this.#pending = render
-        if (!updates.length) {
-            queueMicrotask(flushUpdates)
+        this.#pending.force ||= force
+        if (callback) {
+            this.#pending.callbacks.push(callback)
         }
-
-        updates.push({order: this.#order, render})
     }
 
     unmount() {
