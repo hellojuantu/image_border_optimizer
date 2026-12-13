@@ -1,4 +1,5 @@
 import {GenComponent} from '@inktack/gen-optimizer'
+import {isFindShortcut} from '../controls/shortcuts'
 import '../public/css/file_menu.css'
 
 export default class CommandMenu extends GenComponent {
@@ -67,7 +68,7 @@ export default class CommandMenu extends GenComponent {
         }
 
         const history = (event.ctrlKey || event.metaKey) && ['z', 'y'].includes(event.key.toLowerCase())
-        if (!event.target.matches('input') && (history || this.props.page.boardFiles.isShortcut(event))) {
+        if (!event.target.matches('input') && (history || isFindShortcut(event) || this.props.page.boardFiles.shortcut(event))) {
             this.returnToTrigger()
             return
         }

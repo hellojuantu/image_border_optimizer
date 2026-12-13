@@ -26,6 +26,11 @@ export const shortcuts = {
     finish: [cmd, 'Enter'],
 }
 
+export function isFindShortcut(event) {
+    return (event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && !event.isComposing
+        && !event.defaultPrevented && event.key.toLowerCase() === 'f'
+}
+
 export function shortcutLabel(action) {
     return shortcuts[action].join(mac ? '' : '+')
 }

@@ -1,14 +1,11 @@
 import {GenComponent} from '@inktack/gen-optimizer'
 import {shapeBounds} from '../controls/selection'
+import {isFindShortcut} from '../controls/shortcuts'
 import {icon} from './icons'
 import '../public/css/find.css'
 
 function searchKey(text) {
-    return text.normalize().toLocaleLowerCase().replaceAll('ς', 'σ')
-}
-
-function isFind(event) {
-    return (event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'f'
+    return text.normalize().toLocaleLowerCase().replaceAll('ς', 'σ').replaceAll('ß', 'ss')
 }
 
 export default class Find extends GenComponent {
@@ -23,7 +20,7 @@ export default class Find extends GenComponent {
         }
 
         page.optimizer.registerAction('f', (status, event) => {
-            if (status !== 'down' || !isFind(event) || event.defaultPrevented || event.isComposing || page.textControl.inputOpen
+            if (status !== 'down' || !isFindShortcut(event) || page.textControl.inputOpen
                 || page.shapeControl.crop || page.optimizer.drawing || page.viewport.pan || page.exporting) {
                 return
             }
@@ -65,6 +62,13 @@ export default class Find extends GenComponent {
 
         const {page} = this.props
         const area = page.viewport.visibleArea()
+        if (view && view.width < innerWidth) {
+            const left = Math.max(area.x - area.width / 2, view.offsetLeft + 12)
+            const right = Math.min(area.x + area.width / 2, view.offsetLeft + view.width - 12)
+            area.x = right > left ? (left + right) / 2 : view.offsetLeft + view.width / 2
+            area.width = right > left ? right - left : Math.max(1, view.width - 24)
+        }
+
         const top = Math.max(area.y - area.height / 2, this.bar.getBoundingClientRect().bottom + 32)
         const bottom = Math.min(area.y + area.height / 2, view ? view.offsetTop + view.height - 12 : innerHeight)
         area.y = (top + bottom) / 2
@@ -79,6 +83,16 @@ export default class Find extends GenComponent {
     }
 
     keyDown = event => {
+        const {boardFiles} = this.props.page
+        const action = boardFiles.shortcut(event)
+        if (action) {
+            if (!event.repeat && action !== boardFiles.save) {
+                this.close()
+            }
+
+            return
+        }
+
         event.stopPropagation()
         if (event.isComposing || event.keyCode === 229) {
             return
@@ -87,7 +101,7 @@ export default class Find extends GenComponent {
         if (event.key === 'Escape') {
             event.preventDefault()
             this.close()
-        } else if (isFind(event)) {
+        } else if (isFindShortcut(event)) {
             event.preventDefault()
             this.input.select()
         } else if (event.target === this.input && ['Enter', 'ArrowUp', 'ArrowDown'].includes(event.key)) {

@@ -1,5 +1,5 @@
 import {element} from '@inktack/gen-optimizer'
-import {shortcutLabel} from '../controls/shortcuts'
+import {isFindShortcut, shortcutLabel} from '../controls/shortcuts'
 import '../public/css/context_menu.css'
 
 export function showContextMenu(page, trigger, x, y, position) {
@@ -39,7 +39,7 @@ export function showContextMenu(page, trigger, x, y, position) {
 
     const remove = () => control.deleteSelection()
     function navigate(event) {
-        if (page.boardFiles.isShortcut(event)) {
+        if (page.boardFiles.shortcut(event) || isFindShortcut(event)) {
             dismiss()
             return
         }
