@@ -1,6 +1,8 @@
 import {
-    createRef, createRoot, GenComponent, GenOptimizer, GenScene, type Child,
-    useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState
+    createContext, createPortal, createRef, createRoot, GenComponent, GenOptimizer, GenScene, memo, PureComponent,
+    type Child, type ContextType, type ErrorInfo, type Ref,
+    useCallback, useContext, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useReducer, useRef,
+    useState, useSyncExternalStore
 } from '@inktack/gen-optimizer'
 
 type Props = {step: number, children?: Child}
@@ -23,6 +25,49 @@ class Counter extends GenComponent<Props, {count: number}> {
 function Options(): Child {
     return ['one', 'two'].map(value => <option key={value}>{value}</option>)
 }
+
+const Theme = createContext({color: 'black'})
+type EditorHandle = {focus(): void}
+
+class Boundary extends PureComponent<{children: Child}, {failed: boolean}> {
+    static override contextType = Theme
+    declare context: ContextType<typeof Theme>
+    state = {failed: false}
+
+    static override getDerivedStateFromError(error: unknown) {
+        return {failed: true}
+    }
+
+    override componentDidCatch(error: unknown, info: ErrorInfo) {
+        info.componentStack.trim()
+    }
+
+    render({children}: {children: Child}) {
+        return this.state.failed ? <output style={{color: this.context.color}}>Unavailable</output> : children
+    }
+}
+
+const Search = memo(function Search({handle}: {handle: Ref<EditorHandle>}) {
+    const id = useId()
+    const input = useRef<HTMLInputElement>(null)
+    const theme = useContext(Theme)
+    const width = useSyncExternalStore(notify => {
+        window.addEventListener('resize', notify)
+        return () => window.removeEventListener('resize', notify)
+    }, () => window.innerWidth)
+    useImperativeHandle(handle, () => ({focus: () => input.current?.focus()}), [])
+
+    // @ts-expect-error the handle must expose focus
+    useImperativeHandle(handle, () => ({select() {}}))
+    // @ts-expect-error subscribe must return an unsubscribe function
+    useSyncExternalStore(() => {}, () => 0)
+    // @ts-expect-error the snapshot is a number
+    width.trim()
+    // @ts-expect-error useContext preserves the default value's shape
+    theme.size
+
+    return createPortal(<input id={id} ref={input} style={{color: theme.color, width}}/>, document.body, id)
+}, (previous, next) => previous.handle === next.handle)
 
 function LayerEditor({name}: {name: string}) {
     const input = useRef<HTMLInputElement>(null)
@@ -66,7 +111,17 @@ function LayerEditor({name}: {name: string}) {
 
 const root = createRoot(document.createDocumentFragment())
 const canvas = createRef<HTMLCanvasElement>()
+const search = createRef<EditorHandle>()
 root.render(<>
+    <Theme.Provider value={{color: 'blue'}}>
+        <Boundary>
+            <Search handle={search}/>
+            <Search handle={handle => handle?.focus()}/>
+            <Theme.Consumer>{theme => <button onClick={() => search.current?.focus()}>
+                {theme.color.toUpperCase()}
+            </button>}</Theme.Consumer>
+        </Boundary>
+    </Theme.Provider>
     <canvas ref={canvas}
         onPointerCancel={event => event.currentTarget.releasePointerCapture(event.pointerId)}
         onPointerEnter={event => event.pointerType}
@@ -112,6 +167,14 @@ engine.runWithScene(scene)
 
 // @ts-expect-error step is required for class components
 root.render(<Counter/>)
+// @ts-expect-error memo preserves required props
+root.render(<Search/>)
+// @ts-expect-error provider values must match the context type
+root.render(<Theme.Provider value={{color: 1}}/>)
+// @ts-expect-error a consumer needs a render function
+root.render(<Theme.Consumer>blue</Theme.Consumer>)
+// @ts-expect-error portal targets must be containers
+createPortal('text', document.createTextNode(''))
 // @ts-expect-error JSX props retain their declared types
 root.render(<Counter step="1"/>)
 // @ts-expect-error a state updater must return a compatible patch

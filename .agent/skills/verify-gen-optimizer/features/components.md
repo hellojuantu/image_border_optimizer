@@ -13,6 +13,15 @@ Component authors can render new props immediately, batch state changes and rele
 
 Mount a `GenComponent` subclass with `mount(host, props)`, update it with `setState`, then call `unmount`. In the editor, click **Main menu** or press ArrowUp on its trigger.
 
+## Composition
+
+Run `node --test test/gen_context.test.cjs test/gen_store.test.cjs test/gen_portal.test.cjs test/gen_boundary.test.cjs`.
+
+- Trigger a context change through a memoized ancestor. Verify nested providers keep their own values and a removed consumer cannot block its siblings.
+- Replace a subscription or an imperative handle while its setup is still running. Check that only the current snapshot or handle is visible and every replaced resource is released once.
+- Put a portal target before its parent. Queue state changes in both. The child must see the incoming props. Moving or closing the portal must leave unrelated DOM intact.
+- Fail a descendant, then fail its fallback. The outer boundary must take over once. Retrying with a new key creates a fresh subtree.
+
 ## Recovery after a failed update
 
 Run `node --test test/gen_commit.test.cjs test/gen_hooks.test.cjs`. Make a reducer throw, then send a valid action. Repeat with a child that throws while rendering the parent’s new state. In each case the next interaction must start from the last committed state. Check that moving a callback ref during a failed patch never hands it to the new node before a successful retry.
