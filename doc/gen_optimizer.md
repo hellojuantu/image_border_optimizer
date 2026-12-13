@@ -3,7 +3,9 @@
 GenOptimizer renders HTML and SVG components and schedules drawing on a 2D canvas. You can use either part on its own. In InkTack, [App](../src/components/app.jsx) defines the page and [MainScene](../src/scene/main_scene.jsx) connects the editor to the canvas.
 
 - **Start here** · [Run the examples](#run-the-examples) · [Write a component](#write-a-component) · [Build a drawing app](#build-a-drawing-app)
-- **UI reference** · [Package exports](#package-exports) · [Function components and Hooks](#function-components-and-hooks) · [JSX and DOM updates](#jsx-and-dom-updates) · [Component lifetime](#component-lifetime) · [State scheduling](#state-scheduling) · [React comparison](#react-comparison) · [Manual bindings](#manual-bindings)
+- **UI reference** · [Package exports](#package-exports) · [JSX and DOM updates](#jsx-and-dom-updates) · [Function components and Hooks](#function-components-and-hooks)
+- **Composition** · [Context and memoization](#context-and-memoization) · [External stores](#external-stores) · [Portals, IDs, and handles](#portals-ids-and-handles)
+- **Updates** · [Component lifetime](#component-lifetime) · [State scheduling](#state-scheduling) · [Error boundaries](#error-boundaries) · [React comparison](#react-comparison) · [Manual bindings](#manual-bindings)
 - **Canvas reference** · [Scenes and frames](#scenes-and-frames) · [Sizing and coordinates](#sizing-and-coordinates) · [Keyboard and gestures](#keyboard-and-gestures)
 - **Maintenance** · [Avoid redundant work](#avoid-redundant-work) · [Troubleshooting](#troubleshooting) · [Verify a change](#verify-a-change)
 
@@ -185,16 +187,20 @@ The [manifest](../packages/gen-optimizer/package.json) exposes two import paths.
 | Export | Purpose |
 | --- | --- |
 | `createRoot(container)` | Own, update, and release the children of an element or document fragment. |
-| `createRef()` | Keep a reference to a mounted HTML or SVG element. |
+| `createRef()`, `useImperativeHandle` | Hold a host node or [expose a component handle](#portals-ids-and-handles). |
+| `createPortal(children, container, key?)`, `useId()` | [Render into another container and associate controls with labels](#portals-ids-and-handles). |
 | `h(type, props, ...children)`, `createElement` | Construct a view in JavaScript. Both names refer to the same function. |
 | `element(view)` | Create a detached DOM element from one host view using the current document. Use a root if the view needs updates or managed teardown. |
-| `GenComponent` | Own state, render a view, and release resources in a class. |
+| `GenComponent` | Own state, render a view, release resources, or [catch errors in a subtree](#error-boundaries). |
+| `createContext`, `useContext` | [Read a value from the nearest provider](#context-and-memoization). |
+| `memo`, `PureComponent` | [Skip renders when inputs match](#context-and-memoization). |
+| `useSyncExternalStore` | [Subscribe to a value outside the tree](#external-stores). |
 | `useState`, `useReducer`, `useRef`, `useMemo`, `useCallback`, `useLayoutEffect`, `useEffect` | [Manage values and resources in function components](#function-components-and-hooks). |
 | `childSlot`, `GenList`, `bindView` | [Manage a child, a list, or individual fields](#manual-bindings) outside a JSX tree. |
 | `GenOptimizer` | Own input listeners, the 2D context, and frame scheduling for a canvas. |
 | `GenScene` | Group drawing elements, named components, and scene listeners. |
 
-The [`@inktack/gen-optimizer/jsx-runtime` entry](../packages/gen-optimizer/jsx-runtime.js) exports `jsx(type, props, key?)`, its alias `jsxs`, and `Fragment`. The compiler uses these exports and may use `createElement` for a key after a prop spread. The runtime has no `jsx-dev-runtime` entry. TypeScript also exposes `Child`, `VNode`, `Component<P>`, and `DOMProps` from the main entry.
+The [`@inktack/gen-optimizer/jsx-runtime` entry](../packages/gen-optimizer/jsx-runtime.js) exports `jsx(type, props, key?)`, its alias `jsxs`, and `Fragment`. The compiler uses these exports and may use `createElement` for a key after a prop spread. The runtime has no `jsx-dev-runtime` entry. The main entry exports types for views (`Child`, `VNode`, `Component<P>`, `DOMProps`), refs (`Ref<T>`, `RefObject<T>`), context (`Context<T>`, `ContextType<C>`), and errors (`ErrorInfo`).
 
 ## JSX and DOM updates
 
@@ -216,7 +222,7 @@ For example, [LayerList](../src/components/layer_list.jsx) uses `<LayerRow key={
 
 Create an object ref once per host. A class can declare `field = createRef()` and render `<input ref={this.field}/>`. In TypeScript use `createRef<HTMLInputElement>()`. Read `this.field.current` in a mount hook or event handler. It starts at `null`, points at the committed element and returns to `null` on release. A keyed reorder retains the same node. Keep the ref outside `render` so an update preserves the handle. The [drawing example](#build-a-drawing-app) passes a canvas directly to the engine through a ref.
 
-Use a callback ref when attaching the element needs to run code. The renderer calls it with the node after the tree update and with `null` when the ref changes or the node leaves the tree. A fresh inline function triggers both calls on every repaint. Keep a stable callback for work such as attaching an observer. On a component, `ref` is an ordinary prop. Forward it to a host element explicitly.
+Use a callback ref when attaching the element needs to run code. The renderer calls it with the node after the tree update and with `null` when the ref changes or the node leaves the tree. A fresh inline function triggers both calls on every repaint. Keep a stable callback for work such as attaching an observer. On a component, `ref` is an ordinary prop. Pass it to a host element or supply a [custom handle](#portals-ids-and-handles).
 
 ### Attributes, styles, and events
 
@@ -233,7 +239,7 @@ A non-null `value` or `checked` controls the corresponding DOM property. Each re
 
 For a multiple select, pass an array of strings or numbers as `value`. Read the selected values from `Array.from(event.currentTarget.selectedOptions, option => option.value)`. The renderer updates selected options after reconciling the option list.
 
-For a browser-managed field, set `defaultValue` or `defaultChecked` on mount. Changing that default later keeps both the edit and the original reset value. This lets the system theme radio in [FileMenu](../src/components/app.jsx) supply an initial choice while [the theme binding](../src/components/theme.js) restores the saved preference. The [form tests](../test/gen_forms.test.cjs) exercise typing, multiple selections, rerendering, and native reset.
+For a browser-managed field, set `defaultValue` or `defaultChecked` on mount. Changing that default later keeps both the edit and the original reset value. For a choice that must follow component state, use `checked` as in [ThemePicker](../src/components/theme_picker.jsx). The [form tests](../test/gen_forms.test.cjs) exercise typing, multiple selections, rerendering, and native reset.
 
 Omit both the value and its default to use the browser's initial state. Removing a previously supplied value clears it. Removing `checked` resets it to false. To start a fresh uncontrolled edit when a record changes, key the input by record ID. See the [form and identity tests](../test/gen_dom.test.cjs).
 
@@ -255,11 +261,119 @@ Call Hooks at the top level in the same order on each render. A helper such as `
 
 ### Update and cleanup rules
 
-Setters and dispatchers share the class scheduler. The handler that queues an update sees its existing snapshot. Two calls to `setCount(count + 1)` use the same number. Two calls to `setCount(n => n + 1)` add two. A batch that leaves all local values equal under `Object.is` and has unchanged props skips the DOM commit and new effects. State updates during function rendering throw. Updates sent to an unmounted component are ignored.
+Setters and dispatchers share the class scheduler. The handler that queues an update sees its existing snapshot. Two calls to `setCount(count + 1)` use the same number. Two calls to `setCount(n => n + 1)` add two. A batch of local updates can skip the DOM commit and new effects when props stay the same and `Object.is` finds no change in state, context, or store snapshots. State updates during function rendering throw. Updates sent to an unmounted component are ignored.
 
 For effects, omit the dependency list to run after each commit or pass `[]` for one mounted lifetime. Memo and callback calls take an explicit list. Dependencies compare positionally with `Object.is`. Replace changed objects and arrays. Mutating an existing object leaves its identity unchanged.
 
 Return a cleanup function from setup to release the resource it acquired. Capture the actual node or subscription in that closure. A ref can already be null during passive cleanup. On a dependency change, old cleanup runs before new setup. Avoid relying on the order of different siblings' effects. Keep a shared subscription with their common parent. The [Hooks tests](../test/gen_hooks.test.cjs) exercise cleanups, keyed ranges, retries and state batching.
+
+## Context and memoization
+
+Create a context once at module scope. A function reads it with `useContext`, a class declares `static contextType`, and a `Consumer` calls its child function with the value. Render `<ToolPicker/>` and click **Pen**. Both buttons update their pressed states, and the output shows the new tool.
+
+```tsx
+import {createContext, memo, PureComponent, type ContextType, useContext, useState} from '@inktack/gen-optimizer'
+
+const Tool = createContext('Select')
+type ToolProps = {name: string, choose: (name: string) => void}
+
+const ToolButton = memo(function ToolButton({name, choose}: ToolProps) {
+    const active = useContext(Tool)
+    return <button type="button" aria-pressed={active === name} onClick={() => choose(name)}>{name}</button>
+})
+
+class ToolName extends PureComponent {
+    static contextType = Tool
+    declare context: ContextType<typeof Tool>
+
+    render() {
+        return <output>{this.context}</output>
+    }
+}
+
+export function ToolPicker() {
+    const [active, choose] = useState('Select')
+    return (
+        <Tool.Provider value={active}>
+            <ToolButton name="Select" choose={choose}/>
+            <ToolButton name="Pen" choose={choose}/>
+            <ToolName/>
+            <Tool.Consumer>{name => name === 'Pen' && <small>Drag to draw</small>}</Tool.Consumer>
+        </Tool.Provider>
+    )
+}
+```
+
+The nearest matching provider in the component tree supplies the value. An inner provider shadows an outer one. The default applies only when no provider exists. An explicit `undefined` stays `undefined` if the context type allows it. A portal keeps its parent context. A separate root starts without providers, even inside the same DOM element.
+
+A change under `Object.is` reaches consumers through skipped ancestors. Replace a provider object when its contents change. In [Toolbar](../src/components/app.jsx), `Tools` memoizes `{page, active}` with `[page, active]` and provides it through `ToolContext`. Each memoized `Tool` reads the active name to update `aria-pressed` even when the page object stays the same.
+
+- `memo(Component, compare?)` wraps a function component. Define the wrapper outside render to preserve its identity. The default comparison checks the same set of own enumerable string keys and compares each prop with `Object.is`. Local state, store updates, and context changes can still trigger a render.
+- A custom `compare(previous, next)` returns `true` to reuse the last rendered props. Include callbacks and children if they affect behavior. Skipping a changed callback can keep an old closure active.
+- `PureComponent` extends `GenComponent` and compares both props and state shallowly. `forceUpdate()` bypasses this check. [LayerRow](../src/components/layer_list.jsx) receives the mutable shape and separate values for the name, lock, group, selection, and move targets. Comparing the shape alone would miss edits made in place.
+
+The [context tests](../test/gen_context.test.cjs) cover nested providers, skipped ancestors, custom comparisons, and independent roots.
+
+## External stores
+
+`useSyncExternalStore(subscribe, getSnapshot)` reads a value during render. The following component tracks the browser's color preference.
+
+```tsx
+import {useSyncExternalStore} from '@inktack/gen-optimizer'
+
+const system = matchMedia('(prefers-color-scheme: dark)')
+
+function subscribe(notify: () => void) {
+    system.addEventListener('change', notify)
+    return () => system.removeEventListener('change', notify)
+}
+
+export function SystemTheme() {
+    const dark = useSyncExternalStore(subscribe, () => system.matches)
+    return <output>{dark ? 'Dark' : 'Light'}</output>
+}
+```
+
+Return a stable snapshot until the data changes. A fresh object on every read can cause an infinite update loop. Mutating one object in place can hide changes. Use a primitive or cache an immutable snapshot.
+
+The runtime subscribes after commit and rechecks the snapshot to catch changes during setup. A notification queues a render when the snapshot differs under `Object.is`. Keep `subscribe` stable to avoid resubscribing. Its cleanup runs when the subscription changes or the component unmounts. This Hook takes two arguments and has no server snapshot.
+
+[ThemePicker](../src/components/theme_picker.jsx) keeps the user's saved choice in local state. Only the **System** choice uses the browser preference to select the effective theme. A layout effect calls [applyTheme](../src/components/theme.js) to update the document and request a canvas redraw.
+
+## Portals, IDs, and handles
+
+`createPortal(children, container, key?)` renders children in another element or document fragment. The parent still owns the children. In this example, the button and input share a component lifetime even though the input appears in `document.body`.
+
+```tsx
+import {createPortal, type Ref, useId, useImperativeHandle, useRef} from '@inktack/gen-optimizer'
+
+type SearchHandle = {focus(): void}
+
+function Search({handle}: {handle: Ref<SearchHandle>}) {
+    const id = useId()
+    const input = useRef<HTMLInputElement>(null)
+    useImperativeHandle(handle, () => ({focus: () => input.current?.focus()}), [])
+    return <div>
+        <label htmlFor={id}>Find a layer</label>
+        <input id={id} ref={input}/>
+    </div>
+}
+
+export function SearchPanel() {
+    const handle = useRef<SearchHandle>(null)
+    return <>
+        <button type="button" onClick={() => handle.current?.focus()}>Focus search</button>
+        {createPortal(<Search handle={handle}/>, document.body, 'search')}
+    </>
+}
+```
+
+- A portal leaves an empty text node at its source. The target can contain unrelated nodes and other portals. Removing the portal releases its own subtree. Changing the target or key remounts the children. Native events follow DOM ancestry at the target.
+- `useId()` returns a string for this Hook call. Keyed moves preserve the ID. A remount allocates a new one. Use IDs for label and ARIA relationships. Use record identities for list keys. Avoid relying on the generated format.
+- `useImperativeHandle(ref, create, deps?)` publishes a handle during the layout phase, after host refs attach. Pass an object or callback ref as a prop. Omitting dependencies recreates the handle on each commit. With a list, a change to the ref or a dependency replaces it.
+- Replacement and unmount release the old handle. An object ref clears if it still points to that handle. A callback ref receives `null` unless it returned a cleanup function, in which case that function runs.
+
+[createDialog](../src/components/dialog.jsx) owns a separate root in a document fragment and portals a native dialog into `document.body`. `Dialog` associates the title with `aria-labelledby` and exposes `show()` and `submit` through a handle. The `submit` field holds the submit button when the dialog has one. The close handler unmounts the root. See the [portal tests](../test/gen_portal.test.cjs) and [ID, handle, and store tests](../test/gen_store.test.cjs).
 
 ## Component lifetime
 
@@ -295,13 +409,47 @@ Use `this.listen(target, type, handler, options?)` to scope a native listener to
 | `this.setState(() => null)` | Skips that patch. An updater returning `undefined` also skips. An empty object or an equal patch still requests a render. |
 | `this.forceUpdate(callback)` | Requests a render and bypasses `shouldComponentUpdate` for this batch. Other pending patches still apply. |
 
-Within a batch, JSX jobs follow the current document order. Jobs that share a node or lack a common DOM tree fall back to mount order. A parent normally precedes its children even if the child queued work first. A synchronous `buildWith(nextProps)`, including one caused by a parent render, consumes the child's pending patches with the new props. Its original queued job then does nothing. A child removed before its turn runs neither its updaters nor its callbacks.
+Within a batch, a parent runs before its descendants even if the child queued work first or a portal places the child earlier in the document. The scheduler compares the DOM positions of the first branches that differ. For shared nodes and disconnected trees, it uses mount order. A synchronous `buildWith(nextProps)`, including one caused by a parent render, consumes the child's pending patches with the new props. Its original queued job then does nothing. A child removed before its turn runs neither its updaters nor its callbacks.
 
 For a JSX tree, the scheduler applies sibling DOM changes before running update hooks and callbacks. A parent that skips rendering still allows queued descendants to update. When the parent has a callback, descendant effects run first. Only the current batch is eligible. An imperative component started with `buildWith` and no root has an isolated commit so it can read its own refs before supplying props to a queued child. See [batch tests](../test/gen_batch.test.cjs).
 
 A regular function updater receives the component instance as `this`. Callbacks on a given component run in enqueue order with the instance as `this`, after any update hook. They also run for skipped renders. Work queued by a callback starts a later batch. Unmount cancels outstanding callbacks, including any remaining in that commit. See the [scheduler tests](../test/gen_component.test.cjs) and [parent and child tests](../test/gen_children.test.cjs).
 
+## Error boundaries
+
+Wrap the smallest subtree that can fail independently. A class boundary catches errors from descendants in the same component tree, including portal children. A separate root needs its own boundary.
+
+```tsx
+import {type Child, type ErrorInfo, GenComponent} from '@inktack/gen-optimizer'
+
+type PanelProps = {children: Child}
+
+export class PanelBoundary extends GenComponent<PanelProps, {failed: boolean}> {
+    state = {failed: false}
+
+    static getDerivedStateFromError() {
+        return {failed: true}
+    }
+
+    componentDidCatch(error: unknown, info: ErrorInfo) {
+        console.error(error, info.componentStack)
+    }
+
+    render({children}: PanelProps) {
+        return this.state.failed ? <p role="alert">Panel unavailable</p> : children
+    }
+}
+```
+
+Use `<PanelBoundary key={panelId}><Panel/></PanelBoundary>`. If a descendant render throws, the nearest boundary removes the failed subtree. The runtime merges the patch from `static getDerivedStateFromError(error)` into state and renders the fallback. Keep that method pure. `componentDidCatch(error, info)` runs after the fallback commits and receives a component stack. With only `componentDidCatch`, the subtree stays empty until the handler schedules recovery.
+
+In the [example gallery](../src/components/examples.jsx), a failed preview setup leaves a list of working example links. Closing and reopening the dialog mounts a fresh gallery.
+
+The example retains its failure state across prop changes. Change the boundary key to retry with fresh state. A boundary cannot handle its own render failure. Place another boundary above it for that case. Class mount and update hooks and effect setup can also trigger recovery. Handle errors in event handlers, timers, and rejected promises at the operation that starts them. See the [boundary tests](../test/gen_boundary.test.cjs).
+
 ### Error handling
+
+If no boundary handles an error, these rules apply.
 
 - Synchronously reentering the same component during render throws. Queue a state change from an event or a guarded update hook.
 - A failed initial render or mount hook tears down the lifetime. A failed initial render can occur before `componentWillUnmount` is eligible to run. Register cleanup when you acquire each resource.
@@ -315,12 +463,15 @@ GenOptimizer supports function components with Hooks and [class components](http
 
 | Task | GenOptimizer behavior |
 | --- | --- |
-| Initialize a tree | `root.render(view)` patches the DOM synchronously. The comparison uses React's `flushSync` only to establish its initial tree. |
-| Update state | `setState` batches work in a microtask. The scheduler follows document order. It has no priorities or interruptible rendering. |
+| Initialize a tree | `root.render(view)` patches the DOM synchronously. The probes use React's `flushSync` for explicit root renders. |
+| Update state | `setState` batches work in a microtask. The scheduler respects component ancestry and uses document order between sibling branches. It has no priorities or interruptible rendering. |
 | Preserve a field during sorting | Match key and type. A keyed row retains its state and can own several adjacent DOM nodes. |
-| Share state between siblings | Pass data and callbacks from a parent. Use local Hooks or class state. The runtime has no Context providers. |
+| Share state between siblings | Use props for direct children. Use [context](#context-and-memoization) for a subtree or [a subscription](#external-stores) for data owned outside the tree. |
+| Skip a render | Use `memo` for functions and `PureComponent` for classes. Both rely on stable prop values. |
+| Render outside the parent element | Use [a portal](#portals-ids-and-handles). Events bubble through DOM ancestors at the target. |
+| Expose a child method | Pass a ref as a prop and call `useImperativeHandle`. The runtime has no `forwardRef` wrapper. |
 | Handle a form | Listeners run on the element with native event timing. Use `onInput` for live text, `onChange` for browser commits, and [capture handlers](https://react.dev/learn/responding-to-events#capture-phase-events) for early dispatch. |
-| Recover from an error | A component can show a fallback for a rejected operation. There is no React error boundary, hydration, server renderer, or Suspense protocol. |
+| Recover from an error | Use a [class boundary](#error-boundaries) for descendant failures. Catch rejected operations separately. |
 | Draw on a canvas | Keep the scene and bitmap outside the JSX update queue. Use `requestDraw()` for frame scheduling and reserve component state for controls and visible UI. |
 
 ### How to measure agreement with React
@@ -331,18 +482,18 @@ Run the [React comparison](../.agent/skills/verify-gen-optimizer/SKILL.md#react-
 | --- | ---: | --- |
 | [Classes](../.agent/skills/verify-gen-optimizer/compare.cjs) | 13 | State snapshots, fresh props, skipped renders, callbacks, sibling commits and removal |
 | [Hooks](../.agent/skills/verify-gen-optimizer/compare-hooks.cjs) | 10 | State and reducer updates, stable references, dependencies, cleanup and setup order through reorders |
+| [Composition](../.agent/skills/verify-gen-optimizer/compare-hooks.cjs) | 7 | Context through memo, pure class props and state, portal targets and context, keyed field IDs, handle replacement, store subscriptions, and boundary recovery |
 | [DOM](../.agent/skills/verify-gen-optimizer/compare-hooks.cjs) | 5 | Keyed fragment identity, type changes, controlled fields, event replacement, SVG and styles |
 
-Score each trace once. A run with 28 matches out of 28 earns 100% **on these scenarios**. A skipped or incomplete run has no score. Verify the package exports, strict TSX consumer, editor tests, keyboard focus and Canvas output separately. These checks can block a release even with a perfect trace score.
+Run `.agent/skills/verify-gen-optimizer/check react .cache/react/node_modules` after installing the comparison dependencies. Count 35 named traces once each. Expect 13 class `Match` lines and 22 passing subtests. Node also reports the parent test. Exclude it from the count. A skipped or incomplete run has no score.
+
+The ID probe compares label associations and identity across keyed moves and remounts. It allows different ID formats. The handle probe passes `handleRef` as an ordinary prop to both renderers. The boundary probe checks the DOM during `componentDidCatch` and resets the boundary with a new key. A 35/35 result applies only to these scenarios. Verify the [strict TSX consumer](../.agent/skills/verify-gen-optimizer/SKILL.md#strict-tsx), package exports, editor behavior, focus, and canvas output separately.
 
 ### Where to draw the boundary
 
 | Capability | Decision for InkTack | When to revisit |
 | --- | --- | --- |
-| Context, external store subscriptions | Pass the active scene and page explicitly. The editor mutates shapes in place. A store hook would need a stable snapshot and subscription contract. | Several independent trees must read a consistent version of the same data. |
-| Component memoization | Compare the visible fields in `LayerRow`. Shallow equality on a mutable shape can hide a lock or selection change. | Profiling shows repeated expensive renders with immutable inputs. |
-| Portals, generated IDs and forwarded refs | Dialogs own their roots. Controls use stable IDs and pass refs as props. | Multiple editor instances share a document or a popup needs its parent’s component lifetime. |
-| Suspense, lazy components and error boundaries | Load the example catalog on demand and handle import errors at the operation. Completed siblings can survive a render error. | Independent panels need declarative loading or recovery across a subtree. |
+| Suspense and lazy components | Load the example catalog on demand and handle import errors at the operation. An error boundary handles descendant failures, with no protocol for suspending work on a promise. | Independent panels need declarative loading across a subtree. |
 | Transitions and interruptible rendering | Batch UI changes and schedule drawing on animation frames. | A measured UI update blocks pointer input after unnecessary work has been removed. |
 | Server rendering and hydration | The editor starts in a browser and uses Canvas, IndexedDB and native events. | A server must deliver interactive markup before the client starts. |
 
@@ -437,7 +588,7 @@ Every action except `overmove` requests a frame. Use `engine.setCursor(cursor)` 
 ## Avoid redundant work
 
 - Reuse the same immutable host JSX object for static content. The renderer can skip that branch when it sees the same object again. [InkTack's icons](../src/components/icons.jsx) cache each SVG view by name. The renderer still visits branches with controlled `value` or `checked` props or nested components.
-- Give reordered rows stable keys. If row rendering is expensive, compare every field that affects the result in `shouldComponentUpdate`. [LayerRow](../src/components/layer_list.jsx) passes selection and lock flags separately so it can detect changes even when the shape object stays the same.
+- Give reordered rows stable keys. For expensive rows, pass the visible fields as separate props so [shallow comparisons](#context-and-memoization) can detect changes to a mutable record.
 - Prefer `requestDraw()` for several changes in one frame. Calling `updateAndDraw()` directly neither combines requests nor cancels an already scheduled frame.
 - Keep image loading and expensive setup outside `draw`. For many previews, observe visibility and release observers when the view closes, as in [the gallery](../src/components/examples.jsx).
 - Check actual DOM writes, focus, and node identity before adding a render guard. The [view tests](../test/gen_view.test.cjs) use a `MutationObserver` to detect unrelated writes.
@@ -464,6 +615,8 @@ Run the targeted checks from the repository root with Google Chrome installed. B
 npm run build
 node --test --test-concurrency=3 test/gen_*.test.cjs
 ```
+
+To check the [consumer fixture](../.agent/skills/verify-gen-optimizer/consumer.tsx) with TypeScript 5.9, run the [strict TSX command](../.agent/skills/verify-gen-optimizer/SKILL.md#strict-tsx). The fixture checks provider values, required props after `memo`, ref handles, subscriptions, and portal targets. Its `@ts-expect-error` lines verify that invalid uses still fail.
 
 For the full suite, `npm test` runs lint, builds the site, and runs Node and browser tests. The [JSX lint rule](../eslint.config.mjs) and [its fixtures](../test/block_spacing.test.cjs) cover hand-built elements and HTML injection in editor views.
 

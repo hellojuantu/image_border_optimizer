@@ -1,6 +1,6 @@
 ---
 name: verify-gen-optimizer
-description: Verify the GenOptimizer JavaScript framework in Node and Chrome after changes to scene input, component lifecycle, state scheduling, function Hooks, JSX templates, refs or keyed DOM lists. Check real keyboard focus and layer order in InkTack.
+description: Verify GenOptimizer in Node and Chrome after changes to scene input, components, Hooks, context, portals, error boundaries, JSX, refs or keyed DOM lists. Compare behavior with React DOM and check keyboard focus and layer order in InkTack.
 ---
 
 # Verify GenOptimizer
@@ -58,9 +58,18 @@ npm install --prefix .cache/react --no-save --no-package-lock --ignore-scripts -
 .agent/skills/verify-gen-optimizer/check react .cache/react/node_modules
 ```
 
-Check for 13 matches and exit code 0. Chrome loads both renderers locally. The same class tree exercises object and functional updates, fresh props, null and equal patches, skip, force, callbacks scheduling work, removal, sibling commits, the updater receiver and a skipped parent. A mismatch fails on the first different ordered trace. Inspect the state and DOM at the relevant phase, even if the final text matches.
+Require exit code 0, 13 `Match` lines from [class updates](compare.cjs), and 22 passing subtests from [Hooks, composition and DOM updates](compare-hooks.cjs). Count 35 comparisons. Node also counts the parent test in its summary. Reject runs with skips or failures. Inspect the first difference in each ordered trace, even when the final text matches.
 
-The [Hooks comparison](compare-hooks.cjs) runs 10 Hook and 5 DOM subtests under one parent test. Require zero failures and skips. It checks state replacement, two-argument reducers, equality, refs, memoization, layout and passive effects, effect-driven updates and keyed remounts. DOM cases cover fragment ranges, key and type changes, controlled fields, event replacement and SVG styles. Count only the 28 named comparisons across both probes. The parent test adds no comparison. Also run `node --test test/gen_commit.test.cjs test/gen_hooks.test.cjs test/examples.test.cjs` on the built editor for multi-node output, retries and gallery observer cleanup. The React comparison covers only its named cases.
+| Group | Cases | Observations |
+| --- | ---: | --- |
+| Class updates | 13 | State patches, incoming props, skipped and forced updates, callbacks, removal, sibling order and the updater receiver |
+| Hooks | 10 | State replacement, reducers, equality, refs, memoization, effects, cleanup and keyed remounts |
+| Composition | 7 | Context through memoized components, pure class updates, portal targets, field IDs, imperative handles, store subscriptions and error boundaries |
+| DOM | 5 | Fragment ranges, key and type changes, controlled fields, event replacement and SVG styles |
+
+The ID probe compares label associations and identity across moves and remounts. Each renderer chooses its own ID format. The handle probe passes an ordinary `handleRef` prop so both renderers receive the same ref. The error boundary probe checks the fallback DOM during `componentDidCatch` and recovery after a key change.
+
+Also run `node --test test/gen_commit.test.cjs test/gen_hooks.test.cjs test/examples.test.cjs` on the built editor for multi-node output, retries and gallery observer cleanup. The React comparison covers only its named cases.
 
 ## Evidence
 

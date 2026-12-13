@@ -11,7 +11,8 @@ async function compare(name) {
         const {createElement: h, useState, useReducer, useRef, useMemo, useCallback, useLayoutEffect, useEffect} = api
         const host = document.createElement('main')
         document.body.append(host)
-        const root = (api === React ? ReactDOM : api).createRoot(host)
+        const {createRoot, createPortal} = api === React ? ReactDOM : api
+        const root = createRoot(host)
         const trace = []
         const log = (...entry) => {
             trace.push(entry)
@@ -291,6 +292,183 @@ async function compare(name) {
             stale(99)
             await tick()
             log('remounted', a !== host.querySelector('button'), host.textContent)
+        } else if (name === 'context through memo') {
+            const Theme = api.createContext('default')
+            const Read = api.memo(function Read({id}) {
+                const theme = api.useContext(Theme)
+                useLayoutEffect(() => log('commit', id, theme))
+                return h('span', null, theme)
+            })
+
+            function App({value}) {
+                return h('div', null, h(Read, {id: 'outside'}),
+                    h(Theme.Provider, {value}, h(Read, {id: 'inside'}),
+                        h(Theme.Provider, {value: 'local'}, h(Read, {id: 'nested'}))))
+            }
+
+            for (const value of ['light', 'light', 'dark']) {
+                await render(App, {value})
+            }
+        } else if (name === 'pure component props and state') {
+            class Counter extends api.PureComponent {
+                state = {n: 0}
+
+                componentDidUpdate() {
+                    log('updated', this.props.step, this.state.n)
+                }
+
+                render() {
+                    const onClick = () => this.setState({n: this.props.step})
+                    return h('button', {onClick}, this.props.step, '/', this.state.n)
+                }
+            }
+
+            await render(Counter, {step: 1})
+            await render(Counter, {step: 1})
+            await click()
+            await click()
+            await render(Counter, {step: 2})
+            await click()
+        } else if (name === 'portal target and context') {
+            const Theme = api.createContext('default')
+            const first = document.createElement('aside')
+            const second = document.createElement('aside')
+            document.body.append(first, second)
+            function Panel() {
+                const theme = api.useContext(Theme)
+                const [n, set] = useState(0)
+                return h('button', {onClick: () => set(n + 1)}, theme, n)
+            }
+
+            function App({target, value}) {
+                return h(Theme.Provider, {value}, 'anchor', target && createPortal(h(Panel), target))
+            }
+
+            await render(App, {target: first, value: 'light'})
+            const button = first.querySelector('button')
+            button.click()
+            await tick()
+            log('clicked', first.textContent)
+            await render(App, {target: first, value: 'dark'})
+            log('updated', first.textContent, button === first.querySelector('button'))
+            await render(App, {target: second, value: 'moved'})
+            log('moved', first.textContent, second.textContent, button.isConnected)
+            await render(App, {target: null, value: 'closed'})
+            log('closed', second.textContent)
+            first.remove()
+            second.remove()
+        } else if (name === 'keyed field IDs') {
+            function Field({name}) {
+                const id = api.useId()
+                return h('div', null, h('label', {htmlFor: id}, name), h('input', {id}))
+            }
+
+            function Form({order}) {
+                return [...order].map(name => h(Field, {key: name, name}))
+            }
+
+            const ids = new Map()
+            for (const order of ['ab', 'ba', 'b', 'ab']) {
+                await render(Form, {order})
+                for (const label of host.querySelectorAll('label')) {
+                    const field = label.nextElementSibling
+                    if (!ids.has(field.id)) {
+                        ids.set(field.id, ids.size)
+                    }
+
+                    log('field', label.textContent, label.control === field, ids.get(field.id))
+                }
+            }
+        } else if (name === 'imperative handle replacement') {
+            function Field({handleRef, value}) {
+                const node = useRef(null)
+                api.useImperativeHandle(handleRef, () => ({text: node.current.textContent}), [value])
+                return h('span', {ref: node}, value)
+            }
+
+            const handleRef = api.createRef()
+            await render(Field, {handleRef, value: 'a'})
+            const first = handleRef.current
+            await render(Field, {handleRef, value: 'a'})
+            log('stable', first.text, first === handleRef.current)
+            const callback = handle => log('handle', handle?.text ?? null, handleRef.current === null)
+            await render(Field, {handleRef: callback, value: 'a'})
+            await render(Field, {handleRef: callback, value: 'b'})
+        } else if (name === 'external store subscription') {
+            function store(value) {
+                const listeners = new Set()
+                return {
+                    subscribe(listener) {
+                        listeners.add(listener)
+                        log('subscribe', value)
+                        return () => {
+                            listeners.delete(listener)
+                            log('unsubscribe', value)
+                        }
+                    },
+                    getSnapshot: () => value,
+                    publish(next) {
+                        value = next
+                        log('publish', value, listeners.size)
+                        listeners.forEach(listener => listener())
+                    },
+                }
+            }
+
+            function View({source}) {
+                const value = api.useSyncExternalStore(source.subscribe, source.getSnapshot)
+                useLayoutEffect(() => log('commit', value))
+                return h('span', null, value)
+            }
+
+            const first = store('a')
+            const second = store('b')
+            await render(View, {source: first})
+            for (const next of ['a', 'changed']) {
+                first.publish(next)
+                await tick()
+                log('snapshot', host.textContent)
+            }
+
+            await render(View, {source: second})
+            first.publish('stale')
+            second.publish('current')
+            await tick()
+            log('snapshot', host.textContent)
+        } else if (name === 'class error boundary') {
+            const Base = api === React ? React.Component : gen.GenComponent
+            class Boundary extends Base {
+                state = {message: null}
+
+                static getDerivedStateFromError(error) {
+                    return {message: error.message}
+                }
+
+                componentDidCatch(error, info) {
+                    log('caught', error.message, info.componentStack.includes('Child'), host.textContent)
+                }
+
+                render() {
+                    return this.state.message ?? this.props.children
+                }
+            }
+
+            function Child({fail}) {
+                if (fail) {
+                    throw new Error('broken')
+                }
+
+                return 'ready'
+            }
+
+            function App({fail, version}) {
+                return h(Boundary, {key: version}, h(Child, {fail}))
+            }
+
+            await render(App, {fail: false, version: 1})
+            await render(App, {fail: true, version: 1})
+            await render(App, {fail: false, version: 1})
+            await render(App, {fail: false, version: 2})
         } else if (name === 'keyed fragment ranges') {
             function Pair({id, hidden}) {
                 const [label] = useState(id)
@@ -400,7 +578,9 @@ test('GenOptimizer Hooks and DOM updates match React DOM 18.3.1 in Chrome', asyn
 
     for (const name of ['state batching', 'replacement and function values', 'reducer and incoming props', 'ref, memo and callback identity',
         'equal state', 'effect dependencies and ref cleanup', 'parent and sibling effects', 'updates from effects',
-        'keyed reorder and remount', 'effects after reorder and deletion', 'keyed fragment ranges', 'identity by type and key',
+        'keyed reorder and remount', 'effects after reorder and deletion', 'context through memo', 'pure component props and state',
+        'portal target and context', 'keyed field IDs', 'imperative handle replacement', 'external store subscription',
+        'class error boundary', 'keyed fragment ranges', 'identity by type and key',
         'controlled form updates', 'event update and release', 'svg and style patch']) {
         await t.test(name, async () => {
             const {react, gen} = await page.evaluate(compare, name)
