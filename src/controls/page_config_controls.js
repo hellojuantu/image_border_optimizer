@@ -111,7 +111,7 @@ export default class PageConfigControls extends GenControls {
     toggleLock() {
         this.toolLocked = !this.toolLocked
         if (this.toolLocked) {
-            this.views.tools()
+            this.views.toolbar()
         } else {
             this.setTool('select')
         }
@@ -128,7 +128,7 @@ export default class PageConfigControls extends GenControls {
         this.scene.tool = tool
         this.scene.syncWelcome()
         this.optimizer.setCursor(tool === 'select' ? 'default' : tool === 'text' ? 'text' : 'crosshair')
-        this.views.tools()
+        this.views.toolbar()
         this.scene.getComponent('layers').buildWith()
         if (tool === 'pen') {
             config.penColor.value = config.penColor.default
@@ -147,7 +147,7 @@ export default class PageConfigControls extends GenControls {
     setZoom(percentage) {
         percentage = Math.min(1600, Math.max(1, percentage))
         config.zoom.value = percentage
-        this.views.zoom()
+        this.views.footer()
         this.panel.view.zoom = percentage
         this.textControl.updateFloatTextPosition(percentage / 100)
         this.optimizer.requestDraw()
@@ -430,7 +430,6 @@ export default class PageConfigControls extends GenControls {
         this.scene.unbindComponent('welcome')
         this.shapeControl.selection.clear()
         config.index.value = index
-        this.views.menu()
         this.setTool('select')
         this.viewport.sync()
         this.shapeControl.refreshLayers()

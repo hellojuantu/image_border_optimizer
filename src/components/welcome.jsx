@@ -1,12 +1,20 @@
 import {GenComponent} from '@inktack/gen-optimizer'
 import {icon} from './icons'
+import {compact} from './mobile'
 import '../public/css/welcome.css'
+
+function contrast(color) {
+    const [r, g, b] = color.slice(1).match(/../g).map(pair => parseInt(pair, 16) / 255)
+    const light = [r, g, b].map(channel => channel <= .04045 ? channel / 12.92 : ((channel + .055) / 1.055) ** 2.4)
+    const luminance = .2126 * light[0] + .7152 * light[1] + .0722 * light[2]
+    return luminance < .18 ? 'welcome dark-paper' : luminance < .92 ? 'welcome tinted-paper' : 'welcome'
+}
 
 export default class Welcome extends GenComponent {
     render() {
         const modifier = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl+'
         return (
-            <aside className="welcome" aria-label="Getting started" ref={root => this.root = root}>
+            <aside className={contrast(this.scene.panel.paper.color)} aria-label="Getting started">
                 <div className="welcome-content">
                     <h1><span className="ink-logo">InkTack</span></h1>
                     <p className="welcome-desktop">Drop an image, paste, or draw.</p>
@@ -26,10 +34,8 @@ export default class Welcome extends GenComponent {
     }
 
     componentDidMount() {
-        const {root} = this
         const app = document.getElementById('app')
         const toggle = app.querySelector('[data-focus-mode]')
-        const {compact} = this.scene.getComponent('mobile')
         const panels = show => {
             app.classList.toggle('starting', !show)
             toggle.title = show ? 'Focus mode' : 'Show panels'
@@ -40,17 +46,5 @@ export default class Welcome extends GenComponent {
         layout()
         this.listen(compact, 'change', layout)
         this.onCleanup(() => panels(true))
-
-        const contrast = () => {
-            const color = this.scene.panel.paper.color
-            const [r, g, b] = color.slice(1).match(/../g).map(pair => parseInt(pair, 16) / 255)
-            const light = [r, g, b].map(channel => channel <= .04045 ? channel / 12.92 : ((channel + .055) / 1.055) ** 2.4)
-            const luminance = .2126 * light[0] + .7152 * light[1] + .0722 * light[2]
-            root.classList.toggle('dark-paper', luminance < .18)
-            root.classList.toggle('tinted-paper', luminance >= .18 && luminance < .92)
-        }
-
-        contrast()
-        this.listen(document.querySelector('.board-settings'), 'input', contrast)
     }
 }

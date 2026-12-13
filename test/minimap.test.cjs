@@ -152,5 +152,5 @@ test('the overview follows the active image frame and is released with its scene
     assert.equal(await boardInk(page), null)
     await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide', {persisted: false})))
     assert.equal(await page.locator('.minimap').count(), 0)
-    assert.equal(await toggle(page).getAttribute('aria-pressed'), 'false')
+    assert.equal(await page.locator('[data-minimap]').count(), 0)
 })

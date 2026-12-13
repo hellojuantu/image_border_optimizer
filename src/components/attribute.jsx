@@ -1,5 +1,7 @@
 import {GenComponent} from '@inktack/gen-optimizer'
 import {icon} from './icons'
+import CanvasSize from './canvas_size'
+import {compact} from './mobile'
 import {normalizeAngle} from '../gen_optimizer/rotation'
 import {Choice} from './choice'
 import {styleProperties} from '../controls/layer_style'
@@ -340,6 +342,7 @@ export default class Attribute extends GenComponent {
                         {shapeControl.crop ? <ImageCrop control={shapeControl}/> : content}
                     </form>
                 </div>
+                {compact.matches && <CanvasSize page={this.control}/>}
             </>
         )
     }
