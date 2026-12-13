@@ -70,7 +70,7 @@ test('an empty board keeps the guide and hides panel controls until there is som
     await page.keyboard.press('Escape')
     await checkEmpty()
     await command(page, 'New canvas')
-    await welcome(page).waitFor()
+    assert.ok(await welcome(page).isHidden())
     assert.ok(await page.locator('.attr-container').isHidden())
     assert.equal(await page.locator('.image-block:visible').count(), 2)
     await page.getByRole('button', {name: 'Delete canvas'}).first().click()
@@ -205,7 +205,7 @@ test('undo to an empty canvas restores the guide only after leaving a continuous
     assert.ok(await welcome(page).isVisible())
 })
 
-test('empty drafts, new canvases and removing the last layer bring back the guide', async t => {
+test('the guide returns for an empty board but stays hidden when switching canvases', async t => {
     const page = await starter(t)
     await page.keyboard.press('Escape')
     await page.reload()
@@ -218,7 +218,7 @@ test('empty drafts, new canvases and removing the last layer bring back the guid
     await page.locator('.layer-label').waitFor()
     assert.ok(await welcome(page).isHidden())
     await command(page, 'New canvas')
-    await welcome(page).waitFor()
+    assert.ok(await welcome(page).isHidden())
     await page.locator('.image-block').first().click()
     await page.locator('.layer-label').waitFor()
     assert.ok(await welcome(page).isHidden())

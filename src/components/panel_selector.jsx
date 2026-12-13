@@ -54,6 +54,7 @@ export default class PanelSelector extends GenComponent {
                 }
 
                 this.buildWith()
+                this.scene.syncWelcome()
                 this.control.views.toolbar()
             }
 
