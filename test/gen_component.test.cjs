@@ -2,7 +2,7 @@ const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {GenComponent} = require('@inktack/gen-optimizer')
 
-test('state updates batch, explicit props supersede a queued render and unchanged state stays idle', async () => {
+test('object patches share a snapshot and explicit props consume queued updates', async () => {
     const renders = []
     class Counter extends GenComponent {
         state = {value: 0}
@@ -22,10 +22,10 @@ test('state updates batch, explicit props supersede a queued render and unchange
     count.setState({value: 3})
     count.buildWith('B')
     await Promise.resolve()
-    assert.deepEqual(renders, [['A', 0], ['A', 2], ['B', 3]])
+    assert.deepEqual(renders, [['A', 0], ['A', 1], ['A', 2], ['B', 3]])
 })
 
-test('functional updates read the latest state synchronously and batch with object patches', async () => {
+test('functional patches compose in order when the batch commits', async () => {
     const renders = []
     const count = new GenComponent()
     count.render = () => renders.push(count.state.value)
@@ -34,18 +34,21 @@ test('functional updates read the latest state synchronously and batch with obje
     count.setState({value: 1, label: 'Total'})
     count.setState(increment)
     count.setState(increment)
-    assert.deepEqual(count.state, {value: 3, label: 'Total'})
+    assert.deepEqual(count.state, {})
     assert.deepEqual(renders, [undefined])
     await Promise.resolve()
     assert.deepEqual(renders, [undefined, 3])
 
+    assert.deepEqual(count.state, {value: 3, label: 'Total'})
     const state = count.state
     count.setState(() => null)
     count.setState(() => undefined)
     count.setState(null)
-    count.setState(({value}) => ({value}))
+    const callbacks = []
+    count.setState(() => null, () => callbacks.push(count.state.value))
     await Promise.resolve()
     assert.equal(count.state, state)
+    assert.deepEqual(callbacks, [3])
     assert.deepEqual(renders, [undefined, 3])
 })
 
@@ -174,8 +177,8 @@ test('lifecycle hooks see the last rendered props and state across batched updat
     counter.unmount()
     assert.deepEqual(events, [
         ['render', 2, 0], ['mount', 2],
-        ['render', 3, 4], ['update', 2, 0],
-        ['render', 3, 7], ['update', 3, 4],
+        ['render', 3, 6], ['update', 2, 0],
+        ['render', 3, 9], ['update', 3, 6],
         ['unmount', 3],
     ])
 })
@@ -309,13 +312,13 @@ test('forced updates bypass the predicate once and callbacks follow each commit 
     })
 
     item.forceUpdate(() => events.push('forced'))
-    item.setState({n: 2}, () => events.push('last'))
+    item.setState({n: 2}, () => events.push('last ' + item.state.n))
     item.forceUpdate()
     assert.deepEqual(events, [])
     await Promise.resolve()
-    assert.deepEqual(events, ['render', 'updated', 'first', 'forced', 'last'])
+    assert.deepEqual(events, ['render', 'updated', 'first', 'forced', 'last 2'])
     await Promise.resolve()
-    assert.deepEqual(events, ['render', 'updated', 'first', 'forced', 'last', 'next batch'])
+    assert.deepEqual(events, ['render', 'updated', 'first', 'forced', 'last 2', 'next batch'])
 })
 
 test('a failed update check restores current state and retries the queued callbacks with committed props', async () => {
@@ -331,7 +334,7 @@ test('a failed update check restores current state and retries the queued callba
 
     item.setState({n: 42}, () => commits.push([item.props, item.state.n]))
     assert.throws(() => item.buildWith(''), /invalid label/)
-    assert.equal(item.state.n, 42)
+    assert.equal(item.state.n, undefined)
     assert.equal(item.props, 'saved')
     assert.deepEqual(commits, [])
     await Promise.resolve()
@@ -386,4 +389,31 @@ test('a rejected explicit render keeps both old and new callbacks in order for r
     assert.deepEqual(events, [])
     await Promise.resolve()
     assert.deepEqual(events, ['saved', 'first', 'newer'])
+})
+
+test('an update requested by a guard sees the next committed state', async () => {
+    const item = new GenComponent().buildWith()
+    let calls = 0
+    item.shouldComponentUpdate = (_, next) => {
+        if (++calls < 5 && !next.done) {
+            item.setState({done: true})
+        }
+
+        return true
+    }
+
+    item.setState({ready: true})
+    await Promise.resolve()
+    await Promise.resolve()
+    assert.deepEqual(item.state, {ready: true, done: true})
+    assert.equal(calls, 2)
+})
+
+test('an equal patch renders by default and runs its callback', async () => {
+    const events = []
+    const item = new GenComponent().buildWith()
+    item.render = () => events.push('render')
+    item.setState({}, () => events.push('callback'))
+    await Promise.resolve()
+    assert.deepEqual(events, ['render', 'callback'])
 })

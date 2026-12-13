@@ -144,3 +144,44 @@ test('a parent can remove a queued child without committing a stale update', asy
     assert.equal(updates, 0)
     assert.ok(child.signal.aborted)
 })
+
+test('a child removed before commit never executes its updater', async () => {
+    const parent = new GenComponent().buildWith()
+    const slot = childSlot(parent, () => new GenComponent())
+    const child = slot('first')
+    let calls = 0
+    child.setState(() => ({count: ++calls}))
+    slot(null)
+    await Promise.resolve()
+    assert.equal(calls, 0)
+})
+
+test('a reentrant child render cannot register two mount handlers', () => {
+    const parent = new GenComponent().buildWith()
+    const child = new GenComponent()
+    const slot = childSlot(parent, () => child)
+    let mounts = 0
+    child.componentDidMount = () => mounts++
+    child.render = value => {
+        if (value === 'outer') {
+            slot(1, 'nested')
+        }
+    }
+
+    assert.throws(() => slot(1, 'outer'), /already rendering/)
+    slot(1, 'retry')
+    assert.equal(child.props, 'retry')
+    assert.equal(mounts, 1)
+})
+
+test('a failed child cleanup is reported after releasing sibling slots', () => {
+    const parent = new GenComponent().buildWith()
+    const first = childSlot(parent, () => new GenComponent())('one')
+    const second = childSlot(parent, () => new GenComponent())('two')
+    first.componentWillUnmount = () => {
+        throw new Error('child cleanup failed')
+    }
+
+    assert.throws(() => parent.unmount(), /child cleanup failed/)
+    assert.ok(second.signal.aborted)
+})
