@@ -140,19 +140,7 @@ export const persistedConfig = {
         value: 'true',
         choices: {true: 'Display resolution', false: 'Image resolution'},
     },
-    API_TYPE: {
-        label: 'Compression',
-        value: 'default',
-        choices: {default: 'None', tinyPng: 'TinyPNG'},
-    },
-    API_VALUE: {
-        label: 'TinyPNG API key',
-        value: '',
-    },
 }
-
-export var API_SERVER = process.env.API_SERVER
-
 
 const frameFields = {
     imageOffset: {

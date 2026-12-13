@@ -69,7 +69,7 @@ dialog .fields {
     overscroll-behavior: contain;
 }
 
-dialog .setting-row:not([hidden]) {
+dialog .setting-row {
     display: grid;
     grid-template-columns: 124px minmax(0, 1fr);
     align-items: center;
@@ -92,11 +92,6 @@ dialog p[role=alert] {
 
 dialog p:empty {
     display: none;
-}
-
-dialog a {
-    white-space: nowrap;
-    color: var(--accent);
 }
 
 dialog .actions {
@@ -143,7 +138,7 @@ dialog button:disabled {
 }
 
 @media (max-width: 420px) {
-    dialog .setting-row:not([hidden]) {
+    dialog .setting-row {
         grid-template-columns: 1fr;
         gap: 4px;
     }

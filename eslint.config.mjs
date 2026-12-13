@@ -39,7 +39,7 @@ export default [
     {
         files: ['src/**/*.js'],
         rules: {'no-console': 'error'},
-        languageOptions: {globals: {...globals.browser, process: 'readonly'}},
+        languageOptions: {globals: globals.browser},
     },
     {
         files: ['webpack.*.js', 'test/**/*.cjs', 'test-support/**/*.cjs'],

@@ -9,7 +9,7 @@ export function loadSettings() {
             }
 
             const value = JSON.parse(raw)?.value
-            if (typeof value === 'string' && (!setting.choices || Object.hasOwn(setting.choices, value))) {
+            if (typeof value === 'string' && Object.hasOwn(setting.choices, value)) {
                 setting.value = value
             }
         } catch {
@@ -22,12 +22,8 @@ export function saveSettings(data) {
     const changes = []
     try {
         for (const [key, field] of Object.entries(persistedConfig)) {
-            if (!data.has(key)) {
-                continue
-            }
-
-            const value = data.get(key).trim()
-            if (value === field.value) {
+            const value = data.get(key)
+            if (!Object.hasOwn(field.choices, value) || value === field.value) {
                 continue
             }
 

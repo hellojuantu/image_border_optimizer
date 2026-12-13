@@ -8,7 +8,7 @@ Hold Space to pan or pinch to zoom. Press Q to keep drawing with the same tool.
 
 Drafts are saved in this browser. Choose **Save board** to take all canvases and images with you. Use **Open board** to edit the `.board` file on another device.
 
-Images stay in your browser unless you enable [TinyPNG](https://tinypng.com/developers) compression. The compression server receives the exported image and your API key.
+PNG and ZIP exports run entirely in your browser.
 
 ## Run locally
 
@@ -19,7 +19,7 @@ npm ci
 npm run dev
 ```
 
-Open [localhost:3000](http://localhost:3000). The development build uses `http://localhost:8222` for optional compression.
+Open [localhost:3000](http://localhost:3000).
 
 Run `npm test` to lint, build and test the editor. Use `npm run build` to produce the static site in `dist/`.
 
