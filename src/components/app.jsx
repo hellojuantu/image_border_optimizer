@@ -1,3 +1,4 @@
+import ThemePicker from './theme_picker'
 import CommandMenu from './command_menu'
 import BoardSettings from './board_settings'
 import MobilePanels, {compact} from './mobile'
@@ -62,31 +63,7 @@ class FileMenu extends CommandMenu {
                         <i data-icon="clear">{icon('clear')}</i><span>Clear</span>
                     </button>
                     <hr/>
-                    <div className="property-row theme-picker" role="radiogroup" aria-labelledby="theme-label">
-                        <span id="theme-label">Theme</span>
-                        <div className="theme-options">
-                            <label title="Light">
-                                <input type="radio" name="theme" value="light" aria-label="Light"/>
-                                <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">
-                                    <circle cx="12" cy="12" r="4"/>
-                                    <path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>
-                                </svg>
-                            </label>
-                            <label title="Dark">
-                                <input type="radio" name="theme" value="dark" aria-label="Dark"/>
-                                <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">
-                                    <path d="M20.8 13.2A9 9 0 0 1 10.8 3.2a9 9 0 1 0 10 10z"/>
-                                </svg>
-                            </label>
-                            <label title="System">
-                                <input type="radio" name="theme" value="system" aria-label="System" defaultChecked/>
-                                <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">
-                                    <rect x="3" y="4" width="18" height="13" rx="2"/>
-                                    <path d="M12 17v3M8 20h8"/>
-                                </svg>
-                            </label>
-                        </div>
-                    </div>
+                    <ThemePicker scene={page.scene}/>
                     <BoardSettings key={page.panel.paper} scene={page.scene}/>
                     <hr/>
                     <a href="https://github.com/hellojuantu/InkTack" className="command" target="_blank" rel="noopener noreferrer" aria-label="GitHub">

@@ -38,10 +38,7 @@ export function showShortcuts() {
         ...Object.values(zoomCommands).map(({name, modifier, key}) => [name, modifier === 'Cmd' ? cmd : modifier, key]),
     ]
 
-    const dialog = createDialog('Keyboard shortcuts', 'shortcuts', {
+    createDialog('Keyboard shortcuts', 'shortcuts', {
         children: <div className="fields">{section('Tools', tools, 'or')}{section('Editing', editing)}</div>,
-    })
-
-    document.body.append(dialog)
-    dialog.showModal()
+    }).show()
 }
