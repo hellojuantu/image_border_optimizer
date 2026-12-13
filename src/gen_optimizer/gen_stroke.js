@@ -1,6 +1,10 @@
 import GenBox from './gen_box'
 import {config} from '../config/config'
 
+function curve(path, x, y, nx, ny) {
+    path.quadraticCurveTo(x, y, (x + nx) / 2, (y + ny) / 2)
+}
+
 export default class GenStroke extends GenBox {
     constructor(scene, x, y) {
         super(scene, x, y)
@@ -26,6 +30,12 @@ export default class GenStroke extends GenBox {
     creating(x, y) {
         const [px, py] = this.samples.at(-1)
         if (px !== x || py !== y) {
+            if (!this.preview) {
+                this.preview = new Path2D()
+                this.preview.moveTo(px, py)
+            }
+
+            curve(this.preview, px, py, x, y)
             this.samples.push([x, y])
         }
     }
@@ -45,10 +55,18 @@ export default class GenStroke extends GenBox {
             this.x = (left + right - this.w) / 2
             this.y = (top + bottom - this.h) / 2
             this.vertices = this.samples.map(([x, y]) => [(x - this.x) / this.w, (y - this.y) / this.h])
+        } else if (this.samples) {
+            // Imported boards can contain vertices outside the nominal box.
+            this.overflow = this.vertices.some(([u, v]) => u < 0 || u > 1 || v < 0 || v > 1)
         }
 
+        this.preview = null
         this.samples = null
         super.idle()
+    }
+
+    outside(view) {
+        return !this.samples && !this.overflow && super.outside(view)
     }
 
     setupDraggers() {
@@ -70,6 +88,13 @@ export default class GenStroke extends GenBox {
     }
 
     path() {
+        if (this.preview) {
+            // Only the straight tail changes when the next sample arrives.
+            const path = new Path2D(this.preview)
+            path.lineTo(...this.samples.at(-1))
+            return path
+        }
+
         const {x, y, w, h, vertices, cache} = this
         if (cache && vertices === cache.vertices && x === cache.x && y === cache.y && w === cache.w && h === cache.h) {
             return cache.path
@@ -81,7 +106,7 @@ export default class GenStroke extends GenBox {
         for (let i = 0; i < points.length - 1; i++) {
             const [x, y] = points[i]
             const [nx, ny] = points[i + 1]
-            path.quadraticCurveTo(x, y, (x + nx) / 2, (y + ny) / 2)
+            curve(path, x, y, nx, ny)
         }
 
         path.lineTo(...points.at(-1))

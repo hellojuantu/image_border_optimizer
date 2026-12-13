@@ -579,11 +579,19 @@ export default class ShapeControls extends GenControls {
 
     draw() {
         const crop = this.crop
-        for (let i = this.shapes.length - 1; i >= 0; i--) {
-            const shape = this.shapes[i]
+        const {shapes, canvas} = this
+        // prepareBoard applies only scale and translation. Allow a pixel for antialiasing.
+        const {a, d, e, f} = this.context.getTransform()
+        const view = {
+            left: (-e - 1) / a, right: (canvas.width - e + 1) / a,
+            top: (-f - 1) / d, bottom: (canvas.height - f + 1) / d,
+        }
+
+        for (let i = shapes.length - 1; i >= 0; i--) {
+            const shape = shapes[i]
             if (this.eraser) {
                 this.eraser.draw(shape)
-            } else if (!shape.editing && shape !== crop?.shape) {
+            } else if (!shape.editing && shape !== crop?.shape && !shape.outside?.(view)) {
                 shape.render()
             }
         }
