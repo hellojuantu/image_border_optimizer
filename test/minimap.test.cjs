@@ -1,7 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
-const {saveCanvasPng, editor, drag, zoomAction, command} = require('../test-support/editor.cjs')
+const {saveCanvasPng, boardPanel, editor, drag, zoomAction, command} = require('../test-support/editor.cjs')
 
 const toggle = page => page.getByRole('button', {name: 'Minimap', exact: true})
 const viewport = page => page.locator('.minimap-viewport')
@@ -103,7 +103,8 @@ test('clicking distant content recenters the canvas without editing layers, expo
     assert.ok(away.width < full.width / 2 && ink.x + map.x < away.x)
     await page.mouse.click(map.x + ink.x, map.y + ink.y)
     await page.mouse.click(640, 360)
-    assert.equal(await page.getByLabel('X', {exact: true}).inputValue(), '630')
+    assert.equal(await page.locator('.layer-label').getAttribute('aria-pressed'), 'true')
+    assert.equal((await boardPanel(page)).layers[0].x, 630)
     await zoomAction(page, 'Zoom in')
     assert.equal(await page.locator('[data-zoom-menu]').innerText(), '125%')
     assert.ok(await viewport(page).isVisible())
@@ -127,7 +128,8 @@ test('dragging the viewport tracks pointer movement and idle hover leaves the ov
     assert.ok(Math.abs(moved.x - box.x - 24) < 1)
     await page.mouse.up()
     await page.mouse.click(520, 280)
-    assert.equal(await page.getByLabel('X', {exact: true}).inputValue(), '630')
+    assert.equal(await page.locator('.layer-label').getAttribute('aria-pressed'), 'true')
+    assert.equal((await boardPanel(page)).layers[0].x, 630)
     const canvas = page.locator('.minimap canvas')
     await canvas.evaluate(async element => {
         await new Promise(requestAnimationFrame)

@@ -1,7 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
-const {saveCanvasPng, zoomPercent, editor, zoomAction, drag, command, openTransform} = require('../test-support/editor.cjs')
+const {boardPanel, saveCanvasPng, zoomPercent, editor, zoomAction, drag, command} = require('../test-support/editor.cjs')
 
 async function exportPng(page) {
     const download = await saveCanvasPng(page)
@@ -80,8 +80,6 @@ test('an image fits on import and keeps independent zoom and PNG bounds after na
     })
 
     await page.locator('.layer-label').waitFor()
-    await openTransform(page)
-    const origin = Number(await page.getByLabel('X', {exact: true}).inputValue())
     const fit = Number(await zoomPercent(page))
     assert.ok(fit > 0 && fit < 100)
     const [x, y] = await page.evaluate(() => {
@@ -92,7 +90,8 @@ test('an image fits on import and keeps independent zoom and PNG bounds after na
 
     await page.keyboard.press('r')
     await drag(page, [x, y], [x + 50, y + 50])
-    assert.ok(Math.abs(Number(await page.getByLabel('X', {exact: true}).inputValue()) - origin - 800) < 2)
+    const [rectangle, image] = (await boardPanel(page)).layers
+    assert.ok(Math.abs(rectangle.x - image.x - 800) < 2)
     const png = await exportPng(page)
     assert.equal(png.readUInt32BE(16), 1640)
     assert.equal(png.readUInt32BE(20), 840)
@@ -180,18 +179,12 @@ test('the old workspace resets once and new whiteboard edits survive reload', as
     assert.deepEqual(await exportPng(page), png)
 })
 
-test('the image transform fields resize the layer and export its padded bounds', async t => {
+test('dragging the image corner resizes the layer and exports its padded bounds', async t => {
     const page = await editor(t)
     await page.locator('#layer-upload').setInputFiles('test/fixtures/tile.png')
-    await openTransform(page)
-    for (const [name, value] of [['Shape width', '340'], ['Shape height', '180']]) {
-        const field = page.getByLabel(name)
-        await field.click()
-        assert.ok(await field.evaluate(input => input === document.activeElement))
-        await field.selectText()
-        await page.keyboard.type(value)
-    }
-
+    await page.locator('.layer-label').waitFor()
+    const {x, y, w, h} = (await boardPanel(page)).layers[0]
+    await drag(page, [x + w, y + h], [x + 340, y + 180])
     const png = await exportPng(page)
     assert.equal(png.readUInt32BE(16), 380)
     assert.equal(png.readUInt32BE(20), 220)
@@ -201,7 +194,7 @@ test('resizing a fitted desktop board keeps the drawing visible without overridi
     const page = await editor(t)
     await page.setViewportSize({width: 1440, height: 900})
     await page.goto('https://editor.test/?demo=release')
-    await page.getByRole('button', {name: 'Transform', exact: true}).waitFor()
+    await page.locator('.layer-label').nth(7).waitFor()
     assert.equal(await zoomPercent(page), '100')
     await page.setViewportSize({width: 701, height: 610})
     const settled = () => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))

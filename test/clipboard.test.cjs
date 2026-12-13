@@ -1,6 +1,6 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
-const {openTransform, editor, command, drag} = require('../test-support/editor.cjs')
+const {boardPanel, editor, command, drag} = require('../test-support/editor.cjs')
 
 async function clipboard(page, type, text) {
     return page.evaluate(({type, text}) => {
@@ -71,9 +71,8 @@ test('Insert image and an image paste add editable layers to the current canvas'
     await picker.setFiles('test/fixtures/tile.png')
     const rows = page.locator('.layer-label')
     await rows.first().waitFor()
-    await openTransform(page)
-    const x = page.getByLabel('X', {exact: true})
-    await x.fill('305')
+    const {x, y, w, h} = (await boardPanel(page)).layers[0]
+    await drag(page, [x + w / 2, y + h / 2], [x + w / 2 + 60, y + h / 2])
     await page.locator('#id-canvas').focus()
     await page.evaluate(async () => {
         const canvas = document.createElement('canvas')
@@ -89,8 +88,7 @@ test('Insert image and an image paste add editable layers to the current canvas'
     assert.deepEqual(await rows.allInnerTexts(), ['pasted.png', 'tile.png'])
     await page.keyboard.press('Control+z')
     await rows.nth(1).waitFor({state: 'detached'})
-    await rows.first().click()
-    assert.equal(await x.inputValue(), '305')
+    assert.equal((await boardPanel(page)).layers[0].x, x + 60)
 })
 
 test('switching canvases while an image decodes cancels the import', async t => {

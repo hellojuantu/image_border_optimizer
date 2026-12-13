@@ -1,11 +1,11 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
-const {editor, drag} = require('../test-support/editor.cjs')
+const {setWidth, editor, drag} = require('../test-support/editor.cjs')
 
 async function board(t) {
     const page = await editor(t)
     await page.getByTitle('Pen', {exact: true}).click()
-    await page.getByLabel('Pen width').fill('8')
+    await setWidth(page, 8)
     for (const x of [380, 520]) {
         await drag(page, [x, 180], [x, 300])
     }

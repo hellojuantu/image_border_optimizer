@@ -147,7 +147,7 @@
     border-color: var(--surface);
 }
 
-[data-theme=dark] .ink-palette button:is([aria-pressed=true], :hover) {
+[data-theme=dark] .ink-palette button[aria-pressed=true] {
     box-shadow: 0 0 0 1.5px var(--accent);
 }
 

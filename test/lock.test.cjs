@@ -2,7 +2,7 @@ const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
 const path = require('node:path')
-const {saveCanvasPng, editor, drag, getBrowser} = require('../test-support/editor.cjs')
+const {boardPanel, saveCanvasPng, editor, drag, getBrowser} = require('../test-support/editor.cjs')
 
 async function draw(page, key, from, to) {
     await page.keyboard.press(key)
@@ -43,7 +43,7 @@ test('locking protects geometry, label and PNG, with one undo and a persistent l
     await canvas.click({position, button: 'right'})
     await action(page, 'Lock').click()
     assert.ok(await unlock.isVisible())
-    assert.ok(await page.getByLabel('Shape width').isHidden())
+    assert.ok(await page.getByRole('button', {name: 'Custom width'}).isHidden())
     await page.keyboard.press('Control+z')
     await label.hover()
     assert.ok(await page.getByRole('button', {name: 'Lock layer'}).isVisible())
@@ -67,11 +67,11 @@ test('locking protects geometry, label and PNG, with one undo and a persistent l
     assert.deepEqual(await png(page), original)
     await canvas.click({position, button: 'right'})
     await action(page, 'Unlock').click()
-    assert.equal(await page.getByLabel('X', {exact: true}).inputValue(), '330')
-    assert.equal(await page.getByLabel('Y', {exact: true}).inputValue(), '180')
-    assert.equal(await page.getByLabel('Shape width').inputValue(), '160')
+    const {x, y, w, h} = (await boardPanel(page)).layers[0]
+    assert.deepEqual([x, y, w, h], [330, 180, 160, 100])
     await drag(page, [410, 230], [450, 250])
-    assert.equal(await page.getByLabel('X', {exact: true}).inputValue(), '370')
+    const moved = (await boardPanel(page)).layers[0]
+    assert.deepEqual([moved.x, moved.y], [370, 200])
 })
 
 test('clicking a locked shape selects it read-only and offers an undoable unlock on the canvas', async t => {
@@ -93,7 +93,7 @@ test('clicking a locked shape selects it read-only and offers an undoable unlock
     await page.keyboard.press('ArrowRight')
     await page.keyboard.press('Enter')
     assert.equal(await page.locator('#id-text').count(), 0)
-    assert.ok(await page.getByLabel('Shape width').isHidden())
+    assert.ok(await page.getByRole('button', {name: 'Custom width'}).isHidden())
     const button = await unlock.boundingBox()
     assert.equal(button.x, 330)
     assert.ok(button.y + button.height < 180)
@@ -104,7 +104,8 @@ test('clicking a locked shape selects it read-only and offers an undoable unlock
     assert.equal((await unlock.boundingBox()).width, button.width)
     await unlock.click()
     await unlock.waitFor({state: 'hidden'})
-    assert.equal(await page.getByLabel('X', {exact: true}).inputValue(), '330')
+    assert.ok(await page.getByRole('button', {name: 'Custom width'}).isVisible())
+    assert.equal((await boardPanel(page)).layers[0].x, 330)
     await page.keyboard.press('Control+z')
     await page.getByRole('button', {name: 'Unlock layer'}).waitFor()
 })
@@ -164,10 +165,8 @@ test('locking a group excludes all members from marquee selection and erasing un
     assert.equal(await selected.count(), 2)
     await drag(page, [360, 230], [380, 250])
     await page.getByRole('button', {name: 'Ungroup', exact: true}).click()
-    await rows.last().click()
-    assert.equal(await page.getByLabel('X', {exact: true}).inputValue(), '330')
-    await rows.first().click()
-    assert.equal(await page.getByLabel('X', {exact: true}).inputValue(), '500')
+    const {layers} = await boardPanel(page)
+    assert.deepEqual(layers.map(({x, y}) => [x, y]), [[500, 200], [330, 200]])
 })
 
 test('locked layers allow click-through but keep their own right-click and keyboard unlock actions', async t => {

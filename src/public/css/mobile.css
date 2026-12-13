@@ -164,27 +164,23 @@
         padding-inline: 14px;
     }
 
-    .home .property-row {
-        grid-template-columns: minmax(0, 1fr) 138px;
-    }
-
     .home input:not([type=range]), body .color-picker input[type=text] {
         font-size: 16px;
     }
 
-    .home .color-trigger {
+    .file-menu .color-trigger {
         justify-content: flex-start;
         font-size: 13px;
         gap: 9px;
     }
 
-    .home .color-trigger::before {
+    .file-menu .color-trigger::before {
         width: 20px;
         height: 20px;
     }
 
-    .home .ink-palette button {
-        width: 36px;
+    .home .paint .ink-palette button {
+        width: min(36px, (100% - 10px) / 6);
     }
 
     .quick-colors {

@@ -98,17 +98,17 @@ export function Typography({fonts, targets, containers, onChange, onAlign}) {
     return (
         <section className="typography">
             <div className="property-row">
-                <label htmlFor="font-family">Font family</label>
+                <span>Font family</span>
                 <Choice id="font-family" name="fontFamily" label="Font family" value={family} options={options}
                     placeholder="Mixed" optionStyle={fontFamily => ({fontFamily})}
                     onChange={value => update('fontFamily', () => value)}/>
             </div>
             <div className="property-row">
-                <label htmlFor="font-size">Font size</label>
+                <span>Font size</span>
                 <div className="font-stepper">
                     <button type="button" aria-label="Decrease font size" onClick={() => resize(null, -1)}
                         disabled={styles.every(style => parseFloat(style.fontSize) <= 1)}>−</button>
-                    <input className="gen-input" id="font-size" type="number" min="1" step="any" placeholder="—"
+                    <input className="gen-input" id="font-size" aria-label="Font size" type="number" min="1" step="any" placeholder="—"
                         value={size} onInput={inputSize} onBlur={({target}) => target.value = size}/>
                     <button type="button" aria-label="Increase font size" onClick={() => resize(null, 1)}>+</button>
                 </div>

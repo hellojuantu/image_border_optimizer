@@ -1,6 +1,6 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
-const {editor, drag} = require('../test-support/editor.cjs')
+const {boardPanel, editor, drag} = require('../test-support/editor.cjs')
 
 test('a cached page keeps its editor while final teardown releases shortcuts, paste and pending work', async t => {
     const page = await editor(t)
@@ -49,6 +49,7 @@ test('leaving mid-drag releases the pointer and restores the last completed geom
     assert.ok(!await captured())
     await page.mouse.up()
     await page.reload()
-    await page.locator('.layer-label').click()
-    assert.equal(await page.getByLabel('Shape width').inputValue(), '120')
+    await page.locator('.layer-label').waitFor()
+    const [{x, y, w, h}] = (await boardPanel(page)).layers
+    assert.deepEqual([x, y, w, h], [340, 160, 120, 110])
 })

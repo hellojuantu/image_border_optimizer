@@ -100,7 +100,7 @@ function readLayer(layer, source) {
             }
         }
 
-        record.opacity = number(layer.opacity, 0, 100)
+        record.opacity = number(layer.opacity, config.opacity.min, config.opacity.max)
 
         if (layer.crop !== undefined) {
             const {x, y, w, h} = layer.crop
@@ -128,7 +128,7 @@ function readLayer(layer, source) {
 
     check(['Solid', 'Dashed', 'Dotted'].includes(layer.pattern))
     record.pattern = layer.pattern
-    record.opacity = number(layer.opacity, 1, 100)
+    record.opacity = number(layer.opacity, config.opacity.min, config.opacity.max)
     if (label) {
         record.label = textStyle(label, type)
     }

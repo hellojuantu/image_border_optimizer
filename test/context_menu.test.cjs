@@ -1,6 +1,6 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
-const {editor, drag, openTransform, command} = require('../test-support/editor.cjs')
+const {setWidth, boardPanel, editor, drag, command} = require('../test-support/editor.cjs')
 
 async function draw(page, tool, from, to) {
     await page.locator('.tools').getByTitle(tool, {exact: true}).click()
@@ -100,8 +100,8 @@ test('a handle can cross the opposite corner even if a frame lands exactly at ze
     await page.mouse.move(box.x + 470, box.y + 280)
     await page.mouse.up()
     assert.deepEqual(await page.locator('.layer-label').allInnerTexts(), ['Rectangle'])
-    assert.equal(await page.getByLabel('Shape width').inputValue(), '50')
-    assert.equal(await page.getByLabel('Shape height').inputValue(), '40')
+    const {x, y, w, h} = (await boardPanel(page)).layers[0]
+    assert.deepEqual([x, y, w, h], [420, 240, 50, 40])
 })
 
 test('text commands use the edited value and a deleted draft stays deleted after reload', async t => {
@@ -146,10 +146,8 @@ test('a group moves and opens its menu from the gap between its members', async 
     assert.equal(await page.locator('.layer-label[aria-pressed=true]').count(), 2)
     await canvas.click({button: 'right', position: {x: 500, y: 220}})
     await action(page, 'Ungroup').click()
-    await page.locator('.layer-label').last().click()
-    assert.equal(await page.getByLabel('X', {exact: true}).inputValue(), '340')
-    await page.locator('.layer-label').first().click()
-    assert.equal(await page.getByLabel('X', {exact: true}).inputValue(), '570')
+    const {layers} = await boardPanel(page)
+    assert.deepEqual(layers.map(({x, y}) => [x, y]), [[570, 180], [340, 180]])
 })
 
 test('toggling Hand or Eraser and pressing Escape return to the previous drawing tool', async t => {
@@ -182,7 +180,7 @@ test('style actions share the shortcut clipboard, skip disabled items and undo i
     const source = rows.getByRole('button', {name: 'Rectangle', exact: true})
     const target = rows.getByRole('button', {name: 'Ellipse', exact: true})
     const width = page.getByLabel('Stroke width')
-    await width.fill('7')
+    await setWidth(page, 7)
     await source.press('Shift+F10')
     assert.ok(await action(page, 'Paste style').isDisabled())
     await page.keyboard.press('End')
@@ -197,7 +195,7 @@ test('style actions share the shortcut clipboard, skip disabled items and undo i
     await target.click()
     assert.equal(await width.inputValue(), '2')
     await source.click()
-    await width.fill('5')
+    await setWidth(page, 5)
     await source.focus()
     await page.keyboard.press('Control+Alt+c')
     await target.click({button: 'right'})
@@ -252,9 +250,8 @@ test('canvas paste places editable layers at the click and distinguishes copied 
     await blank()
     await action(page, 'Paste copied layers').click()
     assert.deepEqual(await rows.allInnerTexts(), ['Rectangle', 'Rectangle'])
-    await openTransform(page)
-    assert.equal(await page.getByLabel('X', {exact: true}).inputValue(), '420')
-    assert.equal(await page.getByLabel('Y', {exact: true}).inputValue(), '420')
+    const {x, y} = (await boardPanel(page)).layers[0]
+    assert.deepEqual([x, y], [420, 420])
     await page.keyboard.press('Control+z')
     await rows.nth(1).waitFor({state: 'detached'})
     await blank()

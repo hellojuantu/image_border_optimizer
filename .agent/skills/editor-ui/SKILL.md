@@ -16,7 +16,7 @@ For layout changes alone, run `.agent/skills/editor-ui/layout.test.cjs`.
 
 | Review | Automated check |
 | --- | --- |
-| Selection controls, grouping order and minimap size | [Desktop checks](layout.test.cjs) |
+| Inspector spacing, dividers, heading clicks, color picker scrolling and grouping order | [Layout checks](layout.test.cjs) |
 | Menu alignment, grid thumb and scrollbars | [Theme](../../../test/theme.test.cjs), [Menu](../../../test/file_menu.test.cjs), [Grid](../../../test/board.test.cjs) |
 | Touch selection, double taps and simulated keyboard overlap | [Quick colors](../../../test/mobile.test.cjs), [Crop controls](../../../test/crop.test.cjs) |
 | Offscreen navigation and selection export | [Viewport](../../../test/viewport.test.cjs), [Find](../../../test/find.test.cjs), [PNG](../../../test/export_image.test.cjs), [SVG](../../../test/export_svg.test.cjs) |

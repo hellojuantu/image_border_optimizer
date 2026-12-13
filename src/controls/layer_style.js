@@ -4,7 +4,7 @@ export const styleProperties = {shapeColor: 'color', shapeFill: 'fill', shapeBor
 const properties = [...Object.values(styleProperties), 'rounded']
 
 export function copyStyle(shape) {
-    const style = {}
+    const style = {fromImage: Boolean(shape.image)}
     for (const key of properties) {
         if (shape[key] != null) {
             style[key] = shape[key]
@@ -28,11 +28,12 @@ export function pasteStyle(shape, style) {
             continue
         }
 
-        if (key === 'border' || key === 'opacity') {
-            const field = key === 'border' ? 'config.shapeBorder' : 'config.opacity'
-            if (style[key] < shape.constructor.configAttribute()[field].min) {
-                continue
-            }
+        if (key === 'border' && style.border < shape.constructor.configAttribute()['config.shapeBorder'].min) {
+            continue
+        }
+
+        if (key === 'opacity' && style.opacity === 0 && style.fromImage && !shape.image) {
+            continue
         }
 
         shape[key] = style[key]

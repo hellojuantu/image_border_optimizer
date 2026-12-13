@@ -1,6 +1,7 @@
 const { before, after } = require('node:test')
 const assert = require('node:assert/strict')
 const path = require('node:path')
+const {readFile} = require('node:fs/promises')
 const { chromium } = require('playwright-core')
 
 let browser
@@ -77,11 +78,22 @@ async function saveCanvasPng(page, index) {
     return file
 }
 
-async function openTransform(page) {
-    const toggle = page.getByRole('button', {name: 'Transform', exact: true})
-    if (await toggle.getAttribute('aria-expanded') === 'false') {
-        await toggle.click()
-    }
+async function openWidth(page) {
+    await page.getByRole('button', {name: 'Custom width'}).click()
+    return page.getByRole('spinbutton', {name: /^(Stroke|Pen) width$/})
+}
+
+async function setWidth(page, value) {
+    const input = await openWidth(page)
+    await input.fill(String(value))
+    await input.press('Enter')
+}
+
+async function boardPanel(page) {
+    const [download] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Control+s')])
+    const file = await readFile(await download.path())
+    const data = JSON.parse(file.subarray(4, 4 + file.readUInt32BE(0)))
+    return data.panels[data.index]
 }
 
 async function zoomAction(page, name) {
@@ -123,4 +135,4 @@ async function setGrid(page, value) {
     await page.keyboard.press('Escape')
 }
 
-module.exports = {editor, saveCanvasPng, saveAllCanvases, openTransform, command, choose, setGrid, zoomAction, zoomPercent, setZoom, drag: dragOnCanvas, getBrowser: () => browser}
+module.exports = {editor, openWidth, setWidth, saveCanvasPng, saveAllCanvases, boardPanel, command, choose, setGrid, zoomAction, zoomPercent, setZoom, drag: dragOnCanvas, getBrowser: () => browser}

@@ -1,7 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const path = require('node:path')
-const {zoomPercent, getBrowser} = require('../test-support/editor.cjs')
+const {boardPanel, zoomPercent, getBrowser} = require('../test-support/editor.cjs')
 
 async function touchscreen(t, mobile = false) {
     const page = await getBrowser().newPage({
@@ -97,8 +97,8 @@ test('a pinch rolls back an accidental layer drag and restores the selection', a
     await touch('Start', [550, 330], [750, 330])
     await touch('End')
     assert.equal(await rows.getAttribute('aria-pressed'), 'true')
-    assert.equal(await page.getByLabel('X', {exact: true}).inputValue(), '410')
-    assert.equal(await page.getByLabel('Y', {exact: true}).inputValue(), '230')
+    const {x, y} = (await boardPanel(page)).layers[0]
+    assert.deepEqual([x, y], [410, 230])
     await page.keyboard.press('Control+z')
     assert.equal(await rows.count(), 0)
 })

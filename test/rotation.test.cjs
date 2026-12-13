@@ -1,12 +1,9 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
-const {readFile} = require('node:fs/promises')
-const {openTransform, editor, drag} = require('../test-support/editor.cjs')
+const {boardPanel, editor, drag} = require('../test-support/editor.cjs')
 
 async function layers(page) {
-    const [download] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Control+s')])
-    const bytes = await readFile(await download.path())
-    return JSON.parse(bytes.subarray(4, 4 + bytes.readUInt32BE(0))).panels[0].layers.reverse()
+    return (await boardPanel(page)).layers
 }
 
 async function rectangle(t) {
@@ -19,7 +16,7 @@ async function rectangle(t) {
 test('rotated corners resize along local axes and leave the opposite corner fixed', async t => {
     const page = await rectangle(t)
     await drag(page, [500, 216], [564, 280])
-    assert.equal(await page.getByLabel('Rotation').inputValue(), '90')
+    assert.equal((await layers(page))[0].angle, Math.PI / 2)
     await drag(page, [460, 380], [440, 420])
     const [{x, y, w, h, angle}] = await layers(page)
     assert.deepEqual([x, y, w, h, angle], [370, 250, 240, 100, Math.PI / 2])
@@ -34,11 +31,8 @@ test('zoom keeps the rotation handle 24px above the shape and Shift snaps to 15 
     await page.keyboard.down('Shift')
     await drag(page, [500, 176], [575, 202])
     await page.keyboard.up('Shift')
-    await openTransform(page)
-    const rotation = page.getByLabel('Rotation')
-    assert.equal(await rotation.inputValue(), '45')
-    await rotation.fill('-90')
-    await rotation.press('Tab')
+    assert.equal((await layers(page))[0].angle, Math.PI / 4)
+    await drag(page, [574, 206], [396, 280])
     assert.equal((await layers(page))[0].angle, -Math.PI / 2)
 })
 
@@ -58,7 +52,7 @@ test('a group rotates about one pivot and Escape rolls back every member', async
     await page.keyboard.down('Shift')
     await drag(page, [600, 216], [660, 280])
     await page.keyboard.up('Shift')
-    const [rect, line] = await layers(page)
+    const [line, rect] = await layers(page)
     assert.equal(rect.angle, Math.PI / 2)
     assert.deepEqual([rect.x, rect.y], [500, 140])
     assert.deepEqual([line.fromX, line.fromY, line.toX, line.toY], [600, 380, 600, 480])

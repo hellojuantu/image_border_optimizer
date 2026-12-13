@@ -1,7 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
-const {command, drag, editor, openTransform} = require('../test-support/editor.cjs')
+const {boardPanel, command, drag, editor} = require('../test-support/editor.cjs')
 
 for (const key of ['i', '9']) {
     test(`image shortcut ${key} opens the multi-file picker and one undo removes the batch`, async t => {
@@ -54,10 +54,8 @@ test('dropping onto an inactive canvas row inserts at the active canvas center w
     assert.equal(await canvases.count(), 2)
     assert.equal(await page.locator('.image-active').getAttribute('data-index'), '1')
     assert.equal(await page.locator('.layer-label[aria-pressed=true]').innerText(), 'sidebar.png')
-    await openTransform(page)
     const area = await page.locator('.center').boundingBox()
-    const x = Number(await page.getByLabel('X', {exact: true}).inputValue())
-    const y = Number(await page.getByLabel('Y', {exact: true}).inputValue())
+    const {x, y} = (await boardPanel(page)).layers[0]
     assert.ok(Math.abs(x + 50 - area.x - area.width / 2) <= 1)
     assert.ok(Math.abs(y + 40 - area.y - area.height / 2) <= 1)
     await canvases.first().click()

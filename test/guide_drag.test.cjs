@@ -1,6 +1,6 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
-const {editor, drag} = require('../test-support/editor.cjs')
+const {boardPanel, editor, drag} = require('../test-support/editor.cjs')
 
 async function dragNearArrow(t) {
     const page = await editor(t)
@@ -28,9 +28,8 @@ async function checkGuideColor(page, expected) {
 }
 
 async function position(page) {
-    const x = await page.getByLabel('X', {exact: true}).inputValue()
-    const y = await page.getByLabel('Y', {exact: true}).inputValue()
-    return [Number(x), Number(y)]
+    const {x, y} = (await boardPanel(page)).layers[0]
+    return [x, y]
 }
 
 test('Meta toggles the arrow endpoint guide without moving the pointer and release restores free dragging', async t => {
@@ -58,7 +57,6 @@ test('Control snaps the top edge to an arrow tip and pointerup clears the guide 
     await page.keyboard.up('Control')
     assert.deepEqual(await position(page), [350, 250])
     await page.keyboard.press('Control+z')
-    await page.locator('.layer-label').first().click()
     assert.deepEqual(await position(page), [350, 370])
 })
 
@@ -89,9 +87,6 @@ test('snapping a group on both axes preserves the offset between members', async
     await drag(page, [350, 325], [524, 229])
     await page.keyboard.up('Control')
     await page.keyboard.press('Control+Shift+g')
-    const rows = page.locator('.layer-label')
-    await rows.last().click()
-    assert.deepEqual(await position(page), [500, 200])
-    await rows.nth(1).click()
-    assert.deepEqual(await position(page), [640, 305])
+    const {layers} = await boardPanel(page)
+    assert.deepEqual(layers.map(({x, y}) => [x, y]), [[700, 110], [640, 305], [500, 200]])
 })

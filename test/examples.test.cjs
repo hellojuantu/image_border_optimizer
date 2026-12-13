@@ -5,8 +5,8 @@ const {command, editor, drag, setGrid, zoomAction, zoomPercent} = require('../te
 test('clearing an example allows undo and reloading the empty canvas restores the example', async t => {
     const page = await editor(t)
     await page.goto('https://editor.test/?demo=release')
-    const transform = page.getByRole('button', {name: 'Transform', exact: true})
-    await transform.waitFor()
+    const selected = page.locator('.layer-label[aria-pressed=true]')
+    await selected.waitFor()
     const layers = page.locator('.layer-label')
     const original = await layers.allInnerTexts()
     const zoom = await zoomPercent(page)
@@ -22,7 +22,7 @@ test('clearing an example allows undo and reloading the empty canvas restores th
     await page.reload()
     await page.locator('#app[aria-busy=false]').waitFor({state: 'attached'})
     assert.deepEqual(await layers.allInnerTexts(), original)
-    assert.ok(await transform.isVisible())
+    assert.ok(await selected.isVisible())
     assert.ok(await page.locator('#id-canvas-wrapper.grid').isVisible())
     assert.equal(await zoomPercent(page), zoom)
     assert.ok(await page.getByTitle('Undo').isDisabled())
@@ -35,7 +35,7 @@ test('clearing an example allows undo and reloading the empty canvas restores th
 test('reopening an example keeps multiple empty canvases', async t => {
     const page = await editor(t)
     await page.goto('https://editor.test/?demo=release')
-    await page.getByRole('button', {name: 'Transform', exact: true}).waitFor()
+    await page.locator('.layer-label[aria-pressed=true]').waitFor()
     await command(page, 'Clear')
     await command(page, 'New canvas')
     await page.reload()
@@ -50,7 +50,7 @@ test('reopening an example keeps multiple empty canvases', async t => {
 test('browsing examples and closing with Escape preserves the active demo and undo', async t => {
     const page = await editor(t)
     await page.goto('https://editor.test/?demo=release')
-    await page.getByRole('button', {name: 'Transform', exact: true}).waitFor()
+    await page.locator('.layer-label[aria-pressed=true]').waitFor()
     await page.keyboard.press('Delete')
     const layers = page.locator('.layer-label')
     await layers.nth(7).waitFor({state: 'detached'})

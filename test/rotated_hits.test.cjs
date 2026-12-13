@@ -1,12 +1,12 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
-const {saveCanvasPng, openTransform, editor, drag} = require('../test-support/editor.cjs')
+const {boardPanel, setWidth, saveCanvasPng, editor, drag} = require('../test-support/editor.cjs')
 
 async function turn(page, tool, end) {
     await page.keyboard.press(tool)
     if (tool === 'p') {
-        await page.getByLabel('Pen width').fill('10')
+        await setWidth(page, 10)
     }
 
     await drag(page, [400, 240], [600, 320])
@@ -142,11 +142,9 @@ test('an image layer can be selected and erased in the part moved beyond its ori
     const page = await editor(t)
     await page.locator('#layer-upload').setInputFiles('test/fixtures/tile.png')
     await page.locator('.layer-label').waitFor()
-    await openTransform(page)
-    for (const [name, value] of [['X', 400], ['Y', 240], ['Shape width', 200], ['Shape height', 80]]) {
-        await page.getByLabel(name, {exact: true}).fill(String(value))
-    }
-
+    const [{x, y, w, h}] = (await boardPanel(page)).layers
+    await drag(page, [x, y], [400, 240])
+    await drag(page, [x + w, y + h], [600, 320])
     await drag(page, [500, 216], [564, 280])
     await page.keyboard.press('Escape')
     const {width, height} = await exportBounds(page)

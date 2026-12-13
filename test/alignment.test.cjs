@@ -1,6 +1,6 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
-const {editor, drag} = require('../test-support/editor.cjs')
+const {boardPanel, editor, drag} = require('../test-support/editor.cjs')
 
 const button = (page, name) => page.getByRole('button', {name, exact: true})
 
@@ -14,16 +14,8 @@ async function rectangles(page, boxes) {
 }
 
 async function positions(page) {
-    const rows = page.locator('.layer-label')
-    const values = []
-    for (let i = await rows.count() - 1; i >= 0; i--) {
-        await rows.nth(i).click()
-        const x = await page.getByLabel('X', {exact: true}).inputValue()
-        const y = await page.getByLabel('Y', {exact: true}).inputValue()
-        values.push([Number(x), Number(y)])
-    }
-
-    return values
+    const {layers} = await boardPanel(page)
+    return layers.reverse().map(({x, y}) => [x, y])
 }
 
 test('alignment uses selection bounds and each command is one undo step', async t => {
