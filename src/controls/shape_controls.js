@@ -6,6 +6,7 @@ import {drawTarget, findTarget} from '../gen_optimizer/connector'
 import {pruneGroups} from '../scene/groups'
 import {cloneLayers} from '../scene/draft'
 import Selection, {shapeBounds} from './selection'
+import {anchors, drawGuides, snapMove} from './smart_guides'
 import {resizeHandles, startTransform} from './selection_transform'
 import GenControls from "../gen_optimizer/gen_controls"
 import {layers} from '../scene/layers'
@@ -204,13 +205,36 @@ export default class ShapeControls extends GenControls {
         return this.eraser
     }
 
+    guideTargets() {
+        const {items} = this.selection
+        const view = this.canvasView()
+        const targets = []
+        for (const shape of this.shapes) {
+            if (items.has(shape) || shape.isDeleted() || shape.editing || shape.outside?.(view)
+                || items.has(shape.fromTarget) || items.has(shape.toTarget)) {
+                continue
+            }
+
+            for (const point of anchors(shape.segments ? shape : shapeBounds([shape]))) {
+                if (point.right >= view.left && point.left <= view.right && point.bottom >= view.top && point.top <= view.bottom) {
+                    targets.push(point)
+                }
+            }
+        }
+
+        return targets
+    }
+
     dragSelection(x, y) {
         const originals = this.selection.items
         const transform = startTransform(this.selection, this.single, x, y)
+        const moving = anchors(this.single?.segments ? this.single : this.selection.bounds())
+        let targets
         let copies
         let move = transform.move
         return {
-            move: (nx, ny, shift, alt) => {
+            moving: true,
+            move: (nx, ny, shift, alt, snap) => {
                 if (alt && !copies) {
                     if (Math.hypot(nx - x, ny - y) * config.zoom.value / 100 < 3) {
                         return
@@ -220,11 +244,21 @@ export default class ShapeControls extends GenControls {
                     copies = this.copySelection()
                     this.insertLayers(copies, 0, 0)
                     move = this.selection.startMove(x, y)
+                    targets = null
                 }
 
-                move(nx, ny)
+                if (snap) {
+                    targets ??= this.guideTargets()
+                    const {dx, dy, guides} = snapMove(moving, targets, nx - x, ny - y, config.zoom.value / 100)
+                    this.guides = guides
+                    move(x + dx, y + dy)
+                } else {
+                    this.guides = null
+                    move(nx, ny)
+                }
             },
             finish: type => {
+                this.guides = null
                 if (!copies) {
                     transform.finish(type)
                 } else if (type !== 'pointerup') {
@@ -577,16 +611,21 @@ export default class ShapeControls extends GenControls {
         }
     }
 
+    canvasView() {
+        const {canvas} = this
+        const {x, y} = this.panel.view
+        // The context transform resets between frames. Allow a pixel for antialiasing.
+        const pixel = 100 / config.zoom.value / this.ratio
+        return {
+            left: x - pixel, right: x + (canvas.width + 1) * pixel,
+            top: y - pixel, bottom: y + (canvas.height + 1) * pixel,
+        }
+    }
+
     draw() {
         const crop = this.crop
-        const {shapes, canvas} = this
-        // prepareBoard applies only scale and translation. Allow a pixel for antialiasing.
-        const {a, d, e, f} = this.context.getTransform()
-        const view = {
-            left: (-e - 1) / a, right: (canvas.width - e + 1) / a,
-            top: (-f - 1) / d, bottom: (canvas.height - f + 1) / d,
-        }
-
+        const {shapes} = this
+        const view = this.canvasView()
         for (let i = shapes.length - 1; i >= 0; i--) {
             const shape = shapes[i]
             if (this.eraser) {
@@ -632,6 +671,10 @@ export default class ShapeControls extends GenControls {
         }
 
         this.rotationHandle()?.draw(this.context)
+
+        if (this.guides?.length) {
+            drawGuides(this.context, this.guides, config.zoom.value / 100)
+        }
 
         if (this.marquee) {
             this.drawBounds(this.marquee, true)

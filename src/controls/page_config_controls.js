@@ -344,32 +344,32 @@ export default class PageConfigControls extends GenControls {
 
     setupCanvasGestures() {
         let gesture
-        let arrowPoint
+        let modifierPoint
         const move = (point, event) => {
             const {x, y} = point
-            const skipBinding = event.ctrlKey || event.metaKey
+            const modified = event.ctrlKey || event.metaKey
             if (gesture) {
-                if (gesture.shape?.beginConnection) {
-                    arrowPoint = point
+                if (gesture.moving || gesture.shape?.beginConnection) {
+                    modifierPoint = point
                 }
 
-                gesture.move?.(x, y, event.shiftKey, event.altKey, skipBinding)
+                gesture.move?.(x, y, event.shiftKey, event.altKey, modified)
             } else if (this.scene.tool === 'arrow') {
-                arrowPoint = point
-                this.shapeControl.previewConnection(x, y, skipBinding)
+                modifierPoint = point
+                this.shapeControl.previewConnection(x, y, modified)
             }
         }
 
         for (const key of ['Control', 'Meta']) {
             this.optimizer.registerAction(key, (status, event) => {
-                if (arrowPoint && !event.repeat) {
-                    move(arrowPoint, event)
+                if (modifierPoint && !event.repeat) {
+                    move(modifierPoint, event)
                 }
             })
         }
 
         this.cancelGesture = () => {
-            arrowPoint = null
+            modifierPoint = null
             if (gesture) {
                 this.shapeControl.finishGesture(gesture, 'pointercancel')
                 gesture = null
@@ -387,7 +387,7 @@ export default class PageConfigControls extends GenControls {
             }
 
             if (action === 'down' || action === 'up' || (action === 'mouseleave' && !gesture)) {
-                arrowPoint = null
+                modifierPoint = null
                 this.shapeControl.previewConnection()
             }
 
