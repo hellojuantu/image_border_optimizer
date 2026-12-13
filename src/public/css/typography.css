@@ -30,7 +30,7 @@
 }
 
 .font-stepper button, .font-presets button, .text-alignment button {
-    min-height: var(--property-height);
+    min-height: var(--control-height);
     background: var(--control-bg);
     border: 0;
     border-radius: 6px;

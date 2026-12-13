@@ -90,6 +90,11 @@ test('gallery previews fit on a phone, survive filtering and disconnect on close
     assert.equal(new Set(hrefs).size, hrefs.length)
     assert.ok(hrefs.every(href => /^\?demo=[a-z0-9-]+$/.test(href)))
     assert.ok(await gallery.evaluate(el => el.scrollWidth <= el.clientWidth))
+    const title = await gallery.getByRole('heading', {name: 'Examples'}).boundingBox()
+    const filter = await gallery.getByRole('button', {name: 'All', exact: true}).boundingBox()
+    const card = await links.first().boundingBox()
+    assert.equal(title.x, card.x)
+    assert.equal(filter.x, card.x)
     const preview = await links.first().locator('canvas').elementHandle()
     for (const name of ['Planning', 'Design', 'Systems', 'Data']) {
         await gallery.getByRole('button', {name}).press('Enter')

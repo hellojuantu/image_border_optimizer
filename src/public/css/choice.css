@@ -53,7 +53,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    min-height: 30px;
+    min-height: var(--control-height);
     gap: 12px;
     padding: 5px 10px 5px 8px;
     border-radius: 4px;

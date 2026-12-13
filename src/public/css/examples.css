@@ -14,12 +14,12 @@ dialog.examples {
 .example-filters {
     display: flex;
     gap: 4px;
-    padding: 0 20px 12px;
+    padding: 0 var(--dialog-inset) 12px;
     border-bottom: 1px solid var(--line);
 }
 
 .example-filters button {
-    height: 34px;
+    height: var(--control-height);
     padding: 0 12px;
     font-size: 13px;
     color: var(--muted);
@@ -37,7 +37,7 @@ dialog.examples {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
     gap: 24px 18px;
-    padding: 20px;
+    padding: var(--dialog-inset);
     align-content: start;
 }
 
@@ -80,19 +80,17 @@ dialog.examples {
 }
 
 @media (max-width: 440px) {
+    dialog.examples {
+        --dialog-inset: 12px;
+    }
+
     .example-filters {
         justify-content: space-between;
         gap: 0;
-        padding-inline: 8px;
     }
 
     .example-filters button {
         font-size: 12px;
         padding: 0 5px;
-        height: 40px;
-    }
-
-    .example-grid {
-        padding: 12px;
     }
 }

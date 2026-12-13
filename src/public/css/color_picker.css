@@ -3,7 +3,7 @@
     align-items: center;
     justify-content: flex-start;
     gap: 7px;
-    height: var(--property-height);
+    height: var(--control-height);
     padding: 0 8px;
     border: 1px solid transparent;
     background: var(--control-bg);
@@ -95,8 +95,9 @@
 .color-picker input[type=text] {
     min-width: 0;
     width: 100%;
-    border-radius: 5px;
-    padding: 6px 10px;
+    height: var(--control-height);
+    border-radius: 6px;
+    padding: 0 8px;
     border: 1px solid var(--line);
     font: 13px ui-monospace, monospace;
 }
@@ -121,7 +122,7 @@
 
 .stroke-pattern button {
     flex: 1;
-    height: var(--property-height);
+    height: var(--control-height);
     border: 0;
     border-radius: 6px;
     background: var(--control-bg);
@@ -176,7 +177,7 @@
     grid-area: 1 / 1;
     width: 100%;
     min-width: 0;
-    height: var(--property-height);
+    height: var(--control-height);
     margin: 0;
     padding: 0;
     border: 0;

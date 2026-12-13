@@ -73,10 +73,6 @@
         max-height: calc(100dvh - var(--top) - var(--bottom));
     }
 
-    .home .file-menu .command, .choice-list [role=option] {
-        min-height: 40px;
-    }
-
     .home .tools {
         position: fixed;
         bottom: var(--safe-bottom);

@@ -25,7 +25,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    min-height: var(--property-height);
+    min-height: var(--control-height);
     padding: 0;
     border: 0;
     border-radius: 6px;
