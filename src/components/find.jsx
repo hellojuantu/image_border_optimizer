@@ -12,6 +12,7 @@ export default class Find extends GenComponent {
 
     componentDidMount() {
         const {page} = this.props
+        this.listen(page.canvasArea, 'resize', this.reveal)
         if (window.visualViewport) {
             this.listen(window.visualViewport, 'resize', this.reveal)
             this.listen(window.visualViewport, 'scroll', this.reveal)
