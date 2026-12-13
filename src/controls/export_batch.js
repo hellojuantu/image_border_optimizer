@@ -1,4 +1,4 @@
-import JSZip from "jszip"
+import {zipSync} from 'fflate'
 import FileSaver from "file-saver"
 import {genRandomString} from "../gen_optimizer/gen_utils"
 
@@ -56,8 +56,8 @@ export async function exportBatch(mode, count, render, progress) {
     }
 
     const {directory} = destination
-    const zip = directory ? null : new JSZip()
-    const taken = directory ? name => exists(directory, name) : name => zip.file(name)
+    const files = Object.create(null)
+    const taken = directory ? name => exists(directory, name) : name => Object.hasOwn(files, name)
     for (let i = 0; i < count; i++) {
         const {name, blob} = await render(i)
         let entry = name
@@ -69,14 +69,15 @@ export async function exportBatch(mode, count, render, progress) {
             const handle = await directory.getFileHandle(entry, {create: true})
             await writeFile(handle, blob)
         } else {
-            zip.file(entry, blob)
+            files[entry] = new Uint8Array(await blob.arrayBuffer())
         }
 
-        progress((i + 1) / count * (directory ? 100 : 50))
+        progress((i + 1) / count * (directory ? 100 : 90))
     }
 
-    if (zip) {
-        const archive = await zip.generateAsync({type: 'blob'}, ({percent}) => progress(50 + percent / 2))
+    if (!directory) {
+        const archive = new Blob([zipSync(files, {level: 0})], {type: 'application/zip'})
+        progress(100)
         if (destination.file) {
             await writeFile(destination.file, archive)
         } else {

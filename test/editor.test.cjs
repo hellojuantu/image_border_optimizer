@@ -777,7 +777,11 @@ test('ZIP export opens the picker before rendering and saves a readable archive'
 
     assert.match(result[0], /\.zip$/)
     assert.equal(result[1], '1')
-    assert.deepEqual(Object.keys((await JSZip.loadAsync(Buffer.from(result[2]))).files), names)
+    const archive = Buffer.from(result[2])
+    const zip = await JSZip.loadAsync(archive, {checkCRC32: true})
+    assert.deepEqual(Object.keys(zip.files), names)
+    assert.equal(archive.readUInt16LE(6) & 8, 0, 'streaming readers need the size in each stored entry header')
+    assert.equal(archive.readUInt32LE(18), (await zip.file(names[0]).async('nodebuffer')).length)
 })
 
 test('cancelling the picker does not start a download or change the canvas', async t => {

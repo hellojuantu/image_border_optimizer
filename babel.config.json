@@ -1,5 +1,5 @@
 {
-  "presets": ["@babel/preset-env"],
+  "presets": [["@babel/preset-env", {"targets": {"chrome": "100", "firefox": "100", "safari": "15.4"}}]],
   "plugins": [
     ["@babel/plugin-transform-react-jsx", {"runtime": "automatic", "importSource": "@inktack/gen-optimizer"}]
   ]
