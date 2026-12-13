@@ -140,7 +140,7 @@ export default class Footer extends GenComponent {
                 </div>
                 {this.state.offscreen && (
                     <button type="button" className="return-to-content" onClick={() => {
-                        page.viewport.fit()
+                        page.viewport.returnToContent()
                         page.canvas.focus({preventScroll: true})
                     }}>{icon('fit')}Return to content</button>
                 )}
@@ -194,8 +194,8 @@ export default class Footer extends GenComponent {
     }
 
     updateVisibility(view = this.visibleArea) {
-        const {panel, page} = this.scene
-        const offscreen = !page.textControl.inputOpen && panel.shapes.length > 0 && !page.viewport.hasVisibleContent(view)
+        const {page} = this.scene
+        const offscreen = !page.textControl.inputOpen && page.viewport.needsReturn(view)
         if (offscreen !== this.state.offscreen) {
             this.setState({offscreen})
         }

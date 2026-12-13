@@ -119,9 +119,15 @@ export default class Viewport {
         this.page.scene.lifetime.signal.addEventListener('abort', () => observer.disconnect(), {once: true})
     }
 
-    hasVisibleContent(view) {
+    needsReturn(view) {
         const scale = this.page.panel.view.zoom / 100
-        return this.page.panel.shapes.some(shape => {
+        let hasContent = false
+        const visible = this.page.panel.shapes.some(shape => {
+            if (shape.opacity === 0) {
+                return false
+            }
+
+            hasContent = true
             if (!intersects(shape, view)) {
                 return false
             }
@@ -135,6 +141,15 @@ export default class Viewport {
             return !this.covers.some(rect => left >= rect.left && top >= rect.top
                 && left + w * scale <= rect.right && top + h * scale <= rect.bottom)
         })
+
+        return hasContent && !visible
+    }
+
+    returnToContent() {
+        const bounds = shapeBounds(this.page.panel.shapes.filter(shape => shape.opacity !== 0))
+        if (bounds) {
+            this.fitBounds(bounds)
+        }
     }
 
     sync() {
