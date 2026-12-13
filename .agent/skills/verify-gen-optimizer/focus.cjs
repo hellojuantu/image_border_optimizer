@@ -29,12 +29,17 @@ test('focus follows the moved layer and its order survives reload', async t => {
         await capture('before')
         await layers.getByRole('button', {name: 'Move up'}).last().click()
         assert.deepEqual(await labels.allInnerTexts(), ['Rectangle', 'Ellipse'])
-        assert.ok(await labels.first().evaluate((node, first) => node === first && node === document.activeElement, original))
+        const checkFocus = async () => {
+            const focused = await labels.first().evaluate((node, first) => node === first && node === document.activeElement, original)
+            assert.ok(focused, 'Focus must stay on the original Rectangle button')
+        }
+
+        await checkFocus()
         await page.keyboard.press('Shift+F10')
         await page.getByRole('menu', {name: 'Layer actions'}).waitFor()
         await page.keyboard.press('Escape')
-        assert.ok(await rectangle.evaluate(node => node === document.activeElement))
-        assert.equal(await rectangle.getAttribute('aria-pressed'), 'true')
+        await checkFocus()
+        assert.equal(await original.getAttribute('aria-pressed'), 'true')
         await capture('moved')
         await page.reload()
         await rectangle.waitFor()
