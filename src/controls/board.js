@@ -183,7 +183,6 @@ export default class Viewport {
 
     refresh() {
         this.page.textControl.updateFloatTextPosition()
-        this.area.dispatchEvent(new Event('viewchange'))
         this.page.optimizer.requestDraw()
     }
 

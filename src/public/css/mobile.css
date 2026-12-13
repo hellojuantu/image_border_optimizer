@@ -151,7 +151,7 @@
         right: var(--side);
     }
 
-    .home .left, .home .attr-container, .home:has(.toolbar [aria-expanded=true], #canvas-find:popover-open) .quick-colors {
+    .home .left, .home .attr-container {
         display: none;
     }
 
@@ -183,54 +183,6 @@
         width: min(36px, (100% - 10px) / 6);
     }
 
-    .quick-colors {
-        position: fixed;
-        bottom: calc(var(--bottom) + var(--quick-offset, 0px));
-        left: 50%;
-        transform: translateX(-50%);
-        display: flex;
-        align-items: center;
-        gap: 2px;
-        padding: 4px 6px;
-        width: min(370px, 100vw - 2 * var(--side));
-        color: var(--muted);
-        font-size: 12px;
-        background: var(--surface, white);
-        box-shadow: var(--panel-shadow);
-        border-radius: 12px;
-        pointer-events: auto;
-    }
-
-    .quick-colors > button, .quick-colors > span {
-        padding-inline: 4px;
-    }
-
-    .quick-colors > button {
-        min-width: var(--control-height);
-        height: var(--control-height);
-        border: 0;
-        border-radius: 7px;
-        background: none;
-        cursor: pointer;
-    }
-
-    .quick-colors > button[aria-pressed=true] {
-        color: var(--accent);
-        background: var(--active-bg);
-    }
-
-    .quick-colors .ink-palette {
-        flex: 1;
-        margin: 0 0 0 4px;
-        min-width: 0;
-    }
-
-    .quick-colors .ink-palette button {
-        min-width: 0;
-        width: var(--control-height);
-        height: var(--control-height);
-    }
-
     .home .canvas-panel {
         overflow-y: auto;
         overscroll-behavior: contain;
@@ -257,11 +209,6 @@
 }
 
 @media (max-width: 549px) {
-    .quick-colors {
-        width: calc(100vw - 2 * var(--side));
-        --quick-offset: 50px;
-    }
-
     .home .tools {
         display: grid;
         grid-template-columns: repeat(16, minmax(0, 1fr));

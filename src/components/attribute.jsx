@@ -4,8 +4,7 @@ import {styleProperties} from '../controls/layer_style'
 import {SelectionTypography, Typography} from './typography'
 import {SelectionBar} from './selection_bar'
 import {ImageActions, ImageCrop, ImageEdges} from './image_properties'
-import {ColorControl, QuickColors} from './color_picker'
-import {compact} from './mobile'
+import {ColorControl} from './color_picker'
 import {layerId, layers} from '../scene/layers'
 import {config} from '../config/config'
 import {e} from '../gen_optimizer/gen_utils'
@@ -294,24 +293,6 @@ export default class Attribute extends GenComponent {
         })
     }
 
-    selectedBounds() {
-        const {shapeControl} = this.control
-        const bounds = shapeControl.selection.bounds()
-        if (!bounds) {
-            return null
-        }
-
-        const {x, y, w, h} = bounds
-        const handle = shapeControl.rotationHandle()?.position()
-        const left = Math.min(x, handle?.x ?? x)
-        const top = Math.min(y, handle?.y ?? y)
-        const right = Math.max(x + w, handle?.x ?? x)
-        const bottom = Math.max(y + h, handle?.y ?? y)
-        const {view} = this.scene.panel
-        const scale = view.zoom / 100
-        return new DOMRect((left - view.x) * scale, (top - view.y) * scale, (right - left) * scale, (bottom - top) * scale)
-    }
-
     render(props) {
         const {selection, actions} = props
         const {shapeControl} = this.control
@@ -319,11 +300,10 @@ export default class Attribute extends GenComponent {
         const {editing, container} = this.control.textControl
         const tool = editing || container ? 'text' : shape ? layerId(shape) : this.scene.tool
         const title = selection ? selection.items.size + ' selected' : layers[tool]?.name || ''
-        const fields = selection && !selection.hasLocked ? selectionFields(selection) : props
         const content = selection ? (
             <>
                 <SelectionBar selection={selection} actions={actions}/>
-                {!selection.hasLocked && <section className="selection-style">{this.fields(fields)}</section>}
+                {!selection.hasLocked && <section className="selection-style">{this.fields(selectionFields(selection))}</section>}
                 <SelectionTypography selection={selection} onChange={this.refresh}/>
             </>
         ) : (
@@ -336,21 +316,15 @@ export default class Attribute extends GenComponent {
         )
 
         return (
-            <>
-                <div className="attr-container">
-                    {selection && <h2 className="title" aria-live="polite">{title}</h2>}
-                    <div className="gen-attribute-list">
-                        <form className="gen-attribute" aria-label={title} ref={node => this.form = node}
-                            onSubmit={event => event.preventDefault()} onKeyDown={this.keyDown}>
-                            {shapeControl.crop ? <ImageCrop control={shapeControl}/> : content}
-                        </form>
-                    </div>
+            <div className="attr-container">
+                {selection && <h2 className="title" aria-live="polite">{title}</h2>}
+                <div className="gen-attribute-list">
+                    <form className="gen-attribute" aria-label={title} ref={node => this.form = node}
+                        onSubmit={event => event.preventDefault()} onKeyDown={this.keyDown}>
+                        {shapeControl.crop ? <ImageCrop control={shapeControl}/> : content}
+                    </form>
                 </div>
-                {compact.matches && tool !== 'image' && !shapeControl.crop && (
-                    <QuickColors key={tool} fields={fields} change={this.change}
-                        selectedBounds={shapeControl.selection.items.size ? () => this.selectedBounds() : null}/>
-                )}
-            </>
+            </div>
         )
     }
 }
