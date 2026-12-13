@@ -1,3 +1,4 @@
+import {zoomCommands} from '../controls/zoom'
 import {createDialog} from './dialog.jsx'
 
 function section(title, entries, separator = '+') {
@@ -33,8 +34,7 @@ export function showShortcuts() {
         ['Copy style', cmd, alt, 'C'],
         ['Paste style', cmd, alt, 'V'],
         ['Pan', 'Space', 'Drag'],
-        ['Fit drawing', 'Shift', '1'],
-        ['Zoom to selection', 'Shift', '2'],
+        ...Object.values(zoomCommands).map(({name, modifier, key}) => [name, modifier === 'Cmd' ? cmd : modifier, key]),
     ]
 
     const dialog = createDialog('Keyboard shortcuts', 'shortcuts', {

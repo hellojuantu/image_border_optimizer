@@ -1,7 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
-const {openTransform, editor, zoomAction, showPanels, drag, setGrid} = require('../test-support/editor.cjs')
+const {zoomPercent, openTransform, editor, zoomAction, showPanels, drag, setGrid} = require('../test-support/editor.cjs')
 
 async function png(page) {
     const [file] = await Promise.all([
@@ -43,7 +43,7 @@ test('pan, zoom and focus change the viewport without cropping exports or displa
     await drag(page, [310, 130], [950, 390])
     await page.getByTitle('Focus mode').click()
     assert.deepEqual(await png(page), first)
-    await zoomAction(page, 'Fit')
+    await zoomAction(page, 'Zoom to fit')
     await page.keyboard.press('v')
     const {width, height} = await canvas.boundingBox()
     await canvas.click({position: {x: width / 2, y: height / 2}})
@@ -121,7 +121,7 @@ test('Ctrl-wheel zoom holds the object under the pointer and a line still hits a
     const canvas = page.locator('#id-canvas')
     const box = await canvas.boundingBox()
     await canvas.dispatchEvent('wheel', {ctrlKey: true, deltaY: -80, clientX: box.x + 380, clientY: box.y + 160})
-    assert.equal(await page.getByLabel('Zoom percentage').inputValue(), '149')
+    assert.equal(await zoomPercent(page), '149')
     await page.keyboard.press('v')
     await page.reload()
     await page.locator('.layer-label').waitFor()

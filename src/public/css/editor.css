@@ -485,21 +485,6 @@ footer input, .canvas-hw input {
     height: 30px;
 }
 
-footer .zoom-input {
-    width: 38px;
-    padding: 0 1px;
-    text-align: right;
-    background: transparent;
-    border-color: transparent;
-}
-
-.canvas-zoom label {
-    padding-right: 8px;
-}
-
-.canvas-zoom button[data-value] {
-    color: var(--accent);
-}
 
 @media (max-width: 1040px) {
     footer {
@@ -824,7 +809,7 @@ footer .zoom-input {
     bottom: calc(100% + 10px);
     z-index: 1;
     left: 0;
-    width: 202px;
+    width: 238px;
     max-height: calc(100dvh - 82px);
     overflow: auto;
     border-radius: 10px;
@@ -845,28 +830,20 @@ footer .zoom-input {
     color: inherit;
 }
 
-#zoom-options i {
-    display: flex;
+#zoom-options [data-zoom=fit] {
+    position: relative;
+    margin-top: 11px;
+}
+
+#zoom-options [data-zoom=fit]::before {
+    content: '';
+    position: absolute;
+    inset: -6px 6px auto;
+    border-top: 1px solid var(--line);
 }
 
 #zoom-options kbd {
     margin-left: auto;
     font: 12px system-ui, sans-serif;
-}
-
-#zoom-options label {
-    order: -1;
-    display: flex;
-    align-items: center;
-    padding: 2px 12px 8px;
-    margin-bottom: 4px;
-    gap: 6px;
-    border-bottom: 1px solid var(--line);
-}
-
-#zoom-options .zoom-input {
-    background: var(--control-bg);
-    width: 100%;
-    padding-inline: 8px;
-    text-align: left;
+    opacity: .76;
 }

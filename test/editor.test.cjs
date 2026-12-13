@@ -2,7 +2,7 @@ const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const { readFile } = require('node:fs/promises')
 const path = require('node:path')
-const { editor, openTransform, zoomAction, setZoom, showPanels, command, choose, setGrid, drag: dragOnCanvas, getBrowser } = require('../test-support/editor.cjs')
+const { zoomPercent, editor, openTransform, zoomAction, setZoom, showPanels, command, choose, setGrid, drag: dragOnCanvas, getBrowser } = require('../test-support/editor.cjs')
 const JSZip = require('jszip')
 
 async function importTile(page) {
@@ -141,7 +141,7 @@ test('a resized canvas and its layers survive switching and deletion of a neighb
     await importTile(page)
     await page.getByLabel('Canvas width').fill('360')
     await page.getByLabel('Canvas height').fill('240')
-    await zoomAction(page, 'Fit')
+    await zoomAction(page, 'Zoom to fit')
     await drawShape(page, 'Rectangle', [560, 290], [670, 340])
     await command(page, 'New canvas')
     await page.locator('.image-name').nth(1).click()
@@ -190,7 +190,7 @@ test('properties align in two columns and Fit keeps the canvas in view', async t
     await page.getByLabel('Canvas height').fill('800')
     for (const width of [1440, 1201, 1024, 931, 840, 701]) {
         await page.setViewportSize({width, height: 760})
-        await zoomAction(page, 'Fit')
+        await zoomAction(page, 'Zoom to fit')
         const rows = await page.locator('.gen-attribute > .property-row').evaluateAll(items => items.map(item => {
             const label = item.querySelector('label').getBoundingClientRect()
             const field = item.lastElementChild.getBoundingClientRect()
@@ -205,7 +205,7 @@ test('properties align in two columns and Fit keeps the canvas in view', async t
         }
 
         const bounds = await page.locator('#id-canvas-area').boundingBox()
-        const zoom = Number(await page.getByLabel('Zoom percentage').inputValue()) / 100
+        const zoom = Number(await zoomPercent(page)) / 100
         assert.ok(zoom > 0 && 1000 * zoom <= bounds.width && 800 * zoom <= bounds.height)
         assert.ok(await page.locator('.toolbar').evaluate(bar => bar.scrollWidth <= innerWidth))
     }
@@ -514,7 +514,7 @@ test('saving resolution updates the current canvas and exported PNG without a re
         const png = await exportPanel(page)
         assert.equal(png.readUInt32BE(16), 150 * scale)
         assert.equal(png.readUInt32BE(20), 115 * scale)
-        assert.equal(await page.getByLabel('Zoom percentage').inputValue(), '80')
+        assert.equal(await zoomPercent(page), '80')
         assert.equal(await page.locator('.layer-label[aria-pressed=true]').count(), 1)
     }
 

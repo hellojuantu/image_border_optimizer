@@ -71,11 +71,23 @@ async function zoomAction(page, name) {
     await page.getByRole('button', {name, exact: true}).click()
 }
 
+async function zoomPercent(page) {
+    return page.locator('.canvas-zoom').evaluate(group => {
+        const field = group.querySelector('input')
+        return field ? field.value : group.querySelector('[data-zoom-menu]').textContent.slice(0, -1)
+    })
+}
+
 async function setZoom(page, percent) {
-    await page.locator('[data-zoom-menu]').click()
-    const input = page.getByLabel('Zoom percentage')
-    await input.fill(String(percent))
-    await input.press('Enter')
+    const {x, y, width, height} = await page.locator('.center').boundingBox()
+    const deltaY = -200 * Math.log(percent / Number(await zoomPercent(page)))
+    if (deltaY) {
+        await page.locator('#id-canvas').dispatchEvent('wheel', {
+            ctrlKey: true, deltaY, clientX: x + width / 2, clientY: y + height / 2,
+        })
+    }
+
+    assert.equal(await zoomPercent(page), String(percent))
 }
 
 async function choose(page, label, value) {
@@ -93,4 +105,4 @@ async function setGrid(page, value) {
     await page.keyboard.press('Escape')
 }
 
-module.exports = {editor, openTransform, command, choose, setGrid, showPanels, zoomAction, setZoom, drag: dragOnCanvas, getBrowser: () => browser}
+module.exports = {editor, openTransform, command, choose, setGrid, showPanels, zoomAction, zoomPercent, setZoom, drag: dragOnCanvas, getBrowser: () => browser}
