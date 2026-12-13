@@ -26,7 +26,8 @@ export function h(type, props, ...children) {
     return {type, key, props: input, children: [], create}
 }
 
-export function jsx(type, props, key = props.key) {
+export function jsx(type, props, explicitKey) {
+    const {key = explicitKey} = props
     if (typeof type === 'function') {
         return h(type, {...props, key})
     }

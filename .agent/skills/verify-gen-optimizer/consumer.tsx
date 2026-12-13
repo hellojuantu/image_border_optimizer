@@ -67,7 +67,12 @@ function LayerEditor({name}: {name: string}) {
 const root = createRoot(document.createDocumentFragment())
 const canvas = createRef<HTMLCanvasElement>()
 root.render(<>
-    <canvas ref={canvas}/>
+    <canvas ref={canvas}
+        onPointerCancel={event => event.currentTarget.releasePointerCapture(event.pointerId)}
+        onPointerEnter={event => event.pointerType}
+        onPointerLeave={event => event.pointerId}
+        onPointerOverCapture={event => event.isPrimary}
+        onPointerOut={event => event.pointerType}/>
     <LayerEditor name="Rectangle"/>
     <Counter key={{}} step={1}>Add</Counter>
     <input defaultValue="1" ref={input => input?.select()}

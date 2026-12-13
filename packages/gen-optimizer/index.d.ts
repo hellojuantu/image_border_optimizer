@@ -10,6 +10,11 @@ type Events = HTMLElementEventMap & {
     PointerDown: PointerEvent
     PointerUp: PointerEvent
     PointerMove: PointerEvent
+    PointerCancel: PointerEvent
+    PointerEnter: PointerEvent
+    PointerLeave: PointerEvent
+    PointerOver: PointerEvent
+    PointerOut: PointerEvent
     GotPointerCapture: PointerEvent
     LostPointerCapture: PointerEvent
     MouseDown: MouseEvent
