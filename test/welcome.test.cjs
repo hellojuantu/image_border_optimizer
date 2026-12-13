@@ -21,7 +21,7 @@ async function checkPanels(page) {
 }
 
 test('brand artwork renders from local vector paths without font files', async () => {
-    for (const name of ['inktack', 'wordmark']) {
+    for (const name of ['inktack', 'inktack-small', 'wordmark']) {
         const svg = await readFile(path.join(__dirname, '../src/public/img', name + '.svg'), 'utf8')
         assert.match(svg, /<path\b/)
         assert.doesNotMatch(svg, /<(text|image|font|foreignObject)\b|@font-face|href="(?!#)/i)
@@ -32,7 +32,7 @@ test('the page, welcome and file menu share the InkTack identity', async t => {
     const page = await starter(t)
     assert.equal(await page.title(), 'InkTack')
     const icon = page.locator('link[rel=icon]')
-    assert.match(await icon.getAttribute('href'), /inktack\.svg$/)
+    assert.match(await icon.getAttribute('href'), /inktack-small\.svg$/)
     assert.ok(await icon.evaluate(element => new Promise(resolve => {
         const image = new Image()
         image.onload = () => resolve(image.naturalWidth > 0)

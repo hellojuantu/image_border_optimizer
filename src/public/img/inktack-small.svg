@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+    <style>
+        path { fill: #141517 }
+        @media (prefers-color-scheme: dark) { path { fill: #faf9f6 } }
+    </style>
+    <path transform="translate(46 54) rotate(34) translate(-50 -52)" d="
+        M31 5 H69 A7 7 0 0 1 69 19 L69 35
+        C78 38 83 44 83 51 Q83 53 81 53 H76
+        L53.2 100 V74.45 A8.6 8.6 0 1 0 46.8 74.45 V100
+        L24 53 H19 Q17 53 17 51 C17 44 22 38 31 35 L31 19
+        A7 7 0 0 1 31 5 Z"/>
+</svg>

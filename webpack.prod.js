@@ -67,7 +67,7 @@ module.exports = {
         new HtmlWebpackPlugin({
             template: path.resolve(__dirname, './src/index.html'),
             filename: 'index.html',
-            favicon: path.resolve('./src/public/img/inktack.svg')
+            favicon: path.resolve('./src/public/img/inktack-small.svg')
         }),
         new CleanWebpackPlugin(),
         new MiniCssExtractPlugin({
