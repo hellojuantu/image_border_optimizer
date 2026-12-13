@@ -103,6 +103,25 @@ test('a pinch rolls back an accidental layer drag and restores the selection', a
     assert.equal(await rows.count(), 0)
 })
 
+test('rotating with Properties open lets the first landscape tap draw in the chosen color', async t => {
+    const {page, rows} = await touchscreen(t, true)
+    const properties = page.getByRole('button', {name: 'Properties', exact: true})
+    await page.getByRole('button', {name: 'Pen', exact: true}).tap()
+    await properties.tap()
+    await page.getByRole('button', {name: 'Red', exact: true}).tap()
+    assert.equal(await properties.getAttribute('aria-expanded'), 'true')
+
+    await page.setViewportSize({width: 780, height: 390})
+    await page.waitForFunction(() => document.getElementById('id-canvas').width === 780)
+    assert.equal(await properties.getAttribute('aria-expanded'), 'false')
+    await page.touchscreen.tap(680, 160)
+    await waitForInk(page, 680, 160)
+    assert.deepEqual(await rows.allInnerTexts(), ['Pen stroke'])
+    assert.equal((await boardPanel(page)).layers[0].color, '#d73739')
+    await page.getByRole('button', {name: 'Undo'}).tap()
+    assert.equal(await rows.count(), 0)
+})
+
 test('rotating a phone after pinching preserves the center of the drawing', async t => {
     const {page, touch} = await touchscreen(t, true)
     await page.keyboard.press('r')

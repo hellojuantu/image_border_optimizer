@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 const assert = require('node:assert/strict')
-const {execFileSync} = require('node:child_process')
+const {suites, run} = require('./suites.cjs')
+const {drive, help} = require('./drive.cjs')
 const {createHash} = require('node:crypto')
 const {mkdir, mkdtemp, readFile, writeFile} = require('node:fs/promises')
 const path = require('node:path')
@@ -69,7 +70,7 @@ async function checkInk(page, x, top, scheme) {
     assert.ok((scheme === 'dark' ? ink - paper : paper - ink) > 128, JSON.stringify({scheme, paper, ink}))
 }
 
-async function verify(page, scheme, output) {
+async function verify(page, scheme, output, steps) {
     const button = name => page.getByRole('button', {name, exact: true})
     const canvas = page.locator('#id-canvas')
     const row = page.locator('.image-block')
@@ -113,6 +114,12 @@ async function verify(page, scheme, output) {
     const fingerprint = build.digest('hex')
     console.log('Ready', page.url(), fingerprint, scheme)
     if (!output) {
+        return fingerprint
+    }
+
+    if (steps) {
+        await drive(page, output, steps)
+        assert.deepEqual(errors, [])
         return fingerprint
     }
 
@@ -319,18 +326,44 @@ async function verify(page, scheme, output) {
 }
 
 async function main(mode) {
-    assert.ok(['doctor', 'proof'].includes(mode), 'Use doctor or proof from the repository root')
+    if (mode === 'list') {
+        console.log(JSON.stringify(suites(), null, 2))
+        return
+    }
+
+    if (mode === 'run') {
+        return run(process.argv.slice(3))
+    }
+
+    if (!mode || mode === '--help') {
+        console.log('From the repository root after npm run build:\n' +
+            '  doctor                 Check the local build in light and dark Chrome sessions\n' +
+            '  list                   Print feature groups and test files as JSON\n' +
+            '  run GROUP...           Run the union of named groups, for example run history import\n' +
+            '  proof                  Capture both themes and run every editor group\n\n' + help)
+        return
+    }
+
+    assert.ok(['doctor', 'proof', 'drive'].includes(mode), 'Unknown command. See check.cjs --help')
     let output
-    if (mode === 'proof') {
+    const steps = mode === 'drive' ? process.argv.slice(3) : null
+    if (steps && !steps.length) {
+        throw new Error(help)
+    }
+
+    if (mode === 'proof' || steps) {
         await mkdir('.cache/verify', {recursive: true})
-        output = await mkdtemp('.cache/verify/rectangle-')
+        output = await mkdtemp('.cache/verify/' + mode + '-')
         console.log('Evidence', output)
+        if (steps) {
+            await writeFile(path.join(output, 'steps.json'), JSON.stringify(steps))
+        }
     }
 
     const browser = await chromium.launch({channel: process.env.BROWSER_CHANNEL || 'chrome'})
     try {
         let fingerprint
-        for (const colorScheme of ['light', 'dark']) {
+        for (const colorScheme of steps ? ['light'] : ['light', 'dark']) {
             const page = await browser.newPage({viewport: {width: 1600, height: 960}, deviceScaleFactor: 1, colorScheme})
             const tracing = page.context().tracing
             const dir = output && path.join(output, colorScheme)
@@ -340,7 +373,7 @@ async function main(mode) {
             }
 
             try {
-                const current = await verify(page, colorScheme, dir)
+                const current = await verify(page, colorScheme, dir, steps)
                 assert.equal(current, fingerprint ?? current, 'Build changed between sessions')
                 fingerprint = current
             } finally {
@@ -361,14 +394,7 @@ async function main(mode) {
             assert.ok(light.equals(dark), name + ' changed with the editor theme')
         }
 
-        execFileSync(process.execPath, [
-            '--test', '--test-concurrency=2',
-            path.join(__dirname, '../editor-ui/layout.test.cjs'),
-            'test/welcome.test.cjs', 'test/mobile.test.cjs', 'test/crop.test.cjs', 'test/viewport.test.cjs', 'test/minimap.test.cjs',
-            'test/find.test.cjs', 'test/export_image.test.cjs', 'test/export_batch.test.cjs', 'test/image_entry.test.cjs',
-            'test/file_menu.test.cjs', 'test/context_menu.test.cjs', 'test/clipboard.test.cjs', 'test/selection_style.test.cjs',
-            'test/export_svg.test.cjs', 'test/export_svg_image.test.cjs', 'test/export_svg_paths.test.cjs',
-        ], {stdio: 'inherit'})
+        run()
     }
 }
 

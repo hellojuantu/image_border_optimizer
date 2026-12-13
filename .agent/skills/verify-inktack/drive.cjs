@@ -1,0 +1,90 @@
+const path = require('node:path')
+const {writeFile} = require('node:fs/promises')
+
+const help = `drive ACTION...   Replay actions on a fresh editor. Files stay under .cache/verify.
+  press KEY          Send a Playwright key chord, such as Control+f
+  type TEXT          Type into the focused control
+  click NAME         Click a button by exact accessible name
+  expect ROLE NAME   Wait for one visible control with that role and exact name
+  within ROLE NAME   Scope named controls, for example within region Layers
+  root               Look up controls across the whole page again
+  drag X Y X Y       Drag between viewport points
+  resize W H         Resize the window in CSS pixels
+  reload             Reload the same disposable profile
+  snapshot           Save a screenshot and accessibility tree
+  upload NAME PATH   Choose a local file through a named button
+  download NAME      Click a save button and retain the downloaded file
+Example: check.cjs drive press r drag 350 200 500 300 press Control+Shift+e expect dialog 'Export image' snapshot download 'Save PNG'`
+
+async function drive(page, output, args) {
+    const take = () => {
+        if (!args.length) {
+            throw new Error('Missing argument. See check.cjs --help')
+        }
+
+        return args.shift()
+    }
+
+    let scope = page
+    const named = (role = take()) => scope.getByRole(role, {name: take(), exact: true})
+    const button = () => named('button')
+    let index = 0
+    const actions = {
+        press: () => page.keyboard.press(take()),
+        type: () => page.keyboard.type(take()),
+        click: () => button().click(),
+        expect: () => named().waitFor(),
+        within: () => {
+            scope = named()
+            return scope.waitFor()
+        },
+        root: () => {
+            scope = page
+        },
+        drag: async () => {
+            await page.mouse.move(Number(take()), Number(take()))
+            await page.mouse.down()
+            await page.mouse.move(Number(take()), Number(take()), {steps: 8})
+            await page.mouse.up()
+        },
+        resize: () => page.setViewportSize({width: Number(take()), height: Number(take())}),
+        reload: async () => {
+            scope = page
+            await page.reload()
+            await page.locator('#app[aria-busy=false]').waitFor({state: 'attached'})
+        },
+        snapshot: async () => {
+            const prefix = path.join(output, 'step-' + index)
+            await page.screenshot({path: prefix + '.png', animations: 'disabled'})
+            await writeFile(prefix + '.aria.txt', await page.locator('body').ariaSnapshot())
+        },
+        upload: async () => {
+            const target = button()
+            const file = take()
+            const [picker] = await Promise.all([page.waitForEvent('filechooser'), target.click()])
+            await picker.setFiles(file)
+        },
+        download: async () => {
+            const target = button()
+            const [file] = await Promise.all([page.waitForEvent('download'), target.click()])
+            await file.saveAs(path.join(output, index + '-' + path.basename(file.suggestedFilename())))
+        },
+    }
+
+    try {
+        while (args.length) {
+            const name = take()
+            index++
+            if (!Object.hasOwn(actions, name)) {
+                throw new Error('Unknown action ' + name + '. See check.cjs --help')
+            }
+
+            console.log('Step', index, name)
+            await actions[name]()
+        }
+    } finally {
+        await actions.snapshot()
+    }
+}
+
+module.exports = {drive, help}

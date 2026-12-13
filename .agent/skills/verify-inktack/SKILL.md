@@ -1,43 +1,51 @@
 ---
 name: verify-inktack
-description: Verify InkTack in Chrome after changes to drawing, themes, draft recovery, files, touch, settings or downloads.
+description: Reproduce InkTack editor issues in Chrome, run checks by feature and collect traces, accessibility snapshots and downloads.
 ---
 
 # Verify InkTack
 
 ## Launch
 
-Use Node.js 22.13 or newer and Chrome. Set `BROWSER_CHANNEL` for another installed Chromium channel. From the repository root, install once per checkout and build after source changes.
+Use Node.js 22.13 or newer and Chrome. Set `BROWSER_CHANNEL` for another installed Chromium channel. From the repository root, install once per checkout and rebuild after source changes.
 
 ```sh
 npm ci
 npm run build
-skill=.agent/skills/verify-inktack
-"$skill/check.cjs" doctor
+check=.agent/skills/verify-inktack/check.cjs
+"$check" doctor
 ```
 
-Readers can share a finished build. Use separate checkouts for simultaneous builds because webpack replaces `dist/`. Playwright loads the local bundle without a server. The helper routes requests to `https://editor.test/` and blocks external requests. Some phone checks open the built file directly.
+Readers can share a finished build. Use separate checkouts for simultaneous builds because webpack replaces `dist/`. Playwright routes `https://editor.test/` to the local bundle and blocks external requests. Some phone checks use the built file directly.
 
 ## Doctor
 
-Run the doctor before driving and after any failure. Check that the light and dark sessions print the same fingerprint as the proof. If the interface stops responding, start a fresh browser context before retrying.
+Run the doctor before driving and after a failure. Check the light and dark sessions print the same fingerprint as the proof. Start with a fresh disposable profile if the page stops responding.
 
 ## Drive
 
+Find the user action in the [feature map](features/README.md). Use `list` for the JSON mapping and `run` for one or more groups. Shared suites run once.
+
 ```sh
-"$skill/check.cjs" proof
+"$check" list
+"$check" run import history
+"$check" drive press r drag 350 200 500 300 press Control+Shift+e expect dialog 'Export image' snapshot download 'Save PNG'
+"$check" drive upload 'Open images' test/fixtures/tile.png within region Layers expect button tile.png root click 'Main menu' download 'Save board'
+"$check" --help
 ```
 
-The proof finds an offscreen label, exports the selection with a transparent background and compares six PNG downloads and one SVG byte for byte across themes. It also checks keyboard shortcuts, delayed imports and pastes, mobile layout, crop, viewport, minimap, search and batch exports. Touch, keyboard height and clipboard access are simulated.
+The first drive downloads a 190 × 140 PNG. The second checks an imported layer and saves a board. Reopen that file in a new drive with `upload 'Open board' PATH`. Use `within region Layers` to distinguish a layer from a drawing tool with the same name. Return to the whole page with `root`.
 
-Use the [feature map](features/README.md) for targeted checks and the [visual review](../editor-ui/SKILL.md) for layout changes. Run each listed suite with `node --test` from the repository root. Confirm the intended cases ran without skips.
+Each drive starts with a blank 1600 × 960 editor in light mode. Use `resize` for layout checks and `reload` to test persistence in that profile. Use the mobile group for touch and simulated keyboard checks. Each drive keeps the arguments, screenshots, accessibility tree, downloads and trace under the printed evidence path. Use synthetic data.
+
+## Proof
+
+```sh
+"$check" proof
+```
+
+Proof runs a light and dark editing journey, compares six PNGs and one SVG byte for byte across themes, then runs every mapped editor suite and the [layout checks](../editor-ui/SKILL.md). The suite registry rejects unassigned editor tests. Add new suites to [suites.cjs](suites.cjs) and record their user journey in the map. Framework and lint tests run separately with the [GenOptimizer proof](../verify-gen-optimizer/SKILL.md).
 
 ## Evidence
 
-Keep the printed evidence directory, even on failure. Inspect each `trace.zip`, the PNG and SVG downloads and the matching screenshots and accessibility snapshots in `light/` and `dark/`. Open saved boards in a fresh profile to check editability. Decoding a PNG cannot establish that the objects remain editable.
-
-For a failed or partial journey, report the command, browser, observed result and evidence path. Identify simulated clipboard, picker and device interactions.
-
-## Cleanup
-
-Check the traces after the browser closes. Use disposable profiles for draft recovery. Leave unrelated browsers and development servers running.
+Keep the printed directory even on failure. After Chrome closes, inspect each trace.zip, the downloaded files and matching screenshots and accessibility snapshots. Reopen saved boards in a fresh profile to check editability. Report the command, browser, failing action and evidence path for any partial run. Identify simulated clipboard, picker and device interactions. Leave unrelated browsers and servers running.

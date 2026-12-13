@@ -27,14 +27,46 @@ test('grouping nonadjacent layers keeps selection controls aligned and undo rest
 
     await button('Group').click()
     assert.deepEqual(await labels.allInnerTexts(), ['Diamond', 'Rectangle', 'Ellipse'])
-    const rows = await page.locator('.layer-row').evaluateAll(nodes => nodes.map(node => {
-        const style = getComputedStyle(node)
-        return [style.borderLeftWidth, style.borderRadius, node.querySelector('i').getBoundingClientRect().left]
-    }))
-    assert.deepEqual(rows[0], rows[2])
-    assert.deepEqual(rows[1], rows[2])
+    for (const colorScheme of ['light', 'dark']) {
+        await page.emulateMedia({colorScheme})
+        await page.locator(`html[data-theme="${colorScheme}"]`).waitFor({state: 'attached'})
+        const rows = await page.locator('.layer-row').evaluateAll(nodes => nodes.map(node => {
+            const style = getComputedStyle(node)
+            return {
+                stripe: style.borderLeftWidth,
+                radius: style.borderRadius,
+                grip: node.querySelector('.layer-handle').getBoundingClientRect().left,
+                label: node.querySelector('.layer-label').getBoundingClientRect().left,
+            }
+        }))
+        assert.equal(rows[0].stripe, '0px', colorScheme)
+        assert.deepEqual(rows[0], rows[2], colorScheme)
+        assert.deepEqual(rows[1], rows[2], colorScheme)
+    }
     await button('Undo').click()
     assert.deepEqual(await labels.allInnerTexts(), original)
+})
+
+test('locking a single layer hides its grip without moving its name or the canvas grip', async t => {
+    const page = await editor(t)
+    await page.keyboard.press('r')
+    await drag(page, [340, 160], [460, 270])
+    const label = page.locator('.layer-label')
+    const grip = page.locator('.layer-row > i')
+    const canvasGrip = page.locator('.image-handle')
+    const left = async locator => (await locator.boundingBox()).x
+    const nameX = await left(label)
+    const gripX = await left(canvasGrip)
+    assert.equal(await left(grip), gripX)
+    await label.hover()
+    await page.getByRole('button', {name: 'Lock layer'}).click()
+    assert.ok(await grip.isHidden())
+    assert.equal(await left(label), nameX)
+    assert.equal(await left(canvasGrip), gripX)
+    await page.getByRole('button', {name: 'Unlock layer'}).click()
+    assert.ok(await grip.isVisible())
+    assert.equal(await left(grip), gripX)
+    assert.equal(await left(label), nameX)
 })
 
 test('the minimap keeps its desktop size on a high-density display', async t => {
@@ -177,13 +209,41 @@ test('style headings never activate the controls they describe', async t => {
     await drag(page, [350, 170], [520, 330])
     const inspector = page.locator('.gen-attribute')
     const dashed = inspector.getByRole('button', {name: 'Dashed'})
+    const width = inspector.getByRole('button', {name: '4 px'})
     await dashed.click()
+    await width.click()
     for (const title of ['Stroke style', 'Stroke color', 'Fill', 'Stroke width', 'Opacity']) {
         await inspector.getByText(title, {exact: true}).click()
         assert.equal(await dashed.getAttribute('aria-pressed'), 'true', title)
+        assert.equal(await width.getAttribute('aria-pressed'), 'true', title)
         assert.ok(await page.getByRole('dialog', {name: 'Custom color'}).isHidden(), title)
         assert.ok(await inspector.locator('input:focus').isHidden(), title)
     }
+})
+
+test('the Route heading leaves the arrow unchanged and its options match layer and zoom commands', async t => {
+    const page = await editor(t)
+    await page.keyboard.press('a')
+    await drag(page, [350, 170], [520, 330])
+    const route = page.getByRole('combobox', {name: 'Route'})
+    await route.click()
+    await page.getByRole('option', {name: 'Elbow'}).click()
+    await page.getByText('Route', {exact: true}).click()
+    assert.equal(await route.getAttribute('aria-expanded'), 'false')
+    assert.equal(await route.innerText(), 'Elbow')
+
+    const checkRows = async rows => {
+        const first = await rows.first().boundingBox()
+        const next = await rows.nth(1).boundingBox()
+        assert.deepEqual([first.height, next.height, next.y - first.y - first.height], [32, 32, 2], String(rows))
+        await page.keyboard.press('Escape')
+    }
+    await route.click()
+    await checkRows(page.getByRole('option'))
+    await page.locator('.layer-label').click({button: 'right'})
+    await checkRows(page.getByRole('menuitem'))
+    await page.locator('[data-zoom-menu]').click()
+    await checkRows(page.locator('#zoom-options button'))
 })
 
 test('the opacity value lines up with its heading and the slider stays inside the panel gutters', async t => {
