@@ -180,37 +180,69 @@ export default class GenOptimizer {
         }
     }
 
+    #assertLive() {
+        if (this.#lifetime.signal.aborted) {
+            throw new Error('Engine destroyed')
+        }
+    }
+
     registerAction(key, callback) {
+        this.#assertLive()
         this.actions.set(key, callback)
     }
 
     registerPointer(callback) {
+        this.#assertLive()
         this.mouseActions.push(callback)
     }
 
     async runWithScene(scene) {
-        this.#ready = false
+        this.#assertLive()
+        if (this.scene) {
+            throw new Error('Scene already started')
+        }
+
         this.scene = scene
         const ratio = this.ratio
-        await scene.restore?.()
-        if (this.scene === scene) {
+        try {
+            await scene.restore?.()
+            if (this.#lifetime.signal.aborted) {
+                return
+            }
+
             this.#ready = true
             if (this.ratio !== ratio) {
                 scene.onResolutionChange?.()
             }
 
             this.updateAndDraw()
+        } catch (error) {
+            try {
+                this.destroy()
+            } catch (cleanup) {
+                throw new AggregateError([error, cleanup], 'Scene startup and cleanup failed')
+            }
+
+            throw error
         }
     }
 
     draw() {
+        if (!this.#ready) {
+            return
+        }
+
         this.scene.draw()
-        this.context.setTransform(this.ratio, 0, 0, this.ratio, 0, 0)
-        this.scene.afterDraw?.()
+        if (this.#ready) {
+            this.context.setTransform(this.ratio, 0, 0, this.ratio, 0, 0)
+            this.scene.afterDraw?.()
+        }
     }
 
     update() {
-        this.scene.update()
+        if (this.#ready) {
+            this.scene.update()
+        }
     }
 
     requestDraw() {
@@ -228,11 +260,11 @@ export default class GenOptimizer {
     }
 
     updateAndDraw() {
+        this.update()
         if (!this.#ready) {
             return
         }
 
-        this.update()
         this.context.clearRect(0, 0, this.canvas.width / this.ratio, this.canvas.height / this.ratio)
         this.draw()
     }
