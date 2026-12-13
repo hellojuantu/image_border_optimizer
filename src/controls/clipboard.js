@@ -103,7 +103,7 @@ export function bindClipboard(page) {
     }
 
     async function readClipboard(position, imagesOnly = false) {
-        const panel = page.panel
+        const panelId = page.panel.id
         const images = []
         let text, id
         try {
@@ -132,7 +132,7 @@ export function bindClipboard(page) {
             return
         }
 
-        if (scene.lifetime.signal.aborted || page.panel !== panel || page.exporting || page.optimizer.drawing) {
+        if (scene.lifetime.signal.aborted || page.panel.id !== panelId || page.exporting || page.optimizer.drawing) {
             return
         }
 

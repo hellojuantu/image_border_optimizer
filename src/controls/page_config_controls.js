@@ -148,7 +148,7 @@ export default class PageConfigControls extends GenControls {
     }
 
     importImages(files, position) {
-        const panel = this.panel
+        const panelId = this.panel.id
         return this.scene.run('Importing images', async () => {
             const results = await Promise.all(Array.from(files, file => this.readImage(file)))
             const images = results.filter(Boolean)
@@ -156,7 +156,7 @@ export default class PageConfigControls extends GenControls {
                 return
             }
 
-            if (this.panel !== panel) {
+            if (this.panel.id !== panelId) {
                 this.scene.message.warning('Canvas changed. Try importing again.')
                 return
             }

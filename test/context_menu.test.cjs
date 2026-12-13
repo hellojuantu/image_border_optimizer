@@ -288,7 +288,7 @@ test('blank menu commits pending text and handles denied or unavailable clipboar
     await canvas.and(page.locator(':focus')).waitFor()
 })
 
-test('a delayed clipboard read cannot insert into a different canvas', async t => {
+async function startDelayedPaste(t) {
     const page = await editor(t)
     await draw(page, 'Rectangle', [560, 160], [730, 260])
     await page.evaluate(() => {
@@ -299,6 +299,23 @@ test('a delayed clipboard read cannot insert into a different canvas', async t =
 
     await page.locator('#id-canvas').click({button: 'right', position: {x: 360, y: 430}})
     await action(page, 'Paste').click()
+    return page
+}
+
+test('undo during a delayed clipboard read keeps the paste on the same canvas', async t => {
+    const page = await startDelayedPaste(t)
+    const rows = page.locator('.layer-label')
+    await page.keyboard.press('Control+z')
+    await rows.first().waitFor({state: 'detached'})
+    await page.evaluate(() => window.allowPaste())
+    await rows.first().waitFor()
+    assert.deepEqual(await rows.allInnerTexts(), ['Late paste'])
+    await page.keyboard.press('Control+z')
+    await rows.first().waitFor({state: 'detached'})
+})
+
+test('a delayed clipboard read cannot insert into a different canvas', async t => {
+    const page = await startDelayedPaste(t)
     await command(page, 'New canvas')
     await page.locator('.image-name').nth(1).waitFor({state: 'attached'})
     await page.evaluate(async () => {
