@@ -3,7 +3,7 @@ import {persistedConfig} from './config/config'
 import "./public/css/message.css"
 import "./public/css/dialog.css"
 import "./public/css/editor.css"
-import {createRoot, GenOptimizer} from '@inktack/gen-optimizer'
+import {GenComponent, GenOptimizer} from '@inktack/gen-optimizer'
 import MainScene from "./scene/main_scene"
 import {App} from './components/app'
 import {bindTheme} from './components/theme'
@@ -22,8 +22,7 @@ function bindKeyboardFocus(scene) {
     }, true)
 }
 
-async function main() {
-    createRoot(document.getElementById('app')).render(<App/>)
+async function start(run) {
     loadSettings()
     const optimizer = new GenOptimizer(document.getElementById('id-canvas'), {
         keyboardTarget: window,
@@ -32,11 +31,60 @@ async function main() {
         pixelRatio: () => persistedConfig.HIDPI_CANVAS_ENABLED.value === 'true' ? window.devicePixelRatio || 1 : 1,
     })
 
-    const scene = new MainScene(optimizer)
+    const scene = new MainScene(optimizer, run)
     bindTheme(scene)
     bindKeyboardFocus(scene)
     await optimizer.runWithScene(scene)
-    document.getElementById('id-loading-area').classList.add('hide')
 }
 
-main()
+class Workspace extends GenComponent {
+    state = {opening: true, tasks: []}
+    editor = <App/>
+
+    componentDidMount() {
+        start(this.run).then(() => this.setState({opening: false})).catch(error => {
+            this.setState({failed: true})
+            window.reportError(error)
+        })
+    }
+
+    run = async (label, action) => {
+        const id = Symbol(label)
+        this.setState(({tasks}) => ({tasks: [...tasks, {id, label}]}))
+        const progress = percent => this.setState(({tasks}) => ({
+            tasks: tasks.map(task => task.id === id ? {...task, percent} : task),
+        }))
+
+        try {
+            return await action(progress)
+        } finally {
+            this.setState(({tasks}) => ({tasks: tasks.filter(task => task.id !== id)}))
+        }
+    }
+
+    render() {
+        const {opening, tasks, failed} = this.state
+        if (failed) {
+            return (
+                <div className="startup-error" role="alert">
+                    InkTack could not open.
+                    <button type="button" onClick={() => location.reload()}>Reload</button>
+                </div>
+            )
+        }
+
+        const task = tasks.at(-1)
+        const busy = opening || !!task
+        return (
+            <>
+                <div id="app" className="home" aria-busy={busy} inert={opening}>{this.editor}</div>
+                {busy && <div className="activity">
+                    <div role="progressbar" aria-label={task?.label ?? 'Opening InkTack'} aria-valuenow={task?.percent}
+                        style={{width: task?.percent == null ? null : task.percent + '%'}}/>
+                </div>}
+            </>
+        )
+    }
+}
+
+new Workspace().mount(document.getElementById('workspace'))

@@ -180,10 +180,8 @@ export default class PageConfigControls extends GenControls {
         this.scene.unbindComponent('welcome')
     }
 
-    async handleImageUpload(files, {position, preset, center} = {}) {
-        const loading = e('#id-loading-area')
-        loading.classList.remove('hide')
-        try {
+    handleImageUpload(files, {position, preset, center} = {}) {
+        return this.scene.run('Importing images', async () => {
             const results = await Promise.all(Array.from(files, file => this.readImage(file)))
             const images = results.filter(Boolean)
             if (this.scene.lifetime.signal.aborted || !images.length) {
@@ -211,9 +209,7 @@ export default class PageConfigControls extends GenControls {
 
             this.scene.saveDraft?.()
             this.scene.message.success(images.length === 1 ? 'Image imported' : `${images.length} images imported`)
-        } finally {
-            loading.classList.add('hide')
-        }
+        })
     }
 
     setupUploadImageEvent() {
@@ -288,19 +284,17 @@ export default class PageConfigControls extends GenControls {
         this.optimizer.updateAndDraw()
     }
 
-    async copyImage(index) {
-        const loading = e('#id-loading-area')
-        loading.classList.remove('hide')
-        try {
-            this.prepareExport()
-            const item = new ClipboardItem({'image/png': this.canvasBlob(this.panels[index])})
-            await navigator.clipboard.write([item])
-            this.scene.message.success('Image copied')
-        } catch {
-            this.scene.message.error('Could not copy the image. Check your browser permissions.')
-        } finally {
-            loading.classList.add('hide')
-        }
+    copyImage(index) {
+        return this.scene.run('Copying image', async () => {
+            try {
+                this.prepareExport()
+                const item = new ClipboardItem({'image/png': this.canvasBlob(this.panels[index])})
+                await navigator.clipboard.write([item])
+                this.scene.message.success('Image copied')
+            } catch {
+                this.scene.message.error('Could not copy the image. Check your browser permissions.')
+            }
+        })
     }
 
     async exportImage(index) {
@@ -314,42 +308,39 @@ export default class PageConfigControls extends GenControls {
     }
 
     async downloadImages(index) {
+        if (this.exporting) {
+            return
+        }
+
         this.exporting = true
-        const loading = e('#id-loading-area')
-        const progress = e('.progress')
-        loading.classList.remove('hide')
         try {
-            this.prepareExport()
-            if (index !== undefined) {
-                const {blob, name} = await this.exportImage(index)
-                FileSaver.saveAs(blob, name)
-            } else {
-                let mode = persistedConfig.EXPORT_MODE.value
-                if (mode === 'separate' && !window.showDirectoryPicker) {
-                    mode = 'zip'
-                    this.scene.message.warning('Folder access is unavailable. Saving a ZIP instead.')
-                }
-
-                const saved = await exportBatch(
-                    mode, this.panels.length, i => this.exportImage(i),
-                    percent => {
-                        progress.style.width = percent + '%'
-                    }
-                )
-
-                if (!saved) {
-                    return
-                }
-            }
-
-            this.scene.message.success('Export complete')
+            await this.scene.run('Exporting images', progress => this.exportImages(index, progress))
         } catch (error) {
             this.scene.message.error(error.message || 'Export failed.')
         } finally {
-            loading.classList.add('hide')
             this.exporting = false
-            progress.style.width = '0%'
         }
+    }
+
+    async exportImages(index, progress) {
+        this.prepareExport()
+        if (index !== undefined) {
+            const {blob, name} = await this.exportImage(index)
+            FileSaver.saveAs(blob, name)
+        } else {
+            let mode = persistedConfig.EXPORT_MODE.value
+            if (mode === 'separate' && !window.showDirectoryPicker) {
+                mode = 'zip'
+                this.scene.message.warning('Folder access is unavailable. Saving a ZIP instead.')
+            }
+
+            const saved = await exportBatch(mode, this.panels.length, i => this.exportImage(i), progress)
+            if (!saved) {
+                return
+            }
+        }
+
+        this.scene.message.success('Export complete')
     }
 
     setupCanvasGestures() {

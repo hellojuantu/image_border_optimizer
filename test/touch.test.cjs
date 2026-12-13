@@ -20,7 +20,7 @@ async function touchscreen(t, mobile = false) {
     page.setDefaultTimeout(5000)
     await page.route('https://**/*', route => route.abort())
     await page.goto('file://' + path.resolve('dist/index.html'))
-    await page.locator('#id-loading-area.hide').waitFor({state: 'attached'})
+    await page.locator('#app[aria-busy=false]').waitFor({state: 'attached'})
     const client = await page.context().newCDPSession(page)
     function touch(action, ...points) {
         const touchPoints = points.map(([x, y], index) => ({id: index + 1, x, y}))

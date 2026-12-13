@@ -26,7 +26,7 @@ async function tabs(t) {
     const pages = [await context.newPage(), await context.newPage()]
     for (const page of pages) {
         await page.goto('https://editor.test/')
-        await page.locator('#id-loading-area.hide').waitFor({state: 'attached'})
+        await page.locator('#app[aria-busy=false]').waitFor({state: 'attached'})
     }
 
     return pages
@@ -39,7 +39,7 @@ async function draw(page, key) {
 
 async function reload(page) {
     await page.reload()
-    await page.locator('#id-loading-area.hide').waitFor({state: 'attached'})
+    await page.locator('#app[aria-busy=false]').waitFor({state: 'attached'})
     return page.locator('.layer-label').allInnerTexts()
 }
 

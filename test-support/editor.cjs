@@ -35,7 +35,7 @@ async function editor(t, init) {
     }
 
     await page.goto('https://editor.test/')
-    await page.locator('#id-loading-area.hide').waitFor({state: 'attached'})
+    await page.locator('#app[aria-busy=false]').waitFor({state: 'attached'})
     await page.locator('.image-block').waitFor({state: 'attached'})
     return page
 }

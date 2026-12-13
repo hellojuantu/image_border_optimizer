@@ -90,10 +90,6 @@ input[type=number]::-webkit-outer-spin-button {
     background: white;
 }
 
-.hide {
-    display: none !important;
-}
-
 .commands, .tools, .menu-trigger, .commands button, .tools button, footer, footer button, footer div:not([hidden]) {
     display: flex;
     align-items: center;
@@ -716,80 +712,65 @@ footer .zoom-input {
     display: block;
 }
 
-.visual-loading-container {
+#app[inert] {
+    visibility: hidden;
+}
+
+.activity, .startup-error {
     position: fixed;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    background-color: rgba(255, 255, 255, 0.7);
-    z-index: 999999999;
+    inset: 0;
+    z-index: 100;
+}
+
+.activity {
+    cursor: progress;
+    overflow: hidden;
+}
+
+.activity [role=progressbar], #workspace:empty::before {
+    content: '';
+    display: block;
+    height: 3px;
+    background: var(--accent);
+    animation: reveal-activity 0s 180ms backwards;
+}
+
+.activity [role=progressbar]:not([aria-valuenow]), #workspace:empty::before {
+    width: 30%;
+    animation: reveal-activity 0s 180ms backwards, pending 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes reveal-activity {
+    from { opacity: 0; }
+}
+
+@keyframes pending {
+    to { transform: translateX(233.33%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .activity [role=progressbar]:not([aria-valuenow]), #workspace:empty::before {
+        animation-name: reveal-activity;
+        width: 100%;
+    }
+}
+
+.startup-error {
     display: flex;
+    gap: 12px;
     align-items: center;
     justify-content: center;
-    flex-direction: column;
-    color: #333;
-    font-size: 12px;
+    color: CanvasText;
+    background: Canvas;
 }
 
-.spinner {
-    width: 40px;
-    height: 40px;
-
-    position: relative;
-    margin: 100px auto;
-}
-
-.double-bounce1, .double-bounce2 {
-    width: 100%;
-    height: 100%;
-    border-radius: 50%;
-    background-color: #5cb6ff;
-    opacity: 0.6;
-    position: absolute;
-    top: 0;
-    left: 0;
-
-    -webkit-animation: sk-bounce 2.0s infinite ease-in-out;
-    animation: sk-bounce 2.0s infinite ease-in-out;
-}
-
-.double-bounce2 {
-    -webkit-animation-delay: -1.0s;
-    animation-delay: -1.0s;
-}
-
-@-webkit-keyframes sk-bounce {
-    0%, 100% {
-        -webkit-transform: scale(0.0)
-    }
-    50% {
-        -webkit-transform: scale(1.0)
-    }
-}
-
-@keyframes sk-bounce {
-    0%, 100% {
-        transform: scale(0.0);
-        -webkit-transform: scale(0.0);
-    }
-    50% {
-        transform: scale(1.0);
-        -webkit-transform: scale(1.0);
-    }
-}
-
-.progress {
-    width: 0%;
-    height: 5px;
-    overflow: hidden;
-    background-color: #5cb6ff;
-    position: fixed;
-    top: 0;
-    left: 0;
-    z-index: 1000;
-    -moz-animation: progressing 2s ease-out;
-    -webkit-animation: progressing 2s ease-out;
+.startup-error button {
+    padding: 8px 14px;
+    color: white;
+    background: #245dd1;
+    border: 0;
+    border-radius: 8px;
+    cursor: pointer;
 }
 
 .file-drop {

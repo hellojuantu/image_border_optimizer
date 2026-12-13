@@ -89,7 +89,7 @@ async function verify(page, scheme, output) {
         return route.fulfill({path: file, body})
     })
     await page.goto('https://editor.test/')
-    await page.locator('#id-loading-area.hide').waitFor({state: 'attached'})
+    await page.locator('#app[aria-busy=false]').waitFor({state: 'attached'})
     await row.waitFor({state: 'attached'})
     await guide.waitFor()
     await canvas.waitFor()
@@ -144,7 +144,7 @@ async function verify(page, scheme, output) {
     await drag(460, 260, 640, 360)
     // Reload directly after pointerup. Even a screenshot here can hide a lost draft.
     await page.reload()
-    await page.locator('#id-loading-area.hide').waitFor({state: 'attached'})
+    await page.locator('#app[aria-busy=false]').waitFor({state: 'attached'})
     assert.equal(await rectangle.count(), 1, 'New rectangle missing on immediate reload')
     await rectangle.click()
     const selected = rectangle.and(page.getByRole('button', {pressed: true}))
