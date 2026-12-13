@@ -1,7 +1,7 @@
 {
   "name": "inktack",
   "version": "1.0.0",
-  "description": "An infinite canvas for annotating screenshots, drawing diagrams and exporting images in batches.",
+  "description": "An infinite whiteboard for sketches, diagrams and flowcharts.",
   "main": "index.js",
   "scripts": {
     "test": "npm run build && node --test --test-concurrency=3",

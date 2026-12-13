@@ -7,7 +7,7 @@
   </a>
 </p>
 
-<p align="center">Draw diagrams, annotate screenshots and export them in batches.</p>
+<p align="center">An infinite whiteboard for sketches, diagrams and flowcharts.</p>
 
 <p align="center">
   <a href="https://github.com/hellojuantu/InkTack/stargazers"><img src="https://img.shields.io/github/stars/hellojuantu/InkTack?style=flat&amp;color=4169cf" alt="GitHub stars"></a>
@@ -34,19 +34,21 @@ Open the [release flow](https://inktack.com/?demo=release), double-click **Proto
 
 [Rail ticket app](https://inktack.com/?demo=rail-ticket) · [Cache miss and refill](https://inktack.com/?demo=cache-aside) · [Library seat heatmap](https://inktack.com/?demo=reading-room) · [Meeting decision tree](https://inktack.com/?demo=meeting-format)
 
-## Work with screenshots
+## Draw on the whiteboard
 
-| What you want | How to start |
+| To | Try this |
 | --- | --- |
-| Mark up a screenshot at its original size | Choose **Open images**. Each file gets its own canvas. |
-| Frame a batch of screenshots | Drop them on the left sidebar. Adjust the border, padding and shadow. On an empty board, choose **Show panels** first. |
-| Compare several images side by side | Drop them directly onto the board. Each image becomes a movable layer. |
+| Sketch freely | Choose the pen. Hold **Space** and drag to pan. Press **Q** to keep a shape tool active. |
+| Connect ideas | Draw an arrow between two shapes. Double-click a shape to label it. Move either shape to reroute the arrow. |
+| Arrange a diagram | Drag a selection around several objects to group, align or resize them. Click a locked object and use the padlock beside it to unlock it. |
+| Add a reference image | Drag, paste or choose **Insert image**. Each file becomes an editable layer on the current canvas. Double-click to crop, then press **Enter** to apply or **Esc** to cancel. |
+| Explore another version | Choose **New canvas**. Switch between canvases in the sidebar or drag their handles to reorder them. |
 
-Double-click an image layer to crop it. Drag an edge and press **Enter** to apply or **Esc** to cancel. An editable board keeps the original pixels, so you can expand the crop later. Share a PNG if the hidden area is private.
+## Save and share
 
-Hold **Space** and drag to pan. Press **Q** to keep a drawing tool active. Select multiple objects to group, align or resize them together.
+InkTack saves drafts in this browser. Use **Save board** to keep an editable copy of all canvases in a `.board` file. It includes the original pixels of cropped images.
 
-**Export all** saves a ZIP or separate PNGs, depending on **Settings → Export mode** and browser support. Use **Save board** for an editable `.board` file. Automatic drafts stay in the current browser on the current site.
+Choose **Export PNG** on a canvas to share just the visible drawing. **Export all** saves a ZIP or separate PNGs, depending on **Settings → Export mode** and browser support.
 
 ## Run locally
 
