@@ -2,7 +2,6 @@ import {icon} from '../components/icons'
 import {decodeImage} from "../scene/images"
 import GenControls from "../gen_optimizer/gen_controls"
 import Attribute from "../components/attribute"
-import BoardSettings from '../components/board_settings'
 import LayerList from "../components/layer_list"
 import PanelSelector from "../components/panel_selector"
 import {config, persistedConfig, uploadConfig} from "../config/config"
@@ -496,12 +495,8 @@ export default class PageConfigControls extends GenControls {
 
     switchPanel(index) {
         this.shapeControl.selection.clear()
-        this.scene.unbindComponent('boardSettings')
         config.index.value = index
-        if (!this.panel.image.file) {
-            this.scene.bindComponent('boardSettings', new BoardSettings(this.scene)).buildWith()
-        }
-
+        this.scene.renderBoardSettings(this.panel.image.file ? null : this.panel.paper)
         this.setTool('select')
         this.viewport.sync()
         this.shapeControl.refreshLayers()
