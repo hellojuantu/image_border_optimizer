@@ -1,3 +1,5 @@
+import {labelLayout} from '../gen_optimizer/shape_label'
+import {textOffset} from '../gen_optimizer/gen_text'
 import {newId} from '../gen_optimizer/gen_utils'
 import GenCircle from '../gen_optimizer/gen_circle'
 import GenDiamond from '../gen_optimizer/gen_diamond'
@@ -169,6 +171,58 @@ export function shapeBounds(shapes) {
     }
 
     return left === Infinity ? null : rect(left, top, right, bottom)
+}
+
+export function visibleBounds(shapes) {
+    return shapeBounds(shapes.filter(shape => shape.opacity !== 0))
+}
+
+export function visibleIntersection(shape, view) {
+    if (!intersects(shape, view)) {
+        return null
+    }
+
+    const bounds = shapeBounds([shape])
+    const x = Math.max(view.x, bounds.x), y = Math.max(view.y, bounds.y)
+    const right = Math.min(view.x + view.w, bounds.x + bounds.w)
+    const bottom = Math.min(view.y + view.h, bounds.y + bounds.h)
+    if (x >= right || y >= bottom) {
+        return null
+    }
+
+    if (shape.outline && shape.fill === 'none' && !shape.tiny && bounds.w >= view.w && bounds.h >= view.h) {
+        const {context} = shape
+        const path = new Path2D()
+        shape.outline(path, shape.border / 2)
+        context.save()
+        context.resetTransform()
+        context.lineWidth = shape.border
+        const inside = (px, py) => {
+            const point = localPoint(shape, px, py)
+            return context.isPointInPath(path, point.x, point.y) && !context.isPointInStroke(path, point.x, point.y)
+        }
+
+        const empty = inside(view.x, view.y) && inside(view.x + view.w, view.y)
+            && inside(view.x, view.y + view.h) && inside(view.x + view.w, view.y + view.h)
+
+        context.restore()
+        if (empty) {
+            if (!shape.label) {
+                return null
+            }
+
+            const label = labelLayout(shape, shape.label)
+            const cx = label.x + textOffset(label.textAlign, label.w - label.width) + label.width / 2
+            const center = worldPoint(shape, cx, label.y + label.h / 2)
+            const box = {x: center.x - label.width / 2, y: center.y - label.h / 2,
+                w: label.width, h: label.h, angle: shape.angle}
+
+            const ink = shape.angle ? worldBounds(box) : box
+            return overlaps(ink, view) ? ink : null
+        }
+    }
+
+    return {x, y, w: right - x, h: bottom - y}
 }
 
 export default class Selection {

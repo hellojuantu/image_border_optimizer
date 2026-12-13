@@ -1,5 +1,6 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
+const {readFile} = require('node:fs/promises')
 const {editor, drag, command} = require('../test-support/editor.cjs')
 
 async function label(page, tool, text) {
@@ -76,6 +77,33 @@ test('find reveals an offscreen result, respects locked groups and searches only
     assert.ok(box.x >= 0 && box.x + box.width <= 320)
     await bar.getByRole('button', {name: 'Close search'}).click()
     assert.ok(await input.isHidden())
+})
+
+test('dropping an empty board dismisses matches from the previous canvas', async t => {
+    const page = await editor(t)
+    const [empty] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Control+s')])
+    await label(page, 't', 'Review one')
+    await label(page, 'r', 'Review two')
+    await page.keyboard.press('Control+f')
+    const search = page.getByRole('searchbox')
+    const count = page.getByRole('search').getByRole('status')
+    await search.fill('Review')
+    assert.equal(await count.innerText(), '1 of 2')
+
+    const file = {
+        name: empty.suggestedFilename(),
+        mimeType: 'application/octet-stream',
+        buffer: await readFile(await empty.path()),
+    }
+
+    await page.locator('#id-canvas').drop({files: file})
+    await page.locator('.image-block').nth(1).and(page.locator('.image-active')).waitFor()
+    assert.equal(await page.locator('.layer-label').count(), 0)
+    assert.ok(await search.isHidden())
+    await page.keyboard.press('Control+f')
+    await search.fill('Review')
+    assert.equal(await count.innerText(), 'No results')
+    assert.ok(await page.getByRole('button', {name: 'Next match'}).isDisabled())
 })
 
 test('find leaves text editing alone and keeps canvas keys out of the search box', async t => {
@@ -274,5 +302,51 @@ test('find keeps matching text visible through magnification and rotation', asyn
     await waitForVisibleText(page)
     await session.send('Emulation.setPageScaleFactor', {pageScaleFactor: 1})
     await page.locator('.canvas-panel').waitFor()
+    await waitForVisibleText(page)
+})
+
+test('find folds ligatures and equivalent Greek forms and keeps the match after cancelled composition', async t => {
+    const page = await editor(t)
+    await label(page, 't', 'abc1 oﬃce 5µm ΐ')
+    await label(page, 'r', 'abc2 OFFICE 5ΜM Ϊ́')
+    await page.keyboard.press('Control+f')
+    const search = page.getByRole('searchbox')
+    const count = page.getByRole('search').getByRole('status')
+    for (const query of ['OFFICE', '5ΜM', 'ΐ'.toUpperCase(), 'abc']) {
+        await search.fill(query)
+        assert.equal(await count.innerText(), '1 of 2', query)
+    }
+
+    await search.press('Enter')
+    const session = await page.context().newCDPSession(page)
+    for (const text of ['ni', '']) {
+        await session.send('Input.imeSetComposition', {text, selectionStart: text.length, selectionEnd: text.length})
+        assert.equal(await count.innerText(), '2 of 2')
+        assert.match(await page.locator('.layer-label[aria-pressed=true]').innerText(), /^abc1/)
+    }
+
+    assert.equal(await search.inputValue(), 'abc')
+})
+
+test('find leaves canvas export accessible and its result visible after closing at high magnification', async t => {
+    const page = await editor(t)
+    await label(page, 't', 'hello')
+    await page.keyboard.press('Escape')
+    await page.setViewportSize({width: 701, height: 600})
+    await page.keyboard.press('Control+f')
+    await page.getByRole('searchbox').waitFor()
+    await page.getByRole('button', {name: 'Export canvas'}).first().click({trial: true})
+    await page.keyboard.press('Escape')
+    await page.setViewportSize({width: 720, height: 390})
+    const session = await page.context().newCDPSession(page)
+    await session.send('Emulation.setPageScaleFactor', {pageScaleFactor: 3})
+    await page.keyboard.press('Control+f')
+    await page.getByRole('searchbox').fill('hello')
+    await waitForVisibleText(page)
+    for (let i = 0; i < 4; i++) {
+        await page.keyboard.press('Tab')
+    }
+
+    await page.getByRole('searchbox').waitFor({state: 'hidden'})
     await waitForVisibleText(page)
 })

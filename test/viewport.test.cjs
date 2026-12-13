@@ -1,13 +1,94 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
-const {boardPanel, saveCanvasPng, zoomPercent, editor, zoomAction, drag, command} = require('../test-support/editor.cjs')
+const {boardPanel, saveCanvasPng, zoomPercent, editor, zoomAction, drag, command, setZoom} = require('../test-support/editor.cjs')
 
 async function exportPng(page) {
     const download = await saveCanvasPng(page)
 
     return readFile(await download.path())
 }
+
+async function hasInk(page) {
+    return page.locator('#id-canvas').evaluate(async canvas => {
+        await new Promise(requestAnimationFrame)
+        await new Promise(requestAnimationFrame)
+        return canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data.some(Boolean)
+    })
+}
+
+test('return to content recovers a visible shape when the whole drawing cannot fit at minimum zoom', async t => {
+    const page = await editor(t)
+    const pan = deltaX => page.locator('#id-canvas').dispatchEvent('wheel', {deltaX})
+    for (const offset of [0, 200000]) {
+        await pan(offset)
+        await page.keyboard.press('r')
+        await drag(page, [400, 220], [520, 320])
+        await page.keyboard.press('Escape')
+    }
+
+    await pan(-100000)
+    const back = page.getByRole('button', {name: 'Return to content'})
+    await back.click()
+    assert.ok(await hasInk(page))
+    assert.ok(await back.isHidden())
+})
+
+test('an empty interior or a boundary touch does not count as visible ink', async t => {
+    const page = await editor(t)
+    const back = page.getByRole('button', {name: 'Return to content'})
+    await page.keyboard.press('r')
+    await drag(page, [300, 155], [900, 550])
+    await page.keyboard.press('Escape')
+    await page.locator('#id-canvas').dispatchEvent('wheel', {deltaX: 900})
+    assert.equal(await hasInk(page), false)
+    await back.click()
+    assert.ok(await hasInk(page))
+    await setZoom(page, 400)
+    assert.equal(await hasInk(page), false)
+    await back.click()
+    assert.ok(await hasInk(page))
+    assert.ok(await back.isHidden())
+})
+
+test('an outline larger than the minimum zoom extent opens on its stroke', async t => {
+    const page = await editor(t)
+    await page.keyboard.press('r')
+    await drag(page, [320, 180], [520, 380])
+    const panel = await boardPanel(page)
+    panel.layers[0].w = panel.layers[0].h = 200000
+    const header = Buffer.from(JSON.stringify({format: 'inktack', version: 3, index: 0, panels: [panel]}))
+    const size = Buffer.alloc(4)
+    size.writeUInt32BE(header.length)
+    await page.locator('#board-upload').setInputFiles({
+        name: 'large.board', mimeType: 'application/octet-stream', buffer: Buffer.concat([size, header]),
+    })
+
+    await page.locator('.image-block').nth(1).waitFor()
+    assert.ok(await hasInk(page))
+    await page.locator('#id-canvas').dispatchEvent('wheel', {deltaY: 100000})
+    await page.getByRole('button', {name: 'Return to content'}).click()
+    assert.ok(await hasInk(page))
+})
+
+test('the compact crop toolbar cannot hide an entire image without a way back', async t => {
+    const page = await editor(t)
+    await page.setViewportSize({width: 390, height: 844})
+    await page.locator('#layer-upload').setInputFiles('test/fixtures/tile.png')
+    const button = name => page.getByRole('button', {name, exact: true})
+    await button('Properties').click()
+    await button('Crop image').click()
+    const crop = await page.locator('.image-crop').boundingBox()
+    const center = await page.locator('.center').boundingBox()
+    await page.locator('#id-canvas').dispatchEvent('wheel', {
+        deltaY: center.y + center.height / 2 - crop.y - crop.height / 2,
+    })
+
+    await button('Return to content').click()
+    assert.ok(await hasInk(page))
+    assert.ok(await button('Return to content').isHidden())
+    await button('Cancel crop').click()
+})
 
 test('return to content fits distant group members only on request, including the empty space between them', async t => {
     const page = await editor(t)
@@ -253,9 +334,33 @@ test('transparent layers do not hide the return to content action after reload',
     await back.click()
     await back.waitFor({state: 'hidden'})
     assert.equal(await zoomPercent(page), '100')
+    await page.keyboard.press('Shift+1')
+    assert.equal(await zoomPercent(page), '100')
+    assert.ok(await hasInk(page))
+    await page.getByRole('button', {name: 'Minimap', exact: true}).click()
+    assert.ok((await page.locator('.minimap-viewport').boundingBox()).width > 100)
+    await page.getByRole('button', {name: 'Minimap', exact: true}).click()
     await page.keyboard.press('Control+a')
     await page.getByLabel('Opacity').fill('0')
     await page.keyboard.press('Escape')
     await page.locator('#id-canvas').dispatchEvent('wheel', {deltaX: 5000})
     assert.ok(await back.isHidden())
+})
+
+test('a label counts as content only while it is visible inside a magnified outline', async t => {
+    const page = await editor(t)
+    await page.keyboard.press('r')
+    await drag(page, [300, 155], [900, 550])
+    await page.keyboard.press('Enter')
+    await page.locator('#id-text').fill('ABC')
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('Escape')
+    await setZoom(page, 800)
+    const back = page.getByRole('button', {name: 'Return to content'})
+    assert.ok(await hasInk(page))
+    assert.ok(await back.isHidden())
+    await page.locator('#id-canvas').dispatchEvent('wheel', {deltaX: 900})
+    assert.equal(await hasInk(page), false)
+    await back.click()
+    assert.ok(await hasInk(page))
 })

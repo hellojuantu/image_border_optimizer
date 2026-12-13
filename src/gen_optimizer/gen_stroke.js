@@ -123,12 +123,13 @@ export default class GenStroke extends GenBox {
     pointInShapeFrame(x, y) {
         const {context} = this
         const width = Math.max(this.border, 800 / config.zoom.value)
-        if (x < this.x - width || x > this.x + this.w + width || y < this.y - width || y > this.y + this.h + width) {
+        if (!this.overflow && (x < this.x - width || x > this.x + this.w + width || y < this.y - width || y > this.y + this.h + width)) {
             return false
         }
 
         if (this.vertices.length === 1) {
-            return Math.hypot(x - this.x - this.w / 2, y - this.y - this.h / 2) <= width / 2
+            const [[px, py]] = this.points()
+            return Math.hypot(x - px, y - py) <= width / 2
         }
 
         context.save()
