@@ -6,10 +6,50 @@ export const discardUpdate = Symbol('discardUpdate')
 let nextOrder = 0
 let updates = []
 let activeBatch
+let changingProviders = 0
+
+export const reuseProps = Symbol('reuseProps')
+export const catchError = Symbol('catchError')
+export const parentView = Symbol('parentView')
+export const readContext = Symbol('readContext')
+export const provider = Symbol('provider')
+
+export function shallowEqual(left, right) {
+    if (Object.is(left, right)) {
+        return true
+    }
+
+    if (!left || !right || typeof left !== 'object' || typeof right !== 'object') {
+        return false
+    }
+
+    const keys = Object.keys(left)
+    return keys.length === Object.keys(right).length
+        && keys.every(key => Object.hasOwn(right, key) && Object.is(left[key], right[key]))
+}
 
 function compareUpdates(a, b) {
-    const left = a.root?.node
-    const right = b.root?.node
+    let first = a.lifetime
+    let second = b.lifetime
+    while (first.depth > second.depth) {
+        first = first.parent
+    }
+
+    while (second.depth > first.depth) {
+        second = second.parent
+    }
+
+    if (first === second) {
+        return a.lifetime.depth - b.lifetime.depth
+    }
+
+    while (first.parent !== second.parent) {
+        first = first.parent
+        second = second.parent
+    }
+
+    const left = first.root?.node
+    const right = second.root?.node
     if (left && right && left !== right) {
         const position = left.compareDocumentPosition(right)
         if (!(position & Node.DOCUMENT_POSITION_DISCONNECTED)) {
@@ -17,7 +57,7 @@ function compareUpdates(a, b) {
         }
     }
 
-    return a.order - b.order
+    return first.order - second.order
 }
 
 function flushUpdates() {
@@ -48,6 +88,33 @@ export default class GenComponent {
         return this.#props
     }
 
+    #lookup(context) {
+        for (let parent = this[parentView]; parent; parent = parent.parent) {
+            if (parent.component[provider] === context) {
+                return parent.component.props.value
+            }
+        }
+
+        return context.defaultValue
+    }
+
+    [readContext](context) {
+        const value = this.#lookup(context)
+        const dependencies = this.#lifetime.contexts ??= new Map()
+        dependencies.set(context, value)
+        return value
+    }
+
+    #contextChanged() {
+        for (const [context, value] of this.#lifetime?.contexts ?? []) {
+            if (!Object.is(this.#lookup(context), value)) {
+                return true
+            }
+        }
+
+        return false
+    }
+
     get signal() {
         return this.#lifetime?.controller.signal ?? AbortSignal.abort()
     }
@@ -62,7 +129,7 @@ export default class GenComponent {
     }
 
     mount(container, props) {
-        return this[mountView](createRoot(container), props)
+        return this[mountView](createRoot(container, this), props)
     }
 
     [mountView](root, props) {
@@ -83,9 +150,81 @@ export default class GenComponent {
         return commit(() => this.#render(props, explicit, root), isolated)
     }
 
+    get [parentView]() {
+        return this.#lifetime?.parent
+    }
+
+    [catchError](error, parent = this[parentView], duringRender = false) {
+        const stack = ['    at ' + (this.type?.name || this.constructor.name)]
+        for (let lifetime = parent; lifetime; lifetime = lifetime.parent) {
+            const node = lifetime.component
+            stack.push('    at ' + (node.type?.name || node.constructor.name))
+            if (node.#lifetime !== lifetime || lifetime.recovering || !(node.constructor.getDerivedStateFromError || node.componentDidCatch)) {
+                continue
+            }
+
+            const failure = {error, info: {componentStack: stack.join('\n')}}
+            if (duringRender && lifetime.patching) {
+                lifetime.failure ??= failure
+                return false
+            }
+
+            const pending = node.#enqueue()
+            pending.failure ??= failure
+            pending.force = true
+            return true
+        }
+
+        return false
+    }
+
+    #patch(lifetime, view) {
+        lifetime.patching = true
+        try {
+            lifetime.root?.render(view)
+        } catch (error) {
+            if (lifetime.recovering || !(this.constructor.getDerivedStateFromError || this.componentDidCatch)) {
+                throw error
+            }
+
+            this.#recover(lifetime, lifetime.failure ?? {error, info: {componentStack: '    at ' + this.constructor.name}})
+        } finally {
+            lifetime.patching = false
+        }
+    }
+
+    #recover(lifetime, failure) {
+        const {error, info} = failure
+        lifetime.recovering = true
+        lifetime.failure = null
+        lifetime.root.render(null)
+        const derive = this.constructor.getDerivedStateFromError
+        if (derive) {
+            this.state = {...this.state, ...derive(error)}
+            lifetime.root.render(this.render(this.props))
+        }
+
+        afterRender(() => {
+            if (this.#lifetime === lifetime) {
+                try {
+                    this.componentDidCatch?.(error, info)
+                    if (this.#pending) {
+                        this.#pending.recovering = true
+                    }
+                } catch (cause) {
+                    if (!this[catchError](cause)) {
+                        throw cause
+                    }
+                }
+            }
+        })
+    }
+
     #flushChildren() {
         this.#lifetime?.root?.[visitChildren](child => {
-            if (activeBatch.has(child.#pending)) {
+            if (changingProviders && child.#contextChanged()) {
+                child.buildWith(child.props)
+            } else if (activeBatch?.has(child.#pending)) {
                 deferError(child.#pending.render)
             } else {
                 child.#flushChildren()
@@ -95,9 +234,15 @@ export default class GenComponent {
 
     #render(props, explicit, root) {
         const mounting = !this.#lifetime
-        const lifetime = this.#lifetime ??= {
-            order: nextOrder++, controller: new AbortController(), cleanup: [], root,
+        if (mounting) {
+            const parent = root?.owner?.#lifetime
+            this.#lifetime = {
+                component: this, parent, depth: parent ? parent.depth + 1 : 0,
+                order: nextOrder++, controller: new AbortController(), cleanup: [], root,
+            }
         }
+
+        const lifetime = this.#lifetime
 
         if (lifetime.rendering) {
             throw new Error('Component is already rendering')
@@ -107,6 +252,12 @@ export default class GenComponent {
         this.#pending = null
         const oldProps = this.props
         const oldState = this.state
+        const oldContexts = lifetime.contexts
+        const changing = this[provider] && !mounting && !Object.is(oldProps.value, props.value)
+        if (changing) {
+            changingProviders++
+        }
+
         let nextState = oldState
         let repaint = explicit || pending?.force
         lifetime.rendering = true
@@ -124,7 +275,12 @@ export default class GenComponent {
             }
 
             if (repaint && !mounting && !pending?.force) {
-                repaint = this.shouldComponentUpdate?.(props, nextState) !== false
+                const decision = this.#contextChanged() || this.shouldComponentUpdate?.(props, nextState)
+                if (decision === reuseProps) {
+                    props = oldProps
+                }
+
+                repaint = decision !== false && decision !== reuseProps
                 if (this.#lifetime !== lifetime) {
                     return this
                 }
@@ -132,7 +288,15 @@ export default class GenComponent {
 
             this.#props = props
             this.state = nextState
-            if (repaint) {
+            if (pending?.failure) {
+                this.#recover(lifetime, pending.failure)
+            } else if (repaint) {
+                lifetime.recovering = !!pending?.recovering
+                lifetime.contexts = null
+                if (this.constructor.contextType) {
+                    this.context = this[readContext](this.constructor.contextType)
+                }
+
                 const view = this.render?.(props)
                 if (this.#lifetime !== lifetime) {
                     return this
@@ -140,11 +304,11 @@ export default class GenComponent {
 
                 repaint = view !== skipPatch
                 if (repaint) {
-                    lifetime.root?.render(view)
+                    this.#patch(lifetime, view)
                 }
             }
 
-            if (!repaint && activeBatch) {
+            if (!repaint && (activeBatch || changingProviders)) {
                 this.#flushChildren()
             }
 
@@ -156,7 +320,9 @@ export default class GenComponent {
                         try {
                             this.componentDidMount?.()
                         } catch (error) {
-                            this.#failedMount(error)
+                            if (!this[catchError](error)) {
+                                this.#failedMount(error)
+                            }
                         }
                     }
                 })
@@ -164,8 +330,14 @@ export default class GenComponent {
         } catch (error) {
             if (this.#lifetime === lifetime) {
                 if (mounting) {
+                    this[catchError](error, this[parentView], true)
                     this.#failedMount(error)
                 } else {
+                    lifetime.contexts = oldContexts
+                    if (this.constructor.contextType) {
+                        this.context = oldContexts.get(this.constructor.contextType)
+                    }
+
                     this.state = oldState
                     this.#props = oldProps
                     if (explicit && pending) {
@@ -176,15 +348,30 @@ export default class GenComponent {
                 }
             }
 
-            throw error
+            if (!this[catchError](error, this[parentView], true)) {
+                throw error
+            }
+
+            return this
         } finally {
+            lifetime.failure = null
+            if (changing) {
+                changingProviders--
+            }
+
             lifetime.rendering = false
         }
 
         if (!mounting && repaint && this.#lifetime === lifetime) {
             afterRender(() => {
                 if (this.#lifetime === lifetime) {
-                    this.componentDidUpdate?.(oldProps, oldState)
+                    try {
+                        this.componentDidUpdate?.(oldProps, oldState)
+                    } catch (error) {
+                        if (!this[catchError](error)) {
+                            throw error
+                        }
+                    }
                 }
             })
         }
@@ -235,8 +422,7 @@ export default class GenComponent {
     #enqueue(callback) {
         if (!this.#pending) {
             const pending = this.#pending = {patches: [], callbacks: [], force: false}
-            pending.order = this.#lifetime.order
-            pending.root = this.#lifetime.root
+            pending.lifetime = this.#lifetime
             pending.render = () => {
                 if (this.#pending === pending) {
                     this.#commit(this.props, false)
@@ -279,6 +465,18 @@ export default class GenComponent {
             lifetime.controller.abort()
         }
 
-        runAll([release, detach, ...lifetime.cleanup, () => lifetime.root?.unmount()], callback => callback())
+        try {
+            runAll([release, detach, ...lifetime.cleanup, () => lifetime.root?.unmount()], callback => callback())
+        } catch (error) {
+            if (!this[catchError](error, lifetime.parent)) {
+                throw error
+            }
+        }
+    }
+}
+
+export class PureComponent extends GenComponent {
+    shouldComponentUpdate(props, state) {
+        return !shallowEqual(this.props, props) || !shallowEqual(this.state, state)
     }
 }

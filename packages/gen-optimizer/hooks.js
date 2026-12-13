@@ -1,4 +1,4 @@
-import GenComponent, {discardUpdate} from './gen_component.js'
+import GenComponent, {catchError, discardUpdate, parentView, provider, readContext, reuseProps, shallowEqual} from './gen_component.js'
 import {didPatch, scheduleEffect, scheduleLayout, skipPatch} from './dom.js'
 import {runAll} from './run_all.js'
 
@@ -73,6 +73,38 @@ export function useRef(initial) {
     return next.value
 }
 
+export function createContext(defaultValue) {
+    const context = {defaultValue, Provider, Consumer}
+    function Provider({children}) {
+        return children
+    }
+
+    function Consumer({children}) {
+        return children(useContext(context))
+    }
+
+    Provider[provider] = context
+    return context
+}
+
+export function useContext(context) {
+    const {next} = slot('context')
+    next.value = current[readContext](context)
+    return next.value
+}
+
+const compareProps = Symbol('compareProps')
+
+export function memo(component, compare = shallowEqual) {
+    function Memo(props) {
+        return component(props)
+    }
+
+    Memo[provider] = component[provider]
+    Memo[compareProps] = compare
+    return Memo
+}
+
 export function useId() {
     const {previous, next} = slot('id')
     next.value = previous?.value ?? 'gen-' + nextId++
@@ -84,7 +116,7 @@ function unchanged(previous, deps) {
         && deps.every((value, i) => Object.is(value, previous.deps[i]))
 }
 
-function memo(kind, create, deps) {
+function cached(kind, create, deps) {
     const {previous, next} = slot(kind)
     next.value = unchanged(previous, deps) ? previous.value : create()
     next.deps = deps
@@ -92,11 +124,11 @@ function memo(kind, create, deps) {
 }
 
 export function useMemo(create, deps) {
-    return memo('memo', create, deps)
+    return cached('memo', create, deps)
 }
 
 export function useCallback(callback, deps) {
-    return memo('callback', () => callback, deps)
+    return cached('callback', () => callback, deps)
 }
 
 function effect(kind, setup, deps) {
@@ -173,17 +205,30 @@ function release(effect) {
     }
 }
 
-function activate(owner, effect) {
-    if (owner.signal.aborted) {
+function activate(owner, index, effect) {
+    const active = () => !owner.signal.aborted && owner.slots[index].effect === effect
+    if (!active()) {
         return
     }
 
     const cleanup = effect.setup()
     if (typeof cleanup === 'function') {
-        if (owner.signal.aborted) {
-            cleanup()
-        } else {
+        if (active()) {
             effect.cleanup = cleanup
+        } else {
+            cleanup()
+        }
+    }
+}
+
+function guarded(owner, action, parent = owner[parentView]) {
+    return () => {
+        try {
+            action()
+        } catch (error) {
+            if (!owner[catchError](error, parent)) {
+                throw error
+            }
         }
     }
 }
@@ -192,6 +237,11 @@ export class FunctionView extends GenComponent {
     constructor(type) {
         super()
         this.type = type
+        this[provider] = type[provider]
+    }
+
+    shouldComponentUpdate(props) {
+        return this.type[compareProps]?.(this.committedProps, props) ? reuseProps : true
     }
 
     render(props) {
@@ -206,7 +256,7 @@ export class FunctionView extends GenComponent {
             }
 
             if (props === this.committedProps && this.next.some(hook => hook.consumed) && this.next.every((hook, index) =>
-                (!hook.queue && hook.kind !== 'store') || Object.is(hook.value, this.slots[index].value))) {
+                (!hook.queue && hook.kind !== 'store' && hook.kind !== 'context') || Object.is(hook.value, this.slots[index].value))) {
                 this.consumeActions()
                 this.next = null
                 return skipPatch
@@ -244,18 +294,18 @@ export class FunctionView extends GenComponent {
         this.slots = this.next
         this.next = null
         if (!previous && this.slots.some(hook => hook.effect)) {
-            this.onCleanup(() => this.releaseEffects())
+            this.onCleanup(this.releaseEffects())
         }
 
         for (const [index, hook] of this.slots.entries()) {
             const old = previous?.[index].effect
             if (hook.effect && hook.effect !== old) {
-                const cleanup = () => release(old)
-                const setup = () => activate(this, hook.effect)
+                const cleanup = old && guarded(this, () => release(old))
+                const setup = guarded(this, () => activate(this, index, hook.effect))
                 if (hook.kind === 'passive' || hook.kind === 'store') {
                     scheduleEffect(cleanup, setup)
                 } else {
-                    scheduleLayout(old && cleanup, setup)
+                    scheduleLayout(cleanup, setup)
                 }
             }
 
@@ -266,9 +316,10 @@ export class FunctionView extends GenComponent {
     }
 
     releaseEffects() {
-        runAll(this.slots, hook => {
+        const parent = this[parentView]
+        return () => runAll(this.slots, hook => {
             if (hook.kind === 'passive' || hook.kind === 'store') {
-                scheduleEffect(() => release(hook.effect))
+                scheduleEffect(guarded(this, () => release(hook.effect), parent))
             } else if (hook.effect) {
                 release(hook.effect)
             }
