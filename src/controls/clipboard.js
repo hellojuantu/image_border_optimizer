@@ -1,4 +1,4 @@
-import {newId} from '../gen_optimizer/gen_utils'
+import {genRandomString, newId} from '../gen_optimizer/gen_utils'
 import {cloneLayers} from '../scene/draft'
 import {config} from '../config/config'
 import {layerId, layers} from '../scene/layers'
@@ -15,6 +15,24 @@ export function bindClipboard(page) {
     const ignored = event => event.defaultPrevented || page.exporting || page.optimizer.drawing
         || event.target.closest('input, textarea, select, dialog, [contenteditable], [role=dialog], [role=listbox]')
 
+    function copySelectionStyle() {
+        style = copyStyle(shapeControl.selectedLayers()[0])
+        scene.message.success('Style copied')
+    }
+
+    function pasteSelectionStyle() {
+        if (!style || shapeControl.selection.hasLocked) {
+            return
+        }
+
+        for (const shape of shapeControl.selection.items) {
+            pasteStyle(shape, style)
+            shape.update()
+        }
+
+        shapeControl.showProperties()
+    }
+
     scene.listen(document, 'keydown', event => {
         if (!(event.ctrlKey || event.metaKey) || !event.altKey || !['KeyC', 'KeyV'].includes(event.code)
             || event.isComposing || ignored(event) || page.textControl.inputOpen || !shapeControl.selection.items.size) {
@@ -27,15 +45,9 @@ export function bindClipboard(page) {
         }
 
         if (event.code === 'KeyC') {
-            style = copyStyle(shapeControl.selectedLayers()[0])
-            scene.message.success('Style copied')
-        } else if (style && !shapeControl.selection.hasLocked) {
-            for (const shape of shapeControl.selection.items) {
-                pasteStyle(shape, style)
-                shape.update()
-            }
-
-            shapeControl.showProperties()
+            copySelectionStyle()
+        } else {
+            pasteSelectionStyle()
         }
     })
 
@@ -56,6 +68,73 @@ export function bindClipboard(page) {
         }
     }
 
+    function insert(shapes, position) {
+        page.prepareInsertion()
+        const bounds = shapeBounds(shapes)
+        const {x, y} = position ?? page.viewport.centerItem(bounds.w, bounds.h)
+        shapeControl.insertLayers(shapes, x - bounds.x, y - bounds.y)
+    }
+
+    function pasteLayers(position) {
+        insert(cloneLayers(scene, copied.shapes), position)
+    }
+
+    function paste({images, id, text}, position) {
+        if (images.length) {
+            page.importImages(images, position)
+        } else if (copied && id === copied.id) {
+            pasteLayers(position)
+        } else if (text?.trim()) {
+            const label = new GenText(scene, text.replace(/\r\n?/g, '\n'), 0, 0)
+            label.font = config.textFont.default
+            label.color = config.textColor.default
+            label.idle()
+            label.update()
+            insert([label], position)
+        } else {
+            return false
+        }
+
+        return true
+    }
+
+    async function readClipboard(position, imagesOnly = false) {
+        const panel = page.panel
+        const images = []
+        let text, id
+        try {
+            const items = await navigator.clipboard.read()
+            for (const item of items) {
+                const type = item.types.find(type => type.startsWith('image/'))
+                if (type) {
+                    const blob = await item.getType(type)
+                    images.push(new File([blob], `clipboard_${genRandomString(5)}.png`, {type}))
+                }
+            }
+
+            if (!images.length && !imagesOnly) {
+                const layers = items.find(item => item.types.includes(layerFormat))
+                const plain = items.find(item => item.types.includes('text/plain'))
+                if (layers) {
+                    id = await (await layers.getType(layerFormat)).text()
+                } else if (plain) {
+                    text = await (await plain.getType('text/plain')).text()
+                }
+            }
+        } catch {
+            scene.message.error('Could not read the clipboard. Check your browser permissions.')
+            return
+        }
+
+        if (scene.lifetime.signal.aborted || page.panel !== panel || page.exporting || page.optimizer.drawing) {
+            return
+        }
+
+        if (!paste({images, id, text}, position)) {
+            scene.message.warning(imagesOnly ? 'The clipboard contains no images.' : 'Nothing to paste.')
+        }
+    }
+
     scene.listen(document, 'copy', copy)
     scene.listen(document, 'cut', copy)
     scene.listen(document, 'paste', event => {
@@ -66,28 +145,22 @@ export function bindClipboard(page) {
         const data = event.clipboardData
         const images = Array.from(data.files).filter(file => file.type.startsWith('image/'))
         const text = data.getData('text/plain')
-        let shapes
-        if (images.length) {
+        if (paste({images, id: data.getData(layerFormat), text})) {
             event.preventDefault()
-            page.importImages(images)
-            return
-        } else if (copied && data.getData(layerFormat) === copied.id) {
-            shapes = cloneLayers(scene, copied.shapes)
-        } else if (text.trim()) {
-            const label = new GenText(scene, text.replace(/\r\n?/g, '\n'), 0, 0)
-            label.font = config.textFont.default
-            label.color = config.textColor.default
-            label.idle()
-            label.update()
-            shapes = [label]
-        } else {
-            return
         }
-
-        event.preventDefault()
-        page.prepareInsertion()
-        const bounds = shapeBounds(shapes)
-        const {x, y} = page.viewport.centerItem(bounds.w, bounds.h)
-        shapeControl.insertLayers(shapes, x - bounds.x, y - bounds.y)
     })
+
+    return {
+        get hasStyle() {
+            return !!style
+        },
+        get hasLayers() {
+            return !!copied
+        },
+        copyStyle: copySelectionStyle,
+        pasteStyle: pasteSelectionStyle,
+        pasteLayers,
+        paste: readClipboard,
+        pasteImage: () => readClipboard(null, true),
+    }
 }

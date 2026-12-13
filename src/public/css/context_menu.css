@@ -1,7 +1,7 @@
 .layer-menu {
     position: fixed;
     z-index: 100;
-    width: min(192px, 100vw - 12px);
+    width: min(220px, 100vw - 12px);
     max-height: calc(100dvh - 12px);
     padding: 4px;
     overflow-y: auto;
@@ -46,10 +46,10 @@
     border-top: 1px solid var(--menu-divider);
 }
 
-.layer-menu button:last-child {
+.layer-menu button.danger {
     color: #b22828;
 }
 
-.layer-menu button:last-child:is(:hover, :focus-visible) {
+.layer-menu button.danger:is(:hover, :focus-visible) {
     background: #fff0ee;
 }

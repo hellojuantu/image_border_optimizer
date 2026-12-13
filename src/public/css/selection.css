@@ -106,14 +106,6 @@
     color: var(--accent);
 }
 
-.layer-menu[role=menu] button:only-child {
-    color: inherit;
-}
-
-.layer-menu[role=menu] button:only-child:is(:hover, :focus-visible) {
-    background: var(--active-bg);
-}
-
 @media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
     .layer-row button:not(.layer-label) {
         min-width: 24px;

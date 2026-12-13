@@ -1,7 +1,9 @@
 import {element} from '@inktack/gen-optimizer'
+import {shortcutLabel} from '../controls/shortcuts'
 import '../public/css/context_menu.css'
 
-export function showLayerMenu(control, trigger, x, y) {
+export function showContextMenu(page, trigger, x, y, position) {
+    const {shapeControl: control, clipboard} = page
     const {selection} = control
     const listeners = new AbortController()
     const {signal} = listeners
@@ -10,8 +12,7 @@ export function showLayerMenu(control, trigger, x, y) {
         menu.remove()
     }
 
-    const mac = /Mac|iPad|iPhone/.test(navigator.platform)
-    const lockKey = mac ? '⇧⌘L' : 'Ctrl+Shift+L'
+    const selected = selection.items.size > 0
     const run = action => {
         if (signal.aborted) {
             return
@@ -22,18 +23,20 @@ export function showLayerMenu(control, trigger, x, y) {
         action()
     }
 
-    function MenuItem({label, action, shortcut}) {
+    function MenuItem({label, action, shortcut, disabled, danger}) {
         return (
-            <button type="button" role="menuitem" tabIndex={-1} onClick={() => run(action)}>
+            <button type="button" role="menuitem" tabIndex={-1} disabled={disabled}
+                className={danger ? 'danger' : null} onClick={() => run(action)}>
                 {label}
-                {shortcut && <kbd aria-hidden="true">{shortcut}</kbd>}
+                {shortcut && <kbd aria-hidden="true">{shortcutLabel(shortcut)}</kbd>}
             </button>
         )
     }
 
     const remove = () => control.deleteSelection()
     function navigate(event) {
-        if ((event.metaKey || event.ctrlKey) && ['a', 'd', 'g', 'l', 'z', 'y'].includes(event.key.toLowerCase())) {
+        if ((event.metaKey || event.ctrlKey) && (['a', 'd', 'g', 'l', 'z', 'y'].includes(event.key.toLowerCase())
+            || ['KeyC', 'KeyV', 'KeyX'].includes(event.code))) {
             close()
             return
         }
@@ -52,34 +55,60 @@ export function showLayerMenu(control, trigger, x, y) {
             }
         } else if (event.key === 'Delete' || event.key === 'Backspace') {
             event.preventDefault()
-            if (!selection.hasLocked) {
+            if (selected && !selection.hasLocked) {
                 run(remove)
             }
         }
     }
 
-    const menu = element(
-        <div className="layer-menu" role="menu" aria-label="Layer actions"
-            onContextMenu={event => event.preventDefault()} onKeyDown={navigate}>
-            {selection.hasLocked ? (
-                <MenuItem label="Unlock" action={() => control.toggleLock()} shortcut={lockKey}/>
-            ) : <>
-                <MenuItem label="Duplicate" action={() => control.duplicateSelection()} shortcut={mac ? '⌘D' : 'Ctrl+D'}/>
-                {selection.canGroup && <MenuItem label="Group" action={() => control.changeGrouping(true)} shortcut={mac ? '⌘G' : 'Ctrl+G'}/>}
-                {selection.canUngroup && <MenuItem label="Ungroup" action={() => control.changeGrouping(false)} shortcut={mac ? '⇧⌘G' : 'Ctrl+Shift+G'}/>}
-                <MenuItem label="Lock" action={() => control.toggleLock()} shortcut={lockKey}/>
+    function layerActions() {
+        if (selection.hasLocked) {
+            return <MenuItem label="Unlock" action={() => control.toggleLock()} shortcut="lock"/>
+        }
+
+        return (
+            <>
+                <MenuItem label="Duplicate" action={() => control.duplicateSelection()} shortcut="duplicate"/>
+                {selection.canGroup && <MenuItem label="Group" action={() => control.changeGrouping(true)} shortcut="group"/>}
+                {selection.canUngroup && <MenuItem label="Ungroup" action={() => control.changeGrouping(false)} shortcut="ungroup"/>}
+                <MenuItem label="Lock" action={() => control.toggleLock()} shortcut="lock"/>
                 {control.canMoveSelection(-1) && <MenuItem label="Move up" action={() => control.moveSelection(-1)}/>}
                 {control.canMoveSelection(1) && <MenuItem label="Move down" action={() => control.moveSelection(1)}/>}
                 <hr/>
-                <MenuItem label="Delete" action={remove} shortcut={mac ? '⌫' : 'Del'}/>
-            </>}
+                <MenuItem label="Copy style" action={clipboard.copyStyle} shortcut="copyStyle"/>
+                <MenuItem label="Paste style" action={clipboard.pasteStyle} shortcut="pasteStyle" disabled={!clipboard.hasStyle}/>
+                <hr/>
+                <MenuItem label="Delete" action={remove} shortcut="delete" danger/>
+            </>
+        )
+    }
+
+    function boardActions() {
+        const {grid} = page.panel.paper
+        return (
+            <>
+                {clipboard.hasLayers && <MenuItem label="Paste copied layers" action={() => clipboard.pasteLayers(position)}/>}
+                <MenuItem label={clipboard.hasLayers ? 'Paste from clipboard' : 'Paste'} action={() => clipboard.paste(position)}
+                    shortcut="paste" disabled={!navigator.clipboard?.read}/>
+                <MenuItem label="Select all" action={() => control.selectAll()} shortcut="selectAll"
+                    disabled={!control.shapes.some(shape => !shape.locked)}/>
+                <hr/>
+                <MenuItem label={grid ? 'Hide grid' : 'Show grid'} action={() => page.setPaper('grid', !grid)}/>
+            </>
+        )
+    }
+
+    const menu = element(
+        <div className="layer-menu" role="menu" aria-label={selected ? 'Layer actions' : 'Canvas actions'}
+            onContextMenu={event => event.preventDefault()} onKeyDown={navigate}>
+            {selected ? layerActions() : boardActions()}
         </div>
     )
 
     document.body.append(menu)
     menu.style.left = Math.max(6, Math.min(x, innerWidth - menu.offsetWidth - 6)) + 'px'
     menu.style.top = Math.max(6, Math.min(y, innerHeight - menu.offsetHeight - 6)) + 'px'
-    const buttons = Array.from(menu.querySelectorAll('button'))
+    const buttons = Array.from(menu.querySelectorAll('button:enabled'))
     buttons[0].focus({preventScroll: true})
 
     const outside = event => {
