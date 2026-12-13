@@ -51,8 +51,18 @@ export default class GenComponent {
         return this
     }
 
-    setState(patch) {
-        if (!this.#lifetime || !Object.keys(patch).some(key => !Object.is(this.state[key], patch[key]))) {
+    setState(update) {
+        const lifetime = this.#lifetime
+        if (!lifetime) {
+            return
+        }
+
+        const patch = typeof update === 'function' ? update(this.state) : update
+        if (lifetime.signal.aborted || patch == null) {
+            return
+        }
+
+        if (!Object.keys(patch).some(key => !Object.is(this.state[key], patch[key]))) {
             return
         }
 

@@ -25,6 +25,48 @@ test('state updates batch, explicit props supersede a queued render and unchange
     assert.deepEqual(renders, [['A', 0], ['A', 2], ['B', 3]])
 })
 
+test('functional updates read the latest state synchronously and batch with object patches', async () => {
+    const renders = []
+    const count = new GenComponent()
+    count.builder = () => renders.push(count.state.value)
+    count.buildWith()
+    const increment = ({value}) => ({value: value + 1})
+    count.setState({value: 1, label: 'Total'})
+    count.setState(increment)
+    count.setState(increment)
+    assert.deepEqual(count.state, {value: 3, label: 'Total'})
+    assert.deepEqual(renders, [undefined])
+    await Promise.resolve()
+    assert.deepEqual(renders, [undefined, 3])
+
+    const state = count.state
+    count.setState(() => null)
+    count.setState(() => undefined)
+    count.setState(null)
+    count.setState(({value}) => ({value}))
+    await Promise.resolve()
+    assert.equal(count.state, state)
+    assert.deepEqual(renders, [undefined, 3])
+})
+
+test('updaters only run and apply within the same mount', async () => {
+    let renders = 0
+    const item = new GenComponent()
+    item.builder = () => renders++
+    item.setState(() => assert.fail('before mount'))
+    item.buildWith()
+    item.setState(() => {
+        item.unmount()
+        item.setState(() => assert.fail('after unmount'))
+        item.buildWith()
+        return {stale: true}
+    })
+
+    await Promise.resolve()
+    assert.deepEqual(item.state, {})
+    assert.equal(renders, 2)
+})
+
 test('unmount removes listeners and pending work even on immediate remount', async () => {
     const target = new EventTarget()
     let clicks = 0
