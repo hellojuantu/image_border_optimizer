@@ -94,7 +94,7 @@ async function verify(page, scheme, output) {
     await guide.waitFor()
     await canvas.waitFor()
     await draw.click({trial: true})
-    assert.equal(await page.title(), 'Image Border Optimizer')
+    assert.equal(await page.title(), 'InkTack')
     assert.deepEqual(errors, [])
     for (const name of [...files.keys()].sort()) {
         build.update(name).update(files.get(name))

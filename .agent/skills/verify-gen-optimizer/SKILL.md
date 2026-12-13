@@ -1,6 +1,6 @@
 ---
 name: verify-gen-optimizer
-description: Verify the GenOptimizer JavaScript framework in Node and Chrome after changes to scene input, component lifecycle, state scheduling or keyed DOM lists. Check real keyboard focus and layer order in Image Border Optimizer.
+description: Verify the GenOptimizer JavaScript framework in Node and Chrome after changes to scene input, component lifecycle, state scheduling or keyed DOM lists. Check real keyboard focus and layer order in InkTack.
 ---
 
 # Verify GenOptimizer
@@ -18,7 +18,7 @@ Each browser test opens a disposable page. Playwright serves framework modules a
 
 ## Doctor
 
-Require the Node version, `GenComponent GenList` and `Ready https://editor.test/` with matching build fingerprints for light and dark sessions. The shared [editor doctor](../verify-image-border-optimizer/SKILL.md) checks the canvas, canvas list entry and Rectangle button without drawing. The welcome guide initially hides the list. Set `BROWSER_CHANNEL` for another installed Chromium channel.
+Require the Node version, `GenComponent GenList` and `Ready https://editor.test/` with matching build fingerprints for light and dark sessions. The shared [editor doctor](../verify-inktack/SKILL.md) checks the canvas, canvas list entry and Rectangle button without drawing. The welcome guide initially hides the list. Set `BROWSER_CHANNEL` for another installed Chromium channel.
 
 ## Drive
 
