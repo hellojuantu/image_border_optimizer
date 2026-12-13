@@ -68,6 +68,10 @@ function normalize(children) {
     return result
 }
 
+export function createRef() {
+    return {current: null}
+}
+
 export function h(type, props, ...children) {
     if (typeof type === 'function') {
         const {key, ...input} = props ?? {}
@@ -96,8 +100,9 @@ export function h(type, props, ...children) {
     }
 
     const {key, ...attributes} = props ?? {}
-    if (attributes.ref != null && typeof attributes.ref !== 'function') {
-        throw new TypeError('Expected a callback ref')
+    const {ref} = attributes
+    if (ref != null && typeof ref !== 'function' && !(typeof ref === 'object' && Object.hasOwn(ref, 'current'))) {
+        throw new TypeError('Expected a callback or an object ref')
     }
 
     if (attributes.style != null && typeof attributes.style !== 'object') {
@@ -204,13 +209,22 @@ function setRef(item, ref) {
         const binding = item.ref = {}
         afterRender(() => {
             if (item.ref === binding) {
-                binding.callback = ref
-                ref(item.node)
+                binding.ref = ref
+                if (typeof ref === 'function') {
+                    ref(item.node)
+                } else {
+                    ref.current = item.node
+                }
             }
         })
     }
 
-    previous?.callback?.(null)
+    const old = previous?.ref
+    if (typeof old === 'function') {
+        old(null)
+    } else if (old?.current === item.node) {
+        old.current = null
+    }
 }
 
 // Finish transferring ownership of the new tree before surfacing cleanup failures.

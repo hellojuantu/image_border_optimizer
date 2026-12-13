@@ -22,7 +22,7 @@ test('a standalone ESM consumer can import and run the framework without InkTack
     const consumer = join(dir, 'consumer.mjs')
     writeFileSync(consumer, "export * from '@inktack/gen-optimizer'")
     const api = await import(pathToFileURL(consumer).href)
-    for (const name of ['GenComponent', 'GenList', 'GenOptimizer', 'GenScene', 'bindView', 'childSlot', 'h', 'createRoot']) {
+    for (const name of ['GenComponent', 'GenList', 'GenOptimizer', 'GenScene', 'bindView', 'childSlot', 'h', 'createRef', 'createRoot']) {
         assert.equal(typeof api[name], 'function', name)
     }
 

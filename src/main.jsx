@@ -3,7 +3,7 @@ import {persistedConfig} from './config/config'
 import "./public/css/message.css"
 import "./public/css/dialog.css"
 import "./public/css/editor.css"
-import {GenComponent, GenOptimizer} from '@inktack/gen-optimizer'
+import {createRef, GenComponent, GenOptimizer} from '@inktack/gen-optimizer'
 import MainScene from "./scene/main_scene"
 import {App} from './components/app'
 import {bindTheme} from './components/theme'
@@ -22,12 +22,12 @@ function bindKeyboardFocus(scene) {
     }, true)
 }
 
-async function start(run) {
+async function start(run, {canvas, area, wrapper}) {
     loadSettings()
-    const optimizer = new GenOptimizer(document.getElementById('id-canvas'), {
+    const optimizer = new GenOptimizer(canvas.current, {
         keyboardTarget: window,
-        area: document.getElementById('id-canvas-area'),
-        wrapper: document.getElementById('id-canvas-wrapper'),
+        area: area.current,
+        wrapper: wrapper.current,
         pixelRatio: () => persistedConfig.HIDPI_CANVAS_ENABLED.value === 'true' ? window.devicePixelRatio || 1 : 1,
     })
 
@@ -39,10 +39,11 @@ async function start(run) {
 
 class Workspace extends GenComponent {
     state = {opening: true, tasks: []}
-    editor = <App/>
+    surface = {canvas: createRef(), area: createRef(), wrapper: createRef()}
+    editor = <App surface={this.surface}/>
 
     componentDidMount() {
-        start(this.run).then(() => this.setState({opening: false})).catch(error => {
+        start(this.run, this.surface).then(() => this.setState({opening: false})).catch(error => {
             this.setState({failed: true})
             window.reportError(error)
         })

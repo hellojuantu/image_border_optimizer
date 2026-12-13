@@ -24,14 +24,13 @@ class FileMenu extends CommandMenu {
     }
 
     render({page}) {
-        let images
-        let board
+        const {images, board} = page.pickers
         return (
             <div className="file-actions">
                 <button type="button" className="menu-trigger" data-icon="menu" aria-label="Main menu" title="Main menu" aria-controls="file-menu" {...this.triggerProps}>{icon('menu')}</button>
                 <div className="file-menu" id="file-menu" role="group" aria-labelledby="file-menu-heading" {...this.menuProps}>
                     <div className="menu-heading" id="file-menu-heading"><span className="ink-logo">InkTack</span></div>
-                    <button type="button" data-value="action.uploadImageButton" onClick={() => images.click()} className="command" aria-label="Open images" title="Open images">
+                    <button type="button" data-value="action.uploadImageButton" onClick={() => images.current.click()} className="command" aria-label="Open images" title="Open images">
                         <i data-icon="open">{icon('open')}</i><span>Open images</span>
                     </button>
                     <button type="button" data-value="action.newBlank" onClick={() => page.newCanvas()} className="command" aria-label="New canvas" title="New canvas">
@@ -41,7 +40,7 @@ class FileMenu extends CommandMenu {
                         <i data-icon="paste">{icon('paste')}</i><span>Paste image</span>
                     </button>
                     <hr/>
-                    <button type="button" className="command" data-open-board onClick={() => board.click()} aria-keyshortcuts="Control+O Meta+O">
+                    <button type="button" className="command" data-open-board onClick={() => board.current.click()} aria-keyshortcuts="Control+O Meta+O">
                         <i data-icon="open">{icon('open')}</i><span>Open board</span>
                     </button>
                     <button type="button" className="command" data-save-board onClick={() => page.boardFiles.save()} aria-keyshortcuts="Control+S Meta+S">
@@ -49,10 +48,10 @@ class FileMenu extends CommandMenu {
                     </button>
                     <a className="command" href="?examples"><i data-icon="examples">{icon('examples')}</i>Examples</a>
                     <a className="command" href="?" data-workspace hidden><i data-icon="home">{icon('home')}</i>My board</a>
-                    <input type="file" id="board-upload" accept=".board" hidden ref={node => board = node}
-                        onChange={() => {
-                            page.boardFiles.open(board.files[0])
-                            board.value = ''
+                    <input type="file" id="board-upload" accept=".board" hidden ref={board}
+                        onChange={({currentTarget}) => {
+                            page.boardFiles.open(currentTarget.files[0])
+                            currentTarget.value = ''
                         }}/>
                     <hr/>
                     <button type="button" className="command" onClick={showShortcuts} aria-label="Keyboard shortcuts" aria-keyshortcuts="?">
@@ -95,7 +94,7 @@ class FileMenu extends CommandMenu {
                     <a href="https://github.com/hellojuantu/InkTack" className="command" target="_blank" rel="noopener noreferrer" aria-label="GitHub">
                         <i data-icon="external">{icon('external')}</i>GitHub
                     </a>
-                    <input type="file" id="image-upload-input" ref={node => images = node} onChange={event => page.upload(event.target)} accept="image/*" multiple hidden/>
+                    <input type="file" id="image-upload-input" ref={images} onChange={event => page.upload(event.target)} accept="image/*" multiple hidden/>
                 </div>
             </div>
         )
@@ -104,7 +103,7 @@ class FileMenu extends CommandMenu {
 
 function Tools({page, open}) {
     const lock = page.toolLocked ? 'lock' : 'unlock'
-    let picker
+    const {layer} = page.pickers
     return (
         <>
             <button type="button" data-extra data-lock data-icon={lock} onClick={() => page.toggleLock()} aria-label="Lock tool" title="Keep tool active (Q)" aria-keyshortcuts="Q" aria-pressed={page.toolLocked}>{icon(lock)}</button>
@@ -118,8 +117,8 @@ function Tools({page, open}) {
             <Tool page={page} name="line" label="Line" keys="L 6" shape extra/>
             <Tool page={page} name="pen" label="Pen" keys="P X 7"/>
             <Tool page={page} name="text" label="Text" keys="T 8"/>
-            <button type="button" data-extra data-insert onClick={() => picker.click()} data-icon="insert" aria-label="Insert image" title="Insert image" data-key="I" aria-keyshortcuts="I 9">{icon('insert')}</button>
-            <input id="layer-upload" ref={node => picker = node} onChange={() => page.upload(picker, {center: true})} type="file" accept="image/*" hidden/>
+            <button type="button" data-extra data-insert onClick={() => layer.current.click()} data-icon="insert" aria-label="Insert image" title="Insert image" data-key="I" aria-keyshortcuts="I 9">{icon('insert')}</button>
+            <input id="layer-upload" ref={layer} onChange={event => page.upload(event.currentTarget, {center: true})} type="file" accept="image/*" hidden/>
             <Tool page={page} name="eraser" label="Eraser" keys="E 0"/>
             <button type="button" data-panel="more" aria-expanded={open === 'more'} aria-label="More tools" title="More tools">
                 <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -130,7 +129,7 @@ function Tools({page, open}) {
     )
 }
 
-export function App() {
+export function App({surface}) {
     return (
         <>
             <header className="toolbar"/>
@@ -146,9 +145,9 @@ export function App() {
                     </div>
                 </section>
                 <section className="center">
-                    <div className="content" id="id-canvas-area">
-                        <div id="id-canvas-wrapper">
-                            <canvas tabIndex={0} aria-label="Drawing canvas" aria-haspopup="menu" className="editor edit canvas-area" id="id-canvas" width="1000" height="800"></canvas>
+                    <div className="content" id="id-canvas-area" ref={surface.area}>
+                        <div id="id-canvas-wrapper" ref={surface.wrapper}>
+                            <canvas ref={surface.canvas} tabIndex={0} aria-label="Drawing canvas" aria-haspopup="menu" className="editor edit canvas-area" id="id-canvas" width="1000" height="800"></canvas>
                             <div id="text-overlay"/>
                         </div>
                     </div>

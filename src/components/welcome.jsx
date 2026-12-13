@@ -12,6 +12,7 @@ function contrast(color) {
 
 export default class Welcome extends GenComponent {
     render() {
+        const {images, board} = this.scene.page.pickers
         const modifier = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl+'
         return (
             <aside className={contrast(this.scene.panel.paper.color)} aria-label="Getting started">
@@ -20,10 +21,10 @@ export default class Welcome extends GenComponent {
                     <p className="welcome-desktop">Drop an image, paste, or draw.</p>
                     <p className="welcome-touch">Tap a tool or open an image.</p>
                     <div className="welcome-actions">
-                        <button type="button" onClick={() => document.getElementById('image-upload-input').click()}>
+                        <button type="button" onClick={() => images.current.click()}>
                             {icon('image')}Open images
                         </button>
-                        <button type="button" onClick={() => document.getElementById('board-upload').click()}>
+                        <button type="button" onClick={() => board.current.click()}>
                             {icon('open')}Open board<kbd aria-hidden="true">{modifier}O</kbd>
                         </button>
                         <a href="?examples">{icon('examples')}Browse examples</a>

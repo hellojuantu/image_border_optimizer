@@ -1,4 +1,4 @@
-import {createRoot, GenComponent, GenOptimizer, GenScene, type Child} from '@inktack/gen-optimizer'
+import {createRef, createRoot, GenComponent, GenOptimizer, GenScene, type Child} from '@inktack/gen-optimizer'
 
 type Props = {step: number, children?: Child}
 
@@ -22,7 +22,9 @@ function Options(): Child {
 }
 
 const root = createRoot(document.createDocumentFragment())
+const canvas = createRef<HTMLCanvasElement>()
 root.render(<>
+    <canvas ref={canvas}/>
     <Counter key={{}} step={1}>Add</Counter>
     <input defaultValue="1" ref={input => input?.select()}
         onInput={event => event.currentTarget.value}
@@ -36,7 +38,9 @@ root.render(<>
     <svg><path ref={path => path?.getTotalLength()}/></svg>
 </>)
 
-const engine = new GenOptimizer(document.createElement('canvas'))
+const engine = new GenOptimizer(canvas.current!)
+// @ts-expect-error a canvas ref cannot store an input
+root.render(<input ref={canvas}/>)
 const scene = new GenScene(engine)
 const counter = scene.bindComponent('counter', new Counter(scene))
 counter.mount(document.createDocumentFragment(), {step: 1})

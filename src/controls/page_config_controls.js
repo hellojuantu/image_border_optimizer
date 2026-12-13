@@ -1,3 +1,4 @@
+import {createRef} from '@inktack/gen-optimizer'
 import {mountControls} from '../components/app'
 import {decodeImage} from "../scene/images"
 import GenControls from "../gen_optimizer/gen_controls"
@@ -17,6 +18,8 @@ import {exportBatch} from "./export_batch"
 const temporaryTools = new Set(['hand', 'eraser'])
 
 export default class PageConfigControls extends GenControls {
+    pickers = {images: createRef(), board: createRef(), layer: createRef()}
+
     constructor(scene, panelControl, textControl, shapeControl) {
         super(scene)
         this.panelControl = panelControl

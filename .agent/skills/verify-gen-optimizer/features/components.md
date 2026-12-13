@@ -17,7 +17,7 @@ Mount a `GenComponent` subclass with `mount(host, props)`, update it with `setSt
 
 Preconditions: Run from the repository root. The menu needs the built editor.
 
-- **Templates.** Run `node --test test/gen_dom.test.cjs test/gen_forms.test.cjs test/gen_cleanup.test.cjs test/gen_package.test.cjs test/block_spacing.test.cjs`. Check spread keys through the real compiler, input identity, ref cleanup after errors and fresh mounts after failure.
+- **Templates.** Run `node --test test/gen_dom.test.cjs test/gen_forms.test.cjs test/gen_cleanup.test.cjs test/gen_package.test.cjs test/block_spacing.test.cjs`. Check spread keys through the real compiler, input identity, object ref handoff across roots, callback ref cleanup after errors and fresh mounts after failure.
 - **Editor.** Run `node --test test/examples.test.cjs test/typography.test.cjs test/board.test.cjs`. The gallery keeps its preview canvases and filter focus. Typing 12.05 preserves the zero. Escape cancels a color change after a click on the picker padding.
 - **Batch.** Run `node --test test/gen_component.test.cjs test/gen_batch.test.cjs`. The counter renders A0, A1, A2 and B3. Equal patches request a repaint. Null updates still run their callbacks. A rejected label update leaves the queued count visible under Total.
 - **Unmount and retry.** In the same run, double unmount fires cleanup once. Clicks while detached do nothing. Remount and retry each restore exactly one listener. Removing a component during its first render skips event setup.
