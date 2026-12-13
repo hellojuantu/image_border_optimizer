@@ -195,3 +195,22 @@ test('touch users edit board settings in the main menu and see Properties only w
     await tap(page, 'Select')
     assert.ok(await properties.isHidden())
 })
+
+test('opening Transform reveals position inputs in the visible part of a short inspector', async t => {
+    const page = await phone(t)
+    await page.goto('file://' + path.resolve(__dirname, '../dist/index.html') + '?demo=release')
+    await page.locator('.layer-label').nth(7).waitFor({state: 'attached'})
+    for (const [width, height] of [[390, 844], [320, 568], [568, 320]]) {
+        await page.setViewportSize({width, height})
+        await tap(page, 'Properties')
+        await tap(page, 'Transform')
+        const form = await page.locator('.gen-attribute').boundingBox()
+        for (const name of ['X', 'Y', 'Shape width', 'Shape height', 'Rotation']) {
+            const box = await page.getByLabel(name, {exact: true}).boundingBox()
+            assert.ok(box.y >= form.y && box.y + box.height <= form.y + form.height)
+        }
+
+        await tap(page, 'Transform')
+        await tap(page, 'Properties')
+    }
+})
