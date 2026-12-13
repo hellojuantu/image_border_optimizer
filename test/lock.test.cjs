@@ -195,6 +195,35 @@ test('locked layers allow click-through but keep their own right-click and keybo
     assert.deepEqual(await page.locator('.layer-label[aria-pressed=true]').allInnerTexts(), ['Ellipse'])
 })
 
+test('Unlock still targets the locked row when a pending paste inserts a layer above it', async t => {
+    const page = await editor(t, () => {
+        navigator.clipboard.read = () => new Promise(resolve => {
+            window.finishPaste = () => resolve([{types: ['text/plain'], getType: () => new Blob(['Late paste'])}])
+        })
+    })
+
+    await draw(page, 'r', [330, 180], [490, 280])
+    await page.keyboard.press('Control+Shift+l')
+    await page.mouse.click(350, 430, {button: 'right'})
+    await action(page, 'Paste').click()
+    const labels = page.locator('.layer-label')
+    await labels.click({button: 'right'})
+    const unlock = action(page, 'Unlock')
+    await unlock.waitFor()
+    await page.evaluate(() => window.finishPaste())
+    await labels.getByText('Late paste', {exact: true}).waitFor()
+    await unlock.click()
+    const locked = page.locator('.layer-row.locked .layer-label')
+    assert.deepEqual(await locked.allInnerTexts(), [])
+    await page.keyboard.press('Control+z')
+    assert.deepEqual(await locked.allInnerTexts(), ['Rectangle'])
+    await page.keyboard.press('Control+Shift+z')
+    await page.reload()
+    await labels.nth(1).waitFor()
+    assert.deepEqual(await labels.allInnerTexts(), ['Late paste', 'Rectangle'])
+    assert.deepEqual(await locked.allInnerTexts(), [])
+})
+
 test('cancelled eraser previews never fade locked group members or add an undo step', async t => {
     const page = await editor(t)
     const canvas = page.locator('#id-canvas')

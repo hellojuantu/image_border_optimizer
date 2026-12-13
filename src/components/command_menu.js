@@ -68,8 +68,8 @@ export default class CommandMenu extends GenComponent {
         }
 
         const history = (event.ctrlKey || event.metaKey) && ['z', 'y'].includes(event.key.toLowerCase())
-        const find = isFindShortcut(event) && !event.target.matches('input:not([type=radio])')
-        if (find || (!event.target.matches('input') && (history || this.props.page.boardFiles.shortcut(event)))) {
+        const editing = event.target.matches('input:not([type=radio])')
+        if (!editing && (isFindShortcut(event) || history || this.props.page.boardFiles.shortcut(event))) {
             this.returnToTrigger()
             return
         }

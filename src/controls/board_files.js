@@ -32,6 +32,7 @@ export function bindBoardFiles(page) {
                 return
             }
 
+            scene.getComponent('attribute').commitEdit()
             page.savePanel()
             scene.saveDraft()
             if (isStarter(page)) {

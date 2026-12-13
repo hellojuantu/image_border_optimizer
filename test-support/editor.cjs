@@ -11,8 +11,8 @@ before(async () => {
 
 after(() => browser?.close())
 
-async function editor(t, init) {
-    const page = await browser.newPage({ locale: 'zh-CN' })
+async function editor(t, init, options) {
+    const page = await browser.newPage({locale: 'zh-CN', ...options})
     const errors = []
     page.on('pageerror', error => errors.push(error.message))
     t.after(async () => {

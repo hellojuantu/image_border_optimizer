@@ -48,18 +48,18 @@ function selectionFields(selection) {
     return fields
 }
 
-function StrokeOptions({field, onChange, editing, children}) {
+function StrokeOptions({field, onChange, onFocusOut, children}) {
     const pattern = field.type === 'pattern'
     const options = pattern ? Object.keys(strokePatterns) : widthPresets
     return (
         <div className="stroke-options" role="group" aria-label={pattern ? field.label : 'Line widths'}
-            aria-description={field.mixed ? 'Mixed' : null}>
+            aria-description={field.mixed ? 'Mixed' : null} onFocusOut={onFocusOut}>
             {options.map(value => {
                 const label = pattern ? value : value + ' px'
                 const pressed = field.mixed && field.values.has(value) ? 'mixed' : field.value === value
                 return (
                     <button key={value} type="button" title={label} value={value} aria-label={label} aria-pressed={pressed}
-                        onMouseDown={editing ? event => event.preventDefault() : null}
+                        onMouseDown={onFocusOut ? event => event.preventDefault() : null}
                         onClick={() => onChange(value)}>
                         <svg width="20" height="16" aria-hidden="true">
                             <path d="M2 8h16" stroke="currentColor" stroke-width={pattern ? 1.6 : value}
@@ -78,19 +78,48 @@ function WidthOptions({field, input, onChange}) {
     const number = useRef(null)
     const trigger = useRef(null)
     useLayoutEffect(() => {
-        if (open) {
-            number.current.focus()
-            number.current.select()
+        if (!open) {
+            return
         }
+
+        const input = number.current
+        input.focus()
+        input.select()
+        const outside = event => {
+            if (!input.parentElement.contains(event.target)) {
+                input.parentElement.querySelector(':focus')?.blur()
+            }
+        }
+
+        document.addEventListener('pointerdown', outside, true)
+        return () => document.removeEventListener('pointerdown', outside, true)
     }, [open])
 
-    const choose = value => {
-        if (open) {
-            number.current.value = value
-            number.current.blur()
+    const commit = () => {
+        const target = number.current
+        if (target.value && target.validity.valid && (field.mixed || target.valueAsNumber !== field.value)) {
+            onChange(target.valueAsNumber)
         } else {
-            onChange(value)
+            target.value = input.value
         }
+
+        setOpen(false)
+    }
+
+    const leave = event => {
+        if (!event.currentTarget.contains(event.relatedTarget)) {
+            commit()
+        }
+    }
+
+    const choose = value => {
+        if (!open) {
+            onChange(value)
+            return
+        }
+
+        number.current.value = value
+        commit()
     }
 
     const finish = event => {
@@ -107,7 +136,7 @@ function WidthOptions({field, input, onChange}) {
     }
 
     return (
-        <StrokeOptions field={field} onChange={choose} editing={open}>
+        <StrokeOptions field={field} onChange={choose} onFocusOut={open ? leave : null}>
             <button type="button" ref={trigger} aria-label="Custom width" hidden={open}
                 title={field.mixed ? 'Custom width' : 'Custom width · ' + field.value + ' px'}
                 aria-pressed={!field.mixed && !widthPresets.includes(field.value)}
@@ -116,17 +145,8 @@ function WidthOptions({field, input, onChange}) {
                     <path d="M4 8h.1M10 8h.1M16 8h.1" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
                 </svg>
             </button>
-            <input {...input} className="gen-input" ref={number} hidden={!open} step="any"
-                placeholder={field.mixed ? 'Mixed' : null} onKeyDown={finish}
-                onBlur={({target}) => {
-                    if (target.value && target.validity.valid && (field.mixed || target.valueAsNumber !== field.value)) {
-                        onChange(target.valueAsNumber)
-                    } else {
-                        target.value = input.value
-                    }
-
-                    setOpen(false)
-                }}/>
+            <input {...input} value={open ? number.current.value : input.value} className="gen-input" ref={number} hidden={!open} step="any"
+                placeholder={field.mixed ? 'Mixed' : null} onKeyDown={finish}/>
         </StrokeOptions>
     )
 }
@@ -151,10 +171,16 @@ function FieldInput({field, id, fieldKey, name, onChange}) {
 
     if (type === 'range') {
         const percent = field.mixed ? 'Mixed' : field.value + '%'
+        const apply = ({target}) => onChange(target.valueAsNumber)
         return (
             <div className="opacity-slider" style={{'--progress': field.mixed ? '0%' : percent}}>
-                <input {...input} aria-valuetext={percent}
-                    onInput={({target}) => onChange(target.valueAsNumber)}/>
+                <input {...input} aria-valuetext={percent} onInput={apply} onClick={field.mixed ? apply : null}
+                    onKeyDown={event => {
+                        if (field.mixed && (event.key === 'Home' || event.key === 'End')) {
+                            event.preventDefault()
+                            onChange(event.key === 'Home' ? field.min : field.max)
+                        }
+                    }}/>
                 <span aria-hidden="true">{percent}</span>
             </div>
         )
@@ -206,10 +232,14 @@ export default class Attribute extends GenComponent {
     }
 
     commitEdit() {
-        this.form.querySelector('.stroke-options input:focus')?.blur()
+        this.form.querySelector('.stroke-options:has(input:not([hidden])) :focus')?.blur()
     }
 
     keyDown = event => {
+        if (event.target.matches('.stroke-options button') && !['Tab', 'Enter', ' ', 'Shift', 'Control', 'Alt', 'Meta'].includes(event.key)) {
+            this.commitEdit()
+        }
+
         if (event.key === 'Escape' && !event.isComposing && this.control.textControl.inputOpen) {
             event.preventDefault()
             event.stopPropagation()
@@ -251,6 +281,11 @@ export default class Attribute extends GenComponent {
             if (document.activeElement.closest('.ink-palette')) {
                 textControl.focusInput()
             }
+        }
+
+        if (key === 'shapeBorder') {
+            // Record the committed width before the next gesture starts.
+            this.scene.saveDraft?.()
         }
 
         this.refresh()

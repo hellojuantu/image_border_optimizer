@@ -61,7 +61,7 @@ export function setupHistory(scene, capture, restore, persist) {
         persist?.(current, edited)
     }
 
-    function save() {
+    function save({separate = false} = {}) {
         if (busy()) {
             return
         }
@@ -75,7 +75,7 @@ export function setupHistory(scene, capture, restore, persist) {
         }
 
         if (edited) {
-            const field = document.activeElement.closest('#id-text, .gen-attribute input')
+            const field = separate ? null : document.activeElement.closest('#id-text, .gen-attribute input')
             if (!field || field !== editing) {
                 past.push(current)
                 if (past.length > historyLimit) {
@@ -123,7 +123,7 @@ export function setupHistory(scene, capture, restore, persist) {
     update()
     scene.listen(window, 'keydown', event => {
         if (event.defaultPrevented || event.isComposing || event.altKey || !(event.ctrlKey || event.metaKey)
-            || event.target.closest('input, textarea, select, dialog, [contenteditable]')) {
+            || event.target.closest('input:not([type=radio]), textarea, select, dialog, [contenteditable]')) {
             return
         }
 
@@ -142,6 +142,7 @@ export function setupHistory(scene, capture, restore, persist) {
     scene.lifetime.signal.addEventListener('abort', () => clearTimeout(pendingView), {once: true})
     scene.listen(window, 'pagehide', event => {
         if (event.persisted) {
+            scene.getComponent('attribute').commitEdit()
             save()
         }
 

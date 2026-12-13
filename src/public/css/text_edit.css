@@ -40,6 +40,10 @@
     bottom: 68px;
 }
 
+#text-edit-hint[data-overlap] {
+    visibility: hidden;
+}
+
 #text-edit-hint kbd {
     font: inherit;
     padding: 1px 4px;
