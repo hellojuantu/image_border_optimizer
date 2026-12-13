@@ -117,14 +117,14 @@
     color: #a4a4b5;
 }
 
-[data-theme=dark] .layer-menu button:last-child:not(:only-child),
+[data-theme=dark] .layer-menu button.danger,
 [data-theme=dark] dialog p[role=alert],
 [data-theme=dark] .selection-bar > button:last-child:not(:only-of-type) {
     color: var(--danger);
 }
 
 [data-theme=dark] .file-menu .command:has([data-icon=clear]):is(:hover, :focus-visible),
-[data-theme=dark] .layer-menu button:last-child:not(:only-child):enabled:is(:hover, :focus-visible),
+[data-theme=dark] .layer-menu button.danger:enabled:is(:hover, :focus-visible),
 [data-theme=dark] .selection-bar > button:last-child:not(:only-of-type):enabled:hover {
     color: var(--danger);
     background: #592c34;

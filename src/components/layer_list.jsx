@@ -1,5 +1,5 @@
 import {GenComponent, PureComponent} from '@inktack/gen-optimizer'
-import {showLayerMenu} from './context_menu'
+import {showContextMenu} from './context_menu'
 import {icon} from './icons'
 import Sortable from 'sortablejs'
 import {layerId, layers} from '../scene/layers'
@@ -20,10 +20,7 @@ export default class LayerList extends GenComponent {
         const {canvas, shapeControl} = this.control
         this.listen(canvas, 'contextmenu', event => {
             const {x, y} = this.scene.coordinates(event)
-            const shape = shapeControl.selectionTarget(x, y)
-            if (shape) {
-                this.openMenu(event, shape, canvas)
-            }
+            this.openMenu(event, shapeControl.selectionTarget(x, y), canvas)
         })
 
         this.listen(document, 'keydown', event => {
@@ -31,10 +28,7 @@ export default class LayerList extends GenComponent {
                 return
             }
 
-            const shape = shapeControl.selection.items.values().next().value
-            if (shape) {
-                this.openMenu(event, shape, canvas)
-            }
+            this.openMenu(event, shapeControl.selection.items.values().next().value, canvas)
         })
 
         const sortable = Sortable.create(this.list, {
@@ -60,7 +54,7 @@ export default class LayerList extends GenComponent {
         }
 
         const {shapeControl, optimizer, exporting} = this.control
-        if (optimizer.drawing || exporting || shape.isDeleted()) {
+        if (optimizer.drawing || exporting || shape?.isDeleted()) {
             return
         }
 
@@ -69,12 +63,16 @@ export default class LayerList extends GenComponent {
             shapeControl.finishCrop(true)
         }
 
-        if (!this.select(shape, {preserve: true})) {
-            return
-        }
+        if (shape) {
+            if (!this.select(shape, {preserve: true})) {
+                return
+            }
 
-        if (!trigger.isConnected) {
-            trigger = this.labelFor(shape)
+            if (!trigger.isConnected) {
+                trigger = this.labelFor(shape)
+            }
+        } else if (this.control.textControl.inputOpen || shapeControl.selection.items.size) {
+            this.control.setTool('select')
         }
 
         const rect = trigger.getBoundingClientRect()
@@ -82,7 +80,8 @@ export default class LayerList extends GenComponent {
         const x = anchored ? rect.left + rect.width / 2 : event.clientX
         const y = anchored ? rect.top + rect.height / 2 : event.clientY
         this.closeMenu?.()
-        this.closeMenu = showLayerMenu(shapeControl, trigger, x, y)
+        const position = !shape && !keyboard ? this.scene.coordinates(event) : null
+        this.closeMenu = showContextMenu(this.control, trigger, x, y, position)
     }
 
     select(shape, {additive = false, preserve = false} = {}) {

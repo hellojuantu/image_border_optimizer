@@ -416,6 +416,12 @@ export default class ShapeControls extends GenControls {
         this.showProperties()
     }
 
+    selectAll() {
+        this.scene.page.setTool('select')
+        this.selection.items = new Set(this.shapes.filter(shape => !shape.locked))
+        this.showProperties()
+    }
+
     selectedLayers() {
         return this.shapes.filter(shape => this.selection.items.has(shape))
     }
@@ -462,9 +468,7 @@ export default class ShapeControls extends GenControls {
             if (event.metaKey || event.ctrlKey) {
                 if (key === 'a' && this.shapes.length) {
                     event.preventDefault()
-                    this.scene.page.setTool('select')
-                    this.selection.items = new Set(this.shapes.filter(shape => !shape.locked))
-                    this.showProperties()
+                    this.selectAll()
                 } else if (key === 'l' && event.shiftKey && this.selection.items.size) {
                     event.preventDefault()
                     if (!event.repeat) {

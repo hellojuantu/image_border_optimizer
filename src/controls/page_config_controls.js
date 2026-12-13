@@ -7,7 +7,7 @@ import Attribute from "../components/attribute"
 import LayerList from "../components/layer_list"
 import PanelSelector from "../components/panel_selector"
 import {config, persistedConfig, uploadConfig} from "../config/config"
-import {e, genRandomString} from "../gen_optimizer/gen_utils"
+import {e} from "../gen_optimizer/gen_utils"
 import Viewport from './board'
 import {bindBoardFiles} from './board_files'
 import {bindClipboard} from './clipboard'
@@ -56,29 +56,10 @@ export default class PageConfigControls extends GenControls {
         this.addPanels([this.scene.createPanel()])
     }
 
-    async pasteImage() {
-        const files = []
-        try {
-            for (const item of await navigator.clipboard.read()) {
-                const type = item.types.find(type => type.startsWith('image/'))
-                if (!type) {
-                    continue
-                }
-
-                const blob = await item.getType(type)
-                files.push(new File([blob], `clipboard_${genRandomString(5)}.png`, {type}))
-            }
-        } catch {
-            this.scene.message.error('Could not read the clipboard. Check your browser permissions.')
-            return
-        }
-
-        if (!files.length) {
-            this.scene.message.warning('The clipboard contains no images.')
-            return
-        }
-
-        await this.importImages(files)
+    setPaper(name, value) {
+        this.panel.paper[name] = value
+        this.scene.getComponent('welcome')?.forceUpdate()
+        this.optimizer.requestDraw()
     }
 
     chooseTool(tool) {
@@ -202,7 +183,7 @@ export default class PageConfigControls extends GenControls {
     }
 
     setupUploadImageEvent() {
-        bindClipboard(this)
+        this.clipboard = bindClipboard(this)
         this.boardFiles = bindBoardFiles(this)
         const rail = e('.left')
         const destination = event => {

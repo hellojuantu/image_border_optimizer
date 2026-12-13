@@ -5,10 +5,8 @@ export default class BoardSettings extends GenComponent {
     render({scene}) {
         const {paper} = scene.panel
         const set = (name, value) => {
-            paper[name] = value
+            scene.page.setPaper(name, value)
             this.forceUpdate()
-            scene.getComponent('welcome')?.forceUpdate()
-            scene.optimizer.requestDraw()
         }
 
         return (

@@ -39,7 +39,7 @@ class FileMenu extends CommandMenu {
                     <button type="button" data-value="action.newBlank" onClick={() => page.newCanvas()} className="command" aria-label="New canvas" title="New canvas">
                         <i data-icon="plus">{icon('plus')}</i><span>New canvas</span>
                     </button>
-                    <button type="button" data-value="action.loadFromClipboard" onClick={() => page.pasteImage()} className="command" aria-label="Paste image" title="Paste image">
+                    <button type="button" data-value="action.loadFromClipboard" onClick={() => page.clipboard.pasteImage()} className="command" aria-label="Paste image" title="Paste image">
                         <i data-icon="paste">{icon('paste')}</i><span>Paste image</span>
                     </button>
                     <hr/>
