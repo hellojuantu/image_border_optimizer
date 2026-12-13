@@ -79,10 +79,14 @@ export function bindClipboard(page) {
         insert(cloneLayers(scene, copied.shapes), position)
     }
 
+    function hasCopiedLayers(id) {
+        return copied && id === copied.id
+    }
+
     function paste({images, id, text}, position) {
         if (images.length) {
             page.importImages(images, position)
-        } else if (copied && id === copied.id) {
+        } else if (hasCopiedLayers(id)) {
             pasteLayers(position)
         } else if (text?.trim()) {
             const label = new GenText(scene, text.replace(/\r\n?/g, '\n'), 0, 0)
@@ -117,7 +121,9 @@ export function bindClipboard(page) {
                 const plain = items.find(item => item.types.includes('text/plain'))
                 if (layers) {
                     id = await (await layers.getType(layerFormat)).text()
-                } else if (plain) {
+                }
+
+                if (plain && !hasCopiedLayers(id)) {
                     text = await (await plain.getType('text/plain')).text()
                 }
             }

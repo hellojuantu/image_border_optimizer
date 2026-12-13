@@ -147,10 +147,16 @@ export default class PageConfigControls extends GenControls {
     }
 
     importImages(files, position) {
+        const panel = this.panel
         return this.scene.run('Importing images', async () => {
             const results = await Promise.all(Array.from(files, file => this.readImage(file)))
             const images = results.filter(Boolean)
             if (this.scene.lifetime.signal.aborted || !images.length) {
+                return
+            }
+
+            if (this.panel !== panel) {
+                this.scene.message.warning('Canvas changed. Try importing again.')
                 return
             }
 
