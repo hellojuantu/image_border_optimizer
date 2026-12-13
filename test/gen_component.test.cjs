@@ -257,3 +257,133 @@ test('state queued during an update renders in the next batch', async () => {
     await Promise.resolve()
     assert.deepEqual(renders, [undefined, 1, 2])
 })
+
+test('skipped updates commit new props and state without repainting', async () => {
+    const events = []
+    class Label extends GenComponent {
+        state = {count: 0}
+
+        shouldComponentUpdate(label, state) {
+            events.push(['check', this.props, this.state.count, label, state.count])
+            return label === 'visible'
+        }
+
+        render(label) {
+            events.push(['render', label, this.state.count])
+        }
+
+        componentDidUpdate(label, state) {
+            events.push(['update', label, state.count])
+        }
+    }
+
+    const label = new Label().buildWith('initial')
+    label.setState({count: 1}, function () {
+        events.push(['commit', this.props, this.state.count])
+    })
+
+    label.buildWith('hidden')
+    label.setState(({count}) => ({count: count + 1}))
+    await Promise.resolve()
+    label.buildWith('visible')
+    assert.deepEqual(events, [
+        ['render', 'initial', 0],
+        ['check', 'initial', 0, 'hidden', 1],
+        ['commit', 'hidden', 1],
+        ['check', 'hidden', 1, 'hidden', 2],
+        ['check', 'hidden', 2, 'visible', 2],
+        ['render', 'visible', 2],
+        ['update', 'hidden', 2],
+    ])
+})
+
+test('forced updates bypass the predicate once and callbacks follow each commit in order', async () => {
+    const events = []
+    const item = new GenComponent().buildWith()
+    item.shouldComponentUpdate = () => false
+    item.render = () => events.push('render')
+    item.componentDidUpdate = () => events.push('updated')
+    item.setState({n: 1}, () => {
+        events.push('first')
+        item.setState({n: 3}, () => events.push('next batch'))
+    })
+
+    item.forceUpdate(() => events.push('forced'))
+    item.setState({n: 2}, () => events.push('last'))
+    item.forceUpdate()
+    assert.deepEqual(events, [])
+    await Promise.resolve()
+    assert.deepEqual(events, ['render', 'updated', 'first', 'forced', 'last'])
+    await Promise.resolve()
+    assert.deepEqual(events, ['render', 'updated', 'first', 'forced', 'last', 'next batch'])
+})
+
+test('a failed update check restores current state and retries the queued callbacks with committed props', async () => {
+    const item = new GenComponent().buildWith('saved')
+    const commits = []
+    item.shouldComponentUpdate = label => {
+        if (!label) {
+            throw new Error('invalid label')
+        }
+
+        return true
+    }
+
+    item.setState({n: 42}, () => commits.push([item.props, item.state.n]))
+    assert.throws(() => item.buildWith(''), /invalid label/)
+    assert.equal(item.state.n, 42)
+    assert.equal(item.props, 'saved')
+    assert.deepEqual(commits, [])
+    await Promise.resolve()
+    assert.deepEqual(commits, [['saved', 42]])
+})
+
+test('unmount cancels remaining callbacks across remounts', async () => {
+    const item = new GenComponent()
+    const stale = () => assert.fail('stale callback')
+    item.forceUpdate(stale)
+    item.buildWith()
+    item.forceUpdate(stale)
+    item.unmount()
+    item.buildWith()
+    item.setState({n: 1}, () => {
+        item.unmount()
+        item.buildWith()
+    })
+
+    item.setState({n: 2}, stale)
+    await Promise.resolve()
+})
+
+test('a throwing callback does not block later callbacks or replay on the next render', async () => {
+    const item = new GenComponent().buildWith()
+    const events = []
+    item.setState({n: 1}, () => {
+        throw new Error('failed callback')
+    })
+
+    item.setState({n: 2}, () => events.push(item.props))
+    assert.throws(() => item.buildWith('current'), /failed callback/)
+    item.buildWith('next')
+    await Promise.resolve()
+    assert.deepEqual(events, ['current'])
+})
+
+test('a rejected explicit render keeps both old and new callbacks in order for retry', async () => {
+    const item = new GenComponent().buildWith('saved')
+    const events = []
+    item.render = name => {
+        if (!name) {
+            item.setState({newer: true}, () => events.push('newer'))
+            throw new Error('missing label')
+        }
+
+        events.push(name)
+    }
+
+    item.setState({first: true}, () => events.push('first'))
+    assert.throws(() => item.buildWith(''), /missing label/)
+    assert.deepEqual(events, [])
+    await Promise.resolve()
+    assert.deepEqual(events, ['saved', 'first', 'newer'])
+})
