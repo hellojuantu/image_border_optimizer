@@ -1,4 +1,4 @@
-import {useLayoutEffect, useMemo, useRef, useState} from '@inktack/gen-optimizer'
+import {GenComponent, useLayoutEffect, useMemo, useRef, useState} from '@inktack/gen-optimizer'
 import {createDialog} from './dialog.jsx'
 import {restoreLayers} from '../scene/draft'
 import {renderPanel} from '../scene/render'
@@ -103,10 +103,28 @@ function Gallery({scene, examples}) {
     )
 }
 
+class GalleryBoundary extends GenComponent {
+    static getDerivedStateFromError() {
+        return {failed: true}
+    }
+
+    render({scene, examples}) {
+        if (!this.state.failed) {
+            return <Gallery scene={scene} examples={examples}/>
+        }
+
+        return (
+            <div className="example-grid">
+                {examples.map(({slug, title}) => <a key={slug} href={'?demo=' + slug}>{title}</a>)}
+            </div>
+        )
+    }
+}
+
 function showExamples(scene, examples, onClose) {
     createDialog('Examples', 'examples', {
         signal: scene.lifetime.signal,
         onClose,
-        children: <Gallery scene={scene} examples={examples}/>,
+        children: <GalleryBoundary scene={scene} examples={examples}/>,
     }).show()
 }

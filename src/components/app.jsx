@@ -1,3 +1,4 @@
+import {createContext, memo, useContext, useMemo} from '@inktack/gen-optimizer'
 import ThemePicker from './theme_picker'
 import CommandMenu from './command_menu'
 import BoardSettings from './board_settings'
@@ -8,8 +9,11 @@ import {icon} from './icons'
 import {showSettings} from './setting_dialog'
 import {showShortcuts} from './shortcuts'
 
-function Tool({page, name, label, keys, shape, extra}) {
-    const selected = name === page.scene.tool
+const ToolContext = createContext(null)
+
+const Tool = memo(function Tool({name, label, keys, shape, extra}) {
+    const {page, active} = useContext(ToolContext)
+    const selected = name === active
     return (
         <button type="button" title={label} aria-label={label} aria-keyshortcuts={keys} aria-pressed={selected}
             className={selected ? 'gen-switch-drawer shape-active' : 'gen-switch-drawer'}
@@ -18,7 +22,7 @@ function Tool({page, name, label, keys, shape, extra}) {
             {icon(name)}
         </button>
     )
-}
+})
 
 class FileMenu extends CommandMenu {
     shouldComponentUpdate({panel}, state) {
@@ -76,21 +80,23 @@ class FileMenu extends CommandMenu {
 }
 
 function Tools({page, open}) {
+    const active = page.scene.tool
+    const tools = useMemo(() => ({page, active}), [page, active])
     const lock = page.toolLocked ? 'lock' : 'unlock'
     const {images} = page.pickers
     return (
-        <>
+        <ToolContext.Provider value={tools}>
             <button type="button" data-extra data-lock data-icon={lock} onClick={() => page.toggleLock()} aria-label="Lock tool" title="Keep tool active (Q)" aria-keyshortcuts="Q" aria-pressed={page.toolLocked}>{icon(lock)}</button>
             <span aria-hidden="true"></span>
-            <Tool page={page} name="hand" label="Hand" keys="H"/>
-            <Tool page={page} name="select" label="Select" keys="V 1"/>
-            <Tool page={page} name="rect" label="Rectangle" keys="R 2" shape/>
-            <Tool page={page} name="diamond" label="Diamond" keys="D 3" shape extra/>
-            <Tool page={page} name="circle" label="Ellipse" keys="O 4" shape extra/>
-            <Tool page={page} name="arrow" label="Arrow" keys="A 5" shape/>
-            <Tool page={page} name="line" label="Line" keys="L 6" shape extra/>
-            <Tool page={page} name="pen" label="Pen" keys="P X 7"/>
-            <Tool page={page} name="text" label="Text" keys="T 8"/>
+            <Tool name="hand" label="Hand" keys="H"/>
+            <Tool name="select" label="Select" keys="V 1"/>
+            <Tool name="rect" label="Rectangle" keys="R 2" shape/>
+            <Tool name="diamond" label="Diamond" keys="D 3" shape extra/>
+            <Tool name="circle" label="Ellipse" keys="O 4" shape extra/>
+            <Tool name="arrow" label="Arrow" keys="A 5" shape/>
+            <Tool name="line" label="Line" keys="L 6" shape extra/>
+            <Tool name="pen" label="Pen" keys="P X 7"/>
+            <Tool name="text" label="Text" keys="T 8"/>
             <button type="button" data-extra data-insert onClick={() => images.current.click()} data-icon="insert" aria-label="Insert image" title="Insert image" data-key="I" aria-keyshortcuts="I 9">{icon('insert')}</button>
             <input id="layer-upload" ref={images} onChange={({currentTarget}) => {
                 if (currentTarget.files.length) {
@@ -99,13 +105,13 @@ function Tools({page, open}) {
 
                 currentTarget.value = ''
             }} type="file" accept="image/*" multiple hidden/>
-            <Tool page={page} name="eraser" label="Eraser" keys="E 0"/>
+            <Tool name="eraser" label="Eraser" keys="E 0"/>
             <button type="button" data-panel="more" aria-expanded={open === 'more'} aria-label="More tools" title="More tools">
                 <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">
                     <path d="M5 12h.1M12 12h.1M19 12h.1" style={{strokeWidth: 3.5}}/>
                 </svg>
             </button>
-        </>
+        </ToolContext.Provider>
     )
 }
 

@@ -1,4 +1,4 @@
-import {GenComponent} from '@inktack/gen-optimizer'
+import {GenComponent, PureComponent} from '@inktack/gen-optimizer'
 import {showLayerMenu} from './context_menu'
 import {icon} from './icons'
 import Sortable from 'sortablejs'
@@ -182,11 +182,7 @@ export default class LayerList extends GenComponent {
     }
 }
 
-class LayerRow extends GenComponent {
-    shouldComponentUpdate(next) {
-        return Object.keys(next).some(field => next[field] !== this.props[field])
-    }
-
+class LayerRow extends PureComponent {
     render({list, shape, name, symbol, locked, grouped, selected, above, below}) {
         const lockTitle = locked ? 'Unlock layer' : 'Lock layer'
         const className = 'layer-row' + (grouped ? ' grouped' : '') + (locked ? ' locked' : '')
