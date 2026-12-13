@@ -1,6 +1,6 @@
 ---
 name: verify-gen-optimizer
-description: Verify the GenOptimizer JavaScript framework in Node and Chrome after changes to scene input, component lifecycle, state scheduling or keyed DOM lists. Check real keyboard focus and layer order in InkTack.
+description: Verify the GenOptimizer JavaScript framework in Node and Chrome after changes to scene input, component lifecycle, state scheduling, JSX templates, refs or keyed DOM lists. Check real keyboard focus and layer order in InkTack.
 ---
 
 # Verify GenOptimizer
@@ -26,7 +26,7 @@ Require the Node version, `GenComponent GenList GenScene GenOptimizer` and `Read
 "$skill/check" proof
 ```
 
-Use the [feature map](features/README.md) for targeted checks. The proof runs the standalone APIs, menu interactions and keyed layer tests, then records a keyboard journey in the editor. Use the editor skill for product checks such as PNG export.
+Use the [feature map](features/README.md) for targeted checks. The proof runs the standalone APIs, JSX compiler, gallery, inspector, menu and keyed layer tests, then records a keyboard journey in the editor. Use the editor skill for product checks such as PNG export.
 
 To repeat only the recorded journey in a fresh directory, run the helper directly.
 

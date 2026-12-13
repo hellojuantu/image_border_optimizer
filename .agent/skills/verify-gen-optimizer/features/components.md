@@ -11,13 +11,15 @@ Component authors can render new props immediately, batch state changes and rele
 
 ## How to get to it (user POV)
 
-Build a `GenComponent` subclass with `buildWith`, update it with `setState`, then call `unmount`. In the editor, click **Main menu** or press ArrowUp on its trigger.
+Mount a `GenComponent` subclass with `mount(host, props)`, update it with `setState`, then call `unmount`. In the editor, click **Main menu** or press ArrowUp on its trigger.
 
 ## Driving it with Node and Playwright
 
 Preconditions: Run from the repository root. The menu needs the built editor.
 
-- **Batch.** Run `node --test test/gen_component.test.cjs`. The counter renders A0, A2 and B3 only. Repeating the same value stays idle. A rejected label update leaves the queued count visible under Total.
+- **Templates.** Run `node --test test/gen_dom.test.cjs test/gen_package.test.cjs test/block_spacing.test.cjs`. Check spread keys through the real compiler, input identity, ref cleanup after errors and fresh mounts after failure.
+- **Editor.** Run `node --test test/examples.test.cjs test/typography.test.cjs test/board.test.cjs`. The gallery keeps its preview canvases and filter focus. Typing 12.05 preserves the zero. Escape cancels a color change after a click on the picker padding.
+- **Batch.** Run `node --test test/gen_component.test.cjs`. The counter renders A0, A1, A2 and B3. Equal patches request a repaint. Null updates still run their callbacks. A rejected label update leaves the queued count visible under Total.
 - **Unmount and retry.** In the same run, double unmount fires cleanup once. Clicks while detached do nothing. Remount and retry each restore exactly one listener. Removing a component during its first render skips event setup.
 - **Lifecycle.** In the same suite, verify the update hook sees the previous committed props and state. A state update from that hook renders in the next microtask. A throwing unmount hook still removes listeners.
 - **Check focus.** Run `node --test test/file_menu.test.cjs`. ArrowUp focuses the GitHub link. ArrowDown wraps to Open images. End returns to GitHub and ArrowUp moves to Clear. Escape restores Main menu. Opening Settings transfers focus into its dialog.
@@ -26,4 +28,4 @@ Preconditions: Run from the repository root. The menu needs the built editor.
 
 ## Gotchas
 
-State changes immediately. Wait one microtask to count scheduled renders. A successful remount must also discard work queued before teardown.
+Read the committed state after one microtask. Object updates in the same event share a snapshot. A successful remount must also discard work queued before teardown.
