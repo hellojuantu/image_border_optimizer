@@ -2,20 +2,12 @@
     color-scheme: light;
 }
 
-.theme-picker {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 3px 8px 3px 10px;
-    gap: 6px;
-    font-size: 13px;
-}
-
 .theme-options {
-    display: flex;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
     padding: 3px;
     gap: 2px;
-    border-radius: 9px;
+    border-radius: 6px;
     background: var(--control-bg);
 }
 
@@ -23,10 +15,7 @@
     display: grid;
     place-items: center;
     position: relative;
-    width: 33px;
-    height: 30px;
-    color: var(--muted);
-    border-radius: 6px;
+    border-radius: 4px;
 }
 
 .theme-options input {
@@ -46,13 +35,6 @@
 .theme-options label:has(:checked, :focus-visible) {
     background-color: var(--active-bg);
     color: var(--accent);
-}
-
-@media (pointer: coarse) {
-    .theme-options label {
-        width: 42px;
-        height: 38px;
-    }
 }
 
 :root[data-theme=dark] {

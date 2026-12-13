@@ -88,11 +88,22 @@
     background: #fff0f0;
 }
 
-.file-menu .board-settings {
-    padding: 5px 8px 3px 10px;
+.file-menu .theme-picker {
+    padding-top: 3px;
 }
 
-.file-menu .board-settings .property-row {
+.file-menu :is(.theme-options, .color-trigger, #board-grid) {
+    height: 32px;
+}
+
+@media (pointer: coarse) {
+    .file-menu :is(.theme-options, .color-trigger, #board-grid) {
+        height: 44px;
+    }
+}
+
+.home .file-menu .property-row {
+    padding-inline: 10px 8px;
     grid-template-columns: 1fr 114px;
 }
 
@@ -100,14 +111,13 @@
     margin-bottom: 0;
 }
 
-.file-menu .property-row > label {
+.file-menu .property-row > :is(label, span) {
     color: inherit;
 }
 
 #board-grid {
     display: grid;
     place-content: center end;
-    height: 32px;
     padding: 0;
     border: 0;
     background: transparent;

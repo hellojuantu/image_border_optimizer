@@ -157,3 +157,26 @@ test('scrollable panels share a slim thumb without covering layer actions', asyn
     await page.emulateMedia({forcedColors: 'active'})
     assert.equal(await width(), 'auto')
 })
+
+test('theme and background share the same column and control size across menu layouts', async t => {
+    const page = await editor(t)
+    for (const [width, height] of [[1280, 800], [701, 600], [390, 844], [320, 568]]) {
+        await page.setViewportSize({width, height})
+        await menu(page).click()
+        for (const colorScheme of ['dark', 'light']) {
+            await page.emulateMedia({colorScheme})
+            await appearance(page, colorScheme)
+            const theme = await page.locator('.theme-options').boundingBox()
+            const background = await page.locator('#board-color').boundingBox()
+            assert.equal(theme.x, background.x)
+            assert.equal(theme.width, background.width)
+            assert.equal(theme.height, background.height)
+            assert.equal(theme.y + theme.height + 8, background.y)
+            const label = await page.locator('[for=board-color]').boundingBox()
+            assert.equal((await page.locator('#theme-label').boundingBox()).x, label.x)
+            assert.ok(label.x + label.width <= background.x)
+        }
+
+        await page.keyboard.press('Escape')
+    }
+})
