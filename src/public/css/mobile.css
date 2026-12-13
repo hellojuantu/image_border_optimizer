@@ -70,7 +70,6 @@
     }
 
     .home .file-menu {
-        inset-inline-start: 0;
         max-height: calc(100dvh - var(--top) - var(--bottom));
     }
 
