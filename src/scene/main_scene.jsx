@@ -14,8 +14,9 @@ import ShapeControls from "../controls/shape_controls"
 import PageConfigControls from "../controls/page_config_controls"
 
 export default class MainScene extends GenScene {
-    constructor(optimizer) {
+    constructor(optimizer, run) {
         super(optimizer)
+        this.run = run
         this.message = new GenMessage()
         const board = this.createPanel()
         board.image.dataset.name = 'Whiteboard.png'

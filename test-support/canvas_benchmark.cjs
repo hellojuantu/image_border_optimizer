@@ -34,7 +34,7 @@ async function setup(browser, dist, {pen, images}, errors) {
     })
 
     await page.goto('https://bench.test/')
-    await page.locator('#id-loading-area.hide').waitFor({state: 'attached'})
+    await page.locator('#app[aria-busy=false], #id-loading-area.hide').waitFor({state: 'attached'})
     if (images) {
         await page.locator('#board-upload').setInputFiles(imageBoard(images))
         await page.locator('.layer-label').nth(images - 1).waitFor({state: 'attached'})

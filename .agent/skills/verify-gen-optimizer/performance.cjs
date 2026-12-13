@@ -27,7 +27,7 @@ async function measure(browser, directory) {
 
     await page.addInitScript(() => {
         const observer = new MutationObserver(() => {
-            if (document.querySelector('#id-loading-area.hide') && document.querySelector('.welcome')) {
+            if (document.querySelector('#app[aria-busy=false], #id-loading-area.hide') && document.querySelector('.welcome')) {
                 window.readyTime = performance.now()
                 observer.disconnect()
             }

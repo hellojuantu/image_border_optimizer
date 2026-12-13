@@ -15,7 +15,7 @@ async function phone(t) {
     page.setDefaultTimeout(5000)
     await page.route('https://**/*', route => route.abort())
     await page.goto('file://' + path.resolve(__dirname, '../dist/index.html'))
-    await page.locator('#id-loading-area.hide').waitFor({state: 'attached'})
+    await page.locator('#app[aria-busy=false]').waitFor({state: 'attached'})
     return page
 }
 

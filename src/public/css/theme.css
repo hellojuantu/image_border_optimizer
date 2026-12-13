@@ -2,10 +2,6 @@
     color-scheme: light;
 }
 
-:root:not([data-theme]) .visual-loading-container {
-    background-color: Canvas;
-}
-
 .theme-picker {
     display: flex;
     align-items: center;
@@ -80,8 +76,7 @@
 }
 
 [data-theme=dark] #app,
-[data-theme=dark] .content.board,
-[data-theme=dark] .visual-loading-container {
+[data-theme=dark] .content.board {
     background-color: var(--paper);
 }
 

@@ -498,7 +498,7 @@ test('saving resolution updates the current canvas and exported PNG without a re
     const page = await getBrowser().newPage({deviceScaleFactor: 2})
     t.after(() => page.close())
     await page.goto('file://' + path.resolve('dist/index.html'))
-    await page.locator('#id-loading-area.hide').waitFor({state: 'attached'})
+    await page.locator('#app[aria-busy=false]').waitFor({state: 'attached'})
     await showPanels(page)
     await page.locator('.image-block').waitFor()
     await drawShape(page, 'Rectangle', [360, 200], [470, 275])
@@ -571,7 +571,7 @@ test('a bad drop leaves the editor usable and keeps the valid image', async t =>
         document.querySelector('.image-list').dispatchEvent(new DragEvent('drop', {dataTransfer}))
     })
 
-    await page.locator('#id-loading-area').waitFor({state: 'hidden'})
+    await page.locator('#app[aria-busy=true]').waitFor({state: 'hidden'})
     assert.equal(await page.locator('.image-name').last().innerText(), 'photo.png')
     await command(page, 'New canvas')
     assert.equal(await page.locator('.image-block').count(), 3)
@@ -608,7 +608,7 @@ test('clipboard import accepts an image followed by a text item', async t => {
     await command(page, 'Paste image')
     await page.locator('.image-block').nth(1).waitFor()
     assert.match(await page.locator('.image-name').last().innerText(), /^clipboard_.+\.png$/)
-    assert.equal(await page.locator('#id-loading-area').isVisible(), false)
+    assert.equal(await page.locator('#app[aria-busy=true]').isVisible(), false)
 })
 
 test('copy reports a rejected clipboard write and releases the editor', async t => {
@@ -623,7 +623,7 @@ test('copy reports a rejected clipboard write and releases the editor', async t 
     await page.locator('.image-block').hover()
     await page.getByRole('button', {name: 'Copy image', exact: true}).click()
     await page.getByText(/Could not copy the image/).waitFor()
-    assert.equal(await page.locator('#id-loading-area').isVisible(), false)
+    assert.equal(await page.locator('#app[aria-busy=true]').isVisible(), false)
     assert.equal(await page.getByText('Image copied').count(), 0)
 })
 
@@ -663,7 +663,7 @@ test('failed PNG encoding restores the selected canvas', async t => {
     await page.getByRole('button', {name: 'Export all'}).click()
     await page.getByText('Could not create a PNG.').waitFor()
     assert.equal(await page.locator('.image-active').getAttribute('data-index'), '1')
-    assert.equal(await page.locator('#id-loading-area').isVisible(), false)
+    assert.equal(await page.locator('#app[aria-busy=true]').isVisible(), false)
 })
 
 test('a canvas drop and a drawn rectangle survive renaming and PNG export', async t => {
@@ -797,7 +797,7 @@ test('cancelling the picker does not start a download or change the canvas', asy
 
     await command(page, 'New canvas')
     await page.getByRole('button', {name: 'Export all'}).click()
-    await page.locator('#id-loading-area').waitFor({state: 'hidden'})
+    await page.locator('#app[aria-busy=true]').waitFor({state: 'hidden'})
     assert.equal(await page.evaluate(() => window.pickerOpened), true)
     assert.deepEqual(downloads, [])
     assert.equal(await page.locator('.ui-message-error').count(), 0)
@@ -821,7 +821,7 @@ test('a failed write restores the editor and does not report success', async t =
     await page.getByRole('button', {name: 'Export all'}).click()
     await page.getByText(/Disk full/).waitFor()
     assert.equal(await page.getByText('Export complete').count(), 0)
-    assert.equal(await page.locator('#id-loading-area').isVisible(), false)
+    assert.equal(await page.locator('#app[aria-busy=true]').isVisible(), false)
     assert.equal(await page.locator('.image-active').getAttribute('data-index'), '1')
 })
 
