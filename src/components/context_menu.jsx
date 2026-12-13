@@ -12,14 +12,18 @@ export function showContextMenu(page, trigger, x, y, position) {
         menu.remove()
     }
 
+    const dismiss = () => {
+        close()
+        trigger.focus({preventScroll: true})
+    }
+
     const selected = selection.items.size > 0
     const run = action => {
         if (signal.aborted) {
             return
         }
 
-        close()
-        trigger.focus({preventScroll: true})
+        dismiss()
         action()
     }
 
@@ -35,6 +39,11 @@ export function showContextMenu(page, trigger, x, y, position) {
 
     const remove = () => control.deleteSelection()
     function navigate(event) {
+        if (page.boardFiles.isShortcut(event)) {
+            dismiss()
+            return
+        }
+
         if ((event.metaKey || event.ctrlKey) && (['a', 'd', 'g', 'l', 'z', 'y'].includes(event.key.toLowerCase())
             || ['KeyC', 'KeyV', 'KeyX'].includes(event.code))) {
             close()
@@ -48,8 +57,7 @@ export function showContextMenu(page, trigger, x, y, position) {
             event.preventDefault()
             buttons[(targets[event.key] + buttons.length) % buttons.length].focus()
         } else if (event.key === 'Escape' || event.key === 'Tab') {
-            close()
-            trigger.focus({preventScroll: true})
+            dismiss()
             if (event.key === 'Escape') {
                 event.preventDefault()
             }

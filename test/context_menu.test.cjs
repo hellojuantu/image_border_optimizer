@@ -313,3 +313,35 @@ test('a delayed clipboard read cannot insert into a different canvas', async t =
     await page.locator('.image-name').first().click()
     assert.deepEqual(await page.locator('.layer-label').allInnerTexts(), ['Rectangle'])
 })
+
+test('file shortcuts dismiss context menus and use the board commands', async t => {
+    const page = await editor(t)
+    const canvas = page.locator('#id-canvas')
+    const menu = page.getByRole('menu')
+    const openMenu = async x => {
+        await canvas.click({button: 'right', position: {x, y: 200}})
+        await menu.waitFor()
+    }
+
+    await draw(page, 'Rectangle', [320, 140], [500, 260])
+    await openMenu(360)
+    await action(page, 'Export selection…').waitFor()
+    await page.keyboard.press('Meta+Shift+e')
+    const dialog = page.getByRole('dialog', {name: 'Export image'})
+    await dialog.waitFor()
+    assert.ok(await menu.isHidden())
+    assert.equal(await dialog.getByRole('button', {name: 'Selection'}).getAttribute('aria-pressed'), 'true')
+    await page.keyboard.press('Escape')
+    await canvas.and(page.locator(':focus')).waitFor()
+
+    await openMenu(620)
+    const [file] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Control+s')])
+    assert.match(file.suggestedFilename(), /\.board$/)
+    assert.ok(await menu.isHidden())
+
+    await openMenu(620)
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.keyboard.press('Control+o')])
+    assert.equal(await chooser.element().getAttribute('accept'), '.board')
+    assert.ok(await menu.isHidden())
+    await chooser.setFiles([])
+})
