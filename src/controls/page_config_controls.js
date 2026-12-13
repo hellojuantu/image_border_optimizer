@@ -5,13 +5,8 @@ import Attribute from "../components/attribute"
 import BoardSettings from '../components/board_settings'
 import LayerList from "../components/layer_list"
 import PanelSelector from "../components/panel_selector"
-import {API_SERVER, config, persistedConfig, uploadConfig} from "../config/config"
-import {
-    base64ToBlob,
-    e,
-    es,
-    genRandomString,
-} from "../gen_optimizer/gen_utils"
+import {config, persistedConfig, uploadConfig} from "../config/config"
+import {e, es, genRandomString} from "../gen_optimizer/gen_utils"
 import Viewport from './board'
 import {bindBoardFiles} from './board_files'
 import {bindClipboard} from './clipboard'
@@ -106,7 +101,7 @@ export default class PageConfigControls extends GenControls {
 
                         await self.handleImageUpload(files)
                     },
-                    "action.showCompressApiSetting": function () {
+                    "action.showSettings": function () {
                         showSettings(sc)
                     },
                 },
@@ -373,26 +368,7 @@ export default class PageConfigControls extends GenControls {
             ? image.dataset.name.replace(/[\\/]/g, '_')
             : `${index + 1}.png`
 
-        const blob = await this.canvasBlob(panel)
-        const apiKey = persistedConfig.API_VALUE.value
-        if (persistedConfig.API_TYPE.value !== 'tinyPng' || !apiKey) {
-            return {blob, name}
-        }
-
-        const form = new FormData()
-        form.append('file', blob, name)
-        form.append('apiKey', apiKey)
-        const response = await fetch(API_SERVER + '/compressImg', {method: 'POST', body: form})
-        if (!response.ok) {
-            throw new Error('Compression failed.')
-        }
-
-        const result = await response.json()
-        if (result.fail || !result.data) {
-            throw new Error('Compression failed. Check your TinyPNG key.')
-        }
-
-        return {blob: base64ToBlob(result.data), name}
+        return {blob: await this.canvasBlob(panel), name}
     }
 
     async downloadImages(index) {

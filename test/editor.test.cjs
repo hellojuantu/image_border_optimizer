@@ -361,23 +361,19 @@ test('renaming preserves the extension and deletion starts on Cancel', async t =
     assert.equal(await page.locator('.image-block').count(), 2)
 })
 
-test('settings keep actions visible and ignore a hidden draft compression key', async t => {
+test('settings keep actions visible and only offer local export preferences', async t => {
     const page = await editor(t)
     await command(page, 'Settings')
     const dialog = page.getByRole('dialog', {name: 'Settings'})
-    await choose(page, 'Compression', 'tinyPng')
-    const key = dialog.getByLabel('TinyPNG API key')
-    assert.equal(await key.getAttribute('type'), 'password')
-    await key.fill('temporary')
+    assert.deepEqual(await dialog.locator('.setting-row label').allTextContents(), ['Export mode', 'File names', 'Resolution'])
     for (const [width, height] of [[760, 280], [320, 570]]) {
         await page.setViewportSize({width, height})
         const box = await dialog.getByRole('button', {name: 'Save'}).boundingBox()
         assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height)
     }
 
-    await choose(page, 'Compression', 'default')
     await dialog.getByRole('button', {name: 'Save'}).click()
-    assert.equal(await page.evaluate(() => localStorage.getItem('API_VALUE')), null)
+    await dialog.waitFor({state: 'detached'})
 })
 
 test('a failed settings save rolls back earlier changes and leaves the dialog open', async t => {
@@ -630,22 +626,41 @@ test('copy reports a rejected clipboard write and releases the editor', async t 
     assert.equal(await page.getByText('Image copied').count(), 0)
 })
 
-test('a failed compression request restores the selected canvas', async t => {
+test('PNG and ZIP exports stay local and contain the same image', async t => {
     const page = await editor(t)
-    await page.evaluate(() => {
-        localStorage.setItem('API_TYPE', JSON.stringify({value: 'tinyPng'}))
-        localStorage.setItem('API_VALUE', JSON.stringify({value: 'test-only'}))
-    })
-
-    await page.reload()
-    await command(page, 'New canvas')
+    await importTile(page)
     await page.evaluate(() => {
         window.showSaveFilePicker = undefined
     })
 
-    await page.route('**/compressImg', route => route.fulfill({status: 503, headers: {'access-control-allow-origin': '*'}}))
+    const requests = []
+    page.on('request', request => {
+        if (request.url().startsWith('http')) {
+            requests.push(request.url())
+        }
+    })
+
+    const png = await exportPanel(page, 1)
+    const [download] = await Promise.all([
+        page.waitForEvent('download'),
+        page.getByRole('button', {name: 'Export all'}).click(),
+    ])
+
+    const zip = await JSZip.loadAsync(await readFile(await download.path()))
+    assert.deepEqual(await zip.file('tile.png').async('nodebuffer'), png)
+    assert.deepEqual(requests, [])
+})
+
+test('failed PNG encoding restores the selected canvas', async t => {
+    const page = await editor(t)
+    await command(page, 'New canvas')
+    await page.evaluate(() => {
+        window.showSaveFilePicker = undefined
+        HTMLCanvasElement.prototype.toBlob = callback => callback(null)
+    })
+
     await page.getByRole('button', {name: 'Export all'}).click()
-    await page.getByText('Compression failed.').waitFor()
+    await page.getByText('Could not create a PNG.').waitFor()
     assert.equal(await page.locator('.image-active').getAttribute('data-index'), '1')
     assert.equal(await page.locator('#id-loading-area').isVisible(), false)
 })

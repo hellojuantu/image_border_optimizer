@@ -19,8 +19,8 @@ Reveal the canvas list with **Show panels** on an empty desktop board or **Canva
 - **Rotated ink.** Run `node --test test/rotated_hits.test.cjs test/rotation.test.cjs`. Check the margins of tilted rectangles, ellipses, diamonds and pen caps. Verify the rotation handle at zoom, Shift snapping, resizing along local axes and cancelling a group rotation.
 - **Inactive canvas.** Run `node --test test/commit.test.cjs`. Edit text, switch canvases and export the previous row. Check the new text changes the PNG width. Copy the inactive canvas and check the requested image dimensions and current selection.
 - **ZIP and folder.** Run `node --test --test-name-pattern='ZIP|folder export' test/editor.test.cjs`. The ZIP picker opens before rendering. Read back the files and verify their order, duplicate suffixes and preservation of existing files.
-- **Recovery.** Run `node --test --test-name-pattern='cancelling|failed write|failed compression|rejected clipboard' test/editor.test.cjs`. Cancellation starts no download. Failures release the editor and avoid a success message.
+- **Recovery.** Run `node --test --test-name-pattern='cancelling|failed write|failed PNG encoding|PNG and ZIP exports|rejected clipboard' test/editor.test.cjs`. Cancellation starts no download. Failures release the editor and avoid a success message.
 
 ## Gotchas
 
-The suite substitutes picker responses and reads files back from browser storage. It checks PNG data passed to a simulated clipboard and handles rejected writes. Report native dialogs, system clipboard and live compression separately if exercised.
+The suite substitutes picker responses and reads files back from browser storage. It checks PNG data passed to a simulated clipboard and handles rejected writes. Compare the downloaded PNG with its ZIP entry and check that neither export makes a network request. Report native dialogs and system clipboard separately if exercised.
