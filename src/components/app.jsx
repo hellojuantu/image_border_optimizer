@@ -65,7 +65,7 @@ class FileMenu extends CommandMenu {
                         <i data-icon="clear">{icon('clear')}</i><span>Clear</span>
                     </button>
                     <hr/>
-                    <div className="theme-picker" role="radiogroup" aria-labelledby="theme-label">
+                    <div className="property-row theme-picker" role="radiogroup" aria-labelledby="theme-label">
                         <span id="theme-label">Theme</span>
                         <div className="theme-options">
                             <label title="Light">
