@@ -164,3 +164,50 @@ test('abandoned mount retries and partially updated handlers are released', asyn
 
     assert.deepEqual(events, ['mount', 'render'])
 })
+
+test('unmount hooks run with live nodes before removal, replacement and root disposal', async t => {
+    const page = await openRuntime(t, '<main></main>')
+    const events = await page.evaluate(async () => {
+        const {createRoot, GenComponent, h} = await import('/index.js')
+        const root = createRoot(document.querySelector('main'))
+        const log = []
+        class Field extends GenComponent {
+            render() {
+                return h('input', {ref: node => this.input = node})
+            }
+
+            componentWillUnmount() {
+                log.push(this.input.isConnected)
+            }
+        }
+
+        root.render(h(Field))
+        root.render(null)
+        root.render(h('div', null, h(Field)))
+        root.render(h('span'))
+        root.render(h(Field))
+        root.unmount()
+        return log
+    })
+
+    assert.deepEqual(events, [true, true, true])
+})
+
+test('a replacement root mounted during cleanup retains its own nodes', async t => {
+    const page = await openRuntime(t, '<main></main>')
+    const result = await page.evaluate(async () => {
+        const {createRoot, h} = await import('/index.js')
+        const host = document.querySelector('main')
+        const root = createRoot(host)
+        root.render(h('div', {ref: node => {
+            if (!node) {
+                createRoot(host).render(h('p', null, 'new root'))
+            }
+        }}))
+
+        root.unmount()
+        return host.textContent
+    })
+
+    assert.equal(result, 'new root')
+})

@@ -17,13 +17,13 @@ Mount a `GenComponent` subclass with `mount(host, props)`, update it with `setSt
 
 Preconditions: Run from the repository root. The menu needs the built editor.
 
-- **Templates.** Run `node --test test/gen_dom.test.cjs test/gen_package.test.cjs test/block_spacing.test.cjs`. Check spread keys through the real compiler, input identity, ref cleanup after errors and fresh mounts after failure.
+- **Templates.** Run `node --test test/gen_dom.test.cjs test/gen_forms.test.cjs test/gen_cleanup.test.cjs test/gen_package.test.cjs test/block_spacing.test.cjs`. Check spread keys through the real compiler, input identity, ref cleanup after errors and fresh mounts after failure.
 - **Editor.** Run `node --test test/examples.test.cjs test/typography.test.cjs test/board.test.cjs`. The gallery keeps its preview canvases and filter focus. Typing 12.05 preserves the zero. Escape cancels a color change after a click on the picker padding.
-- **Batch.** Run `node --test test/gen_component.test.cjs`. The counter renders A0, A1, A2 and B3. Equal patches request a repaint. Null updates still run their callbacks. A rejected label update leaves the queued count visible under Total.
+- **Batch.** Run `node --test test/gen_component.test.cjs test/gen_batch.test.cjs`. The counter renders A0, A1, A2 and B3. Equal patches request a repaint. Null updates still run their callbacks. A rejected label update leaves the queued count visible under Total.
 - **Unmount and retry.** In the same run, double unmount fires cleanup once. Clicks while detached do nothing. Remount and retry each restore exactly one listener. Removing a component during its first render skips event setup.
 - **Lifecycle.** In the same suite, verify the update hook sees the previous committed props and state. A state update from that hook renders in the next microtask. A throwing unmount hook still removes listeners.
-- **Check focus.** Run `node --test test/file_menu.test.cjs`. ArrowUp focuses the GitHub link. ArrowDown wraps to Open images. End returns to GitHub and ArrowUp moves to Clear. Escape restores Main menu. Opening Settings transfers focus into its dialog.
-- **Child ownership.** Run `node --test test/gen_children.test.cjs`. Reusing a key keeps the instance. Switching paper releases its listeners. Removing the parent during creation cancels the mount. A render requested during cleanup keeps its own props. Queue child state before parent state and verify one render with fresh props, or zero if removed.
+- **Check focus.** Run `node --test test/file_menu.test.cjs`. ArrowUp focuses the GitHub link. ArrowDown wraps to Open images. End returns to GitHub and ArrowUp moves to Settings on an empty board. Escape restores Main menu. Opening Settings transfers focus into its dialog.
+- **Child ownership.** Run `node --test test/gen_children.test.cjs`. Reusing a key keeps the instance. Changing a slot key releases its listeners. Removing the parent during creation cancels the mount. A render requested during cleanup keeps its own props. Queue child state before parent state and verify one render with fresh props, or zero if removed.
 - **Functional updates.** Run `node --test test/gen_component.test.cjs`. Consecutive updates read the latest count. An updater that removes its own component cannot schedule work on a new mount.
 
 ## Gotchas

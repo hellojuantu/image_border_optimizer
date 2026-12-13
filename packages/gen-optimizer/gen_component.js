@@ -1,14 +1,22 @@
-import {afterRender, commit, createRoot, mountView} from './dom.js'
+import {afterRender, commit, createRoot, deferError, mountView, visitChildren} from './dom.js'
 import {runAll} from './run_all.js'
 
 let nextOrder = 0
 let updates = []
+let activeBatch
 
 function flushUpdates() {
     const batch = updates
     updates = []
     batch.sort((a, b) => a.order - b.order)
-    commit(() => runAll(batch, job => job.render()))
+    commit(() => {
+        try {
+            activeBatch = batch.length > 1 ? new Set(batch) : null
+            runAll(batch, job => job.render())
+        } finally {
+            activeBatch = null
+        }
+    })
 }
 
 export default class GenComponent {
@@ -60,6 +68,16 @@ export default class GenComponent {
         return commit(() => this.#render(props, explicit, root), isolated)
     }
 
+    #flushChildren() {
+        this.#lifetime?.root?.[visitChildren](child => {
+            if (activeBatch.has(child.#pending)) {
+                deferError(child.#pending.render)
+            } else {
+                child.#flushChildren()
+            }
+        })
+    }
+
     #render(props, explicit, root) {
         const mounting = !this.#lifetime
         const lifetime = this.#lifetime ??= {
@@ -106,6 +124,8 @@ export default class GenComponent {
                 }
 
                 lifetime.root?.render(view)
+            } else if (activeBatch) {
+                this.#flushChildren()
             }
 
             lifetime.rendering = false
@@ -193,7 +213,8 @@ export default class GenComponent {
     #enqueue(callback) {
         if (!this.#pending) {
             const pending = this.#pending = {patches: [], callbacks: [], force: false}
-            const render = () => {
+            pending.order = this.#lifetime.order
+            pending.render = () => {
                 if (this.#pending === pending) {
                     this.#commit(this.props, false)
                 }
@@ -203,7 +224,7 @@ export default class GenComponent {
                 queueMicrotask(flushUpdates)
             }
 
-            updates.push({order: this.#lifetime.order, render})
+            updates.push(pending)
         }
 
         if (callback) {
