@@ -1,23 +1,25 @@
-# Scene input
+# Scene input and drawing
 
-The [runtime test](../../../../test/gen_runtime.test.cjs) installs the scene on a [blank fixture](../../../../test-support/runtime.cjs). Click at (50, 40) inside the canvas, press K, choose **Stop** and repeat. The output must stay at `50,40 down up unmounted` after Stop.
+## Sub-features
 
-## Pointer input, density and pending restoration
+Pointer coordinates, keyboard actions, deferred scene restoration, high-density drawing, frame scheduling and component cleanup.
+
+## How to get to it
+
+The [standalone consumer](../../../../test/gen_runtime.test.cjs) imports `GenOptimizer`, `GenScene` and `GenComponent` from the local [package entry](../../../../packages/gen-optimizer/index.js). The [browser fixture](../../../../test-support/runtime.cjs) supplies a 240 × 140 canvas, **Stop** and an output field. Create the engine with the canvas, register a pointer listener and the `k` action, then call `engine.runWithScene(scene)`.
+
+## Driving it
 
 ```sh
 node --test test/gen_runtime.test.cjs
 ```
 
-## Embedded focus and destruction during a frame
+1. Click (50, 40) relative to the canvas, press K and choose **Stop**. Repeat the click and keypress. Expect exactly `50,40 down up unmounted` and no message container before or after stopping.
+2. In a fresh scene, hold the promise returned by `scene.restore`. Request a draw, change the pixel ratio from 1 to 2 and call `applyResolution()`. Press K, click the canvas and wait one animation frame. Output stays empty.
+3. Choose **Stop** in this case to resolve the promise. After startup, request two draws in the same turn. Expect `resize update draw2 update draw2 frame`. The first draw runs during startup and the two requests share one later frame.
+4. At ratio 2, call `updateCanvasHW(100, 100)` and fill a 10 × 10 square at the origin on the first draw. Pixel (19, 19) must have alpha 255.
+5. Call `engine.destroy()` while restoration is pending, then resolve it and wait one frame. Expect only `unmount`. In a running scene, queue a frame and make the first component throw `failed cleanup` on unmount. The error reaches the caller, the sibling signal aborts, a document `ping` does nothing and the scene, frame and input registrations are cleared. A second destroy succeeds.
 
-```sh
-node --test test/gen_embedding.test.cjs test/gen_engine_lifecycle.test.cjs
-```
+## Gotchas
 
-## Browser exit and return
-
-```sh
-node --test test/teardown.test.cjs .agent/skills/verify-gen-optimizer/restore.test.cjs
-```
-
-The teardown tests dispatch pagehide events. The [Back test](../restore.test.cjs) lets Chrome use its back-forward cache. Draw a rectangle, navigate away and go back. Check that `pageshow.persisted` is true, Undo clears the board and Redo restores it. Nudge right once and reload. The saved x coordinate should increase by exactly one. If Chrome reloads instead of restoring, inspect the reported cache rejection reasons.
+The pending restore case uses window shortcuts so a keypress before canvas focus tests readiness. The default engine listens on the canvas. See [embedding](embedding.md) for focus changes and destruction during a frame. The same suite also exercises [keyed lists](lists.md).

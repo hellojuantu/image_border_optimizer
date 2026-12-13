@@ -1,32 +1,27 @@
-# Canvases and recovery
+# Managing canvases
+
+## Sub-features
+
+- Creating, renaming, switching and reordering canvases
+- Delete confirmation, focus after deletion and undo across canvases
+
+## How to get to it
+
+Start with an empty disposable board at 701 × 390. Choose **Main menu → New canvas** to reveal **Canvases and layers**. Toggle the panel and reload. The switcher stays available and the welcome guide stays hidden.
+
+## Driving it
 
 ```sh
-.agent/skills/verify-inktack/check.cjs run welcome canvases history
+node --test test/welcome_layout.test.cjs test/keyed_layers.test.cjs
+node --test --test-name-pattern='renaming preserves|deleted middle canvas' test/editor.test.cjs .agent/skills/verify-inktack/workflows.test.cjs
 ```
 
-Start with a disposable profile. Keep the same origin and profile for reloads and competing tabs. Use a fresh profile to verify a downloaded board.
+1. Choose **Delete canvas** on **Whiteboard.png**. Check that **Cancel** has focus. Press Escape to keep both rows. Repeat and confirm **Delete**. The guide centers in the window.
+2. Without clicking, press Ctrl+Z once. Expect **Whiteboard.png** followed by **Canvas 2.png**, with the second active. Redo and reload. Only **Canvas 2.png** remains. Choose **New canvas** and expect **Canvas 3.png**.
+3. Click the new row and press F2. Check that the selection excludes `.png`. Spaces alone disable **Rename**. Enter `Review` and press Enter for **Review.png**. Draw a rectangle there, drag the canvas handle above **Canvas 2.png** and check that **Review.png** stays active. Switch to **Canvas 2.png** and reload. The reordered list and active row persist. Reopen **Review.png** to check the rectangle.
+4. On a fresh board draw a rectangle, diamond and ellipse on three successive canvases. Activate the middle row and delete it. Expect the rectangle. Undo once to restore all three rows in order with the first still active. Reopen the middle row, select the diamond and press Right once. It moves one pixel. The third canvas still contains only the ellipse.
 
-## First marks
+## Gotchas
 
-- On **Getting started**, check that **Open images**, **Open board** and **Browse examples** clear the tools and zoom controls at 320 × 460. Cancel the image picker. The guide stays visible and Undo stays disabled.
-- Start a Rectangle or Text drag. Press Escape before releasing. Check immediately for the guide, no layer and no undo step. Reloading can hide a stale guide. During a Hand drag, switch to Select and expect the guide only on release.
-- Choose Pen. Properties can appear, but **Canvases and layers** waits for the first committed stroke. Toggle it without losing Properties or zoom. Undo the stroke, then press Escape to leave Pen and reveal the guide.
-
-## Separate drafts
-
-- Run `.agent/skills/verify-inktack/check.cjs run gallery`. Each gallery link must open the named drawing. Save it and use **Open board** in a fresh profile. Compare the paper and every layer in order, including bindings and group IDs. The TAP parent counts separately from the examples.
-- Open **Browse examples → Release flow** in the same tab. Edit it, open **Main menu → Examples** and press Escape. Undo must still work. Make another edit, switch examples and return. Each example keeps its own changes. **My board** returns to the primary draft.
-- **Clear** the only demo canvas, undo, redo and reload. Expect the original layers, selection, grid and zoom with Undo disabled. Repeat with **New canvas** after clearing. Both empty canvases must survive reload.
-
-## Canvas list and history
-
-- At 701 × 390 choose **Main menu → New canvas**, toggle the panel and reload. The switcher stays available and the guide stays hidden. Delete the first row. Check that **Cancel** has focus, then confirm **Delete**. The guide centers in the window.
-- Without another click, press Ctrl+Z **once**. Both rows return in order with Canvas 2 active. A closed dialog can swallow the first shortcut. Redo and reload. Only Canvas 2 remains. Add another canvas and expect Canvas 3.
-- Rename with F2, keeping the extension. Drag a row by its handle, switch canvases and reload. Check row order, active canvas and its layers.
-- In three canvases draw a rectangle, diamond and ellipse respectively. Delete the active middle canvas. The rectangle appears. Undo once. The first canvas stays active. Reopen the middle canvas, nudge its diamond and check the third still contains the ellipse.
-
-## Recovery
-
-- Reload a draft containing images. Wait for **Opening InkTack** to finish before checking the layers. A startup failure should replace progress with a working **Reload** action. Leaving during a drag must preserve the last completed geometry.
-- Open two tabs before editing. Draw a rectangle in A and a diamond in B. B should warn once and still allow Undo and Redo. Use **Save board** in B **before reloading**. Open the file in a fresh profile and edit the diamond. Reload B to recover A’s rectangle. Zoom alone in B must never overwrite A’s edits.
-- Open a saved multi-canvas board on a pristine board and check the active canvas. Repeat on an empty canvas with **Grid** enabled to exercise append. One undo removes the appended canvases. A malformed file or unreadable embedded image must leave both drawing and history intact.
+- Clicking after confirmation hides focus bugs. The first undo shortcut must work even though the button that opened the dialog has disappeared.
+- A single populated canvas keeps its handle and hides **Delete canvas**. Drop its handle on the same row and check the selected layer stays selected.

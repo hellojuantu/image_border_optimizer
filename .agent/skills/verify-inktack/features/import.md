@@ -1,30 +1,33 @@
-# Image layers and paste
+# Import and arrange images
+
+## Sub-features
+
+Multi-file selection, drop targets, MIME filtering, image decoding, fit, stacking, styling and resizing. See [clipboard](clipboard.md) for pasted images and [crop](crop.md) for mirrored pixels.
+
+## How to get to it
+
+On a fresh board choose **Getting started → Open images**. Cancel once and check that the guide stays visible. Open [tile.png](../../../../test/fixtures/tile.png) and expect one editable layer on **Whiteboard.png**. In an existing drawing use **Insert image**, I or 9 with canvas focus. On a phone open **More tools**.
+
+## Driving it
+
+1. Draw a rectangle on a blank canvas. Click **Insert image** and choose two copies of the tile named `first.png` and `second.png` together. Expect one canvas with `second.png` selected above `first.png` and Rectangle. Undo once to leave Rectangle. Repeat with I and then 9 on the same page. Each opens the same multi-file picker once and accepts the same pair again.
+2. Drop a broken PNG and a valid `photo.png` together. Expect a warning for the broken file and only the photo added. Choose **New canvas**. Drop a 100 × 80 tile on the inactive row. The active canvas stays selected and the tile centers between its panels. Collapse the sidebar and drop at (8, 200) at the default view. The new layer starts at (8, 200).
+3. Insert a 700 × 200 image first on an empty canvas. Check its center after both panels appear. Repeat with a 2000 × 1200 screenshot. Zoom should fit it between the panels and **Save board** should preserve both dimensions.
+4. Overlap blue and green images with green on top. Select green and choose **Send to back**. Its row moves below blue and **Send backward** disables. Use **Move up** on green. Check that green covers blue both on screen and in the full canvas PNG.
+5. Set **Round**, 50% opacity and a web link on the tile. Duplicate it, check **Open link** on the copy, then remove its link and choose **Sharp**. Delete the copy and verify the original still has all three settings.
+6. At 390 × 844 drag the top left handle 100 pixels left and 60 up. Rotate to 844 × 390 and drag the opposite handle 40 right and 30 down. Expect a total increase of 140 × 90.
 
 ```sh
-.agent/skills/verify-inktack/check.cjs run import images
+node --test test/image_entry.test.cjs test/image_properties.test.cjs test/editor.test.cjs test/welcome.test.cjs test/board_file.test.cjs test/clipboard.test.cjs test/pending_paste.test.cjs test/activity.test.cjs test/mobile.test.cjs .agent/skills/verify-inktack/menu-target.test.cjs
+node --test .agent/skills/verify-inktack/import-crop.test.cjs
+.agent/skills/verify-inktack/check.cjs drive upload 'Open images' test/fixtures/tile.png within region Layers expect button tile.png root click 'Main menu' download 'Save board'
 ```
 
-Use [tile.png](../../../../test/fixtures/tile.png) or synthetic images. The suites simulate file selection, drops, clipboard data and permission errors. Add `welcome` for **Getting started → Open images** and `settings` for main menu navigation.
+The drive command saves a board with a single `tile.png` layer. Reopen that file to check the image before testing multiple imports.
 
-## Insert a batch or drop files
+## Gotchas
 
-- Draw a rectangle. Use **Insert image** to choose `first.png` and `second.png` together. Expect one canvas with `second.png` selected above `first.png` and Rectangle. Undo once to leave only Rectangle. Repeat with I and then 9 on the same page using the same files. Each shortcut opens one picker and each batch undoes together.
-- Drop a broken PNG alongside a valid image. Only the valid layer appears and **New canvas** still works. Drop another image on the inactive canvas row. It should land in the center of the active canvas without switching rows. Collapse the sidebar and drop at (8, 200) at the default view. The image’s top left should follow the pointer.
-- Insert a 2000 × 1200 screenshot. It should fit between the panels and retain both dimensions in the [saved board](canvases.md).
-
-## Choose what to paste
-
-- Cut a group containing a labeled shape and an arrow. Undo, create another canvas and paste. Selecting one member selects the group. Undo removes only the pasted copy.
-- Copy a rectangle and right-click blank space. **Paste copied layers** places an editable rectangle at the click. **Paste from clipboard** uses the supplied system text. A layer copied in a different tab falls back to its text. Inside a font field, cut and paste stay in the field.
-- Supply one item with unavailable SVG, readable PNG and text. **Paste** should insert one image. Make the PNG unavailable too. **Main menu → Paste image** should report no images and leave the canvas unchanged. Right-click **Paste** should insert editable text. Denied access should show a permissions error.
-
-## Finish a delayed read
-
-- Pause image decoding or a clipboard read in the suite. Undo a drawing, then finish the read. The insertion should appear and undo separately. Repeat after switching from A to B, then again after A → B → A. Expect **Canvas changed** and no insertion on either canvas.
-- Finish a paste while dragging out a rectangle. Expect **Finish the current action and try again**. Release to keep the rectangle. Repeat with the read completing after release. Expect both layers. For other pending edits, check [layer menus and reordering](layers.md), [text and width focus](properties.md) and [Find](navigation.md).
-
-## Reorder, crop and mirror
-
-- Overlap two images. **Send to back** should update the layer list and disable **Send backward**. Move the image up in the list and check the visible overlap and exported PNG.
-- Double-click an image. Drag two crop edges and press Enter. One Undo restores the entire frame. Redo, reopen the crop and pull the edges back to recover the source. Escape mid-drag should restore the last committed crop. Repeat after rotating and zooming. See [phone crop controls](mobile.md).
-- Group a red-left, blue-right image with a rectangle. Alt-drag a group corner across the vertical center to mirror it. Double-click the image to select the member and press Enter to crop. Remove the visible left half and press Enter. The remaining pixels should be red. Compare the canvas, [PNG](export.md) and reopened board.
+- Supply PNG bytes as `tile.bin` with MIME type `application/octet-stream` through the simulated picker. Save and reopen the board and compare the PNGs. The pixels should match. For the drop check, give `tile.bin` the MIME type `image/png` and `ignored.png` the type `application/octet-stream`. Only the first imports, with the normalized name `tile.png`.
+- Pause decoding in the clipboard suite. Undo a rectangle and resume. The image appears and undoes separately. Repeat after switching A → B and A → B → A. Both visits should show **Canvas changed. Try importing again.** and add nothing to either canvas.
+- Pause two imports in the activity suite and finish the second first. **Importing images** stays visible until both finish. Expect two rows and no progress bar.
+- Lock a group containing a rectangle and an ellipse. Pause a tile import and press Shift+F10 on the Rectangle row. Resume decoding while **Unlock** has focus. Press Enter. Both members unlock and focus returns to Rectangle. Undo relocks the group and a second Undo removes the tile.

@@ -1,27 +1,34 @@
 # Touch and phone layouts
 
-Start each journey on a blank board at 100% zoom. Run the mobile group from the repository root against a finished build.
+## Sub-features
+
+- Drawing near the footer, dismissing panels and managing layers by touch
+- Keeping the caret, color picker and search match visible above the keyboard
+- Pinching, rotating and panning during a crop
+
+## How to get to it
+
+Start each journey on a blank board at 100% zoom with touch enabled. Use 390 × 780 in portrait unless a step gives another size. Choose **Pen** and tap **Properties** to reach colors. Draw a layer or choose **Main menu → New canvas** to reveal **Canvases and layers**.
+
+## Driving it
 
 ```sh
-.agent/skills/verify-inktack/check.cjs run mobile
+node --test test/mobile.test.cjs test/touch.test.cjs test/welcome_layout.test.cjs
+node --test test/crop.test.cjs .agent/skills/verify-inktack/crop.test.cjs
+node --test .agent/skills/verify-inktack/touch-properties.test.cjs
 ```
 
-## Draw and dismiss panels
+- **Rotate with a panel open.** Choose **Pen → Properties → Red**. Leave Properties open and rotate to 780 × 390. The panel closes. Tap once at (680, 160). Expect one red dot under your finger. One **Undo** clears it.
+- **Dismiss by tapping.** Stay in portrait with Pen active and Properties open. Tap the exposed canvas. The first tap closes the panel and the next draws a dot. Repeat with Text. Only the second tap opens an editor.
+- **Use the compact toolbar.** At 320 × 460 check that the welcome actions clear the zoom and drawing controls. At 320 × 568 choose **More tools → Ellipse**. Ellipse takes the Rectangle slot. Draw just above the footer. Open **Canvases and layers → Layer actions** on the only row. Duplicate it, lock the copy and reopen its menu. Only **Unlock** appears. Unlock and delete the copy. The original remains.
+- **Keep the caret.** Choose **Text**, tap the canvas, type `Demo` and place the caret before the last letter. Choose **Properties → Blue**, close Properties with its button and type `!`. Expect blue `Dem!o` in the same editor.
+- **Edit and search above the keyboard.** Continue the previous exercise with `Dem!o` still open for editing. Rotate to 844 × 390. Open **Properties → Text color** and focus **Hex color**. The field stays visible and focused as the keyboard opens and the page scrolls. Enter `#2468AC` and confirm. The text color reads `#2468ac`. Commit the text. Choose **Main menu → Find on canvas** and search for `Dem!o`. Rotate with the keyboard visible. The entire word stays between the search bar and the keyboard.
+- **Interrupt a stroke.** Begin a Pen stroke with one finger, add a second finger and pinch. The provisional stroke disappears and Undo stays disabled. On a fresh board, pinch with two fingers while drawing with a stylus. The pen stroke continues and zoom stays at 100%.
+- **Rotate after zooming.** Draw a centered rectangle, pinch to 200% and rotate. The same point stays centered at 200%. From a fresh board in landscape open **Browse examples → Release flow**. Rotate to portrait. The full example still fits and tapping **Fit** leaves zoom unchanged.
+- **Pan during a crop.** At 320 × 568 select a 120 × 80 [image](import.md) with a red left half and blue right half. Tap **Fit → Properties → Crop image**. Drag the left edge to the center, lift your finger, pan the image offscreen with two fingers and tap **Return to content**. **Cancel crop** restores the full image. Repeat with **Apply crop**. Expect a 60-pixel-wide layer and blue at (50, 60) in the exported canvas PNG at 1×.
 
-- At 390 × 780, choose **Pen → Properties → Red**. Leave Properties open and rotate to 780 × 390. The panel closes. Tap once near the right edge at (680, 160). Expect one red dot under your finger. One **Undo** clears it.
-- Stay in portrait with Pen active and Properties open. Tap the exposed canvas. This tap closes the panel without drawing. The next tap draws a dot. Repeat with Text and check that only the second tap opens an editor.
-- At 320 × 568, choose **More tools → Ellipse**. Ellipse takes the Rectangle slot. Draw just above the footer. Open **Canvases and layers → Layer actions** on the only row. Duplicate it, lock the copy and reopen its menu. Only **Unlock** appears. Unlock and delete the copy. The original remains.
+## Gotchas
 
-## Edit above the keyboard
-
-1. Choose **Text**, tap the canvas, type `Demo` and place the caret before the last letter. Choose **Properties → Blue**, close Properties with its button and type `!`. Expect blue `Dem!o` in the same editor.
-2. In landscape, open **Properties → Text color** and focus **Hex color**. The field stays visible as the keyboard opens and the page scrolls. Enter `#2468AC` and confirm. The text color reads `#2468ac`.
-3. Commit the text. Choose **Main menu → Find on canvas** and search for `Dem!o`. Rotate with the keyboard visible. The entire word stays between the search bar and the keyboard. Check [magnified search](navigation.md#browser-magnification) separately.
-
-## Change the view
-
-- Begin a Pen stroke, then add a second finger and pinch. The provisional stroke disappears and Undo stays disabled.
-- Draw a centered rectangle, pinch to 200% and rotate. The same point stays centered at 200%. Open **Browse examples → Release flow** from a fresh board in landscape. Rotate to portrait and check that the full example still fits.
-- Select an [image](import.md) with a red left half and blue right half. Choose **Properties → Crop image**. Drag the left edge to the center, lift your finger, pan the image offscreen with two fingers and tap **Return to content**. **Cancel crop** restores the full image. Repeat with **Apply crop** and check the exported PNG shows blue. Run `mobile workflows` for both mouse and touch paths.
-
-Chrome simulates touch and pen input, rotation by resizing the viewport, and keyboard occlusion by changing `visualViewport`. Some drags use a mouse. Repeat on a physical phone to verify native keyboard focus, safe areas and gesture handling. Record the device, browser and orientation.
+- The two crop suites cover mouse and wheel input and a two-finger pan. Lift the first finger before panning so the crop edge stays in place.
+- Chrome simulates touch and pen input, rotation by resizing the viewport and keyboard occlusion by changing `visualViewport`. Some drags use a mouse. Check [browser magnification](find.md) separately.
+- Repeat on a physical phone for native keyboard focus, safe areas and gesture handling. Record the device, browser and orientation.

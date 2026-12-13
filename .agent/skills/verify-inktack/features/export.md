@@ -1,30 +1,32 @@
-# Export
+# Export preview and selection
+
+## Sub-features
+
+- Choosing the current selection, the whole canvas or another canvas by name
+- Committing edits, keeping focus and preserving the drawing shown in the preview
+
+## How to get to it
+
+At 100% zoom draw rectangles from (330, 240) to (410, 300) and (650, 240) to (770, 320). Keep the second selected. Try **Export**, **Main menu → Export image**, right-click **Export selection…** and Ctrl/Cmd+Shift+E. Press Escape between attempts.
+
+## Driving it
 
 ```sh
-.agent/skills/verify-inktack/check.cjs run export svg
+node --test test/export_image.test.cjs test/commit.test.cjs test/find.test.cjs test/context_menu.test.cjs .agent/skills/verify-inktack/workflows.test.cjs
+node --test .agent/skills/verify-inktack/export-retry.test.cjs
+.agent/skills/verify-inktack/check.cjs drive press r drag 350 200 500 300 press Control+Shift+e expect dialog 'Export image' snapshot download 'Save PNG'
 ```
 
-## Which drawing opens?
+The drive command uses a single 150 × 100 rectangle. Its padded PNG should measure 190 × 140 px. Use the two rectangles above for the area checks.
 
-- Draw two different shapes. Select one and try **Export**, **Main menu → Export image**, right-click **Export selection** and **Ctrl/Cmd+Shift+E** from Find or a menu. Each opens **Selection**. Clear the selection and expect **Canvas**.
-- Type 20 in **Stroke width** on a 120 px horizontal line. Use the shortcut before blurring. At 1× the preview and downloaded PNG should both measure 160 × 60.
-- Select a diamond on a second canvas. Use **Export canvas** on the first row without activating it. Save or copy the whole first canvas. Check its dimensions and filename on save. The diamond should remain selected on the second canvas.
-- Use [Find](navigation.md) to switch from **Review two** to **Review one**. Tab to **Previous match** and press Ctrl+Shift+E. Save SVG. Its only text should be **Review one**. Focus returns to the canvas.
+1. Each entry opens **Selection** at 160 × 120 px at 1×. Switch to **Canvas** for 480 × 120 px. Close, click empty paper and reopen. **Canvas** is active and **Selection** is disabled. Escape returns to drawing.
+2. Press the shortcut from the main, zoom and context menus. Each menu closes as the preview opens. Repeat with focus on a theme radio and in **Find on canvas**.
+3. On a fresh canvas draw a 120 px horizontal line. Type `20` in **Stroke width** and press the shortcut before leaving the field. At 1× the preview and saved [PNG](png.md) both measure 160 × 60 px.
+4. On a new board draw a 180 × 110 rectangle. Use **Export canvas** on its row. **Canvas** opens with **Selection** available and **All** hidden. Add a second canvas and select a diamond there. Export the first row again. Expect **Whiteboard · 220 × 150 px** at 1× and disabled **Selection**. Save `Whiteboard.svg` and repeat with **Copy PNG**. Both outputs contain only the rectangle. The diamond stays selected on the second canvas. Set its opacity to 42 and reselect it to verify the inspector still works.
+5. Create **Review one** then **Review two** as separate text layers. [Find](find.md) `review`, press Enter to move from **Review two** to **Review one**, then Tab to **Previous match**. Press Ctrl/Cmd+Shift+E and save [SVG](svg.md). Its only text is **Review one** and focus returns to the canvas.
+6. Name an empty second canvas `Customer onboarding plan - archived marketing designs`. At 320 × 568 check that both dimensions remain visible at 1× and 2×, first 1000 × 800 px then 2000 × 1600 px. Check that [All](batch-export.md) still fits. On a 120 × 80 rectangle switch from PNG at 3× to SVG and back at 750 × 375 and 320 × 568. All controls stay visible as the size changes from 480 × 360 to 160 × 120 and back.
 
-## Inspect the files
+## Gotchas
 
-- In the [editor proof](../SKILL.md#proof), find **Publish** offscreen in **Release flow**. Compare `selection-preview.png` with `selection.png` in both themes. Expect a 460 × 248 transparent 2× PNG with green stroke and pale fill. Open `selection.svg` independently. Expect one rectangle and selectable text in a 230 × 124 viewBox.
-- Switch PNG → SVG → PNG at fractional display resolution. The chosen scale should return. At 320 px wide, a long name must leave both dimensions visible.
-- Compare rotated labels, overhanging glyphs, multiline text and imported pen strokes outside their nominal bounds. Check cropped edges at 3× and decode the embedded SVG image for discarded pixels. A clip path can hide retained content.
-- Set a distant image to 0% opacity. Canvas export should fit the remaining artwork. Check that the SVG contains no image data from the invisible layer.
-
-## All canvases and delayed failures
-
-- Give two canvases the same name. Try **All** in both formats with ZIP and folder output under **Settings → Export mode**. Copy disappears. Check order, numbered duplicates, extensions and transparency. Existing files must survive.
-- In [workflows](README.md#across-features), enable numbered names and reload. Select the second canvas’s ellipse. Export the first row. The rectangle in `1.svg` must match the first ZIP entry byte for byte. The ellipse belongs in `2.svg` and stays selected.
-- Cancel **Save files**. The dialog stays open with no download or success message. Retry in a folder containing a file and a directory with the proposed names. Both originals survive and the new files get a ` (2)` suffix.
-- Oversize one inactive canvas or embedded SVG image. From either row, **All** must block saving before any write. Reduce PNG scale or return to a valid canvas to clear the error.
-- Delay encoding, close the preview and delete the source. Check the original PNG name and the later ZIP entries against the captured artwork.
-- Deny clipboard access and retry with the same options. Cancel the picker and expect no download. Fail a ZIP or folder write after closing the dialog. Expect a visible error, no success message and a responsive editor.
-
-The suites simulate pickers and clipboard access. For native verification, inspect files in a disposable folder. Use [Save board](canvases.md) to verify editability.
+- Edit a title and switch canvases while typing. Export the original row and check the revised title. Separately, finish a delayed paste of `Later` after opening the preview. The layer appears in the editor and stays out of that download.
+- Use [Save board](board-files.md) to verify that layers remain editable after reopening.
