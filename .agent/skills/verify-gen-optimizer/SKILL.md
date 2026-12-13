@@ -45,3 +45,16 @@ Exercise library contracts through public methods and editor behavior through vi
 ## Cleanup
 
 The harness closes its pages and browsers on success or failure. Leave unrelated processes alone. Keep the evidence directory and check `unzip -t "$output/trace.zip"` after exit, setting `output` to the printed path.
+
+## Performance comparison
+
+Build both revisions in separate directories. Each needs its own production `dist/` and `packages/gen-optimizer/`. From the candidate root, point `before` at the baseline directory and run both checks with the same Chrome, without other builds or tests running.
+
+```sh
+node .agent/skills/verify-gen-optimizer/performance.cjs "$before" .
+node test-support/canvas_benchmark.cjs "$before/dist" dist
+```
+
+The first script alternates fresh browser contexts and discards a warmup. Group its nine samples by path and report medians with ranges. `ready` ends when the empty editor removes its loading overlay. Resources come from disk via Playwright. `bytes` sums gzip sizes of the JavaScript files loaded at startup. For the standalone runtime, `reused` and `rebuilt` measure milliseconds per counter change with the same 250 rows. Only the former keeps the original JSX list object.
+
+The second script replays seven batches of 60 moves per case after warmup. For each metric the baseline prints first. `commands` measures work through the frame callback. `times` adds a synchronous pixel readback. Neither measures monitor refresh rate. Require a new matching full-canvas hash at the end of every batch. Pen cases start with the indicated point count and continue the stroke. Run with `PROFILE=1` separately to investigate hot paths.
