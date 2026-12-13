@@ -12,6 +12,59 @@ export function moveNode(parent, node, cursor) {
     }
 }
 
+export function placeNodes(parent, nodes, cursor) {
+    let start = 0
+    while (start < nodes.length && nodes[start] === cursor) {
+        start++
+        cursor = cursor.nextSibling
+    }
+
+    if (start === nodes.length || !cursor) {
+        for (let i = start; i < nodes.length; i++) {
+            moveNode(parent, nodes[i], null)
+        }
+
+        return
+    }
+
+    const positions = new Map()
+    for (let i = start; i < nodes.length; i++) {
+        positions.set(nodes[i], i)
+    }
+
+    // Leave the longest increasing subsequence of existing nodes in place.
+    const tails = []
+    const previous = []
+    while (positions.has(cursor)) {
+        const index = positions.get(cursor)
+        let low = 0
+        let high = tails.length
+        while (low < high) {
+            const mid = (low + high) >>> 1
+            if (tails[mid] < index) {
+                low = mid + 1
+            } else {
+                high = mid
+            }
+        }
+
+        previous[index] = tails[low - 1]
+        tails[low] = index
+        cursor = cursor.nextSibling
+    }
+
+    let keep = tails.at(-1)
+    for (let i = nodes.length - 1; i >= start; i--) {
+        if (i === keep) {
+            keep = previous[i]
+        } else {
+            moveNode(parent, nodes[i], cursor)
+        }
+
+        cursor = nodes[i]
+    }
+}
+
 export default class GenList {
     #nodes = new Map()
 
@@ -44,19 +97,14 @@ export default class GenList {
             }
         }
 
-        const parent = this.parent
-        let cursor = parent.firstElementChild
-        items.forEach((item, index) => {
+        const nodes = items.map((item, index) => {
             const key = keys[index]
             const node = this.#nodes.get(key) ?? this.create(item)
             this.#nodes.set(key, node)
             this.update(node, item, index, items)
-            const followsCursor = node === cursor?.nextElementSibling
-            if (node !== cursor && !followsCursor) {
-                moveNode(parent, node, cursor)
-            }
-
-            cursor = node.nextElementSibling
+            return node
         })
+
+        placeNodes(this.parent, nodes, this.parent.firstChild)
     }
 }

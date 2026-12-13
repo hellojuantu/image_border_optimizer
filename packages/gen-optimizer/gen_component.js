@@ -5,10 +5,23 @@ let nextOrder = 0
 let updates = []
 let activeBatch
 
+function compareUpdates(a, b) {
+    const left = a.root?.node
+    const right = b.root?.node
+    if (left && right && left !== right) {
+        const position = left.compareDocumentPosition(right)
+        if (!(position & Node.DOCUMENT_POSITION_DISCONNECTED)) {
+            return position & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1
+        }
+    }
+
+    return a.order - b.order
+}
+
 function flushUpdates() {
     const batch = updates
     updates = []
-    batch.sort((a, b) => a.order - b.order)
+    batch.sort(compareUpdates)
     commit(() => {
         try {
             activeBatch = batch.length > 1 ? new Set(batch) : null
@@ -219,6 +232,7 @@ export default class GenComponent {
         if (!this.#pending) {
             const pending = this.#pending = {patches: [], callbacks: [], force: false}
             pending.order = this.#lifetime.order
+            pending.root = this.#lifetime.root
             pending.render = () => {
                 if (this.#pending === pending) {
                     this.#commit(this.props, false)

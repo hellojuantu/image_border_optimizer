@@ -1,4 +1,4 @@
-import {moveNode} from './gen_list.js'
+import {placeNodes} from './gen_list.js'
 import {runAll} from './run_all.js'
 
 export const skipPatch = Symbol('skipPatch')
@@ -13,25 +13,35 @@ function flushPassive() {
     const batch = passive
     passive = null
     if (batch) {
-        runAll([...batch.cleanups, ...batch.setups], action => action())
+        runAll([...batch.removals, ...batch.cleanups, ...batch.setups], action => action())
     }
 }
 
 export function scheduleEffect(cleanup, setup) {
     if (!passive) {
-        passive = {cleanups: [], setups: []}
+        passive = {removals: [], cleanups: [], setups: []}
         queueMicrotask(flushPassive)
     }
 
-    passive.cleanups.push(cleanup)
     if (setup) {
+        passive.cleanups.push(cleanup)
         passive.setups.push(setup)
+    } else {
+        passive.removals.push(cleanup)
     }
+}
+
+export function scheduleLayout(cleanup, setup) {
+    if (cleanup) {
+        effects.cleanups.push(cleanup)
+    }
+
+    afterRender(setup)
 }
 
 export function afterRender(effect) {
     if (effects) {
-        effects.push(effect)
+        effects.setups.push(effect)
     } else {
         effect()
     }
@@ -43,7 +53,7 @@ export function commit(render, isolated = false) {
         return render()
     }
 
-    const queue = effects = []
+    const queue = effects = {cleanups: [], setups: []}
     if (!outer && passive) {
         deferError(flushPassive)
     }
@@ -52,14 +62,14 @@ export function commit(render, isolated = false) {
     try {
         result = render()
     } catch (error) {
-        queue.push(() => {
+        queue.setups.push(() => {
             throw error
         })
     } finally {
         effects = outer
     }
 
-    runAll(queue, effect => effect())
+    runAll(queue.cleanups.length ? queue.cleanups.concat(queue.setups) : queue.setups, effect => effect())
     return result
 }
 
@@ -300,6 +310,9 @@ function patchComponent(parent, previous, view) {
     }
 
     component[mountView]({
+        get node() {
+            return item.node
+        },
         [visitChildren](callback) {
             for (const child of item.children) {
                 visit(child, callback)
@@ -408,20 +421,14 @@ function patch(parent, previous, view, transfers) {
     return item
 }
 
-function place(parent, item, cursor) {
-    if (item.component) {
-        for (const child of item.children) {
-            cursor = place(parent, child, cursor)
+function collectNodes(items, nodes) {
+    for (const item of items) {
+        if (item.component && !item.anchor) {
+            collectNodes(item.children, nodes)
+        } else {
+            nodes.push(item.node)
         }
-
-        return cursor
     }
-
-    if (item.node !== cursor && item.node !== cursor?.nextSibling) {
-        moveNode(parent, item.node, cursor)
-    }
-
-    return item.node.nextSibling
 }
 
 function reconcile(parent, previous, views, nested = false) {
@@ -470,10 +477,9 @@ function reconcile(parent, previous, views, nested = false) {
     }
 
     if (!nested || previous.length) {
-        let cursor = anchor ? anchor.nextSibling : parent.firstChild
-        for (const item of next) {
-            cursor = place(parent, item, cursor)
-        }
+        const nodes = []
+        collectNodes(next, nodes)
+        placeNodes(parent, nodes, anchor ? anchor.nextSibling : parent.firstChild)
     }
 
     return next

@@ -1,5 +1,5 @@
 import GenComponent from './gen_component.js'
-import {afterRender, deferError, didPatch, scheduleEffect, skipPatch} from './dom.js'
+import {didPatch, scheduleEffect, scheduleLayout, skipPatch} from './dom.js'
 import {runAll} from './run_all.js'
 
 let current
@@ -192,8 +192,7 @@ export class FunctionView extends GenComponent {
                 const cleanup = () => release(old)
                 const setup = () => activate(this, hook.effect)
                 if (hook.kind === 'layout') {
-                    deferError(cleanup)
-                    afterRender(setup)
+                    scheduleLayout(old && cleanup, setup)
                 } else {
                     scheduleEffect(cleanup, setup)
                 }
