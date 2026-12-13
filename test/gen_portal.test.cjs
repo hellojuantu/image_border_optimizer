@@ -81,6 +81,33 @@ test('portal children read context through memo and remount when the target chan
     assert.deepEqual(result, ['click', 'leftdark1', true, 'release', 'left', 'rightdark0', false, 'release', 'right'])
 })
 
+test('portal children inherit source context while clicks follow the target DOM', async t => {
+    const page = await openRuntime(t, '<main></main><aside></aside>')
+    const events = await page.evaluate(async () => {
+        const {createContext, createPortal, createRoot, h, useContext} = await import('/index.js')
+        const Theme = createContext('default')
+        const root = createRoot(document.querySelector('main'))
+        const target = document.querySelector('aside')
+        const events = []
+        target.addEventListener('click', () => events.push('capture'), true)
+        target.addEventListener('click', () => events.push('bubble'))
+
+        function Button() {
+            const theme = useContext(Theme)
+            return h('button', {onClick: () => events.push(theme)}, 'Open')
+        }
+
+        root.render(h(Theme.Provider, {value: 'dark'},
+            h('section', {onClick: () => events.push('source')}, createPortal(h(Button), target))))
+
+        target.querySelector('button').click()
+        root.unmount()
+        return events
+    })
+
+    assert.deepEqual(events, ['capture', 'dark', 'bubble'])
+})
+
 test('a failed portal mount leaves unrelated target content intact and can be retried', async t => {
     const page = await openRuntime(t, '<aside>keep</aside>')
     const result = await page.evaluate(async () => {
