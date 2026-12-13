@@ -302,3 +302,64 @@ test('a rejected reducer action does not poison later batches', async t => {
 
     assert.deepEqual(result, [[-1, 'negative', 2], '3'])
 })
+
+test('a keyed reorder moves only the rows outside the longest ordered subsequence', async t => {
+    const page = await openRuntime(t)
+    const results = await page.evaluate(async () => {
+        const {h, createRoot, useState, GenList} = await import('/index.js')
+        const results = []
+        function Row({id}) {
+            return h('i', null, useState(id)[0])
+        }
+
+        for (const jsx of [true, false]) {
+            const host = document.createElement('div')
+            const root = createRoot(host)
+            const list = new GenList(host, {
+                create: () => document.createElement('i'),
+                update: (node, id) => node.textContent = id,
+            })
+
+            const render = order => jsx ? root.render([...order].map(id => h(Row, {key: id, id}))) : list.render([...order])
+            const observer = new MutationObserver(() => {})
+            observer.observe(host, {childList: true})
+            render('abcdef')
+            const nodes = [...host.children]
+            for (const order of ['abcdef', 'bcdefa', 'fabcde', 'cdefab', 'efabcd', 'badcfe', 'fedcba', 'cafbed']) {
+                render('abcdef')
+                observer.takeRecords()
+                render(order)
+                if (host.textContent !== order || nodes.some(node => node.parentNode !== host)) {
+                    throw new Error('Lost row identity or order for ' + order)
+                }
+
+                results.push(observer.takeRecords().reduce((n, entry) => n + entry.addedNodes.length, 0))
+            }
+        }
+
+        return results
+    })
+
+    const minimum = [0, 1, 1, 2, 2, 3, 5, 3]
+    assert.deepEqual(results, [...minimum, ...minimum])
+})
+
+test('page shortcuts ignore edits inside a shadow root', async t => {
+    const page = await openRuntime(t)
+    await page.evaluate(async () => {
+        const {GenOptimizer, GenScene} = await import('/index.js')
+        const engine = new GenOptimizer(document.querySelector('canvas'), {keyboardTarget: window})
+        const output = document.querySelector('output')
+        engine.registerAction('k', action => output.append(action))
+        await engine.runWithScene(new GenScene(engine))
+        const shadow = document.body.appendChild(document.createElement('div')).attachShadow({mode: 'open'})
+        shadow.appendChild(document.createElement('input')).focus()
+    })
+
+    await page.keyboard.press('k')
+    assert.equal(await page.locator('input').inputValue(), 'k')
+    assert.equal(await page.locator('output').innerText(), '')
+    await page.locator('button').focus()
+    await page.keyboard.press('k')
+    assert.equal(await page.locator('output').innerText(), 'downup')
+})

@@ -55,7 +55,13 @@ test('gallery previews fit on a phone, survive filtering and disconnect on close
         assert.equal(count, name === 'Planning' ? 9 : 8)
         for (const link of await links.all()) {
             await link.scrollIntoViewIfNeeded()
-            await link.locator('canvas[width][height]').waitFor()
+            const canvas = link.locator('canvas[width][height]')
+            await canvas.waitFor()
+            assert.ok(await canvas.evaluate(node => {
+                const image = node.getContext('2d').getImageData(0, 0, node.width, node.height)
+                const pixels = new Uint32Array(image.data.buffer)
+                return pixels.some(pixel => pixel !== pixels[0])
+            }), await link.innerText())
         }
     }
 

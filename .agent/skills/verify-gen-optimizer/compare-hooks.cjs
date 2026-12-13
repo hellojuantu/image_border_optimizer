@@ -225,6 +225,44 @@ async function compare(name) {
             } finally {
                 clearTimeout(timer)
             }
+        } else if (name === 'effects after reorder and deletion') {
+            const setters = {}
+            function Row({id, version}) {
+                const [n, set] = useState(0)
+                setters[id] = set
+                useLayoutEffect(() => {
+                    log('layout', id)
+                    return () => log('layout cleanup', id)
+                }, [n, version])
+
+                useEffect(() => {
+                    log('passive', id)
+                    return () => log('passive cleanup', id)
+                }, [n, version])
+
+                return id + n
+            }
+
+            function List({ids}) {
+                return [...ids].map(id => h(Row, {key: id, id, version: ids.length}))
+            }
+
+            await render(List, {ids: 'ab'})
+            await render(List, {ids: 'ba'})
+            const update = () => {
+                setters.b(1)
+                setters.a(1)
+            }
+
+            if (api === React) {
+                ReactDOM.flushSync(update)
+            } else {
+                update()
+            }
+
+            await tick()
+            log('updated', host.textContent)
+            await render(List, {ids: 'b'})
         } else if (name === 'keyed reorder and remount') {
             const setters = {}
             function Row({id}) {
@@ -277,7 +315,7 @@ test('GenOptimizer Hooks match React DOM 18.3.1 in Chrome', async t => {
 
     for (const name of ['state batching', 'replacement and function values', 'reducer and incoming props', 'ref, memo and callback identity',
         'equal state', 'effect dependencies and ref cleanup', 'parent and sibling effects', 'updates from effects',
-        'keyed reorder and remount']) {
+        'keyed reorder and remount', 'effects after reorder and deletion']) {
         await t.test(name, async () => {
             const {react, gen} = await page.evaluate(compare, name)
             assert.deepEqual(gen, react)

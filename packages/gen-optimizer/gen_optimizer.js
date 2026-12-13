@@ -105,7 +105,7 @@ export default class GenOptimizer {
                 const action = held && (release || event.repeat) ? held.get(id)?.action
                     : this.actions.get(event.key) || this.actions.get(event.key.toLowerCase())
 
-                if (!action || event.target.closest?.('input, textarea, select, dialog, [contenteditable]')) {
+                if (!action || event.composedPath().some(node => node.matches?.('input, textarea, select, dialog, [contenteditable]'))) {
                     return
                 }
 
