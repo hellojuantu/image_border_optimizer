@@ -39,6 +39,15 @@ test('only a single empty canvas shows a centered guide, even after deleting ano
     await page.keyboard.press('Control+z')
     await panel.waitFor()
     assert.ok(await guide.isHidden())
+    const names = page.locator('.image-name')
+    assert.deepEqual(await names.allInnerTexts(), ['Whiteboard.png', 'Canvas 2.png'])
+    assert.equal(await names.last().getAttribute('aria-current'), 'true')
+    await page.keyboard.press('Control+Shift+z')
+    await guide.waitFor()
+    assert.ok(await panel.isHidden())
+    await page.reload()
+    await guide.waitFor()
+    assert.deepEqual(await names.allInnerTexts(), ['Canvas 2.png'])
 })
 
 test('empty board guidance stays centered and clear of the toolbar', async t => {
