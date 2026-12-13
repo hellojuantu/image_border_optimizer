@@ -5,7 +5,12 @@ const help = `drive ACTION...   Replay actions on a fresh editor. Files stay und
   press KEY          Send a Playwright key chord, such as Control+f
   type TEXT          Type into the focused control
   click NAME         Click a button by exact accessible name
+  activate ROLE NAME Click a named link, menu item, option or other control
+  double X Y         Double-click a viewport point
+  context X Y        Right-click a viewport point
+  fill ROLE NAME VAL Replace the contents of a named input
   expect ROLE NAME   Wait for one visible control with that role and exact name
+  see TEXT           Wait for one visible exact text match
   within ROLE NAME   Scope named controls, for example within region Layers
   root               Look up controls across the whole page again
   drag X Y X Y       Drag between viewport points
@@ -33,7 +38,12 @@ async function drive(page, output, args) {
         press: () => page.keyboard.press(take()),
         type: () => page.keyboard.type(take()),
         click: () => button().click(),
+        activate: () => named().click(),
+        double: () => page.mouse.dblclick(Number(take()), Number(take())),
+        context: () => page.mouse.click(Number(take()), Number(take()), {button: 'right'}),
+        fill: () => named().fill(take()),
         expect: () => named().waitFor(),
+        see: () => scope.getByText(take(), {exact: true}).waitFor(),
         within: () => {
             scope = named()
             return scope.waitFor()
