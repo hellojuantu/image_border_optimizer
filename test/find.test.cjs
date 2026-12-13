@@ -143,3 +143,86 @@ test('find matches Greek sigma at word and query boundaries in text and labels',
         assert.equal(await count.innerText(), '1 of 2', query)
     }
 })
+
+test('find matches sharp s and its uppercase spellings in text and labels', async t => {
+    const page = await editor(t)
+    await label(page, 't', 'Straße')
+    await label(page, 'r', 'STRASSE')
+    await page.keyboard.press('Meta+f')
+    for (const query of ['STRASSE', 'Straße', 'STRAẞE']) {
+        await page.getByRole('searchbox').fill(query)
+        assert.equal(await page.getByRole('search').getByRole('status').innerText(), '1 of 2', query)
+    }
+})
+
+test('the find shortcut leaves the main, zoom and context menus and focuses search', async t => {
+    const page = await editor(t)
+    const input = page.getByRole('searchbox')
+    const main = page.getByRole('button', {name: 'Main menu'})
+    for (const trigger of [main, page.locator('[data-zoom-menu]')]) {
+        await trigger.press('ArrowDown')
+        assert.equal(await trigger.getAttribute('aria-expanded'), 'true')
+        await page.keyboard.press('Meta+f')
+        assert.equal(await trigger.getAttribute('aria-expanded'), 'false')
+        assert.ok(await input.evaluate(node => node === document.activeElement))
+        await input.press('Escape')
+    }
+
+    await page.locator('#id-canvas').click({button: 'right', position: {x: 360, y: 200}})
+    await page.getByRole('menu').waitFor()
+    await page.keyboard.press('Control+f')
+    assert.ok(await page.getByRole('menu').isHidden())
+    assert.ok(await input.evaluate(node => node === document.activeElement))
+})
+
+test('board shortcuts save and export while navigating search results', async t => {
+    const page = await editor(t)
+    await label(page, 't', 'Sample')
+    await page.keyboard.press('Control+f')
+    const input = page.getByRole('searchbox')
+    await input.fill('Sample')
+    const [file] = await Promise.all([page.waitForEvent('download'), input.press('Control+s')])
+    assert.equal(file.suggestedFilename(), 'Whiteboard.board')
+    assert.equal(await input.inputValue(), 'Sample')
+    await input.press('Tab')
+    const previous = page.getByRole('button', {name: 'Previous match'})
+    assert.ok(await previous.evaluate(node => node === document.activeElement))
+    await page.keyboard.press('Meta+Shift+e')
+    const dialog = page.getByRole('dialog', {name: 'Export image'})
+    await dialog.waitFor()
+    assert.equal(await dialog.getByRole('button', {name: 'Selection'}).getAttribute('aria-pressed'), 'true')
+    assert.ok(await input.isHidden())
+    await page.keyboard.press('Escape')
+    await page.locator('#id-canvas:focus').waitFor()
+    await page.keyboard.press('Control+f')
+    assert.ok(await input.evaluate(node => node === document.activeElement))
+})
+
+test('find fits a match inside the visible width at browser magnification', async t => {
+    const page = await editor(t)
+    await label(page, 't', 'hello')
+    await page.setViewportSize({width: 390, height: 720})
+    const session = await page.context().newCDPSession(page)
+    await session.send('Emulation.setPageScaleFactor', {pageScaleFactor: 3})
+    await page.keyboard.press('Control+f')
+    await page.getByRole('searchbox').fill('hello')
+    await page.waitForFunction(() => {
+        const canvas = document.querySelector('#id-canvas')
+        const {width, height} = canvas
+        const pixels = canvas.getContext('2d').getImageData(0, 0, width, height).data
+        const {offsetLeft, width: visible} = visualViewport
+        let ink = false
+        for (let i = 3; i < pixels.length; i += 4) {
+            if (pixels[i]) {
+                const x = Math.floor(i / 4) % width
+                if (x < offsetLeft || x >= offsetLeft + visible) {
+                    return false
+                }
+
+                ink = true
+            }
+        }
+
+        return ink
+    })
+})

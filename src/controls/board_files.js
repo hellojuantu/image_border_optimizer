@@ -82,32 +82,32 @@ export function bindBoardFiles(page) {
         showExportImage(page, target)
     }
 
-    function isShortcut(event) {
-        if (event.defaultPrevented || event.isComposing || !(event.ctrlKey || event.metaKey) || event.altKey) {
-            return false
+    const chooseBoard = () => page.pickers.board.current.click()
+
+    function shortcut(event) {
+        if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || !(event.ctrlKey || event.metaKey) || event.altKey) {
+            return null
         }
 
         const key = event.key.toLowerCase()
-        return event.shiftKey ? key === 'e' : key === 'o' || key === 's'
+        if (event.shiftKey) {
+            return key === 'e' ? exportImage : null
+        }
+
+        return key === 's' ? save : key === 'o' ? chooseBoard : null
     }
 
     scene.listen(window, 'keydown', event => {
-        if (!isShortcut(event)) {
+        const action = shortcut(event)
+        if (!action) {
             return
         }
 
         event.preventDefault()
         if (!event.repeat && !busy()) {
-            const key = event.key.toLowerCase()
-            if (key === 'e') {
-                exportImage()
-            } else if (key === 's') {
-                save()
-            } else {
-                page.pickers.board.current.click()
-            }
+            action()
         }
     })
 
-    return {open, save, exportImage, isShortcut}
+    return {open, save, exportImage, shortcut}
 }
