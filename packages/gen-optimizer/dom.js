@@ -382,8 +382,10 @@ function patchPortal(parent, previous, view, owner) {
         deferError(() => runAll(previous.children, remove))
     }
 
-    const node = previous?.node ?? parent.ownerDocument.createTextNode('')
-    return {node, view, children, live: true}
+    const item = previous ?? {node: parent.ownerDocument.createTextNode(''), live: true}
+    item.view = view
+    item.children = children
+    return item
 }
 
 function patch(parent, previous, view, owner, transfers) {
@@ -522,7 +524,7 @@ function reconcile(parent, previous, views, owner, nested = false) {
     return next
 }
 
-export function createRoot(container) {
+export function createRoot(container, owner) {
     let items
     return {
         [visitChildren](callback) {
@@ -541,7 +543,7 @@ export function createRoot(container) {
                     container.replaceChildren()
                 }
 
-                items = reconcile(container, items ?? [], children)
+                items = reconcile(container, items ?? [], children, owner)
             })
         },
 

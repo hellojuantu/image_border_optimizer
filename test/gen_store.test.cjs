@@ -174,3 +174,61 @@ test('only a committed store can notify the view and unmount stops its listener'
 
     assert.deepEqual(log, ['a', 'start a', 'failed render', 'c', 'b', 'stop a', 'start b', 'before notify', 'd', 'stop b'])
 })
+
+test('a layout render cannot publish an older handle over the committed one', async t => {
+    const page = await openRuntime(t, '<main></main>')
+    const log = await page.evaluate(async () => {
+        const {createRoot, createRef, h, useImperativeHandle, useLayoutEffect} = await import('/index.js')
+        const host = document.querySelector('main')
+        const root = createRoot(host)
+        const ref = createRef()
+        const events = []
+
+        function Panel({n}) {
+            useLayoutEffect(() => {
+                if (n === 1) {
+                    root.render(h(Panel, {n: 2}))
+                }
+            }, [n])
+
+            useImperativeHandle(ref, () => ({n}), [n])
+            return n
+        }
+
+        root.render(h(Panel, {n: 1}))
+        events.push(host.textContent, ref.current.n)
+        root.unmount()
+        events.push(ref.current)
+        return events
+    })
+
+    assert.deepEqual(log, ['2', 2, null])
+})
+
+test('an effect replaced during its own setup releases both handles once', async t => {
+    const page = await openRuntime(t, '<main></main>')
+    const log = await page.evaluate(async () => {
+        const {createRoot, h, useImperativeHandle} = await import('/index.js')
+        const root = createRoot(document.querySelector('main'))
+        const events = []
+        function attach(n) {
+            events.push(n)
+            if (n === 1) {
+                root.render(h(Panel, {n: 2}))
+            }
+
+            return () => events.push(-n)
+        }
+
+        function Panel({n}) {
+            useImperativeHandle(attach, () => n, [n])
+            return n
+        }
+
+        root.render(h(Panel, {n: 1}))
+        root.unmount()
+        return events
+    })
+
+    assert.deepEqual(log, [1, 2, -1, -2])
+})

@@ -21,13 +21,14 @@ type Events = HTMLElementEventMap & {
     MouseUp: MouseEvent
     ContextMenu: MouseEvent
 }
-export type RefObject<T extends Element> = {current: T | null}
-export function createRef<T extends Element = Element>(): RefObject<T>
+export type RefObject<T> = {current: T | null}
+export type Ref<T> = RefObject<T> | ((value: T | null) => void) | null
+export function createRef<T = Element>(): RefObject<T>
 export type DOMProps<T extends Element = Element> = {
     [name: string]: Attribute | object | Handler<Event>
     [event: `on${string}`]: Handler<Event> | null | undefined
     key?: string | number | object | null
-    ref?: RefObject<T> | ((node: T | null) => void) | null
+    ref?: Ref<T>
     style?: Style | null
     checked?: boolean | null
     defaultChecked?: boolean | null
@@ -53,10 +54,21 @@ export function h(tag: string, props?: DOMProps | null, ...children: Child[]): V
 export function h<P extends object>(type: Component<P>, props: P & {key?: DOMProps['key']}, ...children: Child[]): Child
 export {h as createElement}
 export function element(view: VNode): Element
+export function createPortal(children: Child, container: Element | DocumentFragment, key?: DOMProps['key']): VNode
 export function createRoot(container: Element | DocumentFragment): {
     render(view: Child): void
     unmount(): void
 }
+
+export interface Context<T> {
+    readonly Provider: (props: {value: T, children?: Child}) => Child
+    readonly Consumer: (props: {children: (value: T) => Child}) => Child
+}
+export type ContextType<C> = C extends Context<infer T> ? T : never
+export function createContext<T>(defaultValue: T): Context<T>
+export function memo<P extends object>(
+    component: (props: P) => Child, compare?: (previous: Readonly<P>, next: Readonly<P>) => boolean
+): (props: P) => Child
 
 type StatePair<S> = [S, (update: S | ((previous: S) => S)) => void]
 type Dependencies = readonly unknown[]
@@ -73,6 +85,12 @@ export function useReducer<S, A extends [] | [unknown], I>(
 export function useRef<T>(initial: T): {current: T}
 export function useRef<T>(initial: T | null): {current: T | null}
 export function useRef<T = undefined>(): {current: T | undefined}
+export function useContext<T>(context: Context<T>): T
+export function useId(): string
+export function useImperativeHandle<T, R extends T = T>(
+    ref: Ref<T> | undefined, create: () => R, dependencies?: Dependencies
+): void
+export function useSyncExternalStore<T>(subscribe: (notify: () => void) => () => void, getSnapshot: () => T): T
 export function useMemo<T>(factory: () => T, dependencies: Dependencies): T
 export function useCallback<T extends (...args: never[]) => unknown>(callback: T, dependencies: Dependencies): T
 export function useLayoutEffect(effect: Effect, dependencies?: Dependencies): void
@@ -82,8 +100,12 @@ type Patch<S> = Partial<S> | null | undefined
 type Args<T> = undefined extends T ? [value?: T] : [value: T]
 type DomEvent<K> = K extends keyof WindowEventMap ? WindowEventMap[K] : Event
 
+export interface ErrorInfo { componentStack: string }
 export class GenComponent<P = unknown, S extends object = Record<string, unknown>, Scene = GenScene | undefined> {
+    static contextType?: Context<any>
+    static getDerivedStateFromError?(error: unknown): Patch<object>
     constructor(...args: Args<Scene>)
+    readonly context: unknown
     scene: Scene
     readonly props: P | undefined
     state: S
@@ -96,11 +118,15 @@ export class GenComponent<P = unknown, S extends object = Record<string, unknown
     shouldComponentUpdate?(nextProps: P, nextState: S): boolean
     componentDidMount?(): void
     componentDidUpdate?(previousProps: P, previousState: S): void
+    componentDidCatch?(error: unknown, info: ErrorInfo): void
     componentWillUnmount?(): void
     setState(update: Patch<S> | ((this: this, state: S, props: P) => Patch<S>), callback?: (this: this) => void): void
     forceUpdate(callback?: (this: this) => void): void
     unmount(): void
 }
+
+export class PureComponent<P = unknown, S extends object = Record<string, unknown>, Scene = GenScene | undefined>
+    extends GenComponent<P, S, Scene> {}
 
 interface Unmountable { unmount(): void }
 export function childSlot<K, C extends Unmountable & {buildWith(...args: never[]): unknown}>(
