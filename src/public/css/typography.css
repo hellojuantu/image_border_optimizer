@@ -30,7 +30,7 @@
 }
 
 .font-stepper button, .font-presets button, .text-alignment button {
-    min-height: 32px;
+    min-height: var(--property-height);
     background: var(--control-bg);
     border: 0;
     border-radius: 6px;
@@ -54,12 +54,6 @@
 .typography button:enabled:hover, .typography button[aria-pressed=true] {
     background: var(--active-bg);
     color: var(--accent);
-}
-
-@media (pointer: coarse) {
-    .font-stepper button, .font-presets button, .text-alignment button {
-        min-height: 38px;
-    }
 }
 
 .selection-bar ~ .typography {

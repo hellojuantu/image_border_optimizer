@@ -54,6 +54,28 @@ test('phone and landscape layouts leave the entire workspace drawable between th
     }
 })
 
+test('touch menu and rectangle properties share a compact control height', async t => {
+    const page = await phone(t)
+    const checkHeight = async selector => {
+        const box = await page.locator(selector).boundingBox()
+        assert.equal(box.height, 38, selector)
+    }
+
+    await tap(page, 'Main menu')
+    await checkHeight('.theme-options')
+    await checkHeight('#board-color')
+    await checkHeight('#board-grid')
+    await tap(page, 'Main menu')
+
+    await tap(page, 'Rectangle')
+    await tap(page, 'Properties')
+    await checkHeight('#config-shapeColor')
+    await checkHeight('#config-shapeFill')
+    await checkHeight('#config-shapeBorder')
+    await checkHeight('.stroke-pattern button[value=Solid]')
+    await checkHeight('.opacity-slider input')
+})
+
 test('the compact toolbar draws, edits and navigates layers without using the keyboard', async t => {
     const page = await phone(t)
     await tap(page, 'More tools')

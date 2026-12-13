@@ -169,12 +169,6 @@
         grid-template-columns: minmax(0, 1fr) 138px;
     }
 
-    .home .file-menu .theme-options, .home #board-grid,
-    .home .gen-input, .home .color-trigger, .home .stroke-pattern button,
-    .home .selection-bar button, .home .layer-row button {
-        min-height: 38px;
-    }
-
     .home input:not([type=range]), body .color-picker input[type=text] {
         font-size: 16px;
     }

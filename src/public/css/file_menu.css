@@ -92,14 +92,8 @@
     padding-top: 3px;
 }
 
-.file-menu :is(.theme-options, .color-trigger, #board-grid) {
-    height: 32px;
-}
-
-@media (pointer: coarse) {
-    .file-menu :is(.theme-options, .color-trigger, #board-grid) {
-        height: 44px;
-    }
+.file-menu :is(.theme-options, #board-grid) {
+    height: var(--property-height);
 }
 
 .home .file-menu .property-row {

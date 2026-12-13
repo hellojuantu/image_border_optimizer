@@ -6,11 +6,18 @@
     --scroll-thumb: #46494f52;
     --scroll-thumb-hover: #46494f94;
     --control-bg: #eff0f4;
+    --property-height: 32px;
     --hover-bg: #e3e5eb;
     --active-bg: #e4edff;
     --panel-shadow: 0 0 0 1px #1c243014, 0 1px 4px #1c24300f, 0 6px 16px #1c24300d;
     font: 14px system-ui, sans-serif;
     color: #202124;
+}
+
+@media (max-width: 700px), (pointer: coarse) {
+    :root {
+        --property-height: 38px;
+    }
 }
 
 *, *::before, *::after {
@@ -381,7 +388,7 @@ input[type=number]::-webkit-outer-spin-button {
     box-sizing: border-box;
     min-width: 0;
     width: 100%;
-    height: 32px;
+    height: var(--property-height);
     font: inherit;
     font-variant-numeric: tabular-nums;
     background: #f6f6f7;
