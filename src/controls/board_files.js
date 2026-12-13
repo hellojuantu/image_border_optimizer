@@ -47,8 +47,17 @@ export function bindBoardFiles(page) {
         }
     }
 
-    function save() {
+    function prepareOutput() {
         if (opening || busy()) {
+            return false
+        }
+
+        scene.getComponent('attribute').commitEdit()
+        return true
+    }
+
+    function save() {
+        if (!prepareOutput()) {
             return
         }
 
@@ -61,7 +70,7 @@ export function bindBoardFiles(page) {
     }
 
     function exportImage(event, target) {
-        if (opening || busy()) {
+        if (!prepareOutput()) {
             return
         }
 
