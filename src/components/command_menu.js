@@ -58,7 +58,7 @@ export default class CommandMenu extends GenComponent {
             })
         }
 
-        this.listen(this.trigger, 'click', () => this.setState({open: !this.state.open, initialIndex: 0}))
+        this.listen(this.trigger, 'click', () => this.setState(({open}) => ({open: !open, initialIndex: 0})))
         this.listen(this.trigger, 'keydown', event => {
             if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
                 event.preventDefault()
