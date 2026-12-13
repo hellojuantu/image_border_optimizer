@@ -19,7 +19,7 @@ node --test test/welcome.test.cjs test/welcome_layout.test.cjs test/examples.tes
 ## Paper, zoom and navigation
 
 ```sh
-node --test test/choice.test.cjs test/board.test.cjs test/edges.test.cjs test/viewport.test.cjs test/zoom_menu.test.cjs test/focus.test.cjs test/minimap.test.cjs
+node --test test/choice.test.cjs test/board.test.cjs test/edges.test.cjs test/viewport.test.cjs test/find.test.cjs test/zoom_menu.test.cjs test/focus.test.cjs test/minimap.test.cjs
 ```
 
 ## Canvas management and touch

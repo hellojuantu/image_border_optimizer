@@ -256,6 +256,37 @@ async function verify(page, scheme, output) {
     await button('Transform').waitFor()
     assert.ok(await width.isHidden())
     await capture('example')
+
+    await canvas.dispatchEvent('wheel', {deltaX: 5000})
+    const back = button('Return to content')
+    await back.waitFor()
+    await page.keyboard.press('Control+f')
+    const find = page.getByRole('search', {name: 'Find on canvas'})
+    await find.getByRole('searchbox').fill('Publish')
+    await back.waitFor({state: 'hidden'})
+    assert.equal(await find.getByRole('status').innerText(), '1 of 1')
+    await capture('find')
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('Control+Shift+e')
+    const dialog = page.getByRole('dialog', {name: 'Export image'})
+    await dialog.getByRole('button', {name: 'Transparent'}).click()
+    await dialog.getByRole('button', {name: '2×'}).click()
+    assert.equal(await dialog.getByRole('status').innerText(), '460 × 248 px')
+    await capture('selection-preview')
+    const [download] = await Promise.all([
+        page.waitForEvent('download'),
+        dialog.getByRole('button', {name: 'Save PNG'}).click(),
+    ])
+    const file = path.join(output, 'selection.png')
+    await download.saveAs(file)
+    const samples = await page.evaluate(async bytes => {
+        const image = await createImageBitmap(new Blob([Uint8Array.from(bytes)], {type: 'image/png'}))
+        const ctx = new OffscreenCanvas(image.width, image.height).getContext('2d')
+        ctx.drawImage(image, 0, 0)
+        return [image.width, image.height, ...[0, 42, 60].map(x => [...ctx.getImageData(x, 80, 1, 1).data])]
+    }, [...await readFile(file)])
+    assert.deepEqual(samples, [460, 248, [0, 0, 0, 0], [22, 131, 91, 255], [214, 244, 228, 255]], file)
+    console.log('Verified', file, 'transparent 2× selection')
     assert.deepEqual(errors, [])
     return fingerprint
 }
@@ -298,7 +329,17 @@ async function main(mode) {
     }
 
     if (mode === 'proof') {
-        execFileSync(process.execPath, [path.join(__dirname, '../editor-ui/layout.test.cjs')], {stdio: 'inherit'})
+        for (const name of ['export', 'rotated-export', 'restored-export', 'edited-export', 'import-export', 'selection']) {
+            const [light, dark] = await Promise.all(['light', 'dark'].map(theme => readFile(path.join(output, theme, name + '.png'))))
+            assert.ok(light.equals(dark), name + ' PNG changed with the editor theme')
+        }
+
+        execFileSync(process.execPath, [
+            '--test', '--test-concurrency=2',
+            path.join(__dirname, '../editor-ui/layout.test.cjs'),
+            'test/mobile.test.cjs', 'test/crop.test.cjs', 'test/viewport.test.cjs', 'test/minimap.test.cjs',
+            'test/find.test.cjs', 'test/export_image.test.cjs', 'test/image_entry.test.cjs',
+        ], {stdio: 'inherit'})
     }
 }
 
