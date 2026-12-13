@@ -31,6 +31,7 @@ export function showShortcuts() {
         ['Ungroup', cmd, 'Shift', 'G'],
         ['Lock or unlock', cmd, 'Shift', 'L'],
         ['Duplicate', alt, 'Drag'],
+        ['Snap to objects', cmd, 'Drag'],
         ['Copy style', cmd, alt, 'C'],
         ['Paste style', cmd, alt, 'V'],
         ['Pan', 'Space', 'Drag'],
