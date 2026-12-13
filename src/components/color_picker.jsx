@@ -196,43 +196,80 @@ function Palette({fill, value, onChange}) {
     )
 }
 
-export function QuickColors({fields, change}) {
+export function QuickColors({fields, change, selectedBounds}) {
     const [showFill, setShowFill] = useState(false)
     const ink = ['shapeColor', 'textColor', 'penColor'].find(key => fields['config.' + key])
     const bar = useRef(null)
+    const pressed = useRef(null)
 
     useLayoutEffect(() => {
         const view = window.visualViewport
-        if (!view || ink !== 'textColor') {
+        if (!view || !ink || (!selectedBounds && ink !== 'textColor')) {
             return
         }
 
         const node = bar.current
+        const board = document.getElementById('id-canvas-area')
+        let lift = 0
         const place = () => {
-            const input = document.getElementById('id-text')
-            const bottom = view.offsetTop + view.height
-            if (!input || view.scale !== 1 || bottom >= innerHeight) {
-                node.style.removeProperty('--keyboard-inset')
+            const target = document.getElementById('id-text')?.getBoundingClientRect() ?? selectedBounds?.()
+            if (!target || view.scale !== 1) {
+                node.style.translate = ''
+                node.style.visibility = ''
+                lift = 0
                 return
             }
 
-            const text = input.getBoundingClientRect()
-            const space = node.offsetHeight + 8
-            const above = text.top < bottom && text.bottom > bottom - space && text.top >= view.offsetTop + space
-            node.style.setProperty('--keyboard-inset', innerHeight - (above ? text.top : bottom) + 8 + 'px')
+            const colors = node.getBoundingClientRect()
+            const base = colors.bottom + lift
+            let bottom = Math.min(base, view.offsetTop + view.height - 8)
+            if (target.left < colors.right && target.right > colors.left && target.top < bottom && target.bottom > bottom - colors.height) {
+                bottom = target.top - 8
+            }
+
+            const top = Math.max(view.offsetTop, document.querySelector('.toolbar').getBoundingClientRect().bottom)
+            lift = base - bottom
+            node.style.visibility = bottom - colors.height < top ? 'hidden' : ''
+            node.style.translate = lift ? '0 ' + -lift + 'px' : ''
         }
 
+        const edits = new MutationObserver(place)
+        edits.observe(document.getElementById('text-overlay'), {
+            subtree: true, childList: true, characterData: true, attributeFilter: ['style'],
+        })
+
+        const size = new ResizeObserver(place)
+        size.observe(node)
         place()
+        board.addEventListener('viewchange', place)
         view.addEventListener('resize', place)
         view.addEventListener('scroll', place)
         return () => {
+            edits.disconnect()
+            size.disconnect()
+            board.removeEventListener('viewchange', place)
             view.removeEventListener('resize', place)
             view.removeEventListener('scroll', place)
+            node.style.translate = ''
+            node.style.visibility = ''
         }
-    }, [ink])
+    }, [ink, selectedBounds])
 
     if (!ink) {
         return null
+    }
+
+    const press = event => {
+        event.preventDefault()
+        pressed.current = event.target
+    }
+
+    const checkPress = event => {
+        if (event.detail && pressed.current !== event.target) {
+            event.stopPropagation()
+        }
+
+        pressed.current = null
     }
 
     const hasFill = fields['config.shapeFill'] != null
@@ -240,7 +277,8 @@ export function QuickColors({fields, change}) {
     const name = fill ? 'shapeFill' : ink
     const field = fields['config.' + name]
     return (
-        <div className="quick-colors" ref={bar} role="group" aria-label="Quick colors" onPointerDown={event => event.preventDefault()}>
+        <div className="quick-colors" ref={bar} role="group" aria-label="Quick colors"
+            onPointerDown={press} onPointerCancel={() => pressed.current = null} onClickCapture={checkPress}>
             {hasFill ? <>
                 <button type="button" aria-pressed={!fill} onClick={() => setShowFill(false)}>Stroke</button>
                 <button type="button" aria-pressed={fill} onClick={() => setShowFill(true)}>Fill</button>

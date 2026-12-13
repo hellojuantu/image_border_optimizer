@@ -189,7 +189,7 @@
 
     .quick-colors {
         position: fixed;
-        bottom: max(var(--bottom) + var(--quick-offset, 0px), var(--keyboard-inset, 0px));
+        bottom: calc(var(--bottom) + var(--quick-offset, 0px));
         left: 50%;
         transform: translateX(-50%);
         display: flex;
