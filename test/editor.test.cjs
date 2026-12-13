@@ -250,7 +250,7 @@ test('switching tools keeps image style and text scales with the canvas', async 
     const x = center.x + center.width / 2
     const y = (center.y + footer.y) / 2
     assert.ok(Math.abs(text.x - (420 + x) / 2) <= 1)
-    assert.ok(Math.abs(text.y - (230 + y) / 2) <= 1)
+    assert.ok(Math.abs(text.y + text.height / 2 - (230 + y) / 2) <= 1)
     await page.locator('#id-canvas').click({position: {x: 740, y: 470}})
     await page.getByRole('button', {name: 'Select', exact: true}).click()
     await page.locator('.layer-label').getByText('tile.png').click()

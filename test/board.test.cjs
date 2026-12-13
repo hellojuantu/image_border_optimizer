@@ -96,7 +96,7 @@ test('an edited text position and dark paper survive reload in both the minimap 
     await canvas.click({position: {x: 300, y: 100}})
     await page.locator('#id-text').fill('A label')
     await page.keyboard.press('Escape')
-    await canvas.dblclick({position: {x: 320, y: 112}})
+    await canvas.dblclick({position: {x: 320, y: 100}})
     await openTransform(page)
     await page.getByLabel('X', {exact: true}).fill('43')
     const input = await page.locator('#id-text').boundingBox()

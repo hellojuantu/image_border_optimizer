@@ -22,7 +22,8 @@ test('free text aligns short lines, keeps its caret and survives a board round t
     await align(page, 'right').click()
     assert.ok(await input.evaluate(el => document.activeElement === el))
     await page.keyboard.type('M')
-    const clip = {x: 373, y: 227, width: 153, height: 26}
+    const box = await input.boundingBox()
+    const clip = {x: 373, y: Math.round(box.y + box.height / 2), width: 153, height: Math.ceil(box.height / 2)}
     const editing = await inkBounds(page, clip)
     assert.ok(editing[0] > 54 && editing[2] > editing[0], String(editing))
     await page.mouse.click(690, 390)

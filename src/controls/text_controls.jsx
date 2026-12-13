@@ -5,6 +5,7 @@ import {config} from "../config/config"
 import GenText, {fontMetrics, textAlignment} from "../gen_optimizer/gen_text"
 import {worldPoint} from '../gen_optimizer/rotation'
 import {labelLayout} from '../gen_optimizer/shape_label'
+import {shortcutLabel} from './shortcuts'
 import '../public/css/text_edit.css'
 
 export default class TextControls extends GenControls {
@@ -144,8 +145,13 @@ export default class TextControls extends GenControls {
             return
         }
 
-        const {value, font} = input.dataset
+        const {value, font, anchorY} = input.dataset
         const layout = this.container && labelLayout(this.container, {text: value, font, ...this.alignment}, this.context)
+        const metrics = layout || fontMetrics(this.context, font)
+        if (anchorY != null) {
+            input.dataset.y = anchorY - metrics.lineHeight / 2
+        }
+
         let {x, y} = layout || input.dataset
         if (layout && this.container.angle) {
             const center = worldPoint(this.container, x + layout.w / 2, y + layout.h / 2)
@@ -154,10 +160,11 @@ export default class TextControls extends GenControls {
         }
 
         const {view} = this.panel
-        const metrics = layout || fontMetrics(this.context, font)
+        const top = (y - view.y) * zoom
         const angle = (this.container || this.editing)?.angle
         const rotation = angle ? ` translate(50%, 50%) rotate(${angle}rad) translate(-50%, -50%)` : ''
-        input.style.transform = `translate(${(x - view.x) * zoom}px, ${(y - view.y) * zoom}px) scale(${zoom})${rotation}`
+        input.toggleAttribute('data-near-toolbar', top < 100)
+        input.style.transform = `translate(${(x - view.x) * zoom}px, ${top}px) scale(${zoom})${rotation}`
         input.style.textAlign = this.alignment.textAlign
         input.style.font = metrics.font
         input.style.lineHeight = metrics.lineHeight + 'px'
@@ -198,13 +205,20 @@ export default class TextControls extends GenControls {
         }
 
         this.editor.render(
-            <div id={this.inputId} contentEditable="plaintext-only" role="textbox" aria-multiline="true"
-                className={this.container ? 'shape-text' : null} aria-label={this.container ? 'Shape label' : 'Text'}
-                spellCheck="false" data-x={this.container ? null : text.x} data-y={this.container ? null : text.y}
-                data-value={text.text} data-font={text.font} style={{color: text.color}}
-                onBlur={rememberRange} onKeyDown={submit} onInput={edit}>
-                {text.text.replace(/\n$/, '\n\n')}
-            </div>
+            <>
+                <div id={this.inputId} contentEditable="plaintext-only" role="textbox" aria-multiline="true"
+                    className={this.container ? 'shape-text' : null} aria-label={this.container ? 'Shape label' : 'Text'}
+                    aria-describedby="text-edit-hint" spellCheck="false"
+                    data-x={this.container ? null : text.x} data-y={this.editing?.y}
+                    data-anchor-y={this.container || this.editing ? null : text.y}
+                    data-value={text.text} data-font={text.font} style={{color: text.color}}
+                    onBlur={rememberRange} onKeyDown={submit} onInput={edit}>
+                    {text.text.replace(/\n$/, '\n\n')}
+                </div>
+                <div id="text-edit-hint">
+                    <kbd>Esc</kbd> or <kbd>{shortcutLabel('finish')}</kbd> to finish editing
+                </div>
+            </>
         )
 
         this.updateFloatTextPosition()
