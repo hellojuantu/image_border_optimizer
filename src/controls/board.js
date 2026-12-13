@@ -238,6 +238,15 @@ export default class Viewport {
         this.area.classList.toggle('panning', Boolean(this.pan))
     }
 
+    endPan() {
+        const pan = this.pan
+        this.pan = null
+        this.updateCursor()
+        if (pan?.restoreWelcome) {
+            this.page.scene.syncWelcome()
+        }
+    }
+
     bindPan() {
         const {scene} = this.page
         scene.listen(this.area, 'pointerdown', event => {
@@ -271,8 +280,7 @@ export default class Viewport {
 
         const finish = event => {
             if (this.pan?.id === event.pointerId) {
-                this.pan = null
-                this.updateCursor()
+                this.endPan()
             }
         }
 
