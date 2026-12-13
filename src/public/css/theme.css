@@ -42,7 +42,7 @@
     --paper: #121212;
     --surface: #232329;
     --line: #46464f;
-    --menu-divider: #363640;
+    --divider: #363640;
     --accent: #b2aeff;
     --muted: #c6c6d0;
     --scroll-thumb: #c6c6d054;
@@ -96,7 +96,6 @@
     background-color: var(--active-bg);
 }
 
-[data-theme=dark] .layer-row:not(:has([aria-pressed=true])):hover,
 [data-theme=dark] .selection-bar > button:enabled:hover,
 [data-theme=dark] dialog button:not(.danger, .primary):enabled:hover {
     background-color: var(--hover-bg);

@@ -245,11 +245,11 @@
         max-height: 32dvh;
     }
 
-    .home .image-handle {
+    .home .panel-row > i {
         padding: 12px 6px;
     }
 
-    .home .image-block button, .home .layer-row button {
+    .home .panel-row button {
         min-width: 36px;
         min-height: 40px;
     }

@@ -15,7 +15,7 @@ dialog.examples {
     display: flex;
     gap: 4px;
     padding: 0 var(--dialog-inset) 12px;
-    border-bottom: 1px solid var(--line);
+    border-bottom: 1px solid var(--divider);
 }
 
 .example-filters button {

@@ -6,7 +6,7 @@
 }
 
 .image-actions {
-    border-top: 1px solid var(--line);
+    border-top: 1px solid var(--divider);
     padding-block: 10px 12px;
 }
 

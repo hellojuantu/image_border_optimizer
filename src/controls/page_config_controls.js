@@ -283,8 +283,8 @@ export default class PageConfigControls extends GenControls {
         return base + '.' + format.toLowerCase()
     }
 
-    saveDrawing(blob, format) {
-        FileSaver.saveAs(blob, this.exportName(config.index.value, format))
+    saveDrawing(blob, format, index) {
+        FileSaver.saveAs(blob, this.exportName(index, format))
     }
 
     get separateFiles() {

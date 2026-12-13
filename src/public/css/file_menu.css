@@ -49,7 +49,7 @@
 
 .file-menu hr {
     border: 0;
-    border-top: 1px solid var(--menu-divider);
+    border-top: 1px solid var(--divider);
     margin: 5px 0;
 }
 

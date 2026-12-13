@@ -60,7 +60,7 @@ export function bindBoardFiles(page) {
         }
     }
 
-    function exportImage(event) {
+    function exportImage(event, target) {
         if (opening || busy()) {
             return
         }
@@ -70,7 +70,7 @@ export function bindBoardFiles(page) {
             page.canvas.focus({preventScroll: true})
         }
 
-        showExportImage(page)
+        showExportImage(page, target)
     }
 
     function isShortcut(event) {

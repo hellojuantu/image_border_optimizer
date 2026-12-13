@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict')
 const {pathToFileURL} = require('node:url')
 const {test} = require('node:test')
-const {editor, drag, getBrowser} = require('../../../test-support/editor.cjs')
+const {editor, drag, command, getBrowser} = require('../../../test-support/editor.cjs')
 
 test('grouping nonadjacent layers keeps selection controls aligned and undo restores the stack', async t => {
     const page = await editor(t)
@@ -77,4 +77,62 @@ test('layer names share the row hover and stay clear of the selected row in both
     await page.keyboard.press('Escape')
     await label(name).hover()
     assert.equal(await label(name).getAttribute('title'), name)
+})
+
+test('canvas and layer rows share spacing, typography, handles and hover colors', async t => {
+    const page = await editor(t)
+    await command(page, 'New canvas')
+    for (const [key, x] of [['r', 320], ['d', 560]]) {
+        await page.keyboard.press(key)
+        await drag(page, [x, 160], [x + 120, 260])
+    }
+
+    await page.keyboard.press('Escape')
+    const metrics = async (rows, name) => {
+        await rows.first().hover()
+        return rows.first().evaluate((row, name) => {
+            const next = row.nextElementSibling
+            const style = getComputedStyle(row.querySelector(name))
+            const box = row.getBoundingClientRect()
+            return {
+                height: box.height,
+                gap: next.getBoundingClientRect().top - box.bottom,
+                radius: getComputedStyle(row).borderRadius,
+                font: [style.fontSize, style.fontWeight],
+                grip: row.querySelector('i').getBoundingClientRect().left,
+                hover: getComputedStyle(row).backgroundColor,
+            }
+        }, name)
+    }
+
+    for (const colorScheme of ['light', 'dark']) {
+        await page.emulateMedia({colorScheme})
+        await page.locator(`html[data-theme="${colorScheme}"]`).waitFor({state: 'attached'})
+        const canvases = await metrics(page.locator('.image-block'), '.image-name')
+        const layers = await metrics(page.locator('.layer-row'), '.layer-label')
+        assert.ok(canvases.gap >= 2)
+        assert.deepEqual(canvases, layers)
+    }
+})
+
+test('menu, toolbar, sidebar, inspector and dialog use the same section divider', async t => {
+    const page = await editor(t)
+    await page.keyboard.press('r')
+    await drag(page, [340, 160], [460, 270])
+    const line = selector => page.locator(selector).first().evaluate(node => getComputedStyle(node).borderTop)
+    for (const colorScheme of ['light', 'dark']) {
+        await page.emulateMedia({colorScheme})
+        await page.locator(`html[data-theme="${colorScheme}"]`).waitFor({state: 'attached'})
+        await page.getByRole('button', {name: 'Main menu'}).click()
+        const divider = await line('.file-menu hr')
+        assert.match(divider, /^1px solid rgb\(/)
+        await page.keyboard.press('Escape')
+        assert.equal(await line('.layers'), divider)
+        assert.equal(await line('.transform-toggle'), divider)
+        const toolbar = await page.locator('.tools > span').first().evaluate(node => getComputedStyle(node).backgroundColor)
+        assert.equal(divider, '1px solid ' + toolbar)
+        await page.getByRole('button', {name: 'Export', exact: true}).click()
+        assert.equal(await line('.export-image .actions'), divider)
+        await page.keyboard.press('Escape')
+    }
 })

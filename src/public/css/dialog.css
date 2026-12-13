@@ -100,7 +100,7 @@ dialog .actions {
     gap: 8px;
     margin-top: 16px;
     padding-block: 12px;
-    border-top: 1px solid var(--line);
+    border-top: 1px solid var(--divider);
 }
 
 dialog .actions button {
