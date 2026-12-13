@@ -104,3 +104,30 @@ test('mirrored crop maps the visible left edge to the right side of the source',
 
     assert.deepEqual(pixel, [255, 0, 0, 255])
 })
+
+test('panning and browser shortcuts do not commit a crop', async t => {
+    const page = await fixture(t)
+    const before = await layer(page)
+    await page.mouse.dblclick(500, 260)
+    await drag(page, [440, 260], [500, 260])
+    await page.keyboard.down('Space')
+    await drag(page, [500, 360], [530, 380])
+    await page.keyboard.up('Space')
+    assert.ok(await page.locator('.image-crop').isVisible())
+    await page.keyboard.press('Control+f')
+    assert.ok(await page.locator('.image-crop').isVisible())
+    await page.keyboard.press('Escape')
+    assert.deepEqual(await layer(page), before)
+})
+
+test('opening a different layer menu applies the pending crop', async t => {
+    const page = await fixture(t)
+    await page.keyboard.press('r')
+    await drag(page, [480, 320], [550, 390])
+    await page.mouse.dblclick(500, 260)
+    await drag(page, [440, 260], [500, 260])
+    await page.mouse.click(480, 340, {button: 'right'})
+    await page.locator('.layer-menu').waitFor()
+    await page.keyboard.press('Escape')
+    assert.equal((await layer(page)).w, 60)
+})

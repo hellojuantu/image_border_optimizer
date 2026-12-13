@@ -175,6 +175,11 @@ export default class PageConfigControls extends GenControls {
         }
     }
 
+    prepareInsertion() {
+        this.setTool('select')
+        this.scene.unbindComponent('welcome')
+    }
+
     async handleImageUpload(files, {position, preset, center} = {}) {
         const loading = e('#id-loading-area')
         loading.classList.remove('hide')
@@ -186,7 +191,7 @@ export default class PageConfigControls extends GenControls {
             }
 
             if (center || position) {
-                this.setTool('select')
+                this.prepareInsertion()
                 images.forEach((image, index) => {
                     const offset = index * 20
                     const {x, y} = position || this.viewport.centerItem(image.width, image.height)

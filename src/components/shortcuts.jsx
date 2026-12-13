@@ -23,6 +23,7 @@ export function showShortcuts() {
 
     const editing = [
         ['Edit label', 'Enter'],
+        ['Crop image', 'Enter'],
         ['Enter group', 'Double-click'],
         ['Leave group', 'Esc'],
         ['Group', cmd, 'G'],

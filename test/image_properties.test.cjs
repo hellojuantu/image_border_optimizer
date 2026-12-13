@@ -59,21 +59,32 @@ test('rounded edges, opacity and a web link follow a duplicated image', async t 
     assert.equal(await action('Round').getAttribute('aria-pressed'), 'true')
 })
 
-test('a large inserted screenshot fits between the panels without downsampling the source', async t => {
-    const page = await editor(t)
-    const buffer = Buffer.from(await page.evaluate(async () => {
-        const canvas = new OffscreenCanvas(2000, 1200)
-        canvas.getContext('2d').fillRect(0, 0, 2000, 1200)
+async function insertScreenshot(page, width, height) {
+    const buffer = Buffer.from(await page.evaluate(async ([w, h]) => {
+        const canvas = new OffscreenCanvas(w, h)
+        canvas.getContext('2d').fillRect(0, 0, w, h)
         return Array.from(new Uint8Array(await (await canvas.convertToBlob()).arrayBuffer()))
-    }))
+    }, [width, height]))
 
-    await page.locator('#layer-upload').setInputFiles({name: 'large.png', mimeType: 'image/png', buffer})
+    await page.locator('#layer-upload').setInputFiles({name: 'shot.png', mimeType: 'image/png', buffer})
     await page.locator('.image-actions').waitFor()
     const area = await page.locator('.center').boundingBox()
-    const zoom = parseFloat(await page.locator('[data-zoom-menu]').textContent()) / 100
-    assert.ok(zoom > 0 && 2000 * zoom < area.width && 1200 * zoom < area.height)
     const [file] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Control+s')])
     const bytes = await readFile(await file.path())
     const [image] = JSON.parse(bytes.subarray(4, 4 + bytes.readUInt32BE(0))).panels[0].layers
+    return {image, area}
+}
+
+test('a large inserted screenshot fits between the panels without downsampling the source', async t => {
+    const page = await editor(t)
+    const {image, area} = await insertScreenshot(page, 2000, 1200)
+    const zoom = parseFloat(await page.locator('[data-zoom-menu]').textContent()) / 100
+    assert.ok(zoom > 0 && 2000 * zoom < area.width && 1200 * zoom < area.height)
     assert.deepEqual([image.w, image.h], [2000, 1200])
+})
+
+test('the first centered image uses the available width after both panels appear', async t => {
+    const page = await editor(t)
+    const {image, area} = await insertScreenshot(page, 700, 200)
+    assert.ok(Math.abs(image.x + 350 - area.x - area.width / 2) <= 1)
 })
