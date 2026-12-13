@@ -1,5 +1,6 @@
 :root {
     --line: #e0e1e4;
+    --menu-divider: #eef0fb;
     --accent: #245dd1;
     --muted: #46494f;
     --scroll-thumb: #46494f52;
@@ -838,8 +839,8 @@ footer input, .canvas-hw input {
 #zoom-options [data-zoom=fit]::before {
     content: '';
     position: absolute;
-    inset: -6px 6px auto;
-    border-top: 1px solid var(--line);
+    inset: -6px 0 auto;
+    border-top: 1px solid var(--menu-divider);
 }
 
 #zoom-options kbd {

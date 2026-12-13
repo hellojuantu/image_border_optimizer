@@ -49,8 +49,8 @@
 
 .file-menu hr {
     border: 0;
-    border-top: 1px solid var(--line);
-    margin: 5px 8px;
+    border-top: 1px solid var(--menu-divider);
+    margin: 5px 0;
 }
 
 .file-menu .command:not([hidden]) {
@@ -133,8 +133,7 @@
 #board-grid::before {
     width: 36px;
     height: 20px;
-    background: var(--muted);
-    opacity: .45;
+    background: color-mix(in srgb, var(--muted) 45%, transparent);
 }
 
 #board-grid::after {
@@ -146,7 +145,6 @@
 
 #board-grid[aria-checked=true]::before {
     background: var(--accent);
-    opacity: 1;
 }
 
 #board-grid[aria-checked=true]::after {

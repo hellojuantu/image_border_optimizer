@@ -298,3 +298,23 @@ test('Escape still cancels after clicking the padding inside the color picker', 
     assert.equal(await trigger.getAttribute('value'), '#ffffff')
     assert.ok(await trigger.evaluate(node => document.activeElement === node))
 })
+
+test('the grid thumb stays visible on both ends of the track in light and dark themes', async t => {
+    const page = await editor(t)
+    await page.getByRole('button', {name: 'Main menu'}).click()
+    const grid = page.getByRole('switch', {name: 'Grid'})
+    for (const colorScheme of ['light', 'dark']) {
+        await page.emulateMedia({colorScheme})
+        await page.locator('html[data-theme=' + colorScheme + ']').waitFor({state: 'attached'})
+        for (const checked of [false, true]) {
+            assert.equal(await grid.getAttribute('aria-checked'), String(checked))
+            const {width, height} = await grid.boundingBox()
+            const image = await grid.screenshot({scale: 'css'})
+            const left = await pixel(page, image, width - 26, height / 2)
+            const right = await pixel(page, image, width - 10, height / 2)
+            assert.deepEqual(checked ? right : left, [255, 255, 255, 255])
+            assert.notDeepEqual(checked ? left : right, [255, 255, 255, 255])
+            await grid.click()
+        }
+    }
+})
