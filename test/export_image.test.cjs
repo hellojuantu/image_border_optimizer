@@ -1,7 +1,94 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
-const {editor, command, drag} = require('../test-support/editor.cjs')
+const {pathToFileURL} = require('node:url')
+const {editor, command, drag, getBrowser, setZoom} = require('../test-support/editor.cjs')
+
+test('PNG export defaults to fractional display resolution and accepts manual scales', async t => {
+    const page = await getBrowser().newPage({deviceScaleFactor: 1.5})
+    t.after(() => page.close())
+    await page.goto(pathToFileURL('dist/index.html').href)
+    await page.locator('.image-block').waitFor({state: 'attached'})
+    await page.keyboard.press('r')
+    await drag(page, [350, 190], [510, 320])
+    const dialog = page.getByRole('dialog', {name: 'Export image'})
+    const button = name => dialog.getByRole('button', {name, exact: true})
+    for (const scale of [1.5, 1, 2]) {
+        await page.keyboard.press('Control+Shift+e')
+        if (scale !== 1.5) {
+            await button(scale + '×').click()
+        }
+
+        const size = await dialog.getByRole('status').innerText()
+        const [file] = await Promise.all([page.waitForEvent('download'), button('Save PNG').click()])
+        const png = await readFile(await file.path())
+        assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [200 * scale, 170 * scale])
+        assert.equal(size, 200 * scale + ' × ' + 170 * scale + ' px')
+        await dialog.waitFor({state: 'hidden'})
+    }
+})
+
+test('a pending PNG keeps its canvas name when the source is deleted during encoding', async t => {
+    const page = await editor(t, () => {
+        const encode = HTMLCanvasElement.prototype.toBlob
+        HTMLCanvasElement.prototype.toBlob = function(callback, ...args) {
+            encode.call(this, blob => {
+                window.finishEncoding = () => callback(blob)
+            }, ...args)
+        }
+    })
+
+    await page.keyboard.press('r')
+    await drag(page, [330, 240], [450, 320])
+    await command(page, 'New canvas')
+    await page.getByRole('button', {name: 'Export canvas'}).first().click()
+    await page.getByRole('button', {name: 'Save PNG'}).click()
+    await page.waitForFunction(() => !!window.finishEncoding)
+    await page.keyboard.press('Escape')
+    await page.getByRole('button', {name: 'Delete canvas'}).first().click()
+    await page.getByRole('button', {name: 'Delete', exact: true}).click()
+    assert.equal(await page.locator('.image-block').count(), 1)
+    const [file] = await Promise.all([page.waitForEvent('download'), page.evaluate(() => window.finishEncoding())])
+    const png = await readFile(await file.path())
+    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [160, 120])
+    assert.equal(file.suggestedFilename(), 'Whiteboard.png')
+})
+
+for (const save of ['Save ZIP', 'Save files']) {
+    test(save + ' checks all canvas sizes from either row and recovers after changing scale or area', async t => {
+        const page = await editor(t, save === 'Save files' ? () => {
+            localStorage.setItem('EXPORT_MODE', JSON.stringify({value: 'separate'}))
+            window.showDirectoryPicker = async () => navigator.storage.getDirectory()
+        } : undefined)
+
+        await command(page, 'New canvas')
+        await setZoom(page, 5)
+        await page.keyboard.press('r')
+        await drag(page, [340, 200], [540, 360])
+        const dialog = page.getByRole('dialog', {name: 'Export image'})
+        const button = name => dialog.getByRole('button', {name, exact: true})
+        const alert = dialog.getByRole('alert')
+        for (const row of await page.getByRole('button', {name: 'Export canvas'}).all()) {
+            await row.click()
+            await button('All').click()
+            await button('3×').click()
+            assert.ok(await button(save).isDisabled())
+            assert.match(await alert.innerText(), /too large/i)
+            await button('1×').click()
+            assert.ok(await button(save).isEnabled())
+            assert.ok(await alert.isHidden())
+            await page.keyboard.press('Escape')
+        }
+
+        await page.getByRole('button', {name: 'Export canvas'}).first().click()
+        await button('3×').click()
+        await button('All').click()
+        assert.ok(await button(save).isDisabled())
+        await button('Canvas').click()
+        assert.ok(await button('Save PNG').isEnabled())
+        assert.ok(await alert.isHidden())
+    })
+}
 
 test('Export image previews the selection and downloads its transparent PNG at the chosen scale', async t => {
     const page = await editor(t)
