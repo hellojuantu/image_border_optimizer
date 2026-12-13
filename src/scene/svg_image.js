@@ -2,15 +2,30 @@ import {imageRadius} from '../gen_optimizer/gen_image'
 import {exportSize} from './render'
 import {svg} from './svg_element'
 
-// Re-encode the visible source pixels so neither cropped content nor SVG markup leaves the board.
-function embeddedPixels(shape) {
+const sizeError = 'Image too large to embed in SVG. Crop the image or use a smaller source.'
+
+function embeddedSize(shape) {
+    if (Math.min(shape.w, shape.h) <= 2 * shape.border) {
+        return null
+    }
+
     const {image, crop} = shape
-    const {width, height, tooLarge} = exportSize({
+    return exportSize({
         w: image.width * (crop?.w ?? 1), h: image.height * (crop?.h ?? 1),
     }, 1)
+}
 
+export function svgSizeError(panel) {
+    const oversized = panel.shapes.some(shape =>
+        shape.image && shape.opacity !== 0 && !shape.isDeleted() && embeddedSize(shape)?.tooLarge)
+
+    return oversized && sizeError
+}
+
+// Re-encode the visible source pixels so neither cropped content nor SVG markup leaves the board.
+function embeddedPixels(shape, {width, height, tooLarge}) {
     if (tooLarge) {
-        throw new Error('Image too large to embed in SVG. Crop the image or use a smaller source.')
+        throw new Error(sizeError)
     }
 
     const canvas = document.createElement('canvas')
@@ -32,11 +47,12 @@ export function svgImage(shape, id) {
     const {x, y, w, h, border, color} = shape
     const bounds = {x, y, width: w, height: h}
     const frame = {...bounds, rx: imageRadius(shape)}
-    if (Math.min(w, h) <= 2 * border) {
+    const size = embeddedSize(shape)
+    if (!size) {
         return svg('rect', {...frame, fill: color})
     }
 
-    const image = svg('image', {...bounds, preserveAspectRatio: 'none', href: embeddedPixels(shape)})
+    const image = svg('image', {...bounds, preserveAspectRatio: 'none', href: embeddedPixels(shape, size)})
     if (!frame.rx && !border) {
         return image
     }

@@ -1,7 +1,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
-const {editor, drag} = require('../test-support/editor.cjs')
+const {editor, drag, command} = require('../test-support/editor.cjs')
 
 async function imageBoard(t, opacity, sizePx = 160) {
     const page = await editor(t)
@@ -93,4 +93,19 @@ test('an oversized embedded image clears the old SVG preview until the selection
     await button('Selection').click()
     await preview.evaluate(image => image.decode())
     assert.ok(await button('Save SVG').isEnabled())
+})
+
+test('All checks embedded SVG images outside the preview before saving', async t => {
+    const page = await imageBoard(t, 100, 18000)
+    await command(page, 'New canvas')
+    await page.keyboard.press('Control+Shift+e')
+    const dialog = page.getByRole('dialog', {name: 'Export image'})
+    const button = name => dialog.getByRole('button', {name, exact: true})
+    await button('SVG').click()
+    assert.ok(await button('Save SVG').isEnabled())
+    await button('All').click()
+    assert.ok(await button('Save ZIP').isDisabled())
+    assert.match(await dialog.getByRole('alert').innerText(), /too large to embed/)
+    await button('PNG').click()
+    assert.ok(await button('Save ZIP').isEnabled())
 })

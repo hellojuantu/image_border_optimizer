@@ -1,6 +1,7 @@
 import {useLayoutEffect, useMemo, useRef, useState} from '@inktack/gen-optimizer'
 import {drawingBounds, exportSize, renderPanel} from '../scene/render'
 import {renderSvg} from '../scene/svg'
+import {svgSizeError} from '../scene/svg_image'
 import {createDialog} from './dialog'
 import '../public/css/export_image.css'
 
@@ -31,13 +32,29 @@ function previewVector(drawing) {
     }
 }
 
-function ExportImage({page, panels, index, selection, initialArea}) {
+const pngSizeError = 'Image too large. Reduce the scale or select fewer objects.'
+
+function batchError(panels, preview, vector, scale) {
+    for (const panel of panels) {
+        if (panel === preview) {
+            continue
+        }
+
+        const problem = vector ? svgSizeError(panel) : exportSize(drawingBounds(panel), scale).tooLarge && pngSizeError
+        if (problem) {
+            return problem
+        }
+    }
+}
+
+function ExportImage({page, panels, index, selection, initialArea, displayScale}) {
     const panel = panels[index]
     const preview = useRef(null)
     const [format, setFormat] = useState('PNG')
     const [area, setArea] = useState(initialArea)
     const [background, setBackground] = useState(true)
-    const [scale, setScale] = useState([2, 3].includes(page.ratio) ? page.ratio : 1)
+    const [scale, setScale] = useState(displayScale)
+    const scales = [...new Set([1, 2, 3, displayScale])].sort((a, b) => a - b)
     const [pending, setPending] = useState(false)
     const [error, setError] = useState('')
     const areas = [['canvas', 'Canvas'], ['selection', 'Selection', !selection.length]]
@@ -53,7 +70,8 @@ function ExportImage({page, panels, index, selection, initialArea}) {
     const bounds = drawingBounds(drawing)
     const vector = useMemo(() => format === 'SVG' ? previewVector(drawing) : null, [format, shapes, background])
     const {width, height, tooLarge} = exportSize(bounds, vector ? 1 : scale)
-    const blocked = vector ? vector.error : tooLarge && 'Image too large. Reduce the scale or select fewer objects.'
+    const previewError = vector ? vector.error : tooLarge && pngSizeError
+    const blocked = previewError || (all && batchError(panels, panel, vector, scale))
     const canCopy = vector ? navigator.clipboard?.writeText : navigator.clipboard?.write && window.ClipboardItem
 
     useLayoutEffect(() => {
@@ -98,7 +116,8 @@ function ExportImage({page, panels, index, selection, initialArea}) {
                     return
                 }
             } else {
-                page.saveDrawing(await encode(panel), format, index)
+                const name = page.exportName(panel, index, format)
+                page.saveDrawing(await encode(panel), name)
             }
 
             preview.current?.closest('dialog')?.close()
@@ -120,7 +139,8 @@ function ExportImage({page, panels, index, selection, initialArea}) {
                 <Options label="Area" choices={areas} value={area} change={setArea}/>
                 <Options label="Background" choices={[[true, 'Paper'], [false, 'Transparent']]}
                     value={background} change={setBackground}/>
-                {!vector && <Options label="Scale" choices={[[1, '1×'], [2, '2×'], [3, '3×']]} value={scale} change={setScale}/>}
+                {!vector && <Options label="Scale" choices={scales.map(n => [n, Number(n.toFixed(2)) + '×'])}
+                    value={scale} change={setScale}/>}
             </div>
             <div className="actions" aria-busy={pending}>
                 <p role="alert">{blocked || error}</p>
@@ -142,6 +162,7 @@ export function showExportImage(page, target) {
 
     createDialog('Export image', 'export-image', {
         signal: page.scene.lifetime.signal,
-        children: <ExportImage page={page} panels={panels} index={index} selection={selection} initialArea={initialArea}/>,
+        children: <ExportImage page={page} panels={panels} index={index} selection={selection}
+            initialArea={initialArea} displayScale={page.ratio}/>,
     }).show()
 }

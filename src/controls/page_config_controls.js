@@ -275,16 +275,16 @@ export default class PageConfigControls extends GenControls {
         }
     }
 
-    exportName(index, format) {
+    exportName(panel, index, format) {
         const base = persistedConfig.EXPORT_IMAGE_RULE.value === 'original'
-            ? this.panels[index].name.replace(/\.png$/i, '').replace(/[\\/]/g, '_')
+            ? panel.name.replace(/\.png$/i, '').replace(/[\\/]/g, '_')
             : index + 1
 
         return base + '.' + format.toLowerCase()
     }
 
-    saveDrawing(blob, format, index) {
-        FileSaver.saveAs(blob, this.exportName(index, format))
+    saveDrawing(blob, name) {
+        FileSaver.saveAs(blob, name)
     }
 
     get separateFiles() {
@@ -294,7 +294,7 @@ export default class PageConfigControls extends GenControls {
     async saveAll(panels, format, encode) {
         const mode = this.separateFiles ? 'separate' : 'zip'
         const render = async index => ({
-            name: this.exportName(index, format),
+            name: this.exportName(panels[index], index, format),
             blob: await encode(panels[index]),
         })
 
