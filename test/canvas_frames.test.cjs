@@ -99,7 +99,15 @@ test('pen ink from imported vertices outside nominal frame remains visible', asy
 
     await page.locator('.layer-label').waitFor()
     const canvas = page.locator('#id-canvas')
+    const hasInk = () => canvas.evaluate(c =>
+        c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some(n => n))
+
+    await frame(page)
+    assert.ok(await hasInk())
     await canvas.dispatchEvent('wheel', {deltaX: 5000})
     await frame(page)
-    assert.ok(await canvas.evaluate(c => c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some(n => n)))
+    assert.equal(await hasInk(), false)
+    await canvas.dispatchEvent('wheel', {deltaX: -5000})
+    await frame(page)
+    assert.ok(await hasInk())
 })

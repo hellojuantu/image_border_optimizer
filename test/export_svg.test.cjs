@@ -115,7 +115,7 @@ test('multiline SVG text preserves Unicode and alignment even when pasted text c
     const page = await editor(t)
     await page.mouse.dblclick(380, 200)
     const input = page.locator('#id-text')
-    await input.fill('说明  <A> & 📌\n第\u000b行')
+    await input.fill('说明  <A> & 📌\n第\u000b行\u0001')
     await page.getByRole('button', {name: 'Align text right'}).click()
     await input.press('Escape')
     await page.keyboard.press('Control+Shift+e')
@@ -125,7 +125,7 @@ test('multiline SVG text preserves Unicode and alignment even when pasted text c
     const result = await page.evaluate(source => {
         const doc = new DOMParser().parseFromString(source, 'image/svg+xml')
         const text = doc.querySelector('text')
-        const lines = [...text.querySelectorAll('tspan')]
+        const lines = [...text.children]
         return {
             anchor: text.getAttribute('text-anchor'),
             lines: lines.map(line => line.textContent),
@@ -134,6 +134,64 @@ test('multiline SVG text preserves Unicode and alignment even when pasted text c
     }, svg)
 
     assert.equal(result.anchor, 'end')
-    assert.deepEqual(result.lines, ['说明  <A> & 📌', '第\ufffd行'])
+    assert.deepEqual(result.lines, ['说明  <A> & 📌', '第 行\ufffd'])
     assert.ok(result.baselines[1] > result.baselines[0])
+})
+
+test('SVG keeps the trailing glyph at its canvas position after control characters', async t => {
+    const page = await editor(t)
+    const lines = ['A\vI', 'A\fI', 'A\tI', 'A\u0001I', 'A\bI', 'A\uffffI']
+    await page.mouse.dblclick(380, 200)
+    await page.locator('#id-text').fill(lines.join('\n'))
+    await page.keyboard.press('Escape')
+    await page.locator('#font-size').fill('96')
+    await page.keyboard.press('Control+Shift+e')
+    const dialog = page.getByRole('dialog', {name: 'Export image'})
+    await dialog.getByRole('button', {name: 'SVG', exact: true}).click()
+    const svg = await saveSVG(page, dialog, 'Whiteboard.svg')
+    const errors = await page.evaluate(({svg, lines}) => {
+        const root = new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement
+        document.body.append(root)
+        const text = root.querySelector('text')
+        const context = new OffscreenCanvas(1, 1).getContext('2d')
+        context.font = text.style.font
+        return Array.from(text.children, (span, i) => {
+            const advance = span.getStartPositionOfChar(2).x - span.getStartPositionOfChar(0).x
+            return Math.abs(advance - context.measureText(lines[i].slice(0, 2)).width)
+        })
+    }, {svg, lines})
+
+    assert.equal(errors.length, lines.length)
+    assert.ok(errors.every(error => error < 1), 'Glyph position errors ' + errors)
+})
+
+test('PNG and SVG frame imported pen ink outside its nominal box', async t => {
+    const page = await editor(t)
+    const pen = {
+        type: 'pen', x: 0, y: 0, w: 100, h: 100, vertices: [[50, 0], [51, 1]],
+        color: '#245dd1', border: 10, groupIds: [],
+    }
+
+    const header = Buffer.from(JSON.stringify({
+        format: 'inktack', version: 3, index: 0,
+        panels: [{name: 'Stroke', layers: [pen], paper: {color: '#ffffff', grid: false}}],
+    }))
+
+    const size = Buffer.alloc(4)
+    size.writeUInt32BE(header.length)
+    await page.locator('#board-upload').setInputFiles({
+        name: 'stroke.board', mimeType: 'application/octet-stream', buffer: Buffer.concat([size, header]),
+    })
+
+    await page.locator('.layer-label').waitFor()
+    await page.keyboard.press('Control+Shift+e')
+    const dialog = page.getByRole('dialog', {name: 'Export image'})
+    await dialog.getByRole('button', {name: 'Transparent'}).click()
+    const pixel = await dialog.locator('canvas').evaluate(canvas =>
+        [...canvas.getContext('2d').getImageData(75, 75, 1, 1).data])
+
+    await dialog.getByRole('button', {name: 'SVG', exact: true}).click()
+    const svg = await saveSVG(page, dialog, 'Stroke.svg')
+    assert.deepEqual(pixel, [36, 93, 209, 255])
+    assert.match(svg, /viewBox="4975 -25 150 150"/)
 })
