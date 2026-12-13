@@ -4,7 +4,13 @@ function Dialog({ref, title, className, children, onClose, signal, action, onSub
     const titleId = useId()
     const dialog = useRef(null)
     const submit = useRef(null)
-    const close = () => dialog.current.close()
+    const close = () => {
+        const node = dialog.current
+        node.close()
+        if (node.contains(document.activeElement)) {
+            document.activeElement.blur()
+        }
+    }
 
     useImperativeHandle(ref, () => ({
         submit: submit.current,
