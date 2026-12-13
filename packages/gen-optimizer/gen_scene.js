@@ -33,8 +33,17 @@ export default class GenScene {
 
     unmount() {
         this.lifetime.abort()
+        const errors = []
         for (const name of this.components.keys()) {
-            this.unbindComponent(name)
+            try {
+                this.unbindComponent(name)
+            } catch (error) {
+                errors.push(error)
+            }
+        }
+
+        if (errors.length) {
+            throw errors.length === 1 ? errors[0] : new AggregateError(errors, 'Component cleanup failed')
         }
     }
 

@@ -181,3 +181,39 @@ test('moving one keyed row in either direction moves just one DOM node', async t
 
     assert.deepEqual(moves, [1, 1, 0])
 })
+
+test('a failed component cleanup still releases siblings, input and the frame', async t => {
+    const page = await openRuntime(t)
+    const result = await page.evaluate(async () => {
+        const {GenOptimizer, GenScene, GenComponent} = await import('/index.js')
+        const engine = new GenOptimizer(document.querySelector('canvas'))
+        const scene = new GenScene(engine)
+        const first = scene.bindComponent('first', new GenComponent()).buildWith()
+        first.componentWillUnmount = () => {
+            throw new Error('failed cleanup')
+        }
+
+        let calls = 0
+        const last = scene.bindComponent('last', new GenComponent()).buildWith()
+        last.listen(document, 'ping', () => calls++)
+        engine.registerAction('k', () => calls++)
+        engine.registerPointer(() => calls++)
+        await engine.runWithScene(scene)
+        engine.requestDraw()
+        let message
+        try {
+            engine.destroy()
+        } catch (error) {
+            message = error.message
+        }
+
+        document.dispatchEvent(new Event('ping'))
+        const released = last.signal.aborted && !engine.scene && engine.frame == null
+            && !engine.actions.size && !engine.mouseActions.length
+
+        engine.destroy()
+        return {message, calls, released}
+    })
+
+    assert.deepEqual(result, {message: 'failed cleanup', calls: 0, released: true})
+})
