@@ -10,6 +10,17 @@ case "${1:-}" in
         '
         exec "$dir/../verify-inktack/check.cjs" doctor
         ;;
+    types)
+        mkdir -p .cache
+        roots=$(mktemp -d .cache/type-roots-XXXXXXXX)
+        trap 'rmdir "$roots"' EXIT
+        check_types() {
+            "${TSC:-tsc}" --strict --noEmit --target ES2022 --jsx react-jsx --jsxImportSource @inktack/gen-optimizer \
+                --typeRoots "$roots" "$@" "$dir/consumer.tsx"
+        }
+        check_types --module ESNext --moduleResolution bundler
+        check_types --module NodeNext --moduleResolution NodeNext
+        ;;
     react)
         modules="${2:-.cache/react/node_modules}"
         node "$dir/compare.cjs" "$modules"
@@ -28,7 +39,7 @@ case "${1:-}" in
         ) 2>&1 | tee "$output/run.log"
         ;;
     *)
-        echo "Run $0 doctor, $0 react [node_modules] or $0 proof from the repository root" >&2
+        echo "Run $0 doctor, $0 types, $0 react [node_modules] or $0 proof from the repository root" >&2
         exit 2
         ;;
 esac
