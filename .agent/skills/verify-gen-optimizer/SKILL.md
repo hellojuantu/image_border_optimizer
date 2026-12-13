@@ -14,11 +14,11 @@ skill=.agent/skills/verify-gen-optimizer
 "$skill/check" doctor
 ```
 
-Each browser test opens a disposable page. Playwright serves framework modules at `https://runtime.test/` and the editor bundle at `https://editor.test/`. Both origins are local to the harness. No server, account, seed data or API key is needed.
+Each browser test opens a disposable page. Playwright serves the public ESM entry and its relative imports at `https://runtime.test/` and the editor bundle at `https://editor.test/`. Both origins are local to the harness. No server, account, seed data or API key is needed.
 
 ## Doctor
 
-Require the Node version, `GenComponent GenList` and `Ready https://editor.test/` with matching build fingerprints for light and dark sessions. The shared [editor doctor](../verify-inktack/SKILL.md) checks the canvas, canvas list entry and Rectangle button without drawing. The welcome guide initially hides the list. Set `BROWSER_CHANNEL` for another installed Chromium channel.
+Require the Node version, `GenComponent GenList GenScene GenOptimizer` and `Ready https://editor.test/` with matching build fingerprints for light and dark sessions. The shared [editor doctor](../verify-inktack/SKILL.md) checks the canvas, canvas list entry and Rectangle button without drawing. The welcome guide initially hides the list. Set `BROWSER_CHANNEL` for another installed Chromium channel.
 
 ## Drive
 
