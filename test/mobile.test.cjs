@@ -21,6 +21,132 @@ async function phone(t) {
 
 const tap = (page, name) => page.getByRole('button', {name, exact: true}).tap()
 
+test('a chosen overflow tool stays visible in the matching drawing slot', async t => {
+    const page = await phone(t)
+    const tools = page.getByRole('group', {name: 'Drawing tools'})
+    const button = name => tools.getByRole('button', {name, exact: true})
+    for (const width of [320, 390, 549]) {
+        await page.setViewportSize({width, height: 568})
+        const box = await button('Rectangle').boundingBox()
+        const arrow = await button('Arrow').boundingBox()
+        for (const name of ['Ellipse', 'Diamond', 'Line']) {
+            await tap(page, 'More tools')
+            await tap(page, name)
+            assert.equal(await button('More tools').getAttribute('aria-expanded'), 'false')
+            assert.equal(await button(name).getAttribute('aria-pressed'), 'true')
+            assert.deepEqual(await button(name).boundingBox(), name === 'Line' ? arrow : box)
+            assert.equal(await tools.getByRole('button').count(), 8)
+        }
+
+        await tap(page, 'More tools')
+        await tap(page, 'Arrow')
+        assert.deepEqual(await button('Arrow').boundingBox(), arrow)
+    }
+})
+
+test('quick colors change text without hiding the edit or moving the caret', async t => {
+    const page = await phone(t)
+    const palette = page.getByRole('group', {name: 'Quick colors'})
+    await tap(page, 'Text')
+    await page.touchscreen.tap(195, 245)
+    const input = page.getByRole('textbox', {name: 'Text', exact: true})
+    await input.fill('Demo')
+    await input.press('ArrowLeft')
+    await palette.getByRole('button', {name: 'Blue'}).tap()
+    assert.deepEqual(await input.evaluate(node => {
+        const box = node.getBoundingClientRect()
+        return [
+            node === document.activeElement,
+            node === document.elementFromPoint(box.x + 8, box.y + 8),
+            getComputedStyle(node).color,
+        ]
+    }), [true, true, 'rgb(36, 93, 209)'])
+
+    await page.keyboard.type('!')
+    assert.equal(await input.innerText(), 'Dem!o')
+    await tap(page, 'Properties')
+    assert.ok(await palette.isHidden())
+    assert.equal(await page.getByLabel('Text color').getAttribute('value'), '#245dd1')
+})
+
+test('text colors stay reachable as the on-screen keyboard changes the visual viewport', async t => {
+    const page = await phone(t)
+    await tap(page, 'Text')
+    await page.touchscreen.tap(195, 245)
+    await page.keyboard.type('Demo')
+    const palette = page.getByRole('group', {name: 'Quick colors'})
+    const original = await palette.boundingBox()
+    const resize = (height, offsetTop) => page.evaluate(([height, offsetTop]) => {
+        const view = window.visualViewport
+        Object.defineProperty(view, 'height', {value: height, configurable: true})
+        Object.defineProperty(view, 'offsetTop', {value: offsetTop, configurable: true})
+        view.dispatchEvent(new Event('resize'))
+    }, [height, offsetTop])
+
+    for (const [height, offset] of [[435, 0], [245, 30]]) {
+        await resize(height, offset)
+        const box = await palette.boundingBox()
+        assert.ok(box.y >= offset && box.y + box.height <= offset + height)
+        assert.ok(box.y > 260 || box.y + box.height < 230)
+    }
+
+    await resize(844, 0)
+    assert.deepEqual(await palette.boundingBox(), original)
+})
+
+test('quick stroke and fill share the inspector values and keep touch targets clear', async t => {
+    const page = await phone(t)
+    const palette = page.getByRole('group', {name: 'Quick colors'})
+    assert.ok(await palette.isHidden())
+    await tap(page, 'Rectangle')
+    await drag(page, [80, 160], [220, 240])
+    for (const [width, height] of [[390, 844], [320, 568], [568, 320], [844, 390]]) {
+        await page.setViewportSize({width, height})
+        const box = await palette.boundingBox()
+        assert.ok(box.y > height / 2 && box.x >= 0 && box.x + box.width <= width)
+        assert.deepEqual(await palette.getByRole('button').evaluateAll(buttons => buttons.filter(button => {
+            const {x, y, width, height} = button.getBoundingClientRect()
+            return width < 32 || height < 32 || !button.contains(document.elementFromPoint(x + width / 2, y + height / 2))
+        }).map(button => button.outerHTML)), [])
+    }
+
+    await tap(page, 'Red')
+    await tap(page, 'Fill')
+    await tap(page, 'Fill Sky')
+    await tap(page, 'Properties')
+    assert.ok(await palette.isHidden())
+    assert.equal(await page.getByLabel('Stroke color').getAttribute('value'), '#d73739')
+    assert.equal(await page.getByLabel('Fill', {exact: true}).getAttribute('value'), '#dceaff')
+    await tap(page, 'Undo')
+    assert.ok(await palette.isHidden())
+    await tap(page, 'Canvases and layers')
+    await page.getByRole('region', {name: 'Layers'}).getByRole('button', {name: 'Rectangle', exact: true}).tap()
+    assert.ok(await palette.isHidden())
+    await tap(page, 'Properties')
+    assert.equal(await page.getByLabel('Fill', {exact: true}).getAttribute('value'), 'none')
+    assert.equal(await page.getByLabel('Stroke color').getAttribute('value'), '#d73739')
+})
+
+test('landscape controls clear the safe area and leave the hidden inspector drawable', async t => {
+    const page = await phone(t)
+    await tap(page, 'Rectangle')
+    await page.locator('.home').evaluate(node => node.style.setProperty('--side', '59px'))
+    for (const width of [550, 568, 700]) {
+        await page.setViewportSize({width, height: 320})
+        await page.waitForFunction(() => document.getElementById('id-canvas').clientWidth === innerWidth)
+        const panels = await page.getByRole('group', {name: 'Panels'}).boundingBox()
+        const zoom = await page.getByRole('group', {name: 'Zoom', exact: true}).boundingBox()
+        const history = await page.getByRole('group', {name: 'History'}).boundingBox()
+        const exportAll = await page.getByRole('button', {name: 'Export all'}).boundingBox()
+        assert.ok(panels.x + panels.width < zoom.x)
+        assert.ok(history.x + history.width < exportAll.x)
+        const colors = await page.getByRole('group', {name: 'Quick colors'}).boundingBox()
+        const tools = await page.getByRole('group', {name: 'Drawing tools'}).boundingBox()
+        assert.ok(colors.y + colors.height < tools.y)
+        assert.equal(await page.evaluate(() => document.elementFromPoint(innerWidth - 75, 160).id), 'id-canvas')
+    }
+})
+
 test('phone and landscape layouts leave the entire workspace drawable between the controls', async t => {
     const page = await phone(t)
     for (const [width, height] of [[390, 844], [320, 568], [568, 320], [844, 390]]) {

@@ -40,7 +40,7 @@ export default class PageConfigControls extends GenControls {
         this.views = mountControls(this)
         scene.bindComponent('layers', new LayerList(this)).mount()
         scene.bindComponent('panelSelector', new PanelSelector(this)).mount()
-        scene.bindComponent('attribute', new Attribute(this)).mount(e('.attr-container'), {})
+        scene.bindComponent('attribute', new Attribute(this)).mount(e('#properties'), {})
     }
 
     clearCanvas() {
