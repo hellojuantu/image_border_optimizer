@@ -89,7 +89,7 @@ test('the old workspace resets once and new whiteboard edits survive reload', as
     assert.equal(await page.locator('.image-name').innerText(), 'Whiteboard.png')
     assert.ok(await page.getByLabel('Canvas width').isHidden())
     await page.getByRole('button', {name: 'Main menu'}).click()
-    assert.ok(await page.getByRole('combobox', {name: 'Grid'}).isVisible())
+    assert.ok(await page.getByRole('switch', {name: 'Grid'}).isVisible())
     await page.keyboard.press('Escape')
     await page.waitForFunction(() =>
         getComputedStyle(document.querySelector('#id-canvas-wrapper')).backgroundColor === 'rgb(255, 255, 255)')

@@ -27,7 +27,7 @@ test('Show panels reveals desktop controls without creating an edit', async t =>
     assert.ok(await page.getByRole('button', {name: 'Focus mode'}).isVisible())
     assert.ok(await page.getByRole('button', {name: 'Undo'}).isDisabled())
     await page.getByRole('button', {name: 'Main menu'}).click()
-    assert.ok(await page.getByRole('combobox', {name: 'Grid'}).isVisible())
+    assert.ok(await page.getByRole('switch', {name: 'Grid'}).isVisible())
     await page.keyboard.press('Escape')
     await command(page, 'New canvas')
     await welcome(page).waitFor()

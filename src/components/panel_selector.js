@@ -115,7 +115,6 @@ export default class PanelSelector extends GenComponent {
 
     deleteImageWithDialog(delId) {
         if (this.control.panels.length === 1) {
-            this.scene.message.info('Keep at least one canvas open.')
             return
         }
 

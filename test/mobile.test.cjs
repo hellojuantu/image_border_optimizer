@@ -171,7 +171,7 @@ test('touch users edit board settings in the main menu and see Properties only w
     const page = await phone(t)
     const properties = page.locator('[data-panel=properties]')
     const menu = page.locator('#file-menu')
-    const grid = menu.getByRole('combobox', {name: 'Grid'})
+    const grid = menu.getByRole('switch', {name: 'Grid'})
     for (const [width, height] of [[320, 568], [568, 320]]) {
         await page.setViewportSize({width, height})
         assert.ok(await properties.isHidden())
@@ -181,8 +181,9 @@ test('touch users edit board settings in the main menu and see Properties only w
         assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height)
         await page.getByLabel('Saturation and brightness').tap()
         await grid.tap()
-        await page.getByRole('option', {name: 'Dots'}).tap()
-        await page.locator('#id-canvas-wrapper.grid').waitFor()
+        const enabled = width === 320
+        assert.equal(await grid.getAttribute('aria-checked'), String(enabled))
+        await page.locator('#id-canvas-wrapper.grid').waitFor({state: enabled ? 'visible' : 'detached'})
         assert.ok(await menu.isVisible())
         assert.ok(await menu.locator('.property-row label').evaluateAll(labels => labels.every(label => label.scrollWidth <= label.clientWidth)))
         await tap(page, 'Main menu')

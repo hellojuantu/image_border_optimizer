@@ -618,7 +618,7 @@ footer .zoom-input {
     touch-action: none;
 }
 
-.image-block:only-child .image-handle {
+.image-block:only-child :is(.image-handle, [data-value="action.delete"]) {
     display: none;
 }
 

@@ -86,3 +86,42 @@
 .file-menu .property-row > label {
     color: inherit;
 }
+
+#board-grid {
+    display: grid;
+    place-content: center end;
+    height: 32px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+}
+
+#board-grid::before, #board-grid::after {
+    content: '';
+    grid-area: 1 / 1;
+    border-radius: 12px;
+}
+
+#board-grid::before {
+    width: 36px;
+    height: 20px;
+    background: var(--muted);
+    opacity: .45;
+}
+
+#board-grid::after {
+    width: 16px;
+    height: 16px;
+    margin: 2px;
+    background: white;
+}
+
+#board-grid[aria-checked=true]::before {
+    background: var(--accent);
+    opacity: 1;
+}
+
+#board-grid[aria-checked=true]::after {
+    justify-self: end;
+}

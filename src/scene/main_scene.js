@@ -22,7 +22,12 @@ export default class MainScene extends GenScene {
         const textControl = TextControls.new(this, shapeControl).addElement()
         this.page = PageConfigControls.new(this, imageControl, textControl, shapeControl)
         const mobile = this.bindComponent('mobile', new MobilePanels(this)).buildWith()
-        this.bindComponent('menu', new CommandMenu(this, '.menu-trigger')).buildWith()
+        this.bindComponent('menu', new CommandMenu(this, '.menu-trigger', {
+            beforeOpen: () => {
+                document.querySelector('[data-value="config.penClearButton"]').hidden = !this.panel.shapes.length && !textControl.inputOpen
+            },
+        })).buildWith()
+
         this.bindComponent('zoom', new CommandMenu(this, '[data-zoom-menu]', {
             inline: mobile.compact,
             beforeOpen: () => {

@@ -11,13 +11,13 @@ Start with the [verification skill](../verify-image-border-optimizer/SKILL.md). 
 
 On an empty board, including a restored blank draft, check that **Open images**, **Open board** and **Browse examples** are reachable on desktop and phone. The example should open in the same tab.
 
-- Check a single blank desktop canvas. Both panels start hidden. **Show panels** or Escape reveals the compact canvas list and restores **Focus mode**. The right inspector stays hidden until there are properties to edit. With multiple canvases the left list stays visible. Switch by name and reorder by dragging the grip. Check for a single overview in **Minimap**.
+- Check a single blank desktop canvas. Both panels start hidden. **Show panels** or Escape reveals the compact canvas list and restores **Focus mode**. The right inspector stays hidden until there are properties to edit. With multiple canvases the left list stays visible. Check that **Clear** is hidden without layers and **Delete canvas** appears only with multiple canvases. Switch by name and reorder by dragging the grip. Check for a single overview in **Minimap**.
 - Select **Pen** and start a stroke where a welcome button used to be. Verify the entire stroke appears and reload to check that the drawing returns without hints. Check the guide clears the tools, zoom controls and canvas list in short windows. Run `node --test test/welcome.test.cjs test/welcome_layout.test.cjs`.
 
 ## Appearance
 
 - Start from **System** in **Main menu → Theme**. Check the toolbar, paper, guide, property fields, minimap and dialogs in each OS mode. Choose **Light** on a dark OS and **Dark** on a light OS. Reload and check the manual choice. Return to **System** and change the OS preference while the editor stays open. Run `node --test test/theme.test.cjs`.
-- On a whiteboard, use **Main menu → Background** and **Grid**. Try custom paper and dots with a layer selected. Verify focus and Escape in the color picker and list. Check that paper color survives export and dots stay out. On an imported image, check the frame controls and verify that the menu omits the paper controls. Compare the source image with its on-screen colors and decoded export.
+- On a whiteboard, use **Main menu → Background** and **Grid**. Try custom paper and dots with a layer selected. Verify focus and Escape in the color picker. Press Space on **Grid** to toggle dots without opening a list. Check that paper color survives export and dots stay out. On an imported image, check the frame controls and verify that the menu omits the paper controls. Compare the source image with its on-screen colors and decoded export.
 
 ## Desktop
 

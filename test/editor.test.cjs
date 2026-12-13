@@ -327,7 +327,7 @@ test('reload restores editable layers, pen strokes and grid without prompting', 
     assert.equal(await page.locator('.image-name').last().innerText(), 'background.png')
     assert.ok(await page.getByLabel('Canvas width').isHidden())
     await page.getByRole('button', {name: 'Main menu'}).click()
-    assert.equal(await page.getByRole('combobox', {name: 'Grid'}).getAttribute('value'), 'Dots')
+    assert.equal(await page.getByRole('switch', {name: 'Grid'}).getAttribute('aria-checked'), 'true')
     await page.keyboard.press('Escape')
     assert.deepEqual(await page.locator('.layer-label').allInnerTexts(), ['Draft', 'Pen stroke', 'Rectangle', 'blue.png', 'green.png'])
     assert.deepEqual(await overlapPixel(page), [0, 0, 255, 255])
