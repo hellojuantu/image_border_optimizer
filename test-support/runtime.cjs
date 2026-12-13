@@ -16,7 +16,7 @@ async function openRuntime(t, body = '<canvas width="240" height="140"></canvas>
             return route.fulfill({contentType: 'text/html', body})
         }
 
-        if (!/^[a-z_]+\.js$/.test(name)) {
+        if (!/^[a-z_-]+\.js$/.test(name)) {
             return route.abort()
         }
 

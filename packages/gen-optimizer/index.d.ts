@@ -53,6 +53,26 @@ export function createRoot(container: Element | DocumentFragment): {
     unmount(): void
 }
 
+type StatePair<S> = [S, (update: S | ((previous: S) => S)) => void]
+type Dependencies = readonly unknown[]
+type Effect = () => void | (() => void | undefined)
+
+export function useState<S>(initial: S | (() => S)): StatePair<S>
+export function useState<S = undefined>(): StatePair<S | undefined>
+export function useReducer<S, A extends [] | [unknown]>(
+    reducer: (state: S, ...action: A) => S, initial: S, init?: undefined
+): [S, (...action: A) => void]
+export function useReducer<S, A extends [] | [unknown], I>(
+    reducer: (state: S, ...action: A) => S, initial: I, init: (initial: I) => S
+): [S, (...action: A) => void]
+export function useRef<T>(initial: T): {current: T}
+export function useRef<T>(initial: T | null): {current: T | null}
+export function useRef<T = undefined>(): {current: T | undefined}
+export function useMemo<T>(factory: () => T, dependencies: Dependencies): T
+export function useCallback<T extends (...args: never[]) => unknown>(callback: T, dependencies: Dependencies): T
+export function useLayoutEffect(effect: Effect, dependencies?: Dependencies): void
+export function useEffect(effect: Effect, dependencies?: Dependencies): void
+
 type Patch<S> = Partial<S> | null | undefined
 type Args<T> = undefined extends T ? [value?: T] : [value: T]
 type DomEvent<K> = K extends keyof WindowEventMap ? WindowEventMap[K] : Event
