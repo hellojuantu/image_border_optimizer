@@ -39,3 +39,17 @@ test('a standalone ESM consumer can import and run the framework without InkTack
     counter.unmount()
     assert.deepEqual(events, [0, 'mounted', 1, 'updated', 'unmounted'])
 })
+
+test('the project JSX transform preserves spread keys and explicit overrides', async () => {
+    const {transformSync} = require('@babel/core')
+    const source = `
+        const props = {key: 'first', title: 'row'}
+        const rows = [<input {...props}/>, <input {...props} key="second"/>]
+        module.exports = rows.map(row => [row.key, row.props.title])
+    `
+
+    const {code} = transformSync(source, {filename: 'rows.jsx'})
+    const consumer = {}
+    new Function('require', 'module', code)(require, consumer)
+    assert.deepEqual(consumer.exports, [['first', 'row'], ['second', 'row']])
+})

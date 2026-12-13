@@ -35,6 +35,7 @@
     "webpack-dev-server": "^4.15.1"
   },
   "devDependencies": {
+    "@babel/plugin-transform-react-jsx": "^7.29.7",
     "@stylistic/eslint-plugin": "6.1.0",
     "eslint": "10.17.0",
     "globals": "17.15.0",

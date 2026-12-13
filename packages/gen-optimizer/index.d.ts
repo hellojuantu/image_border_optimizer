@@ -1,0 +1,140 @@
+type Attribute = string | number | boolean | null | undefined
+type Style = Record<string, string | number | null | undefined>
+type Handler<E extends Event> = {handle(event: E): void}['handle']
+export type DOMProps = {
+    [name: string]: Attribute | object | Handler<Event>
+    [event: `on${string}`]: Handler<Event> | null | undefined
+    key?: string | number | object | null
+    ref?: ((node: Element | null) => void) | null
+    style?: Style | null
+    checked?: boolean | null
+    value?: string | number | null
+    onDoubleClick?: Handler<MouseEvent> | null
+    onKeyDown?: Handler<KeyboardEvent> | null
+    onKeyUp?: Handler<KeyboardEvent> | null
+} & {
+    [K in keyof HTMLElementEventMap as `on${Capitalize<K>}`]?: Handler<HTMLElementEventMap[K]> | null
+}
+
+export type Component<P> = (new () => GenComponent<P, any, any>) | ((props: P) => Child)
+export interface VNode {
+    readonly type: string | Component<any>
+    readonly key: DOMProps['key']
+    readonly props: DOMProps
+    readonly children: readonly (VNode | {type: null, text: string})[]
+}
+export type Child = VNode | Attribute | readonly Child[]
+export function h(tag: string, props?: DOMProps | null, ...children: Child[]): VNode
+export function h<P extends object>(type: Component<P>, props: P & {key?: DOMProps['key']}, ...children: Child[]): Child
+export {h as createElement}
+export function element(view: VNode): Element
+export function createRoot(container: Element | DocumentFragment): {
+    render(view: Child): void
+    unmount(): void
+}
+
+type Patch<S> = Partial<S> | null | undefined
+type Args<T> = undefined extends T ? [value?: T] : [value: T]
+type DomEvent<K> = K extends keyof GlobalEventHandlersEventMap ? GlobalEventHandlersEventMap[K] : Event
+
+export class GenComponent<P = unknown, S extends object = Record<string, unknown>, Scene = GenScene | undefined> {
+    constructor(...args: Args<Scene>)
+    scene: Scene
+    readonly props: P | undefined
+    state: S
+    readonly signal: AbortSignal
+    listen<K extends string>(target: EventTarget, type: K, handler: (event: DomEvent<K>) => void, options?: boolean | AddEventListenerOptions): void
+    onCleanup(callback: () => void): void
+    mount(container: Element | DocumentFragment, ...args: Args<P>): this
+    buildWith(...args: Args<P>): this
+    render?(props: P): Child | void
+    shouldComponentUpdate?(nextProps: P, nextState: S): boolean
+    componentDidMount?(): void
+    componentDidUpdate?(previousProps: P, previousState: S): void
+    componentWillUnmount?(): void
+    setState(update: Patch<S> | ((state: S, props: P) => Patch<S>), callback?: (this: this) => void): void
+    forceUpdate(callback?: (this: this) => void): void
+    unmount(): void
+}
+
+interface Unmountable { unmount(): void }
+export function childSlot<K, C extends Unmountable & {buildWith(...args: never[]): unknown}>(
+    parent: Pick<GenComponent, 'signal' | 'onCleanup'>, create: (key: K) => C
+): {
+    (key: null | undefined): undefined
+    (key: K | null | undefined, ...args: Parameters<C['buildWith']>): ReturnType<C['buildWith']> | undefined
+}
+
+export function bindView<T>(bindings: {[K in keyof T]: (value: T[K]) => void}): (values: Partial<T>) => void
+
+export class GenList<T, K = T, E extends Element = HTMLElement> {
+    constructor(parent: Element, options: {
+        key?: (item: T, index: number, items: readonly T[]) => K
+        create(item: T): E
+        update(node: E, item: T, index: number, items: readonly T[]): void
+    })
+    get(key: K): E | undefined
+    entries(): IterableIterator<[K, E]>
+    render(items: readonly T[]): void
+}
+
+interface Point { x: number, y: number }
+type PointerAction = 'down' | 'move' | 'up' | 'overmove' | 'dblclick' | 'mouseenter' | 'mouseleave'
+interface SceneDriver {
+    restore?(): void | Promise<void>
+    update(): void
+    draw(): void
+    afterDraw?(): void
+    afterFrame?(): void
+    onResolutionChange?(): void
+    coordinates?(event: MouseEvent): Point
+    blocksDrawing?(): boolean
+    unmount?(): void
+}
+
+export class GenOptimizer {
+    constructor(canvas: HTMLCanvasElement, options?: {
+        area?: HTMLElement
+        wrapper?: HTMLElement
+        keyboardTarget?: EventTarget
+        pixelRatio?: () => number
+    })
+    canvas: HTMLCanvasElement
+    canvasArea: HTMLElement | null
+    canvasWrapper?: HTMLElement
+    context: CanvasRenderingContext2D
+    pixelRatio: () => number
+    ratio: number
+    scene?: SceneDriver | null
+    frame?: number | null
+    drawing?: boolean
+    updateCanvasHW(height: number, width: number): void
+    applyResolution(): void
+    setCursor(cursor: string): void
+    registerAction(key: string, callback: (status: 'down' | 'up', event: KeyboardEvent) => void): void
+    registerPointer(callback: (event: MouseEvent, action: PointerAction, point: Point) => void): void
+    runWithScene(scene: SceneDriver): Promise<void>
+    draw(): void
+    update(): void
+    requestDraw(): void
+    updateAndDraw(): void
+    destroy(): void
+}
+
+export interface GenScene extends SceneDriver {}
+export class GenScene {
+    constructor(optimizer: GenOptimizer)
+    optimizer: GenOptimizer
+    canvas: HTMLCanvasElement
+    context: CanvasRenderingContext2D
+    elements: {draw(): void, update(): void}[]
+    components: Map<string, Unmountable>
+    lifetime: AbortController
+    bindComponent<C extends Unmountable>(name: string, component: C): C
+    getComponent<C extends Unmountable = Unmountable>(name: string): C | undefined
+    unbindComponent(name: string): void
+    listen<K extends string>(target: EventTarget, type: K, callback: (event: DomEvent<K>) => void, capture?: boolean): void
+    unmount(): void
+    draw(): void
+    update(): void
+}
