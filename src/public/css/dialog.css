@@ -171,16 +171,27 @@ dialog.shortcuts {
     color: var(--muted);
 }
 
-.shortcuts section div {
+.shortcuts section + section {
+    margin-top: 18px;
+}
+
+.shortcuts section > div, .shortcuts .bindings, .shortcuts .bindings span {
     display: flex;
     align-items: center;
     gap: 4px;
-    min-height: 32px;
     font-size: 13px;
 }
 
-.shortcuts span {
-    margin-inline-end: auto;
+.shortcuts section > div {
+    min-height: 28px;
+    justify-content: space-between;
+}
+
+.shortcuts .bindings {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    color: var(--muted);
+    padding-block: 3px;
 }
 
 .shortcuts kbd {

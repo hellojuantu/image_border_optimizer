@@ -112,3 +112,30 @@ test('shortcut help follows the toolbar, leaves text input alone and fits a phon
     await help.getByRole('button', {name: 'Close'}).click()
     assert.ok(await page.locator('.menu-trigger:focus').isVisible())
 })
+
+for (const mac of [false, true]) {
+    test('shortcut help shows key combinations and gestures on ' + (mac ? 'Mac' : 'Windows'), async t => {
+        const page = await editor(t, mac
+            ? () => Object.defineProperty(navigator, 'platform', {value: 'MacIntel'})
+            : () => Object.defineProperty(navigator, 'platform', {value: 'Win32'}))
+
+        const cmd = mac ? '⌘' : 'Ctrl'
+        const alt = mac ? '⌥' : 'Alt'
+        await page.keyboard.press('Shift+Slash')
+        const help = page.getByRole('dialog', {name: 'Keyboard shortcuts'})
+        await help.waitFor()
+        const keys = name => help.getByText(name, {exact: true}).locator('..').locator('kbd').allTextContents()
+        assert.deepEqual(await keys('Duplicate'), [cmd, 'D', alt, 'Drag'])
+        assert.deepEqual(await keys('Finish editing'), ['Esc', cmd, 'Enter'])
+        assert.deepEqual(await keys('New line'), ['Enter'])
+        assert.deepEqual(await keys('Copy style'), mac ? ['⌥', '⌘', 'C'] : ['Ctrl', 'Alt', 'C'])
+        assert.deepEqual(await keys('Select all'), [cmd, 'A'])
+        assert.deepEqual(await keys('Open board'), [cmd, 'O'])
+        assert.deepEqual(await keys('Save board'), [cmd, 'S'])
+        assert.deepEqual(await keys('Undo'), [cmd, 'Z'])
+        for (const width of [320, 390, 551, 701, 1440]) {
+            await page.setViewportSize({width, height: 568})
+            assert.ok(await help.evaluate(dialog => [...dialog.querySelectorAll('*')].every(el => el.scrollWidth <= el.clientWidth + 1)))
+        }
+    })
+}

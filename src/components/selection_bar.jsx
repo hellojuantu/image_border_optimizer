@@ -1,4 +1,5 @@
 import {GenComponent} from '@inktack/gen-optimizer'
+import {mac, shortcutLabel} from '../controls/shortcuts'
 import {icon} from './icons'
 import '../public/css/selection.css'
 
@@ -79,13 +80,12 @@ function Arrangement({axis, count, arrange}) {
 
 export function SelectionBar({selection, actions}) {
     const groups = selection.groups.size
-    const mac = /Mac|iPad|iPhone/.test(navigator.platform)
-    const lockKey = mac ? '⇧⌘L' : 'Ctrl+Shift+L'
+    const lockKey = shortcutLabel('lock')
     const buttons = selection.hasLocked ? [['Unlock', lockKey, true, actions.toggleLock]] : [
-        ['Group', mac ? '⌘G' : 'Ctrl+G', selection.canGroup, actions.group],
-        ['Ungroup', mac ? '⇧⌘G' : 'Ctrl+Shift+G', selection.canUngroup, actions.ungroup],
+        ['Group', shortcutLabel('group'), selection.canGroup, actions.group],
+        ['Ungroup', shortcutLabel('ungroup'), selection.canUngroup, actions.ungroup],
         ['Lock', lockKey, true, actions.toggleLock],
-        ['Delete', mac ? '⌫' : 'Del', true, actions.remove],
+        ['Delete', shortcutLabel('delete'), true, actions.remove],
     ]
 
     return (

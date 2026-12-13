@@ -1,4 +1,5 @@
 import {GenComponent} from '@inktack/gen-optimizer'
+import {shortcutLabel} from '../controls/shortcuts'
 import {icon} from './icons'
 import '../public/css/welcome.css'
 
@@ -12,7 +13,6 @@ function contrast(color) {
 export default class Welcome extends GenComponent {
     render() {
         const {images, board} = this.scene.page.pickers
-        const modifier = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl+'
         return (
             <aside className={contrast(this.scene.panel.paper.color)} aria-label="Getting started">
                 <div className="welcome-content">
@@ -24,7 +24,7 @@ export default class Welcome extends GenComponent {
                             {icon('image')}Open images
                         </button>
                         <button type="button" onClick={() => board.current.click()}>
-                            {icon('open')}Open board<kbd aria-hidden="true">{modifier}O</kbd>
+                            {icon('open')}Open board<kbd aria-hidden="true">{shortcutLabel('open')}</kbd>
                         </button>
                         <a href="?examples">{icon('examples')}Browse examples</a>
                     </div>
