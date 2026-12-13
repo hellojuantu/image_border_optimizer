@@ -137,7 +137,7 @@ test('resizing a fitted desktop board keeps the drawing visible without overridi
     const page = await editor(t)
     await page.setViewportSize({width: 1440, height: 900})
     await page.goto('https://editor.test/?demo=release')
-    await page.getByLabel('Shape width').waitFor()
+    await page.getByRole('button', {name: 'Transform', exact: true}).waitFor()
     const zoom = page.getByLabel('Zoom percentage')
     assert.equal(await zoom.inputValue(), '100')
     await page.setViewportSize({width: 701, height: 610})

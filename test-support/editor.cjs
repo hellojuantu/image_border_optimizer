@@ -59,6 +59,13 @@ async function command(page, name) {
     await page.getByRole('button', {name, exact: true}).click()
 }
 
+async function openTransform(page) {
+    const toggle = page.getByRole('button', {name: 'Transform', exact: true})
+    if (await toggle.getAttribute('aria-expanded') === 'false') {
+        await toggle.click()
+    }
+}
+
 async function zoomAction(page, name) {
     await page.locator('[data-zoom-menu]').click()
     await page.getByRole('button', {name, exact: true}).click()
@@ -82,4 +89,4 @@ async function setGrid(page, value) {
     await page.keyboard.press('Escape')
 }
 
-module.exports = {editor, command, choose, setGrid, showPanels, zoomAction, setZoom, drag: dragOnCanvas, getBrowser: () => browser}
+module.exports = {editor, openTransform, command, choose, setGrid, showPanels, zoomAction, setZoom, drag: dragOnCanvas, getBrowser: () => browser}

@@ -1,6 +1,6 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
-const {editor, drag} = require('../test-support/editor.cjs')
+const {openTransform, editor, drag} = require('../test-support/editor.cjs')
 
 const menu = page => page.locator('[data-zoom-menu]')
 const zoom = page => page.getByLabel('Zoom percentage')
@@ -45,6 +45,7 @@ test('zoom to selection centers the selection, respects input focus and leaves e
     assert.equal(await zoom(page).inputValue(), '100')
     await page.keyboard.press('Shift+2')
     assert.equal(await zoom(page).inputValue(), enlarged)
+    await openTransform(page)
     await page.getByLabel('Shape width').dispatchEvent('keydown', {key: ')', code: 'Digit0', shiftKey: true, bubbles: true})
     assert.equal(await zoom(page).inputValue(), enlarged)
     await page.getByTitle('Undo').click()

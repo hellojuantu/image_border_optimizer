@@ -1,6 +1,6 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
-const {editor, command, drag} = require('../test-support/editor.cjs')
+const {openTransform, editor, command, drag} = require('../test-support/editor.cjs')
 
 async function clipboard(page, type, text) {
     return page.evaluate(({type, text}) => {
@@ -70,6 +70,7 @@ test('Insert image and an image paste add editable layers to the current canvas'
     await picker.setFiles('test/fixtures/tile.png')
     const rows = page.locator('.layer-label')
     await rows.first().waitFor()
+    await openTransform(page)
     const x = page.getByLabel('X', {exact: true})
     await x.fill('305')
     await page.locator('#id-canvas').focus()

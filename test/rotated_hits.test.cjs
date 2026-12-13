@@ -1,7 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
-const {editor, drag} = require('../test-support/editor.cjs')
+const {openTransform, editor, drag} = require('../test-support/editor.cjs')
 
 async function turn(page, tool, end) {
     await page.keyboard.press(tool)
@@ -145,6 +145,7 @@ test('an image layer can be selected and erased in the part moved beyond its ori
     const page = await editor(t)
     await page.locator('#layer-upload').setInputFiles('test/fixtures/tile.png')
     await page.locator('.layer-label').waitFor()
+    await openTransform(page)
     for (const [name, value] of [['X', 400], ['Y', 240], ['Shape width', 200], ['Shape height', 80]]) {
         await page.getByLabel(name, {exact: true}).fill(String(value))
     }

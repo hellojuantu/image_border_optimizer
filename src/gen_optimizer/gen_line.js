@@ -18,11 +18,7 @@ export default class GenLine extends GenShape {
     }
 
     static configAttribute() {
-        return {
-            ...strokeFields(),
-            "config.shapeX": config.shapeX,
-            "config.shapeY": config.shapeY,
-        }
+        return strokeFields()
     }
 
     selected() {
@@ -30,8 +26,6 @@ export default class GenLine extends GenShape {
         config.pattern.value = this.pattern
         config.shapeBorder.value = this.border
         config.shapeColor.value = this.color
-        config.shapeX.value = this.x
-        config.shapeY.value = this.y
         return this.constructor.configAttribute()
     }
 

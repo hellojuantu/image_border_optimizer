@@ -1,6 +1,6 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
-const {editor, zoomAction, drag, command} = require('../test-support/editor.cjs')
+const {openTransform, editor, zoomAction, drag, command} = require('../test-support/editor.cjs')
 
 async function rectangle(page) {
     await page.getByTitle('Rectangle', {exact: true}).click()
@@ -50,6 +50,7 @@ test('text entry and property typing each produce one history entry', async t =>
     const layers = page.locator('.layer-label')
     assert.deepEqual(await layers.allInnerTexts(), ['Caption'])
     await layers.first().click()
+    await openTransform(page)
     const x = page.getByLabel('X', {exact: true})
     const original = await x.inputValue()
     await x.selectText()

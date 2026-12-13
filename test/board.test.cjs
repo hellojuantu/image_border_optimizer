@@ -1,7 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
-const {editor, zoomAction, showPanels, drag, setGrid} = require('../test-support/editor.cjs')
+const {openTransform, editor, zoomAction, showPanels, drag, setGrid} = require('../test-support/editor.cjs')
 
 async function png(page) {
     const [file] = await Promise.all([
@@ -66,6 +66,7 @@ test('ink choices follow drawing tools and invalid numeric edits preserve the or
     await page.getByTitle('Red', {exact: true}).click()
     await page.keyboard.press('r')
     await drag(page, [320, 140], [480, 270])
+    await openTransform(page)
     const width = page.getByLabel('Shape width')
     await width.fill('')
     await page.evaluate(() => new Promise(requestAnimationFrame))
@@ -96,6 +97,7 @@ test('an edited text position and dark paper survive reload in both the minimap 
     await page.locator('#id-text').fill('A label')
     await page.keyboard.press('Escape')
     await canvas.dblclick({position: {x: 320, y: 112}})
+    await openTransform(page)
     await page.getByLabel('X', {exact: true}).fill('43')
     const input = await page.locator('#id-text').boundingBox()
     const box = await canvas.boundingBox()
@@ -201,7 +203,7 @@ test('the editable example saves separately from the primary board', async t => 
     await page.keyboard.press('o')
     await drag(page, [340, 160], [540, 260])
     await page.goto('https://editor.test/?demo=release')
-    await page.getByLabel('Shape width').waitFor()
+    await page.getByRole('button', {name: 'Transform', exact: true}).waitFor()
     assert.equal(await rows.count(), 8)
     assert.equal(await page.getByRole('button', {name: 'Fill Sky'}).getAttribute('aria-pressed'), 'true')
     await page.keyboard.press('Delete')

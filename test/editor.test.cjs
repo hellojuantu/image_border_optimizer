@@ -2,7 +2,7 @@ const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const { readFile } = require('node:fs/promises')
 const path = require('node:path')
-const { editor, zoomAction, setZoom, showPanels, command, choose, setGrid, drag: dragOnCanvas, getBrowser } = require('../test-support/editor.cjs')
+const { editor, openTransform, zoomAction, setZoom, showPanels, command, choose, setGrid, drag: dragOnCanvas, getBrowser } = require('../test-support/editor.cjs')
 const JSZip = require('jszip')
 
 async function importTile(page) {
@@ -124,6 +124,7 @@ test('reverse drags and property edits agree for rectangles and ellipses', async
     for (const [tool, dimension, size] of [['Rectangle', 'Width', '120'], ['Ellipse', 'RadiusX', '60']]) {
         await drawShape(page, tool, [530, 330], [410, 250])
         await page.locator('.layer-label').first().click()
+        await openTransform(page)
         assert.equal(await field('X').inputValue(), '410')
         assert.equal(await field(dimension).inputValue(), size)
         await field('X').fill('50')

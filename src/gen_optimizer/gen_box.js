@@ -19,10 +19,6 @@ export default class GenBox extends GenShape {
     selected() {
         config.shapeBorder.value = this.border
         config.shapeColor.value = this.color
-        config.shapeX.value = this.x
-        config.shapeY.value = this.y
-        config.shapeWidth.value = this.w
-        config.shapeHeight.value = this.h
         if (this.fill !== undefined) {
             config.shapeFill.value = this.fill
         }
