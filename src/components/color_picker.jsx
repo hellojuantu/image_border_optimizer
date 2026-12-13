@@ -1,4 +1,4 @@
-import {GenComponent, useLayoutEffect, useRef, useState} from '@inktack/gen-optimizer'
+import {GenComponent} from '@inktack/gen-optimizer'
 import {inks} from '../config/config'
 import '../public/css/color_picker.css'
 
@@ -193,98 +193,6 @@ function Palette({fill, value, onChange}) {
                     aria-label={fill ? 'Fill ' + label : label} style={{'--ink': color}}
                     aria-pressed={value === color} onClick={() => onChange(color)}/>
             ))}
-        </div>
-    )
-}
-
-export function QuickColors({fields, change, selectedBounds}) {
-    const [showFill, setShowFill] = useState(false)
-    const ink = ['shapeColor', 'textColor', 'penColor'].find(key => fields['config.' + key])
-    const bar = useRef(null)
-    const pressed = useRef(null)
-
-    useLayoutEffect(() => {
-        const view = window.visualViewport
-        if (!view || !ink || (!selectedBounds && ink !== 'textColor')) {
-            return
-        }
-
-        const node = bar.current
-        const board = document.getElementById('id-canvas-area')
-        let lift = 0
-        const place = () => {
-            const target = document.getElementById('id-text')?.getBoundingClientRect() ?? selectedBounds?.()
-            if (!target || view.scale !== 1) {
-                node.style.translate = ''
-                node.style.visibility = ''
-                lift = 0
-                return
-            }
-
-            const colors = node.getBoundingClientRect()
-            const base = colors.bottom + lift
-            let bottom = Math.min(base, view.offsetTop + view.height - 8)
-            if (target.left < colors.right && target.right > colors.left && target.top - 8 < bottom && target.bottom + 8 > bottom - colors.height) {
-                bottom = target.top - 8
-            }
-
-            const top = Math.max(view.offsetTop, document.querySelector('.toolbar').getBoundingClientRect().bottom)
-            lift = base - bottom
-            node.style.visibility = bottom - colors.height < top ? 'hidden' : ''
-            node.style.translate = lift ? '0 ' + -lift + 'px' : ''
-        }
-
-        const edits = new MutationObserver(place)
-        edits.observe(document.getElementById('text-overlay'), {
-            subtree: true, childList: true, characterData: true, attributeFilter: ['style'],
-        })
-
-        const size = new ResizeObserver(place)
-        size.observe(node)
-        place()
-        board.addEventListener('viewchange', place)
-        view.addEventListener('resize', place)
-        view.addEventListener('scroll', place)
-        return () => {
-            edits.disconnect()
-            size.disconnect()
-            board.removeEventListener('viewchange', place)
-            view.removeEventListener('resize', place)
-            view.removeEventListener('scroll', place)
-            node.style.translate = ''
-            node.style.visibility = ''
-        }
-    }, [ink, selectedBounds])
-
-    if (!ink) {
-        return null
-    }
-
-    const press = event => {
-        event.preventDefault()
-        pressed.current = event.target
-    }
-
-    const checkPress = event => {
-        if (event.detail && pressed.current !== event.target) {
-            event.stopPropagation()
-        }
-
-        pressed.current = null
-    }
-
-    const hasFill = fields['config.shapeFill'] != null
-    const fill = hasFill && showFill
-    const name = fill ? 'shapeFill' : ink
-    const field = fields['config.' + name]
-    return (
-        <div className="quick-colors" ref={bar} role="group" aria-label="Quick colors"
-            onPointerDown={press} onPointerCancel={() => pressed.current = null} onClickCapture={checkPress}>
-            {hasFill ? <>
-                <button type="button" aria-pressed={!fill} onClick={() => setShowFill(false)}>Stroke</button>
-                <button type="button" aria-pressed={fill} onClick={() => setShowFill(true)}>Fill</button>
-            </> : <span>{field.label}</span>}
-            <Palette fill={fill} value={field.mixed ? '' : field.value} onChange={color => change(name, field, color)}/>
         </div>
     )
 }

@@ -26,6 +26,9 @@ export default class MobilePanels extends GenComponent {
             const panel = event.target.closest('[data-panel]')?.dataset.panel
             if (panel === 'canvases' && !compact.matches) {
                 this.setState(({collapsed}) => ({collapsed: !collapsed}))
+            } else if (panel === 'properties' && this.state.open === panel) {
+                this.closePanels()
+                this.props.page.textControl.focusInput()
             } else if (panel || this.state.open) {
                 this.setState(({open}) => ({open: panel && panel !== open ? panel : null}))
             }

@@ -51,48 +51,44 @@ async function placeText(page, x, y) {
     await drag(page, [x, y - 100], [x, y])
 }
 
-for (const tool of ['Rectangle', 'Text', 'Line']) {
-    test(`a touch selecting a ${tool} layer cannot activate the swatch that appears under it`, async t => {
-        const page = await phone(t)
-        const palette = page.getByRole('group', {name: 'Quick colors'})
-        if (tool === 'Line') {
-            await tap(page, 'More tools')
-        }
+test('phone colors are only in Properties and the area above the footer stays drawable', async t => {
+    const page = await phone(t)
+    await tap(page, 'Rectangle')
+    for (const width of [320, 390, 500, 549, 550, 700]) {
+        await page.setViewportSize({width, height: 844})
+        const tools = await page.getByRole('group', {name: 'Drawing tools'}).boundingBox()
+        const zoom = await page.getByRole('group', {name: 'Zoom', exact: true}).boundingBox()
+        const y = (width < 550 ? zoom.y : tools.y) - 30
+        assert.equal(await page.evaluate(y => document.elementFromPoint(innerWidth / 2, y).id, y), 'id-canvas')
+        assert.ok(await page.getByRole('button', {name: 'Red', exact: true}).isHidden())
+    }
 
-        await tap(page, tool)
-        const red = palette.getByRole('button', {name: 'Red'})
-        const box = await red.boundingBox()
-        const x = Math.round(box.x + box.width / 2)
-        const y = Math.round(box.y + box.height / 2)
-        if (tool === 'Rectangle') {
-            await drag(page, [x - 60, y - 100], [x + 60, y + 20])
-        } else if (tool === 'Line') {
-            await drag(page, [x, y - 100], [x, y + 20])
-        } else {
-            await placeText(page, x, y)
-        }
+    await page.setViewportSize({width: 500, height: 844})
+    await drag(page, [110, 700], [310, 580])
+    await tap(page, 'Properties')
+    await tap(page, 'Red')
+    await tap(page, 'Fill Sky')
+    await tap(page, 'Properties')
+    const [shape] = (await boardPanel(page)).layers
+    assert.equal(shape.color, '#d73739')
+    assert.equal(shape.fill, '#dceaff')
+    await tap(page, 'Undo')
+    await tap(page, 'Canvases and layers')
+    await page.getByRole('region', {name: 'Layers'}).getByRole('button', {name: 'Rectangle', exact: true}).tap()
+    await tap(page, 'Properties')
+    assert.equal(await page.getByLabel('Fill', {exact: true}).getAttribute('value'), 'none')
+    assert.equal(await page.getByLabel('Stroke color').getAttribute('value'), '#d73739')
+})
 
-        await page.touchscreen.tap(120, 300)
-        assert.ok(await palette.isHidden())
-        await page.touchscreen.tap(x, y)
-        assert.equal(await palette.getByRole('button', {name: 'Graphite'}).getAttribute('aria-pressed'), 'true')
-        await red.tap()
-        assert.equal(await red.getAttribute('aria-pressed'), 'true')
-        await palette.getByRole('button', {name: 'Blue'}).press('Enter')
-        await tap(page, 'Properties')
-        const color = tool === 'Text' ? 'Text color' : 'Stroke color'
-        assert.equal(await page.getByLabel(color).getAttribute('value'), '#245dd1')
-    })
+async function assertTextVisible(page, name = 'Text') {
+    const input = page.getByRole('textbox', {name, exact: true})
+    assert.ok(await input.evaluate(node => {
+        const rect = node.getBoundingClientRect()
+        return node.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2))
+    }))
 }
 
-async function assertColorsAboveText(page, name = 'Text') {
-    const palette = await page.getByRole('group', {name: 'Quick colors'}).boundingBox()
-    const text = await page.getByRole('textbox', {name, exact: true}).boundingBox()
-    const toolbar = await page.locator('.toolbar').boundingBox()
-    assert.ok(palette.y >= toolbar.y + toolbar.height && palette.y + palette.height < text.y)
-}
-
-test('double-tapping a rectangle under the usual palette position opens its label', async t => {
+test('double-tapping a rectangle just above the footer opens its label', async t => {
     const page = await phone(t)
     await tap(page, 'Rectangle')
     await drag(page, [105, 535], [225, 595])
@@ -104,21 +100,17 @@ test('double-tapping a rectangle under the usual palette position opens its labe
     assert.ok(await input.isVisible())
     await page.keyboard.type('Label')
     assert.equal(await input.innerText(), 'Label')
-    await assertColorsAboveText(page, 'Shape label')
+    await assertTextVisible(page, 'Shape label')
 })
 
-test('quick colors follow selected text when zooming and panning', async t => {
+test('selected text stays editable after zooming and panning', async t => {
     const page = await phone(t)
     await tap(page, 'Text')
     await page.touchscreen.tap(140, 646)
     await page.keyboard.type('Sample')
     await page.touchscreen.tap(120, 245)
     await page.touchscreen.tap(155, 646)
-    const palette = page.getByRole('group', {name: 'Quick colors'})
-    const original = await palette.boundingBox()
     await tap(page, 'Zoom in')
-    const above = await palette.boundingBox()
-    assert.ok(above.y + above.height < 693)
     const client = await page.context().newCDPSession(page)
     const pan = async dy => {
         const points = y => [{id: 1, x: 90, y}, {id: 2, x: 290, y}]
@@ -128,16 +120,14 @@ test('quick colors follow selected text when zooming and panning', async t => {
     }
 
     await pan(-100)
-    assert.deepEqual(await palette.boundingBox(), original)
     await pan(100)
-    assert.deepEqual(await palette.boundingBox(), above)
     await page.touchscreen.tap(155, 702)
     await page.touchscreen.tap(155, 702)
     assert.equal(await page.locator('#id-text').innerText(), 'Sample')
-    await assertColorsAboveText(page)
+    await assertTextVisible(page)
 })
 
-test('double-tapping existing text under the usual palette position opens that text for editing', async t => {
+test('double-tapping existing text just above the footer opens that text for editing', async t => {
     const page = await phone(t)
     await tap(page, 'Text')
     await placeText(page, 193, 702)
@@ -147,29 +137,29 @@ test('double-tapping existing text under the usual palette position opens that t
     const input = page.getByRole('textbox', {name: 'Text', exact: true})
     assert.ok(await input.isVisible())
     assert.equal(await input.innerText(), 'Sample')
-    await assertColorsAboveText(page)
+    await assertTextVisible(page)
 })
 
 test('double-tapping the canvas in Select keeps new text visible above the phone controls', async t => {
     const page = await phone(t)
     await page.touchscreen.tap(193, 702)
     await page.touchscreen.tap(193, 702)
-    await assertColorsAboveText(page)
+    await assertTextVisible(page)
     await page.keyboard.type('Demo')
-    await tap(page, 'Blue')
     assert.equal(await page.locator('#id-text').innerText(), 'Demo')
-    await assertColorsAboveText(page)
+    await assertTextVisible(page)
 })
 
-test('quick colors change text without hiding the edit or moving the caret', async t => {
+test('changing text color in Properties preserves the active edit and caret', async t => {
     const page = await phone(t)
-    const palette = page.getByRole('group', {name: 'Quick colors'})
     await tap(page, 'Text')
     await page.touchscreen.tap(195, 245)
     const input = page.getByRole('textbox', {name: 'Text', exact: true})
     await input.fill('Demo')
     await input.press('ArrowLeft')
-    await palette.getByRole('button', {name: 'Blue'}).tap()
+    await tap(page, 'Properties')
+    await tap(page, 'Blue')
+    await tap(page, 'Properties')
     assert.deepEqual(await input.evaluate(node => {
         const box = node.getBoundingClientRect()
         return [
@@ -182,7 +172,6 @@ test('quick colors change text without hiding the edit or moving the caret', asy
     await page.keyboard.type('!')
     assert.equal(await input.innerText(), 'Dem!o')
     await tap(page, 'Properties')
-    assert.ok(await palette.isHidden())
     assert.equal(await page.getByLabel('Text color').getAttribute('value'), '#245dd1')
 })
 
@@ -192,75 +181,6 @@ const resizeKeyboard = (page, height, offsetTop) => page.evaluate(([height, offs
     Object.defineProperty(view, 'offsetTop', {value: offsetTop, configurable: true})
     view.dispatchEvent(new Event('resize'))
 }, [height, offsetTop])
-
-test('quick colors follow multiline edits while the keyboard stays open', async t => {
-    const page = await phone(t)
-    await tap(page, 'Text')
-    await page.touchscreen.tap(165, 345)
-    await page.keyboard.type('First')
-    await resizeKeyboard(page, 435, 0)
-    const palette = page.getByRole('group', {name: 'Quick colors'})
-    const original = await palette.boundingBox()
-    assert.ok(original.y > 360 && original.y + original.height <= 435)
-    await page.keyboard.press('Enter')
-    await page.keyboard.type('Second')
-    await page.keyboard.press('Enter')
-    await page.keyboard.type('Third')
-    await assertColorsAboveText(page)
-    await page.locator('#id-text').fill('First')
-    assert.deepEqual(await palette.boundingBox(), original)
-})
-
-test('text colors stay reachable as the on-screen keyboard changes the visual viewport', async t => {
-    const page = await phone(t)
-    await tap(page, 'Text')
-    await page.touchscreen.tap(195, 245)
-    await page.keyboard.type('Demo')
-    const palette = page.getByRole('group', {name: 'Quick colors'})
-    const original = await palette.boundingBox()
-    for (const [height, offset] of [[435, 0], [245, 30]]) {
-        await resizeKeyboard(page, height, offset)
-        const box = await palette.boundingBox()
-        assert.ok(box.y >= offset && box.y + box.height <= offset + height)
-        assert.ok(box.y > 260 || box.y + box.height < 230)
-    }
-
-    await resizeKeyboard(page, 844, 0)
-    assert.deepEqual(await palette.boundingBox(), original)
-})
-
-test('quick stroke and fill share the inspector values and keep touch targets clear', async t => {
-    const page = await phone(t)
-    const palette = page.getByRole('group', {name: 'Quick colors'})
-    assert.ok(await palette.isHidden())
-    await tap(page, 'Rectangle')
-    await drag(page, [80, 160], [220, 240])
-    for (const [width, height] of [[390, 844], [320, 568], [568, 320], [844, 390]]) {
-        await page.setViewportSize({width, height})
-        const box = await palette.boundingBox()
-        assert.ok(box.y > height / 2 && box.x >= 0 && box.x + box.width <= width)
-        assert.deepEqual(await palette.getByRole('button').evaluateAll(buttons => buttons.filter(button => {
-            const {x, y, width, height} = button.getBoundingClientRect()
-            return width < 32 || height < 32 || !button.contains(document.elementFromPoint(x + width / 2, y + height / 2))
-        }).map(button => button.outerHTML)), [])
-    }
-
-    await tap(page, 'Red')
-    await tap(page, 'Fill')
-    await tap(page, 'Fill Sky')
-    await tap(page, 'Properties')
-    assert.ok(await palette.isHidden())
-    assert.equal(await page.getByLabel('Stroke color').getAttribute('value'), '#d73739')
-    assert.equal(await page.getByLabel('Fill', {exact: true}).getAttribute('value'), '#dceaff')
-    await tap(page, 'Undo')
-    assert.ok(await palette.isHidden())
-    await tap(page, 'Canvases and layers')
-    await page.getByRole('region', {name: 'Layers'}).getByRole('button', {name: 'Rectangle', exact: true}).tap()
-    assert.ok(await palette.isHidden())
-    await tap(page, 'Properties')
-    assert.equal(await page.getByLabel('Fill', {exact: true}).getAttribute('value'), 'none')
-    assert.equal(await page.getByLabel('Stroke color').getAttribute('value'), '#d73739')
-})
 
 test('landscape controls clear the safe area and leave the hidden inspector drawable', async t => {
     const page = await phone(t)
@@ -276,9 +196,8 @@ test('landscape controls clear the safe area and leave the hidden inspector draw
         const exportButton = await page.getByRole('button', {name: 'Export', exact: true}).boundingBox()
         assert.ok(panels.x + panels.width < zoom.x)
         assert.ok(history.x + history.width < exportButton.x)
-        const colors = await page.getByRole('group', {name: 'Quick colors'}).boundingBox()
         const tools = await page.getByRole('group', {name: 'Drawing tools'}).boundingBox()
-        assert.ok(colors.y + colors.height < tools.y)
+        assert.equal(await page.evaluate(y => document.elementFromPoint(innerWidth / 2, y).id, tools.y - 30), 'id-canvas')
         assert.equal(await page.evaluate(() => document.elementFromPoint(innerWidth - 75, 160).id), 'id-canvas')
     }
 })
@@ -588,15 +507,28 @@ test('find keeps the current match between the search bar and the on-screen keyb
     await page.setViewportSize({width: 844, height: 390})
     await resizeKeyboard(page, 190, 0)
     await checkMatch(190, 0)
-    const colors = page.getByRole('group', {name: 'Quick colors'})
-    assert.ok(await colors.isHidden())
     await tap(page, 'Close search')
     await resizeKeyboard(page, 390, 0)
-    await colors.waitFor()
+    assert.ok(await page.getByRole('button', {name: 'Properties'}).isVisible())
+})
+
+test('the top resize handle of a rotated ellipse is draggable on a phone', async t => {
+    const page = await phone(t)
+    await page.setViewportSize({width: 320, height: 568})
+    await tap(page, 'More tools')
+    await tap(page, 'Ellipse')
+    await drag(page, [70, 275], [250, 455])
+    await drag(page, [160, 251], [240, 285])
+    const top = 365 - 90 * Math.sqrt(2)
+    await drag(page, [160, top], [160, top - 30])
+    const [ellipse] = (await boardPanel(page)).layers
+    assert.equal(ellipse.angle, Math.PI / 4)
+    assert.ok(Math.abs(ellipse.w - (180 + 30 / Math.sqrt(2))) < 1)
+    assert.equal(ellipse.w, ellipse.h)
 })
 
 for (const tool of ['Rectangle', 'Pen']) {
-    test('quick colors leave the rotation and corner handles of a ' + tool + ' clear', async t => {
+    test(tool + ' handles stay clear above the phone toolbar', async t => {
         const page = await phone(t)
         await page.setViewportSize({width: 320, height: 568})
         await tap(page, tool)
@@ -606,10 +538,6 @@ for (const tool of ['Rectangle', 'Pen']) {
             await page.touchscreen.tap(160, 373)
         }
 
-        const palette = page.getByRole('group', {name: 'Quick colors'})
-        await palette.waitFor()
-        const box = await palette.boundingBox()
-        assert.ok(box.y + box.height <= 291 - 8)
         for (const [x, y] of [[160, 291], [70, 430], [250, 430]]) {
             assert.equal(await page.evaluate(([x, y]) => document.elementFromPoint(x, y).id, [x, y]), 'id-canvas')
         }
