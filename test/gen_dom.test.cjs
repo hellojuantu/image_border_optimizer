@@ -268,3 +268,32 @@ test('a sibling render failure does not swallow completed updates and callbacks'
 
     assert.deepEqual(result, ['B1', 'callback', 'sibling'])
 })
+
+test('a reused view keeps controlled fields and nested components live', async t => {
+    const page = await openRuntime(t, '<main></main>')
+    const result = await page.evaluate(async () => {
+        const {createRoot, h, GenComponent} = await import('/index.js')
+        const root = createRoot(document.querySelector('main'))
+        let counter
+        class Counter extends GenComponent {
+            state = {value: 0}
+            render() {
+                counter = this
+                return h('output', null, this.state.value)
+            }
+        }
+
+        const fixed = h('section', null, h('span', null, 'Note'))
+        const form = h('form', null, h('label', null, h('input', {value: 'Saved'})))
+        const view = h('div', null, fixed, form, h(Counter))
+        root.render(view)
+        const input = document.querySelector('input')
+        const span = document.querySelector('span')
+        input.value = 'Edited'
+        counter.setState({value: 1})
+        root.render(view)
+        return [input.value, document.querySelector('output').textContent, span === document.querySelector('span')]
+    })
+
+    assert.deepEqual(result, ['Saved', '1', true])
+})
