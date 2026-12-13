@@ -91,9 +91,7 @@ test('Insert image and an image paste add editable layers to the current canvas'
     assert.equal((await boardPanel(page)).layers[0].x, x + 60)
 })
 
-test('switching canvases while an image decodes cancels the import', async t => {
-    const page = await editor(t)
-    await command(page, 'New canvas')
+async function startImageDecode(page) {
     await page.evaluate(() => {
         const decode = HTMLImageElement.prototype.decode
         HTMLImageElement.prototype.decode = async function () {
@@ -109,6 +107,28 @@ test('switching canvases while an image decodes cancels the import', async t => 
 
     await picker.setFiles('test/fixtures/tile.png')
     await page.waitForFunction(() => !!window.finishDecode)
+}
+
+test('undo while an image decodes keeps the import on the same canvas as a new undo step', async t => {
+    const page = await editor(t)
+    await page.keyboard.press('r')
+    await drag(page, [300, 180], [460, 240])
+    await startImageDecode(page)
+    const rows = page.locator('.layer-label')
+    await page.keyboard.press('Control+z')
+    await rows.first().waitFor({state: 'detached'})
+    await page.evaluate(() => window.finishDecode())
+    await page.locator('#app[aria-busy=false]').waitFor({state: 'attached'})
+    assert.equal(await page.getByText('Canvas changed. Try importing again.').count(), 0)
+    assert.deepEqual(await rows.allInnerTexts(), ['tile.png'])
+    await page.keyboard.press('Control+z')
+    await rows.first().waitFor({state: 'detached'})
+})
+
+test('switching canvases while an image decodes cancels the import', async t => {
+    const page = await editor(t)
+    await command(page, 'New canvas')
+    await startImageDecode(page)
     const canvases = page.locator('.image-name')
     await canvases.first().press('Space')
     assert.equal(await canvases.first().getAttribute('aria-current'), 'true')
