@@ -92,3 +92,56 @@ test('Insert image and an image paste add editable layers to the current canvas'
     await rows.first().click()
     assert.equal(await x.inputValue(), '305')
 })
+
+test('switching canvases while an image decodes cancels the import', async t => {
+    const page = await editor(t)
+    await command(page, 'New canvas')
+    await page.evaluate(() => {
+        const decode = HTMLImageElement.prototype.decode
+        HTMLImageElement.prototype.decode = async function () {
+            await decode.call(this)
+            await new Promise(resolve => window.finishDecode = resolve)
+        }
+    })
+
+    const [picker] = await Promise.all([
+        page.waitForEvent('filechooser'),
+        page.getByRole('button', {name: 'Insert image'}).click(),
+    ])
+
+    await picker.setFiles('test/fixtures/tile.png')
+    await page.waitForFunction(() => !!window.finishDecode)
+    const canvases = page.locator('.image-name')
+    await canvases.first().press('Space')
+    assert.equal(await canvases.first().getAttribute('aria-current'), 'true')
+    await page.evaluate(() => window.finishDecode())
+    await page.locator('#app[aria-busy=false]').waitFor({state: 'attached'})
+    const layers = page.locator('.layer-label')
+    assert.equal(await layers.count(), 0)
+    await page.getByText('Canvas changed. Try importing again.').waitFor()
+    await canvases.last().click()
+    assert.equal(await layers.count(), 0)
+})
+
+test('context paste uses the plain text of copied layers from another tab', async t => {
+    const source = await editor(t)
+    assert.ok(await clipboard(source, 'paste', 'Roadmap'))
+    assert.ok(await clipboard(source, 'copy'))
+    const data = await source.evaluate(() => Object.fromEntries(
+        window.transfer.types.map(type => [type, window.transfer.getData(type)])
+    ))
+
+    const page = await editor(t)
+    await page.evaluate(data => {
+        navigator.clipboard.read = async () => [{
+            types: Object.keys(data),
+            getType: async type => new Blob([data[type]], {type}),
+        }]
+    }, data)
+
+    await page.locator('#id-canvas').click({position: {x: 350, y: 180}, button: 'right'})
+    await page.getByRole('menuitem', {name: 'Paste', exact: true}).click()
+    const layer = page.locator('.layer-label')
+    await layer.or(page.getByText('Nothing to paste.')).waitFor()
+    assert.deepEqual(await layer.allInnerTexts(), ['Roadmap'])
+})
