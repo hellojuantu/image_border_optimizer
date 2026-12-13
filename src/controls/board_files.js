@@ -10,7 +10,6 @@ function isStarter(page) {
 
 export function bindBoardFiles(page) {
     const {scene} = page
-    const input = document.getElementById('board-upload')
     let opening = false
     const busy = () => page.exporting || page.optimizer.drawing || page.viewport.pan || document.querySelector('dialog[open]')
 
@@ -72,7 +71,7 @@ export function bindBoardFiles(page) {
             if (key === 's') {
                 save()
             } else {
-                input.click()
+                page.pickers.board.current.click()
             }
         }
     })

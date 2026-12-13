@@ -16,11 +16,13 @@ type Events = HTMLElementEventMap & {
     MouseUp: MouseEvent
     ContextMenu: MouseEvent
 }
+export type RefObject<T extends Element> = {current: T | null}
+export function createRef<T extends Element = Element>(): RefObject<T>
 export type DOMProps<T extends Element = Element> = {
     [name: string]: Attribute | object | Handler<Event>
     [event: `on${string}`]: Handler<Event> | null | undefined
     key?: string | number | object | null
-    ref?: ((node: T | null) => void) | null
+    ref?: RefObject<T> | ((node: T | null) => void) | null
     style?: Style | null
     checked?: boolean | null
     defaultChecked?: boolean | null

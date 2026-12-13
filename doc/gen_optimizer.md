@@ -84,7 +84,7 @@ root.render(<Picker/>)
 Add a canvas to the picker. Replace the **entire** contents of `.cache/gen-demo/main.jsx` with this module. Rebuild with the [same webpack command](#write-a-component) and refresh the page.
 
 ```jsx
-import {createRoot, GenComponent, GenOptimizer, GenScene} from '@inktack/gen-optimizer'
+import {createRef, createRoot, GenComponent, GenOptimizer, GenScene} from '@inktack/gen-optimizer'
 
 const width = 280
 const height = 140
@@ -116,7 +116,7 @@ class DotScene extends GenScene {
 	restore() {
 		this.onResolutionChange()
 		const controls = this.bindComponent('controls', new Controls(this))
-		controls.mount(document.querySelector('#controls'))
+		controls.mount(controlsHost.current)
 
 		this.optimizer.registerPointer((event, action, point) => {
 			if (action === 'down' || action === 'move') {
@@ -147,20 +147,23 @@ class DotScene extends GenScene {
 	}
 }
 
+const canvas = createRef()
+const controlsHost = createRef()
+const stop = createRef()
 const root = createRoot(document.querySelector('main'))
 root.render(
 	<>
-		<canvas aria-label="Move the dot" style={{background: '#eef3f3', touchAction: 'none'}}/>
-		<div id="controls"/>
-		<button type="button" id="stop">Stop</button>
+		<canvas ref={canvas} aria-label="Move the dot" style={{background: '#eef3f3', touchAction: 'none'}}/>
+		<div id="controls" ref={controlsHost}/>
+		<button type="button" id="stop" ref={stop}>Stop</button>
 	</>
 )
 
-const engine = new GenOptimizer(document.querySelector('canvas'), {
+const engine = new GenOptimizer(canvas.current, {
 	pixelRatio: () => window.devicePixelRatio || 1,
 })
 const scene = new DotScene(engine)
-scene.listen(document.querySelector('#stop'), 'click', () => {
+scene.listen(stop.current, 'click', () => {
 	engine.destroy()
 	root.unmount()
 })
@@ -185,6 +188,7 @@ The [manifest](../packages/gen-optimizer/package.json) exposes two import paths.
 | Export | Purpose |
 | --- | --- |
 | `createRoot(container)` | Own, update, and release the children of an element or document fragment. |
+| `createRef()` | Keep a reference to a mounted HTML or SVG element. |
 | `h(type, props, ...children)`, `createElement` | Construct a view in JavaScript. Both names refer to the same function. |
 | `element(view)` | Create a detached DOM element from one host view using the current document. Use a root if the view needs updates or managed teardown. |
 | `GenComponent` | Own state, render a view, and release resources. |
@@ -210,7 +214,9 @@ Use a stable `key` on each sibling that can move. A matching key and type preser
 
 For example, [LayerList](../src/components/layer_list.jsx) uses `<LayerRow key={shape} .../>` because each shape keeps its object identity. Use `key={record.id}` when a data refresh creates new objects for the same records.
 
-A host `ref` is a callback. The renderer calls it with the node after the tree update and with `null` when the ref changes or the node leaves the tree. A fresh inline function triggers both calls on every repaint. Keep a stable callback for work such as attaching an observer. On a component, `ref` is an ordinary prop. Forward it to a host element explicitly.
+Create an object ref once per host. A class can declare `field = createRef()` and render `<input ref={this.field}/>`. In TypeScript use `createRef<HTMLInputElement>()`. Read `this.field.current` in a mount hook or event handler. It starts at `null`, points at the committed element and returns to `null` on release. A keyed reorder retains the same node. Keep the ref outside `render` so an update preserves the handle. The [drawing example](#build-a-drawing-app) passes a canvas directly to the engine through a ref.
+
+Use a callback ref when attaching the element needs to run code. The renderer calls it with the node after the tree update and with `null` when the ref changes or the node leaves the tree. A fresh inline function triggers both calls on every repaint. Keep a stable callback for work such as attaching an observer. On a component, `ref` is an ordinary prop. Forward it to a host element explicitly.
 
 ### Attributes, styles, and events
 
@@ -248,7 +254,7 @@ Both `mount` and `buildWith` run synchronously and return the instance. A first 
 1. **First render.** Initialize `state` on the instance. The framework assigns props and calls `render(props)`. Keep render logic free of side effects when returning JSX.
 2. **Mount.** After the tree update and the component's host refs, `componentDidMount()` runs once per lifetime. Attach listeners or start observers here.
 3. **Update.** During `shouldComponentUpdate(nextProps, nextState)`, `this.props` and `this.state` still hold the previous values. Returning `false` commits the new values and skips both `render` and `componentDidUpdate`. Otherwise, the framework assigns the new values, renders, then calls `componentDidUpdate(previousProps, previousState)`.
-4. **Unmount.** The framework cancels pending work and calls `componentWillUnmount()` if the mount hook stage began. It clears props, aborts listeners, runs registered cleanup callbacks in order, and unmounts the owned view. For a renderer-owned tree the hook runs before the host is removed. Releasing a ref calls it with `null` only if it received a node. A ref scheduled for a discarded mount never attaches. The [cleanup tests](../test/gen_cleanup.test.cjs) cover these cases.
+4. **Unmount.** The framework cancels pending work and calls `componentWillUnmount()` if the mount hook stage began. It clears props, aborts listeners, runs registered cleanup callbacks in order, and unmounts the owned view. For a renderer-owned tree the hook runs before the host is removed. Releasing a callback ref calls it with `null` only if it received a node. A ref scheduled for a discarded mount never attaches. The [cleanup tests](../test/gen_cleanup.test.cjs) cover these cases.
 
 Use `this.listen(target, type, handler, options?)` to scope a native listener to the active lifetime. The component supplies its own abort signal. Register other cleanup with `this.onCleanup(callback)`, as the [gallery](../src/components/examples.jsx) does for an observer. Capture `const signal = this.signal` before asynchronous work and check `signal.aborted` after awaiting it. A remounted instance has a different signal.
 

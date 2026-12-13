@@ -340,3 +340,56 @@ test('capture and bubble handlers coexist, update independently and detach on un
         'target capture', 'target', 'bubble', 'double', 'pointer',
     ])
 })
+
+test('object refs follow the committed host across reuse, replacement and cleanup', async t => {
+    const page = await openRuntime(t, '<main></main>')
+    const result = await page.evaluate(async () => {
+        const {h, createRef, createRoot, GenComponent} = await import('/index.js')
+        const root = createRoot(document.querySelector('main'))
+        const field = createRef()
+        const log = [field.current]
+        class Field extends GenComponent {
+            render({tag, target}) {
+                return h(tag, {ref: target})
+            }
+
+            componentDidMount() {
+                log.push(field.current.isConnected)
+            }
+        }
+
+        const render = (tag, target) => root.render(h(Field, {tag, target}))
+        render('input', field)
+        const first = field.current
+        render('input', field)
+        log.push(field.current === first)
+        render('textarea', field)
+        log.push(first.isConnected, field.current.tagName)
+        const other = createRef()
+        render('textarea', other)
+        log.push(field.current, other.current.tagName)
+        root.unmount()
+        log.push(other.current)
+        return log
+    })
+
+    assert.deepEqual(result, [null, true, true, false, 'TEXTAREA', null, 'TEXTAREA', null])
+})
+
+test('releasing an older root cannot clear a ref already attached to a new host', async t => {
+    const page = await openRuntime(t, '<main></main><aside></aside>')
+    const result = await page.evaluate(async () => {
+        const {h, createRef, createRoot} = await import('/index.js')
+        const ref = createRef()
+        const a = createRoot(document.querySelector('main'))
+        const b = createRoot(document.querySelector('aside'))
+        a.render(h('input', {ref}))
+        b.render(h('button', {ref}))
+        a.unmount()
+        const tag = ref.current.tagName
+        b.unmount()
+        return [tag, ref.current]
+    })
+
+    assert.deepEqual(result, ['BUTTON', null])
+})
