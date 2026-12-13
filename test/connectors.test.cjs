@@ -22,6 +22,7 @@ async function verifyInk(page, ink, blank) {
         const context = canvas.getContext('2d')
         return points.map(([x, y]) => context.getImageData(x, y, 1, 1).data[3])
     }, points)
+
     points.forEach(([x, y], i) => assert.equal(alpha[i] > 0, i < ink.length, 'connector pixel at ' + x + ', ' + y))
 }
 

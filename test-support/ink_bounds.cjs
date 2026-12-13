@@ -17,6 +17,7 @@ async function inkBounds(page, clip) {
                 }
             }
         }
+
         return [left, top, right, bottom]
     }, [...png])
 }

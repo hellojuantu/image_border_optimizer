@@ -95,8 +95,10 @@ function showExamples(scene, examples) {
             examples.forEach((entry, index) => {
                 grid.children[index].hidden = section !== 'All' && entry.section !== section
             })
+
             grid.scrollTop = 0
         }
+
         filters.append(button)
     }
 
@@ -106,6 +108,7 @@ function showExamples(scene, examples) {
         scene.lifetime.signal.removeEventListener('abort', close)
         previews.disconnect()
     }, {once: true})
+
     document.body.append(dialog)
     dialog.showModal()
     return dialog

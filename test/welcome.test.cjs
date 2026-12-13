@@ -59,6 +59,7 @@ test('Getting started opens images and editable boards through their own file ch
     await board.setFiles({
         name: download.suggestedFilename(), mimeType: 'application/octet-stream', buffer: await readFile(await download.path()),
     })
+
     await page.locator('.image-block').nth(1).waitFor()
     assert.deepEqual(await page.locator('.image-name').allInnerTexts(), ['Whiteboard.png', 'tile.png'])
     assert.ok(await welcome(page).isHidden())
@@ -138,6 +139,7 @@ test('inserted images and pasted text leave the starter state', async t => {
         clipboardData.setData('text/plain', 'Notes')
         document.body.dispatchEvent(new ClipboardEvent('paste', {bubbles: true, cancelable: true, clipboardData}))
     })
+
     await paste.locator('.layer-label').waitFor()
     assert.ok(await welcome(paste).isHidden())
 })

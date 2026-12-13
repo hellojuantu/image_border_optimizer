@@ -198,6 +198,7 @@ function sailPanel(x, y, width, height, color) {
         const outer = [x + width * i / rows, v]
         path.push(...(i % 2 ? [inner, inner, outer, outer] : [outer, outer, inner, inner]))
     }
+
     path.push([x, y + height], [x, y + height], [x, y], [x, y], [x + width, y + height])
     return pen(path, {color, border: 12})
 }

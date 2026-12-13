@@ -23,6 +23,7 @@ async function open(page, file, shortcut = false) {
         page.waitForEvent('filechooser'),
         shortcut ? page.keyboard.press('Control+o') : command(page, 'Open board'),
     ])
+
     assert.equal(await chooser.element().getAttribute('accept'), '.board')
     await chooser.setFiles(file)
 }
@@ -62,6 +63,7 @@ test('the menu saves and reopens editable grouped connectors and framed images i
     await drop(source.locator('.left'), {
         name: 'map.png', buffer: await readFile('test/fixtures/tile.png'), mimeType: 'image/png',
     })
+
     await source.locator('.image-block').nth(1).waitFor()
     await source.getByLabel('Padding').fill('42')
     await source.locator('.image-name').first().click()
@@ -193,6 +195,7 @@ test('a cleared font and a decodable image with a generic MIME type can round-tr
     await source.locator('#image-upload-input').setInputFiles({
         name: 'tile.bin', mimeType: 'application/octet-stream', buffer: await readFile('test/fixtures/tile.png'),
     })
+
     await source.locator('.image-block').nth(1).waitFor()
     const image = await png(source, 1)
     const page = await editor(t)

@@ -72,5 +72,6 @@ export function example(slug, title, records) {
             layer.nodeId = slug + '-' + index
         }
     })
+
     return {slug, title, layers}
 }

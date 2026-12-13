@@ -42,6 +42,7 @@ test('a short arrow label clears both wings, remains editable and is included in
         page.waitForEvent('download'),
         page.getByTitle('Export PNG').click(),
     ])
+
     const png = await readFile(await download.path())
     assert.ok(png.readUInt32BE(20) > 90)
     const labelInk = await page.evaluate(async bytes => {
@@ -50,6 +51,7 @@ test('a short arrow label clears both wings, remains editable and is included in
         ctx.drawImage(bitmap, 0, 0)
         return ctx.getImageData(40, 20, 40, 28).data.some((channel, i) => i % 4 === 0 && channel < 100)
     }, [...png])
+
     assert.ok(labelInk)
 })
 

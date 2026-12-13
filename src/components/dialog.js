@@ -24,6 +24,7 @@ export function createDialog(title, className) {
             dialog.close()
         }
     })
+
     return dialog
 }
 
@@ -36,6 +37,7 @@ export function openDialog(title, action, onSubmit, {compact = false, destructiv
                 <button type="button" data-value="action.cancel">Cancel</button>
                 <button type="submit" data-value="action.confirm"></button>
             </div>`)
+
     const [cancel, submit] = form.querySelectorAll('.actions button')
     submit.textContent = action
     submit.className = destructive ? 'danger' : 'primary'
@@ -52,6 +54,7 @@ export function openDialog(title, action, onSubmit, {compact = false, destructiv
             dialog.close()
         }
     }
+
     return {
         fields: form.querySelector('.fields'),
         submit,

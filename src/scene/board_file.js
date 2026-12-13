@@ -23,6 +23,7 @@ export function writeBoard({panels, index}) {
 
         return key === 'view' ? undefined : value
     })
+
     const header = new Blob([data])
     check(header.size <= headerLimit)
     const size = new DataView(new ArrayBuffer(4))
@@ -97,6 +98,7 @@ function readLayer(layer, source) {
                 record[key] = layer[key]
             }
         }
+
         return record
     }
 
@@ -149,6 +151,7 @@ function readPanel(panel, source) {
         const value = panel.frame[key]
         frame[key] = field.type === 'color' ? color(value) : number(value, field.min, field.max)
     }
+
     const layers = panel.layers.map(layer => readLayer(layer, source))
     const groupLocks = new Map()
     for (const layer of layers) {

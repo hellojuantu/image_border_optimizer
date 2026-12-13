@@ -50,6 +50,7 @@ export default class CommandMenu extends GenComponent {
             this.state = {...this.state, open: false}
             this.expand(false)
         })
+
         if (this.inline) {
             this.listen(this.inline, 'change', () => {
                 this.close()
@@ -68,6 +69,7 @@ export default class CommandMenu extends GenComponent {
                 this.returnToTrigger()
             }
         })
+
         this.listen(this.menu, 'keydown', event => {
             if (!this.state.open) {
                 return
@@ -99,16 +101,19 @@ export default class CommandMenu extends GenComponent {
                 commands.at(positions[event.key]).focus()
             }
         })
+
         this.listen(this.menu, 'click', event => {
             if (this.state.open && event.target.closest('.command')) {
                 this.returnToTrigger()
             }
         }, true)
+
         const dismissOutside = event => {
             if (!this.trigger.contains(event.target) && !this.menu.contains(event.target)) {
                 this.close()
             }
         }
+
         this.listen(document, 'pointerdown', dismissOutside, true)
         this.listen(document, 'focusin', dismissOutside)
         this.listen(window, 'blur', () => this.close())

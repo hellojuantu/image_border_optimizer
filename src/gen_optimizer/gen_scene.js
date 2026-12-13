@@ -25,6 +25,7 @@ export default class GenScene {
 
             this.pageClass[c] = prop[c]
         }
+
         return this
     }
 
@@ -56,6 +57,7 @@ export default class GenScene {
         for (const name of this.components.keys()) {
             this.unbindComponent(name)
         }
+
         this.message.stack.remove()
     }
 

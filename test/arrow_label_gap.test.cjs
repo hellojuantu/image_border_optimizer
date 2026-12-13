@@ -54,6 +54,7 @@ test('batch export leaves a non-active board’s paper visible between label gly
     const page = await editor(t, () => {
         window.showSaveFilePicker = undefined
     })
+
     const input = await labelArrow(page)
     await input.fill('I            I')
     await input.press('Escape')
@@ -62,6 +63,7 @@ test('batch export leaves a non-active board’s paper visible between label gly
         page.waitForEvent('download'),
         page.getByRole('button', {name: 'Export all'}).click(),
     ])
+
     const zip = await JSZip.loadAsync(await readFile(await file.path()))
     const bytes = await zip.file('Whiteboard.png').async('uint8array')
     const pixel = await page.evaluate(async data => {
@@ -70,5 +72,6 @@ test('batch export leaves a non-active board’s paper visible between label gly
         context.drawImage(bitmap, 0, 0)
         return Array.from(context.getImageData(bitmap.width / 2, bitmap.height / 2, 1, 1).data)
     }, bytes)
+
     assert.deepEqual(pixel, [170, 221, 204, 255])
 })

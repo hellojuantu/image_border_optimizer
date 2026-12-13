@@ -102,6 +102,7 @@ test('a borderless image can supply color without hiding strokes on other layers
         page.waitForEvent('filechooser'),
         button(page, 'Insert image').click(),
     ])
+
     await picker.setFiles('test/fixtures/tile.png')
     await page.locator('.layer-label').first().getByText('tile.png').waitFor()
     await button(page, 'Blue').click()

@@ -39,6 +39,7 @@ test('theme remains usable when local storage is blocked', async t => {
             throw new DOMException('Blocked', 'SecurityError')
         }})
     })
+
     await menu(page).click()
     assert.ok(await mode(page, 'System').isChecked())
     await mode(page, 'Dark').check()
@@ -71,6 +72,7 @@ test('dark ink and map preserve inserted pixels, board data, PNG bytes and undo 
         dataTransfer.items.add(new File([await tile.convertToBlob()], 'tile.png', {type: 'image/png'}))
         element.dispatchEvent(new DragEvent('drop', {dataTransfer, clientX: 420, clientY: 260}))
     })
+
     await page.locator('.layer-label').waitFor()
     await page.keyboard.press('r')
     await drag(page, [340, 140], [565, 345])
@@ -104,6 +106,7 @@ test('a framed image keeps its pixels when the surrounding workspace goes dark',
         await new Promise(requestAnimationFrame)
         return canvas.toDataURL()
     })
+
     const surface = () => page.locator('#id-canvas-wrapper').evaluate(element => getComputedStyle(element).backgroundColor)
     const before = await frame()
     const light = await surface()

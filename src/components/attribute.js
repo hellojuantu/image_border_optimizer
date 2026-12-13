@@ -51,6 +51,7 @@ export default class Attribute extends GenComponent {
             shapeX: (shape, x) => shape.moveTo(x, shape.y),
             shapeY: (shape, y) => shape.moveTo(shape.x, y),
         }
+
         const form = e('.gen-attribute')
         this.listen(form, 'submit', event => event.preventDefault())
         this.listen(form, 'keydown', event => {
@@ -61,12 +62,14 @@ export default class Attribute extends GenComponent {
                 this.control.textControl.focusInput()
             }
         })
+
         this.listen(form, 'focusout', ({target}) => {
             const field = this.fields[target.dataset.value]
             if (field && target.type === 'number') {
                 target.value = displayValue(field)
             }
         })
+
         this.listen(form, 'input', ({target}) => {
             if (this.control.shapeControl.selection.hasLocked) {
                 return
@@ -213,6 +216,7 @@ export default class Attribute extends GenComponent {
                     textControl.focusInput()
                     optimizer.requestDraw()
                 })
+
                 form.append(typography)
                 continue
             }
@@ -233,6 +237,7 @@ export default class Attribute extends GenComponent {
                     label: field.label, name, value: field.value,
                     options: field.options.map(value => [value, value]),
                 })
+
                 choice.querySelector('button').id = id
                 choice.querySelector('input').dataset.value = key
                 row.append(choice)
@@ -265,6 +270,7 @@ export default class Attribute extends GenComponent {
                         input.setAttribute('aria-valuetext', percent.textContent)
                         input.style.setProperty('--progress', mixed ? '0%' : percent.textContent)
                     }
+
                     input.oninput = () => update(false)
                     update(field.mixed)
                     slider.append(input, percent)
@@ -299,10 +305,13 @@ function strokePattern(key, field, id) {
             for (const item of group.children) {
                 item.setAttribute('aria-pressed', String(item === button))
             }
+
             button.dispatchEvent(new Event('input', {bubbles: true}))
         }
+
         group.append(button)
     }
+
     group.firstChild.id = id
     return group
 }

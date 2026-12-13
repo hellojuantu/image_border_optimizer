@@ -95,6 +95,7 @@ test('a handle can cross the opposite corner even if a frame lands exactly at ze
         await new Promise(requestAnimationFrame)
         await new Promise(requestAnimationFrame)
     })
+
     await page.mouse.move(box.x + 470, box.y + 280)
     await page.mouse.up()
     assert.deepEqual(await page.locator('.layer-label').allInnerTexts(), ['Rectangle'])

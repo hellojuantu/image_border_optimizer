@@ -11,6 +11,7 @@ async function phone(t) {
         await page.close()
         assert.deepEqual(errors, [])
     })
+
     page.setDefaultTimeout(5000)
     await page.route('https://**/*', route => route.abort())
     await page.goto('file://' + path.resolve(__dirname, '../dist/index.html'))
@@ -31,12 +32,14 @@ test('phone and landscape layouts leave the entire workspace drawable between th
                 const {x, y, width, height} = button.getBoundingClientRect()
                 return width && !button.contains(document.elementFromPoint(x + width / 2, y + height / 2))
             })
+
             return {
                 center: document.querySelector('.center').clientWidth,
                 canvas: document.elementFromPoint(innerWidth / 2, innerHeight / 2).id,
                 blocked: blocked.map(button => button.title),
             }
         })
+
         assert.deepEqual(layout, {center: width, canvas: 'id-canvas', blocked: []})
         assert.ok(await page.locator('[data-minimap]').isHidden())
         assert.ok(await page.locator('[data-zoom-menu]').isHidden())
@@ -108,6 +111,7 @@ test('tapping the canvas dismisses mobile panels before drawing or editing text'
         assert.equal(await button.getAttribute('aria-expanded'), 'false')
         assert.equal(await page.locator('.layer-label').count(), 0)
     }
+
     await page.touchscreen.tap(90, 470)
     assert.equal(await page.locator('.layer-label').count(), 1)
     await tap(page, 'Text')
@@ -134,6 +138,7 @@ test('touch users can duplicate, lock and delete a single layer from its actions
         await menu.getByRole('menuitem', {name, exact: true}).tap()
         assert.ok(await menu.isHidden())
     }
+
     await choose('Duplicate')
     assert.equal(await rows.count(), 2)
     await choose('Lock')
@@ -183,6 +188,7 @@ test('touch users edit board settings in the main menu and see Properties only w
         await tap(page, 'Main menu')
         assert.equal(await page.locator(':popover-open').count(), 0)
     }
+
     await tap(page, 'Rectangle')
     assert.ok(await properties.isVisible())
     await tap(page, 'Select')

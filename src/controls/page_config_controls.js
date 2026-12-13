@@ -152,6 +152,7 @@ export default class PageConfigControls extends GenControls {
                 this.setTool(tool)
             })
         }
+
         this.toolLocked = false
         const lock = e('[data-lock]')
         sc.listen(lock, 'click', () => {
@@ -163,6 +164,7 @@ export default class PageConfigControls extends GenControls {
                 this.setTool('select')
             }
         })
+
         const picker = e('#layer-upload')
         sc.listen(e('[data-insert]'), 'click', () => picker.click())
         sc.listen(picker, 'change', () => {
@@ -176,6 +178,7 @@ export default class PageConfigControls extends GenControls {
         sc.listen(e('.zoom-input'), 'change', event => {
             event.target.value = config.zoom.value
         })
+
         for (const input of es('.canvas-hw-input')) {
             this.scene.listen(input, 'change', () => {
                 input.value = this.panel[input.dataset.prop]
@@ -201,6 +204,7 @@ export default class PageConfigControls extends GenControls {
             button.classList.toggle('shape-active', active)
             button.setAttribute('aria-pressed', String(active))
         }
+
         this.scene.getComponent('layers').highlight(this.shapeControl.selection.items)
         if (tool === 'pen') {
             config.penColor.value = config.penColor.default
@@ -285,10 +289,12 @@ export default class PageConfigControls extends GenControls {
             const overRail = clientX >= rect.left && clientX < rect.right && clientY >= rect.top && clientY < rect.bottom
             return rail.contains(event.target) || overRail ? rail : this.canvas
         }
+
         const clear = () => {
             rail.classList.remove('file-drop')
             this.canvas.classList.remove('file-drop')
         }
+
         for (const target of [rail, this.canvas]) {
             this.scene.listen(target, 'dragover', event => {
                 if (!event.dataTransfer.types.includes('Files')) {
@@ -301,11 +307,13 @@ export default class PageConfigControls extends GenControls {
                 rail.classList.toggle('file-drop', active === rail)
                 this.canvas.classList.toggle('file-drop', active === this.canvas)
             }, true)
+
             this.scene.listen(target, 'dragleave', event => {
                 if (!target.contains(event.relatedTarget)) {
                     clear()
                 }
             })
+
             this.scene.listen(target, 'drop', event => {
                 clear()
                 if (!event.dataTransfer.types.includes('Files')) {
@@ -364,6 +372,7 @@ export default class PageConfigControls extends GenControls {
         const name = persistedConfig.EXPORT_IMAGE_RULE.value === 'original'
             ? image.dataset.name.replace(/[\\/]/g, '_')
             : `${index + 1}.png`
+
         const blob = await this.canvasBlob(panel)
         const apiKey = persistedConfig.API_VALUE.value
         if (persistedConfig.API_TYPE.value !== 'tinyPng' || !apiKey) {
@@ -409,6 +418,7 @@ export default class PageConfigControls extends GenControls {
                         progress.style.width = percent + '%'
                     }
                 )
+
                 if (!saved) {
                     return
                 }
@@ -441,6 +451,7 @@ export default class PageConfigControls extends GenControls {
                 this.shapeControl.previewConnection(x, y, skipBinding)
             }
         }
+
         for (const key of ['Control', 'Meta']) {
             this.optimizer.registerAction(key, (status, event) => {
                 if (arrowPoint && !event.repeat) {
@@ -448,6 +459,7 @@ export default class PageConfigControls extends GenControls {
                 }
             })
         }
+
         this.cancelGesture = () => {
             arrowPoint = null
             if (gesture) {
@@ -457,6 +469,7 @@ export default class PageConfigControls extends GenControls {
                 this.optimizer.requestDraw()
             }
         }
+
         this.scene.listen(window, 'blur', this.cancelGesture)
         this.optimizer.registerPointer((event, action, point) => {
             const {x, y} = point

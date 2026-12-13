@@ -8,6 +8,7 @@ async function exportPng(page) {
         page.waitForEvent('download'),
         page.locator('.image-active').getByTitle('Export PNG').click(),
     ])
+
     return readFile(await download.path())
 }
 
@@ -25,9 +26,11 @@ test('an image fits on import and keeps independent zoom and PNG bounds after na
         context.fillRect(0, 0, tile.width, tile.height)
         return tile.toDataURL().split(',')[1]
     })
+
     await page.locator('#image-upload-input').setInputFiles({
         name: 'wide.png', mimeType: 'image/png', buffer: Buffer.from(pixels, 'base64'),
     })
+
     await page.locator('.image-block').nth(1).waitFor()
     const fit = Number(await zoom.inputValue())
     assert.ok(fit > 0 && fit < 100)
@@ -36,6 +39,7 @@ test('an image fits on import and keeps independent zoom and PNG bounds after na
         const bottom = document.querySelector('footer').getBoundingClientRect().top
         return [area.x + area.width / 2, (area.y + bottom) / 2]
     })
+
     await page.keyboard.press('r')
     await drag(page, [x, y], [x + 50, y + 50])
     assert.ok(Math.abs(Number(await page.getByLabel('X', {exact: true}).inputValue()) - 800) < 2)
@@ -71,11 +75,14 @@ test('the old workspace resets once and new whiteboard edits survive reload', as
                 source: {name: 'legacy.png'}, width: 256, height: 128, frame: {}, fixed: true,
                 layers: [{type: 'rect', x: 30, y: 20, w: 80, h: 40, color: '#123456', border: 2}],
             }
+
             workspace.put({panels: [panel], index: 0}, 'current')
             workspace.put('legacy data', 'example-release')
         }
+
         request.onsuccess = () => request.result.close()
     })
+
     await showPanels(page)
     const layers = page.locator('.layer-label')
     assert.equal(await layers.count(), 0)
@@ -86,6 +93,7 @@ test('the old workspace resets once and new whiteboard edits survive reload', as
     await page.keyboard.press('Escape')
     await page.waitForFunction(() =>
         getComputedStyle(document.querySelector('#id-canvas-wrapper')).backgroundColor === 'rgb(255, 255, 255)')
+
     const result = await page.evaluate(() => new Promise(resolve => {
         const request = indexedDB.open('image-border-optimizer')
         request.onsuccess = () => {
@@ -95,6 +103,7 @@ test('the old workspace resets once and new whiteboard edits survive reload', as
             db.close()
         }
     }))
+
     assert.deepEqual(result, {version: 4, removed: true})
     await page.keyboard.press('r')
     await drag(page, [350, 220], [450, 280])
@@ -118,6 +127,7 @@ test('the image size fields accept pointer input and resize the exported frame',
         await field.selectText()
         await page.keyboard.type(value)
     }
+
     const png = await exportPng(page)
     assert.equal(png.readUInt32BE(16), 340)
     assert.equal(png.readUInt32BE(20), 180)

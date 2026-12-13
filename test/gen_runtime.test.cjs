@@ -19,6 +19,7 @@ async function openRuntime(t) {
 
         return route.fulfill({contentType: 'text/javascript', path: 'src/gen_optimizer/' + name + '.js'})
     })
+
     await page.goto('https://runtime.test/')
     t.after(() => assert.deepEqual(errors, []))
     return page
@@ -44,10 +45,12 @@ test('a standalone canvas handles pointer and keyboard input, then releases the 
                 output.append(x + ',' + y + ' ')
             }
         })
+
         engine.registerAction('k', status => output.append(status + ' '))
         document.querySelector('button').onclick = () => engine.destroy()
         await engine.runWithScene(scene)
     })
+
     const canvas = page.locator('canvas')
     const click = () => canvas.click({position: {x: 50, y: 40}})
     await click()
@@ -71,6 +74,7 @@ test('explicit keys retain nodes across object replacement and reject duplicate 
                 node.textContent = item.name
             },
         })
+
         list.render([{id: 1, name: 'Draft'}])
         const original = parent.firstChild
         list.render([{id: 2, name: 'First'}, {id: 1, name: 'Published'}])
@@ -86,6 +90,7 @@ test('explicit keys retain nodes across object replacement and reject duplicate 
             names: Array.from(parent.children, node => node.textContent),
         }
     })
+
     assert.deepEqual(result, {retained: true, error: 'Duplicate list key', names: ['First', 'Published']})
 })
 
@@ -110,6 +115,7 @@ test('input, resize and frame requests wait for the scene to restore', async t =
                 output.append('click ')
             }
         })
+
         const started = engine.runWithScene(scene)
         engine.requestDraw()
         ratio = 2
@@ -121,6 +127,7 @@ test('input, resize and frame requests wait for the scene to restore', async t =
             engine.requestDraw()
         }
     })
+
     const output = page.locator('output')
     await page.keyboard.press('k')
     await page.locator('canvas').click()
@@ -143,6 +150,7 @@ test('resizing the canvas keeps logical pixels on the first high-density draw', 
         await engine.runWithScene(scene)
         return scene.context.getImageData(19, 19, 1, 1).data[3]
     })
+
     assert.equal(pixel, 255)
 })
 
@@ -167,5 +175,6 @@ test('destroy during restore cancels the first draw and pending frames', async t
         await new Promise(requestAnimationFrame)
         return events
     })
+
     assert.deepEqual(events, ['unmount'])
 })

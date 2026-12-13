@@ -54,6 +54,7 @@ function paint(canvas, panel, frame, {scale, dx, dy}) {
             shape.render(context)
         }
     }
+
     context.restore()
 }
 
@@ -90,12 +91,14 @@ export default class Minimap extends GenComponent {
                 this.setState({open: false})
             }
         })
+
         this.listen(this.map, 'pointerdown', event => this.start(event))
         this.listen(this.map, 'pointermove', event => {
             if (this.drag?.id === event.pointerId) {
                 this.pan(event)
             }
         })
+
         for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
             this.listen(this.map, type, event => {
                 if (this.drag?.id === event.pointerId) {
@@ -104,12 +107,14 @@ export default class Minimap extends GenComponent {
                 }
             })
         }
+
         this.listen(window, 'blur', () => {
             if (this.drag) {
                 this.release()
                 this.refresh()
             }
         })
+
         this.onCleanup(() => {
             this.state = {open: false}
             this.release()

@@ -24,6 +24,7 @@ async function exportBounds(page) {
         page.waitForEvent('download'),
         page.getByTitle('Export PNG', {exact: true}).click(),
     ])
+
     const png = await readFile(await download.path())
     const bounds = await page.evaluate(async bytes => {
         const image = await createImageBitmap(new Blob([Uint8Array.from(bytes)]))
@@ -47,6 +48,7 @@ async function exportBounds(page) {
                 }
             }
         }
+
         return {
             width,
             height,
@@ -55,6 +57,7 @@ async function exportBounds(page) {
             margins: [left, top, width - right - 1, height - bottom - 1],
         }
     }, [...png])
+
     assert.equal(bounds.cornerAlpha, 255, 'paper must fill the final exported pixel')
     return bounds
 }
@@ -145,6 +148,7 @@ test('an image layer can be selected and erased in the part moved beyond its ori
     for (const [name, value] of [['X', 400], ['Y', 240], ['Shape width', 200], ['Shape height', 80]]) {
         await page.getByLabel(name, {exact: true}).fill(String(value))
     }
+
     await drag(page, [500, 216], [564, 280])
     await page.keyboard.press('Escape')
     const {width, height} = await exportBounds(page)

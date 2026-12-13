@@ -40,8 +40,10 @@ function wrap(context, text, width) {
                 line += segment
             }
         }
+
         lines.push(line.trimEnd())
     }
+
     return lines
 }
 
@@ -70,6 +72,7 @@ function measure(context, label, box) {
 
         current = (low + high) / 2
     } while (high - low > 0.5 || !result)
+
     const metrics = fontMetrics(context, result.font)
     result.baseline = metrics.ascent + (result.lineHeight - metrics.lineHeight) / 2
     context.restore()
@@ -110,5 +113,6 @@ export function drawLabel(shape, context, layout) {
     layout.lines.forEach((line, index) => {
         context.fillText(line, x, layout.y + layout.baseline + index * layout.lineHeight)
     })
+
     context.restore()
 }

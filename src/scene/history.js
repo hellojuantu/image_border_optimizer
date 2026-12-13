@@ -120,9 +120,11 @@ export function setupHistory(scene, capture, restore, persist) {
             scene.optimizer.destroy()
         }
     })
+
     scene.listen(document, 'focusout', () => {
         editing = null
     })
+
     for (const type of ['input', 'submit', 'click', 'pointerup', 'dragend', 'keyup']) {
         scene.listen(document, type, save)
     }

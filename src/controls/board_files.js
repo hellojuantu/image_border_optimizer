@@ -64,6 +64,7 @@ export function bindBoardFiles(page) {
         open(input.files[0])
         input.value = ''
     })
+
     scene.listen(document.querySelector('[data-open-board]'), 'click', () => input.click())
     scene.listen(document.querySelector('[data-save-board]'), 'click', save)
     scene.listen(window, 'keydown', event => {
@@ -82,5 +83,6 @@ export function bindBoardFiles(page) {
             }
         }
     })
+
     return {open, save}
 }

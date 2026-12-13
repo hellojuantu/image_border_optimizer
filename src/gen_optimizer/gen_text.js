@@ -70,6 +70,7 @@ export default class GenText extends GenShape {
         for (const line of this.lines) {
             this.w = Math.max(this.w, this.context.measureText(line).width)
         }
+
         this.context.restore()
     }
 
@@ -83,6 +84,7 @@ export default class GenText extends GenShape {
         this.lines.forEach((line, index) => {
             context.fillText(line, x, this.y + this.ascent + index * this.lineHeight)
         })
+
         context.restore()
     }
 }

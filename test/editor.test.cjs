@@ -15,6 +15,7 @@ async function exportPanel(page, index = 0) {
         page.waitForEvent('download'),
         page.getByRole('button', {name: 'Export PNG', exact: true}).nth(index).click(),
     ])
+
     return readFile(await download.path())
 }
 
@@ -41,9 +42,11 @@ async function overlapImages(page) {
             const blob = await new Promise(resolve => tile.toBlob(resolve))
             dataTransfer.items.add(new File([blob], color + '.png', {type: 'image/png'}))
         }
+
         const box = canvas.getBoundingClientRect()
         canvas.dispatchEvent(new DragEvent('drop', {dataTransfer, clientX: box.left + 320, clientY: box.top + 170}))
     })
+
     await page.getByText('2 images imported').waitFor()
 }
 
@@ -163,14 +166,17 @@ test('a settled editor stops repainting and redraws after a property change', as
             return clear.apply(this, args)
         }
     })
+
     const paints = await page.evaluate(async () => {
         await new Promise(requestAnimationFrame)
         window.clears = 0
         for (let i = 0; i < 10; i++) {
             await new Promise(requestAnimationFrame)
         }
+
         return window.clears
     })
+
     assert.equal(paints, 0)
     await setGrid(page, 'Dots')
     await page.waitForFunction(() => window.clears > 0 && document.querySelector('#id-canvas-wrapper.grid'))
@@ -189,17 +195,20 @@ test('properties align in two columns and Fit keeps the canvas in view', async t
             const field = item.lastElementChild.getBoundingClientRect()
             return [label.x, field.x, label.y + label.height / 2 - field.y - field.height / 2, field.right]
         }))
+
         assert.equal(rows.length, 7)
         for (const [x, field, delta, right] of rows) {
             assert.equal(x, rows[0][0])
             assert.ok(field > x && right < width)
             assert.ok(Math.abs(delta) < 1, 'misaligned property at ' + width)
         }
+
         const bounds = await page.locator('#id-canvas-area').boundingBox()
         const zoom = Number(await page.getByLabel('Zoom percentage').inputValue()) / 100
         assert.ok(zoom > 0 && 1000 * zoom <= bounds.width && 800 * zoom <= bounds.height)
         assert.ok(await page.locator('.toolbar').evaluate(bar => bar.scrollWidth <= innerWidth))
     }
+
     await page.setViewportSize({width: 390, height: 700})
     await page.getByRole('button', {name: 'Fit', exact: true}).click()
     assert.ok(await page.getByRole('button', {name: 'Properties'}).isVisible())
@@ -275,6 +284,7 @@ test('the whole sidebar accepts framed backgrounds while Open keeps the original
         const target = document.elementFromPoint(box.x + 10, box.bottom - 30)
         target.dispatchEvent(new DragEvent('drop', {dataTransfer, bubbles: true, clientX: box.x + 10, clientY: box.bottom - 30}))
     }, buffer.toString('base64'))
+
     await page.locator('.image-block').nth(2).waitFor()
     assert.equal(await page.getByLabel('Padding').inputValue(), '24')
     assert.equal(await page.getByLabel('Border width').inputValue(), '1')
@@ -295,6 +305,7 @@ test('reload restores editable layers, pen strokes and grid without prompting', 
         dialogs.push(dialog.type())
         dialog.accept()
     })
+
     await setGrid(page, 'Dots')
     await overlapImages(page)
     await page.locator('.layer-row').last().getByTitle('Move up').click()
@@ -385,6 +396,7 @@ test('a failed settings save rolls back earlier changes and leaves the dialog op
             return set.call(this, key, value)
         }
     })
+
     await page.getByRole('button', {name: 'Save'}).click()
     await page.getByRole('alert').waitFor()
     assert.equal(await page.evaluate(() => localStorage.getItem('EXPORT_MODE')), null)
@@ -429,6 +441,7 @@ test('single clicks and two-point pen strokes leave separate marks', async t => 
         const context = element.getContext('2d')
         return [360, 400, 460].map(x => context.getImageData(x, 230, 1, 1).data[3])
     })
+
     assert.deepEqual(alpha, [255, 0, 255])
 })
 
@@ -507,6 +520,7 @@ test('saving resolution updates the current canvas and exported PNG without a re
         assert.equal(await page.getByLabel('Zoom percentage').inputValue(), '80')
         assert.equal(await page.locator('.layer-label[aria-pressed=true]').count(), 1)
     }
+
     assert.equal(navigations, 0)
 })
 
@@ -524,6 +538,7 @@ test('the picker preserves order and a ZIP keeps both copies of a file', async t
     await page.evaluate(() => {
         window.showSaveFilePicker = undefined
     })
+
     const buffer = await readFile('test/fixtures/tile.png')
     const file = { name: 'map.png', mimeType: 'image/png', buffer }
     const input = page.locator('#image-upload-input')
@@ -537,12 +552,14 @@ test('the picker preserves order and a ZIP keeps both copies of a file', async t
         page.waitForEvent('download'),
         page.locator('[data-value="action.downloadImagesButton"]').click(),
     ])
+
     const zip = await JSZip.loadAsync(await readFile(await download.path()))
     assert.deepEqual(Object.keys(zip.files), [...names.slice(0, 3), 'map (2).png'])
     for (const file of Object.values(zip.files)) {
         const png = await file.async('nodebuffer')
         assert.equal(png.toString('ascii', 1, 4), 'PNG')
     }
+
     assert.equal(await page.locator('.image-active').getAttribute('data-index'), '3')
 })
 
@@ -556,6 +573,7 @@ test('a bad drop leaves the editor usable and keeps the valid image', async t =>
         dataTransfer.items.add(new File([blob], 'photo.png', {type: 'image/png'}))
         document.querySelector('.image-list').dispatchEvent(new DragEvent('drop', {dataTransfer}))
     })
+
     await page.locator('#id-loading-area').waitFor({state: 'hidden'})
     assert.equal(await page.locator('.image-name').last().innerText(), 'photo.png')
     await command(page, 'New canvas')
@@ -574,8 +592,10 @@ test('a high-resolution minimap keeps its size across frames without a second ov
         for (let i = 0; i < 8; i++) {
             await new Promise(requestAnimationFrame)
         }
+
         return [canvas.width, canvas.height]
     })
+
     assert.deepEqual(size, [400, 280])
 })
 
@@ -587,6 +607,7 @@ test('clipboard import accepts an image followed by a text item', async t => {
             {types: ['text/plain']},
         ]
     })
+
     await command(page, 'Paste image')
     await page.locator('.image-block').nth(1).waitFor()
     assert.match(await page.locator('.image-name').last().innerText(), /^clipboard_.+\.png$/)
@@ -601,6 +622,7 @@ test('copy reports a rejected clipboard write and releases the editor', async t 
             throw new Error('Access denied')
         }
     })
+
     await page.locator('.image-block').hover()
     await page.getByRole('button', {name: 'Copy image', exact: true}).click()
     await page.getByText(/Could not copy the image/).waitFor()
@@ -614,11 +636,13 @@ test('a failed compression request restores the selected canvas', async t => {
         localStorage.setItem('API_TYPE', JSON.stringify({value: 'tinyPng'}))
         localStorage.setItem('API_VALUE', JSON.stringify({value: 'test-only'}))
     })
+
     await page.reload()
     await command(page, 'New canvas')
     await page.evaluate(() => {
         window.showSaveFilePicker = undefined
     })
+
     await page.route('**/compressImg', route => route.fulfill({status: 503, headers: {'access-control-allow-origin': '*'}}))
     await page.getByRole('button', {name: 'Export all'}).click()
     await page.getByText('Compression failed.').waitFor()
@@ -641,6 +665,7 @@ test('a canvas drop and a drawn rectangle survive renaming and PNG export', asyn
         const box = target.getBoundingClientRect()
         target.dispatchEvent(new DragEvent('drop', {dataTransfer, clientX: box.left + 320, clientY: box.top + 170}))
     })
+
     await page.getByText('Image imported').waitFor()
     assert.equal(await page.locator('.image-block').count(), 1)
     await page.click('[data-shape=rect]')
@@ -653,6 +678,7 @@ test('a canvas drop and a drawn rectangle survive renaming and PNG export', asyn
         page.waitForEvent('download'),
         page.getByRole('button', {name: 'Export PNG', exact: true}).click(),
     ])
+
     assert.equal(download.suggestedFilename(), 'Review.png')
     const pixels = await readPixels(page, await readFile(await download.path()), [[40, 40], [140, 60]])
     assert.deepEqual(pixels, [[0, 136, 255, 255], [32, 33, 36, 255]])
@@ -690,6 +716,7 @@ test('folder export preserves existing files and writes duplicate PNGs in order'
             return dir
         }
     })
+
     const buffer = await readFile('test/fixtures/tile.png')
     const file = {name: 'map.png', mimeType: 'image/png', buffer}
     await page.locator('#image-upload-input').setInputFiles([file, file])
@@ -706,6 +733,7 @@ test('folder export preserves existing files and writes duplicate PNGs in order'
             await (await read('map (3).png')).slice(1, 4).text(),
         ]
     })
+
     assert.deepEqual(saved, ['readwrite', 'original', 'PNG', 'PNG'])
     assert.equal(await page.locator('.image-active').getAttribute('data-index'), '2')
 })
@@ -720,6 +748,7 @@ test('ZIP export opens the picker before rendering and saves a readable archive'
             return dir.getFileHandle('export.zip', {create: true})
         }
     })
+
     await command(page, 'New canvas')
     const names = await page.locator('.image-name').allTextContents()
     await page.getByRole('button', {name: 'Export all'}).click()
@@ -729,6 +758,7 @@ test('ZIP export opens the picker before rendering and saves a readable archive'
         const file = await (await dir.getFileHandle('export.zip')).getFile()
         return [window.suggestedName, window.activeAtPicker, Array.from(new Uint8Array(await file.arrayBuffer()))]
     })
+
     assert.match(result[0], /\.zip$/)
     assert.equal(result[1], '1')
     assert.deepEqual(Object.keys((await JSZip.loadAsync(Buffer.from(result[2]))).files), names)
@@ -744,6 +774,7 @@ test('cancelling the picker does not start a download or change the canvas', asy
             throw new DOMException('Cancelled', 'AbortError')
         }
     })
+
     await command(page, 'New canvas')
     await page.getByRole('button', {name: 'Export all'}).click()
     await page.locator('#id-loading-area').waitFor({state: 'hidden'})
@@ -765,6 +796,7 @@ test('a failed write restores the editor and does not report success', async t =
             }),
         })
     })
+
     await command(page, 'New canvas')
     await page.getByRole('button', {name: 'Export all'}).click()
     await page.getByText(/Disk full/).waitFor()
@@ -781,10 +813,12 @@ test('browsers without folder access fall back to a ZIP download', async t => {
         window.showDirectoryPicker = undefined
         window.showSaveFilePicker = undefined
     })
+
     const [download] = await Promise.all([
         page.waitForEvent('download'),
         page.getByRole('button', {name: 'Export all'}).click(),
     ])
+
     assert.match(download.suggestedFilename(), /\.zip$/)
     await page.getByText(/Folder access is unavailable/).waitFor()
 })

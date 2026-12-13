@@ -56,6 +56,7 @@ export function startErasing(control, x, y, altKey) {
                 }
             }
         }
+
         context.restore()
         x = nx
         y = ny
@@ -122,6 +123,7 @@ export function startErasing(control, x, y, altKey) {
                 context.lineTo(point.x, point.y)
                 context.stroke()
             }
+
             context.restore()
             optimizer.requestDraw()
         },

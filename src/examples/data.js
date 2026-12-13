@@ -44,6 +44,7 @@ function subscriberBars() {
         ['Events', 60, 16],
         ['Bounces', -20, 8],
     ]
+
     const finalCount = changes.reduce((total, [, change]) => total + change, 0)
     let count = 0
     return [...changes, ['Jun 30', finalCount, 15]].map(([label, value, inset], i) => {
@@ -79,6 +80,7 @@ const seats = [
     [71, 82, 87, 74, 65, 92, 70],
     [68, 75, 66, 62, 38, 55, 43],
 ]
+
 const shades = ['#edf6fe', '#cce7fb', '#82c7e5', '#267da8', '#123e6d']
 const library = example('reading-room', 'Library seat heatmap', [
     text(0, 0, 'When does the reading room fill up?', 31, bold),

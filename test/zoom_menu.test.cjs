@@ -77,6 +77,7 @@ test('buttons and wheel can zoom back out of the minimum scale', async t => {
         await page.getByTitle(name).click()
         assert.equal(await menu(page).innerText(), expected)
     }
+
     const canvas = page.locator('#id-canvas')
     await canvas.dispatchEvent('wheel', {ctrlKey: true, deltaY: -100, clientX: 540, clientY: 310})
     assert.equal(await menu(page).innerText(), '2%')

@@ -88,6 +88,7 @@ export default class GenOptimizer {
 
             this.drawing = false
         }, {once: true})
+
         const dispatch = (event, action) => {
             const point = this.scene.coordinates?.(event) ?? {x: event.offsetX, y: event.offsetY}
             for (const listener of this.mouseActions) {
@@ -98,6 +99,7 @@ export default class GenOptimizer {
                 this.requestDraw()
             }
         }
+
         const listen = (type, handler) => this.#listenInput(this.canvas, type, handler)
         listen('pointerdown', event => {
             if (this.drawing || this.scene.blocksDrawing?.() || !event.isPrimary || event.button !== 0) {
@@ -110,11 +112,13 @@ export default class GenOptimizer {
             this.drawing = true
             dispatch(event, 'down')
         })
+
         listen('pointermove', event => {
             if (event.isPrimary && (!this.drawing || pointerId === event.pointerId)) {
                 dispatch(event, this.drawing ? 'move' : 'overmove')
             }
         })
+
         const finish = event => {
             if (!this.drawing || event.pointerId !== pointerId) {
                 return
@@ -123,6 +127,7 @@ export default class GenOptimizer {
             this.drawing = false
             dispatch(event, 'up')
         }
+
         listen('pointerup', finish)
         listen('pointercancel', finish)
         listen('lostpointercapture', finish)

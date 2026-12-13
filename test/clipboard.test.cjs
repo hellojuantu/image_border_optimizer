@@ -66,6 +66,7 @@ test('Insert image and an image paste add editable layers to the current canvas'
         page.waitForEvent('filechooser'),
         page.getByRole('button', {name: 'Insert image'}).click(),
     ])
+
     await picker.setFiles('test/fixtures/tile.png')
     const rows = page.locator('.layer-label')
     await rows.first().waitFor()
@@ -79,6 +80,7 @@ test('Insert image and an image paste add editable layers to the current canvas'
         data.items.add(new File([image], 'pasted.png', {type: 'image/png'}))
         document.activeElement.dispatchEvent(new ClipboardEvent('paste', {bubbles: true, clipboardData: data}))
     })
+
     await rows.nth(1).waitFor()
     assert.equal(await page.locator('.image-block').count(), 1)
     assert.deepEqual(await rows.allInnerTexts(), ['pasted.png', 'tile.png'])

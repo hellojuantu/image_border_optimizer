@@ -31,6 +31,7 @@ for (const colorScheme of ['light', 'dark']) {
             await button.focus()
             assert.equal((await style(button)).outlineStyle, 'none')
         }
+
         const width = page.getByLabel('Shape width')
         const before = await style(width)
         await width.click()

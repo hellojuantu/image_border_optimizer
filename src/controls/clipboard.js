@@ -34,6 +34,7 @@ export function bindClipboard(page) {
                 pasteStyle(shape, style)
                 shape.update()
             }
+
             shapeControl.showProperties()
         }
     })

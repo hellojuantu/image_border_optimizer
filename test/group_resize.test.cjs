@@ -31,6 +31,7 @@ test('corner handles resize multiple shapes from the initial bounds in one undo 
         await page.mouse.move(x, y)
         assert.equal(await page.locator('#id-canvas').evaluate(canvas => canvas.style.cursor), cursor + '-resize')
     }
+
     await drag(page, [642, 322], [762, 442])
     const resized = await layers(page)
     assert.deepEqual(geometry(resized), [[400, 200, 120, 80], [640, 320, 120, 120]])
@@ -129,6 +130,7 @@ test('Escape and cancelled pointers roll back a resize without consuming undo', 
         await page.mouse.up()
         assert.deepEqual(await layers(page), original)
     }
+
     await page.keyboard.press('Control+z')
     assert.equal((await layers(page)).length, 1)
 })
@@ -140,6 +142,7 @@ test('mirroring ink around the center refreshes the path even when the stroke bo
         const context = canvas.getContext('2d')
         return [430, 610].map(x => context.getImageData(x, 220, 1, 1).data[3] > 0)
     })
+
     await draw(page, 'r', [400, 200], [640, 330])
     await draw(page, 'p', [430, 220], [610, 310])
     await page.keyboard.press('Control+a')

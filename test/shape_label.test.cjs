@@ -62,6 +62,7 @@ test('a label survives reload while editing, moves with its shape and renders in
         const pixels = context.getImageData(80, 65, 100, 50).data
         return pixels.some((r, i) => i % 4 === 0 && r > 150 && pixels[i + 1] < 110)
     }, [...labeled])
+
     assert.ok(red)
     await drag(page, [450, 270], [550, 350])
     assert.equal(await page.getByLabel('X', {exact: true}).inputValue(), '440')

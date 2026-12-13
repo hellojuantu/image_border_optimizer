@@ -46,6 +46,7 @@ export function createTypography(fonts, onChange) {
             </div>
         </div>
         <div class="font-presets" role="group" aria-label="Font size presets"></div>`
+
     const [decrease, size, increase] = root.querySelector('.font-stepper').children
     const group = root.lastElementChild
     const styles = fonts.map(parseFont)
@@ -61,13 +62,16 @@ export function createTypography(fonts, onChange) {
             for (const style of styles) {
                 style.fontFamily = value
             }
+
             onChange(styles.map(style => style.font))
         },
     })
+
     choice.querySelector('button').id = 'font-family'
     for (const item of choice.querySelectorAll('[role=option]')) {
         item.style.fontFamily = item.dataset.value
     }
+
     root.firstElementChild.append(choice)
 
     function refresh() {
@@ -104,6 +108,7 @@ export function createTypography(fonts, onChange) {
             resize(size.valueAsNumber)
         }
     }
+
     size.onblur = resetSize
     for (const [label, value] of presets) {
         const button = document.createElement('button')
@@ -114,6 +119,7 @@ export function createTypography(fonts, onChange) {
         button.onclick = () => resize(value)
         group.append(button)
     }
+
     resetSize()
     return root
 }
@@ -152,10 +158,13 @@ export function appendAlignment(root, targets, containers, onChange) {
                 for (const choice of group.children) {
                     choice.setAttribute('aria-pressed', String(choice === button))
                 }
+
                 onChange()
             }
+
             group.append(button)
         }
+
         field.append(label, group)
         root.append(field)
     }
@@ -176,8 +185,10 @@ export function appendSelectionTypography(form, selection, requestDraw) {
         targets.forEach((target, index) => {
             target.font = fonts[index]
         })
+
         requestDraw()
     })
+
     const containers = [...selection.items].filter(shape => !shape.segments && shape.label).map(shape => shape.label)
     appendAlignment(typography, targets, containers, requestDraw)
     form.append(typography)

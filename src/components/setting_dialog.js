@@ -30,6 +30,7 @@ export function showSettings(scene) {
                 options: Object.entries(setting.choices),
                 value: setting.value,
             })
+
             choice.querySelector('button').id = label.htmlFor
             row.append(choice)
         } else {
@@ -58,6 +59,7 @@ export function showSettings(scene) {
         const enabled = compression.value === 'tinyPng'
         key.disabled = key.parentElement.hidden = privacy.hidden = !enabled
     }
+
     compression.onchange()
 
     const error = document.createElement('p')

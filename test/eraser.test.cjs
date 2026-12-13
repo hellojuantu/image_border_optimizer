@@ -9,6 +9,7 @@ async function board(t) {
     for (const x of [380, 520]) {
         await drag(page, [x, 180], [x, 300])
     }
+
     await page.keyboard.press('e')
     return page
 }
@@ -37,6 +38,7 @@ test('a fast sweep previews the whole stroke and commits on release as one undo 
         const preview = await alpha(page, x, 200)
         assert.ok(preview > 0 && preview < 128)
     }
+
     await page.mouse.up()
     await rows.first().waitFor({state: 'detached'})
     await page.keyboard.press('Control+z')
@@ -61,6 +63,7 @@ test('Escape and pointer cancellation clear the preview without creating history
         await page.mouse.up()
         assert.equal(await page.locator('.layer-label').count(), 2)
     }
+
     await page.keyboard.press('Control+z')
     assert.equal(await page.locator('.layer-label').count(), 1)
 })

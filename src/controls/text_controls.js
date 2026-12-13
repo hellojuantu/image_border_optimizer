@@ -50,6 +50,7 @@ export default class TextControls extends GenControls {
                 this.edit(shape)
             }
         })
+
         this.optimizer.registerPointer((event, action, {x, y}) => {
             if (action !== 'dblclick' || this.inputOpen || this.scene.tool !== 'select') {
                 return
@@ -184,6 +185,7 @@ export default class TextControls extends GenControls {
                 this.range = selection.getRangeAt(0).cloneRange()
             }
         })
+
         input.addEventListener('keydown', event => {
             if (event.isComposing || event.keyCode === 229) {
                 return
@@ -195,6 +197,7 @@ export default class TextControls extends GenControls {
                 this.submit(true)
             }
         })
+
         input.addEventListener('input', () => {
             input.dataset.value = input.innerText.replace(/\n$/, '')
             if (this.container) {
