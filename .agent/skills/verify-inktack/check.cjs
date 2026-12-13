@@ -1,5 +1,7 @@
 #!/usr/bin/env node
 const assert = require('node:assert/strict')
+const {waitForPreviews} = require('./gallery.cjs')
+const {featureMap} = require('./feature-map.cjs')
 const {suites, run} = require('./suites.cjs')
 const {drive, help} = require('./drive.cjs')
 const {createHash} = require('node:crypto')
@@ -259,6 +261,7 @@ async function verify(page, scheme, output, steps) {
     const gallery = page.getByRole('dialog', {name: 'Examples'})
     await gallery.locator('canvas').first().waitFor()
     assert.equal(await gallery.getByRole('link').count(), 33)
+    await waitForPreviews(page)
     await capture('gallery')
     await gallery.getByRole('link', {name: 'Release flow'}).click()
     await page.waitForURL('https://editor.test/?demo=release')
@@ -326,6 +329,14 @@ async function verify(page, scheme, output, steps) {
 }
 
 async function main(mode) {
+    if (mode === 'map' || mode === 'proof') {
+        const pages = featureMap(__dirname, Object.values(suites()).flat())
+        if (mode === 'map') {
+            console.log(JSON.stringify(pages, null, 2))
+            return
+        }
+    }
+
     if (mode === 'list') {
         console.log(JSON.stringify(suites(), null, 2))
         return
@@ -338,6 +349,7 @@ async function main(mode) {
     if (!mode || mode === '--help') {
         console.log('From the repository root after npm run build:\n' +
             '  doctor                 Check the local build in light and dark Chrome sessions\n' +
+            '  map                    Check feature guides and print their commands as JSON\n' +
             '  list                   Print feature groups and test files as JSON\n' +
             '  run GROUP...           Run the union of named groups, for example run history import\n' +
             '  proof                  Capture both themes and run every editor group\n\n' + help)

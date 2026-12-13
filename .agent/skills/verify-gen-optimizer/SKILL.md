@@ -20,11 +20,14 @@ Run the doctor before driving and after failures. Compare the editor fingerprint
 
 ## Drive
 
+Both `map` and `proof` check the feature index, local links and focused test paths. When adding a suite, include it in a feature page's `node --test` command. Run `map` from the repository root to inspect the commands as JSON without opening Chrome.
+
 ```sh
+"$skill/check" map
 "$skill/check" proof
 ```
 
-Use the [feature map](features/README.md) for targeted runs. Proof runs every `*.test.cjs` in this skill, including [real browser history restoration](features/runtime.md#browser-exit-and-return). It also covers mobile layer navigation and system theme changes. For a keyboard recording alone, pass a new directory to the helper.
+Use the [feature map](features/README.md) for targeted runs. Proof runs every `*.test.cjs` in this skill, including [real browser history restoration](features/browser-history.md). It also covers mobile layer navigation and system theme changes. For a keyboard recording alone, pass a new directory to the helper.
 
 ```sh
 mkdir -p .cache/verify

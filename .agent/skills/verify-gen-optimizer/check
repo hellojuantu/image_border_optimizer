@@ -2,7 +2,22 @@
 set -euo pipefail
 
 dir=$(dirname "$0")
+suites=(
+    test/gen_*.test.cjs "$dir"/*.test.cjs
+    test/activity.test.cjs test/startup.test.cjs test/history_navigation.test.cjs test/block_spacing.test.cjs
+    test/examples.test.cjs test/typography.test.cjs test/board.test.cjs test/teardown.test.cjs
+    test/welcome.test.cjs test/focus.test.cjs test/file_menu.test.cjs test/keyed_layers.test.cjs
+    test/theme.test.cjs test/mobile.test.cjs
+)
+
+check_map() {
+    node "$dir/../verify-inktack/feature-map.cjs" "$dir" "${suites[@]}"
+}
+
 case "${1:-}" in
+    map)
+        check_map
+        ;;
     doctor)
         node -e '
             const {GenComponent, GenList, GenScene, GenOptimizer} = require("@inktack/gen-optimizer")
@@ -27,6 +42,7 @@ case "${1:-}" in
         exec node "$dir/compare-hooks.cjs" "$modules"
         ;;
     proof)
+        check_map >/dev/null
         mkdir -p .cache/verify
         output=$(mktemp -d .cache/verify/gen-optimizer-XXXXXXXX)
         echo "Evidence $output"
@@ -34,16 +50,12 @@ case "${1:-}" in
         (
             set -x
             "$0" doctor
-            node --test --test-concurrency=3 --test-reporter=tap test/gen_*.test.cjs "$dir"/*.test.cjs \
-                test/activity.test.cjs test/startup.test.cjs test/history_navigation.test.cjs test/block_spacing.test.cjs \
-                test/examples.test.cjs test/typography.test.cjs test/board.test.cjs test/teardown.test.cjs \
-                test/welcome.test.cjs test/focus.test.cjs test/file_menu.test.cjs test/keyed_layers.test.cjs \
-                test/theme.test.cjs test/mobile.test.cjs
+            node --test --test-concurrency=3 --test-reporter=tap "${suites[@]}"
             "$dir/focus.cjs" "$output"
         ) 2>&1 | tee "$output/run.log"
         ;;
     *)
-        echo "Run $0 doctor, $0 types, $0 react [node_modules] or $0 proof from the repository root" >&2
+        echo "Run $0 map, $0 doctor, $0 types, $0 react [node_modules] or $0 proof from the repository root" >&2
         exit 2
         ;;
 esac

@@ -24,9 +24,12 @@ Run the doctor before driving and after a failure. Check the light and dark sess
 
 ## Drive
 
-Find the user action in the [feature map](features/README.md). Use `list` for the JSON mapping and `run` for one or more groups. Shared suites run once.
+Find the user action in the [feature map](features/README.md). Use `map` for guide paths and commands as JSON, `list` for test groups and `run` for one or more groups. Shared suites run once.
+
+When adding a suite, register it in [suites.cjs](suites.cjs) and include it in a feature page's `node --test` command. Both `map` and `proof` check the index, local links and focused test paths. Use `map` to check them without opening Chrome.
 
 ```sh
+"$check" map
 "$check" list
 "$check" run import history
 "$check" drive press r drag 350 200 500 300 press Control+Shift+e expect dialog 'Export image' snapshot download 'Save PNG'
