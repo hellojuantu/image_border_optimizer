@@ -1,3 +1,17 @@
+export function moveNode(parent, node, cursor) {
+    if (node.parentNode === parent && parent.moveBefore) {
+        parent.moveBefore(node, cursor)
+        return
+    }
+
+    const focused = node.parentNode === parent && parent.ownerDocument.activeElement
+    const restore = focused && node.contains(focused)
+    parent.insertBefore(node, cursor)
+    if (restore) {
+        focused.focus({preventScroll: true})
+    }
+}
+
 export default class GenList {
     #nodes = new Map()
 
@@ -39,16 +53,7 @@ export default class GenList {
             this.update(node, item, index, items)
             const followsCursor = node === cursor?.nextElementSibling
             if (node !== cursor && !followsCursor) {
-                if (node.parentNode === parent && parent.moveBefore) {
-                    parent.moveBefore(node, cursor)
-                } else {
-                    const focused = node.parentNode === parent && parent.ownerDocument.activeElement
-                    const restore = focused && node.contains(focused)
-                    parent.insertBefore(node, cursor)
-                    if (restore) {
-                        focused.focus({preventScroll: true})
-                    }
-                }
+                moveNode(parent, node, cursor)
             }
 
             cursor = node.nextElementSibling
