@@ -1,3 +1,6 @@
+import CommandMenu from './command_menu'
+import BoardSettings from './board_settings'
+import {compact} from './mobile'
 import {createRoot} from '@inktack/gen-optimizer'
 import {config} from '../config/config'
 import {icon} from './icons'
@@ -16,82 +19,84 @@ function Tool({page, name, label, keys, shape, extra}) {
     )
 }
 
-function FileMenu({page}) {
-    let images
-    let board
-    return (
-        <div className="file-actions">
-            <button type="button" className="menu-trigger" data-icon="menu" aria-label="Main menu" title="Main menu" aria-controls="file-menu" aria-expanded="false">{icon('menu')}</button>
-            <div className="file-menu" id="file-menu" role="group" aria-labelledby="file-menu-heading" hidden>
-                <div className="menu-heading" id="file-menu-heading"><span className="ink-logo">InkTack</span></div>
-                <button type="button" data-value="action.uploadImageButton" onClick={() => images.click()} className="command" aria-label="Open images" title="Open images">
-                    <i data-icon="open">{icon('open')}</i><span>Open images</span>
-                </button>
-                <button type="button" data-value="action.newBlank" onClick={() => page.newCanvas()} className="command" aria-label="New canvas" title="New canvas">
-                    <i data-icon="plus">{icon('plus')}</i><span>New canvas</span>
-                </button>
-                <button type="button" data-value="action.loadFromClipboard" onClick={() => page.pasteImage()} className="command" aria-label="Paste image" title="Paste image">
-                    <i data-icon="paste">{icon('paste')}</i><span>Paste image</span>
-                </button>
-                <hr/>
-                <button type="button" className="command" data-open-board onClick={() => board.click()} aria-keyshortcuts="Control+O Meta+O">
-                    <i data-icon="open">{icon('open')}</i><span>Open board</span>
-                </button>
-                <button type="button" className="command" data-save-board onClick={() => page.boardFiles.save()} aria-keyshortcuts="Control+S Meta+S">
-                    <i data-icon="save">{icon('save')}</i><span>Save board</span>
-                </button>
-                <a className="command" href="?examples"><i data-icon="examples">{icon('examples')}</i>Examples</a>
-                <a className="command" href="?" data-workspace hidden><i data-icon="home">{icon('home')}</i>My board</a>
-                <input type="file" id="board-upload" accept=".board" hidden ref={node => board = node}
-                    onChange={() => {
-                        page.boardFiles.open(board.files[0])
-                        board.value = ''
-                    }}/>
-                <hr/>
-                <button type="button" className="command" data-shortcuts onClick={showShortcuts} aria-label="Keyboard shortcuts" aria-keyshortcuts="?">
-                    <i data-icon="help">{icon('help')}</i>Keyboard shortcuts<kbd aria-hidden="true">?</kbd>
-                </button>
-                <button type="button" data-value="action.showSettings" onClick={() => showSettings(page.scene)} className="command" aria-label="Settings" title="Settings">
-                    <i data-icon="settings">{icon('settings')}</i><span>Settings</span>
-                </button>
-                <button type="button" data-value="config.penClearButton" onClick={() => page.clearCanvas()} className="command" aria-label="Clear" title="Clear">
-                    <i data-icon="clear">{icon('clear')}</i><span>Clear</span>
-                </button>
-                <hr/>
-                <div className="theme-picker" role="radiogroup" aria-labelledby="theme-label">
-                    <span id="theme-label">Theme</span>
-                    <div className="theme-options">
-                        <label title="Light">
-                            <input type="radio" name="theme" value="light" aria-label="Light"/>
-                            <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">
-                                <circle cx="12" cy="12" r="4"/>
-                                <path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>
-                            </svg>
-                        </label>
-                        <label title="Dark">
-                            <input type="radio" name="theme" value="dark" aria-label="Dark"/>
-                            <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">
-                                <path d="M20.8 13.2A9 9 0 0 1 10.8 3.2a9 9 0 1 0 10 10z"/>
-                            </svg>
-                        </label>
-                        <label title="System">
-                            <input type="radio" name="theme" value="system" aria-label="System" checked/>
-                            <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">
-                                <rect x="3" y="4" width="18" height="13" rx="2"/>
-                                <path d="M12 17v3M8 20h8"/>
-                            </svg>
-                        </label>
+class FileMenu extends CommandMenu {
+    render({page}) {
+        let images
+        let board
+        return (
+            <>
+                <button type="button" className="menu-trigger" data-icon="menu" aria-label="Main menu" title="Main menu" aria-controls="file-menu" {...this.triggerProps}>{icon('menu')}</button>
+                <div className="file-menu" id="file-menu" role="group" aria-labelledby="file-menu-heading" {...this.menuProps}>
+                    <div className="menu-heading" id="file-menu-heading"><span className="ink-logo">InkTack</span></div>
+                    <button type="button" data-value="action.uploadImageButton" onClick={() => images.click()} className="command" aria-label="Open images" title="Open images">
+                        <i data-icon="open">{icon('open')}</i><span>Open images</span>
+                    </button>
+                    <button type="button" data-value="action.newBlank" onClick={() => page.newCanvas()} className="command" aria-label="New canvas" title="New canvas">
+                        <i data-icon="plus">{icon('plus')}</i><span>New canvas</span>
+                    </button>
+                    <button type="button" data-value="action.loadFromClipboard" onClick={() => page.pasteImage()} className="command" aria-label="Paste image" title="Paste image">
+                        <i data-icon="paste">{icon('paste')}</i><span>Paste image</span>
+                    </button>
+                    <hr/>
+                    <button type="button" className="command" data-open-board onClick={() => board.click()} aria-keyshortcuts="Control+O Meta+O">
+                        <i data-icon="open">{icon('open')}</i><span>Open board</span>
+                    </button>
+                    <button type="button" className="command" data-save-board onClick={() => page.boardFiles.save()} aria-keyshortcuts="Control+S Meta+S">
+                        <i data-icon="save">{icon('save')}</i><span>Save board</span>
+                    </button>
+                    <a className="command" href="?examples"><i data-icon="examples">{icon('examples')}</i>Examples</a>
+                    <a className="command" href="?" data-workspace hidden><i data-icon="home">{icon('home')}</i>My board</a>
+                    <input type="file" id="board-upload" accept=".board" hidden ref={node => board = node}
+                        onChange={() => {
+                            page.boardFiles.open(board.files[0])
+                            board.value = ''
+                        }}/>
+                    <hr/>
+                    <button type="button" className="command" data-shortcuts onClick={showShortcuts} aria-label="Keyboard shortcuts" aria-keyshortcuts="?">
+                        <i data-icon="help">{icon('help')}</i>Keyboard shortcuts<kbd aria-hidden="true">?</kbd>
+                    </button>
+                    <button type="button" data-value="action.showSettings" onClick={() => showSettings(page.scene)} className="command" aria-label="Settings" title="Settings">
+                        <i data-icon="settings">{icon('settings')}</i><span>Settings</span>
+                    </button>
+                    <button type="button" data-value="config.penClearButton" hidden={!page.panel.shapes.length && !page.textControl.inputOpen} onClick={() => page.clearCanvas()} className="command" aria-label="Clear" title="Clear">
+                        <i data-icon="clear">{icon('clear')}</i><span>Clear</span>
+                    </button>
+                    <hr/>
+                    <div className="theme-picker" role="radiogroup" aria-labelledby="theme-label">
+                        <span id="theme-label">Theme</span>
+                        <div className="theme-options">
+                            <label title="Light">
+                                <input type="radio" name="theme" value="light" aria-label="Light"/>
+                                <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">
+                                    <circle cx="12" cy="12" r="4"/>
+                                    <path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>
+                                </svg>
+                            </label>
+                            <label title="Dark">
+                                <input type="radio" name="theme" value="dark" aria-label="Dark"/>
+                                <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path d="M20.8 13.2A9 9 0 0 1 10.8 3.2a9 9 0 1 0 10 10z"/>
+                                </svg>
+                            </label>
+                            <label title="System">
+                                <input type="radio" name="theme" value="system" aria-label="System" defaultChecked/>
+                                <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">
+                                    <rect x="3" y="4" width="18" height="13" rx="2"/>
+                                    <path d="M12 17v3M8 20h8"/>
+                                </svg>
+                            </label>
+                        </div>
                     </div>
+                    {!page.panel.image.file && <BoardSettings key={page.panel.paper} scene={page.scene}/>}
+                    <hr/>
+                    <a href="https://github.com/hellojuantu/InkTack" className="command" target="_blank" rel="noopener noreferrer" aria-label="GitHub">
+                        <i data-icon="external">{icon('external')}</i>GitHub
+                    </a>
+                    <input type="file" id="image-upload-input" ref={node => images = node} onChange={event => page.upload(event.target)} accept="image/*" multiple hidden/>
                 </div>
-                <div className="board-settings" hidden></div>
-                <hr/>
-                <a href="https://github.com/hellojuantu/InkTack" className="command" target="_blank" rel="noopener noreferrer" aria-label="GitHub">
-                    <i data-icon="external">{icon('external')}</i>GitHub
-                </a>
-                <input type="file" id="image-upload-input" ref={node => images = node} onChange={event => page.upload(event.target)} accept="image/*" multiple hidden/>
-            </div>
-        </div>
-    )
+            </>
+        )
+    }
 }
 
 function Tools({page}) {
@@ -127,15 +132,8 @@ function Footer() {
         <footer>
             <div className="view-controls">
                 <aside className="minimap" id="minimap" aria-label="Canvas overview" hidden/>
-                <div className="canvas-zoom" role="group" aria-label="Zoom">
-                    <button type="button" data-zoom-menu aria-controls="zoom-options" aria-expanded="false" title="Zoom">100%</button>
-                    <section id="zoom-options" role="group" aria-label="Zoom controls" hidden/>
-                    <button type="button" data-minimap data-icon="map" aria-label="Minimap" aria-pressed="false" title="Minimap">{icon('map')}</button>
-                </div>
-                <div className="history" role="group" aria-label="History">
-                    <button type="button" data-history="undo" data-icon="undo" title="Undo" aria-label="Undo" aria-keyshortcuts="Control+Z Meta+Z" disabled>{icon('undo')}</button>
-                    <button type="button" data-history="redo" data-icon="redo" title="Redo" aria-label="Redo" aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z Control+Y Meta+Y" disabled>{icon('redo')}</button>
-                </div>
+                <div className="canvas-zoom" role="group" aria-label="Zoom"/>
+                <div className="history" role="group" aria-label="History"/>
             </div>
             <div className="canvas-hw" hidden/>
         </footer>
@@ -178,7 +176,7 @@ export function App() {
 function Toolbar({page}) {
     return (
         <>
-            <FileMenu page={page}/>
+            <div className="file-actions"/>
             <div className="mobile-panels" role="group" aria-label="Panels">
                 <button type="button" data-panel="canvases" aria-controls="canvases" aria-expanded="false" aria-label="Canvases and layers" title="Canvases and layers">
                     <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -198,6 +196,22 @@ function Toolbar({page}) {
     )
 }
 
+class ZoomMenu extends CommandMenu {
+    inline = compact
+
+    render({page}) {
+        return (
+            <>
+                <button type="button" data-zoom-menu aria-controls="zoom-options" title="Zoom" {...this.triggerProps}>{Math.round(config.zoom.value)}%</button>
+                <section id="zoom-options" role="group" aria-label="Zoom controls" {...this.menuProps}>
+                    <ZoomOptions page={page}/>
+                </section>
+                <button type="button" data-minimap data-icon="map" aria-label="Minimap" aria-pressed="false" title="Minimap">{icon('map')}</button>
+            </>
+        )
+    }
+}
+
 function ZoomOptions({page}) {
     const change = ({target}) => {
         if (target.valueAsNumber >= 1) {
@@ -208,10 +222,10 @@ function ZoomOptions({page}) {
     return (
         <>
             <button type="button" className="command" data-zoom="out" onClick={() => page.viewport.step(.8)} title="Zoom out" aria-label="Zoom out"><i data-icon="minus">{icon('minus')}</i><span>Zoom out</span></button>
-            <label><input value="100" min="1" max="1600" aria-label="Zoom percentage" className="zoom-input" type="number" onInput={change} onChange={event => event.target.value = config.zoom.value}/>%</label>
+            <label><input value={config.zoom.value} min="1" max="1600" aria-label="Zoom percentage" className="zoom-input" type="number" onInput={change} onChange={event => event.target.value = config.zoom.value}/>%</label>
             <button type="button" className="command" data-zoom="in" onClick={() => page.viewport.step(1.25)} title="Zoom in" aria-label="Zoom in"><i data-icon="plus">{icon('plus')}</i><span>Zoom in</span></button>
             <button type="button" className="command" data-value="action.fit" onClick={() => page.viewport.fit()} aria-keyshortcuts="Shift+1">Fit<kbd aria-hidden="true">⇧1</kbd></button>
-            <button type="button" className="command" data-zoom-selection onClick={() => page.viewport.fit(true)} aria-keyshortcuts="Shift+2">Zoom to selection<kbd aria-hidden="true">⇧2</kbd></button>
+            <button type="button" className="command" data-zoom-selection disabled={!page.shapeControl.selection.items.size} onClick={() => page.viewport.fit(true)} aria-keyshortcuts="Shift+2">Zoom to selection<kbd aria-hidden="true">⇧2</kbd></button>
             <button type="button" className="command" data-zoom-reset onClick={() => page.viewport.zoomAt(100)} aria-keyshortcuts="Shift+0">Reset zoom<kbd aria-hidden="true">⇧0</kbd></button>
         </>
     )
@@ -244,8 +258,13 @@ export function mountControls(page) {
     }
 
     mount('toolbar', '.toolbar', <Toolbar page={page}/>)
-    mount('zoomOptions', '#zoom-options', <ZoomOptions page={page}/>)
+    const menu = page.scene.bindComponent('menu', new FileMenu()).mount(document.querySelector('.file-actions'), {page})
+    const zoom = page.scene.bindComponent('zoom', new ZoomMenu()).mount(document.querySelector('.canvas-zoom'), {page})
     mount('canvasSize', '.canvas-hw', <CanvasSize page={page}/>)
     const tools = mount('tools', '.tools', <Tools page={page}/>)
-    return () => tools.render(<Tools page={page}/>)
+    return {
+        tools: () => tools.render(<Tools page={page}/>),
+        menu: () => menu.buildWith({page}),
+        zoom: () => zoom.buildWith({page}),
+    }
 }

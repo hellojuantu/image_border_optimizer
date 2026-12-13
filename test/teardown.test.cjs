@@ -14,7 +14,7 @@ test('a cached page keeps its editor while final teardown releases shortcuts, pa
     await page.keyboard.press('Enter')
     await page.locator('#id-text').fill('Keep this edit')
     await hide(false)
-    assert.equal(await page.locator('.messages, #id-text, .image-block').count(), 0)
+    assert.equal(await page.locator('.messages, #id-text, .image-block, [data-history]').count(), 0)
     const handled = await page.evaluate(() => {
         const data = new DataTransfer()
         data.setData('text/plain', 'Old listener')

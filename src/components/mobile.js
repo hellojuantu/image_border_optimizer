@@ -1,8 +1,10 @@
 import {GenComponent} from '@inktack/gen-optimizer'
 import '../public/css/mobile.css'
 
+export const compact = matchMedia('(max-width: 700px), (pointer: coarse) and (max-height: 500px) and (max-width: 960px)')
+
 export default class MobilePanels extends GenComponent {
-    compact = matchMedia('(max-width: 700px), (pointer: coarse) and (max-height: 500px) and (max-width: 960px)')
+    compact = compact
     toolbar = document.querySelector('.toolbar')
     buttons = this.toolbar.querySelectorAll('[data-panel]')
     size = document.querySelector('.canvas-hw')

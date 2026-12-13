@@ -88,6 +88,10 @@ export default class GenOptimizer {
                 const released = [...held.values()]
                 held.clear()
                 runAll(released, ({action, key, code}) => {
+                    if (!this.#ready) {
+                        return
+                    }
+
                     action('up', new KeyboardEvent('keyup', {key, code}))
                     this.requestDraw()
                 })

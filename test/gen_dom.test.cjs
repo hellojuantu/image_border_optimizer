@@ -297,3 +297,46 @@ test('a reused view keeps controlled fields and nested components live', async t
 
     assert.deepEqual(result, ['Saved', '1', true])
 })
+
+test('capture and bubble handlers coexist, update independently and detach on unmount', async t => {
+    const page = await openRuntime(t, '<main></main>')
+    const calls = await page.evaluate(async () => {
+        const {createRoot, h} = await import('/index.js')
+        const root = createRoot(document.querySelector('main'))
+        const log = []
+        const render = (capture, stop) => root.render(h('div', {
+            onClickCapture: capture && (event => log.push(capture + event.currentTarget.localName)),
+            onClick: () => log.push('bubble'),
+            onDoubleClickCapture: () => log.push('double'),
+            onGotPointerCapture: () => log.push('pointer'),
+        }, h('button', {
+            onClickCapture: () => log.push('target capture'),
+            onClick: event => {
+                log.push('target')
+                if (stop) {
+                    event.stopPropagation()
+                }
+            },
+        })))
+
+        render('first ', false)
+        const button = document.querySelector('button')
+        button.click()
+        render('second ', true)
+        button.click()
+        render(null, false)
+        button.click()
+        button.dispatchEvent(new MouseEvent('dblclick', {bubbles: true}))
+        button.dispatchEvent(new PointerEvent('gotpointercapture', {bubbles: true}))
+        render('last ', false)
+        root.unmount()
+        button.click()
+        return log
+    })
+
+    assert.deepEqual(calls, [
+        'first div', 'target capture', 'target', 'bubble',
+        'second div', 'target capture', 'target',
+        'target capture', 'target', 'bubble', 'double', 'pointer',
+    ])
+})

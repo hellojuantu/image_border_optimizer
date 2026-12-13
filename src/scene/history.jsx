@@ -1,3 +1,6 @@
+import {createRoot} from '@inktack/gen-optimizer'
+import {icon} from '../components/icons'
+
 const historyLimit = 50
 const assetIds = new WeakMap()
 let nextAssetId = 0
@@ -24,20 +27,38 @@ function navigationKey({index, panels}) {
     return JSON.stringify([index, panels.map(panel => panel.view)])
 }
 
+function HistoryButtons({canUndo, canRedo, onUndo, onRedo}) {
+    return (
+        <>
+            <button type="button" data-history="undo" data-icon="undo" title="Undo" aria-label="Undo"
+                aria-keyshortcuts="Control+Z Meta+Z" disabled={!canUndo} onClick={onUndo}>{icon('undo')}</button>
+            <button type="button" data-history="redo" data-icon="redo" title="Redo" aria-label="Redo"
+                aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z Control+Y Meta+Y" disabled={!canRedo} onClick={onRedo}>{icon('redo')}</button>
+        </>
+    )
+}
+
 export function setupHistory(scene, capture, restore, persist) {
-    const undo = document.querySelector('[data-history="undo"]')
-    const redo = document.querySelector('[data-history="redo"]')
+    const root = scene.bindComponent('history', createRoot(document.querySelector('.history')))
     const past = []
     const future = []
+    const undo = () => move(past, future)
+    const redo = () => move(future, past)
     let current = capture()
     let key = documentKey(current)
     let editing
     let navigation
+    let pendingView
     const busy = () => scene.optimizer.drawing || scene.page.exporting || scene.page.viewport?.pan
 
     function update() {
-        undo.disabled = !past.length
-        redo.disabled = !future.length
+        root.render(<HistoryButtons canUndo={past.length > 0} canRedo={future.length > 0} onUndo={undo} onRedo={redo}/>)
+    }
+
+    function write(edited) {
+        clearTimeout(pendingView)
+        pendingView = null
+        persist?.(current, edited)
     }
 
     function save() {
@@ -67,10 +88,16 @@ export function setupHistory(scene, capture, restore, persist) {
             update()
         }
 
+        const viewOnly = !edited && navigation !== undefined && data.index === current.index
         current = data
         key = next
         navigation = view
-        persist?.(data, edited)
+        if (viewOnly && persist && scene.optimizer.scene) {
+            // Each IndexedDB write clones every layer. Sample continuous panning and zooming.
+            pendingView ??= setTimeout(() => write(false), 120)
+        } else {
+            write(edited)
+        }
     }
 
     function move(from, to) {
@@ -90,11 +117,10 @@ export function setupHistory(scene, capture, restore, persist) {
         key = documentKey(current)
         navigation = navigationKey(current)
         update()
-        persist?.(current, true)
+        write(true)
     }
 
-    scene.listen(undo, 'click', () => move(past, future))
-    scene.listen(redo, 'click', () => move(future, past))
+    update()
     scene.listen(window, 'keydown', event => {
         if (event.defaultPrevented || event.isComposing || event.altKey || !(event.ctrlKey || event.metaKey)
             || event.target.closest('input, textarea, select, dialog, [contenteditable]')) {
@@ -105,18 +131,25 @@ export function setupHistory(scene, capture, restore, persist) {
         if (key === 'z' || key === 'y') {
             event.preventDefault()
             if (key === 'y' || event.shiftKey) {
-                move(future, past)
+                redo()
             } else {
-                move(past, future)
+                undo()
             }
         }
     })
 
     scene.saveDraft = save
+    scene.lifetime.signal.addEventListener('abort', () => clearTimeout(pendingView), {once: true})
     scene.listen(window, 'pagehide', event => {
         if (event.persisted) {
             save()
-        } else {
+        }
+
+        if (pendingView != null) {
+            write(false)
+        }
+
+        if (!event.persisted) {
             scene.optimizer.destroy()
         }
     })

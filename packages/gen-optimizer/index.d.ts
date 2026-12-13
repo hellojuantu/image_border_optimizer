@@ -1,19 +1,37 @@
 type Attribute = string | number | boolean | null | undefined
+type FieldValue<T> = string | number | null | (HTMLSelectElement extends T ? readonly (string | number)[] : never)
 type Style = Record<string, string | number | null | undefined>
 type Handler<E extends Event> = {handle(event: E): void}['handle']
-export type DOMProps = {
+type Events = HTMLElementEventMap & {
+    BeforeToggle: ToggleEvent
+    DoubleClick: MouseEvent
+    KeyDown: KeyboardEvent
+    KeyUp: KeyboardEvent
+    PointerDown: PointerEvent
+    PointerUp: PointerEvent
+    PointerMove: PointerEvent
+    GotPointerCapture: PointerEvent
+    LostPointerCapture: PointerEvent
+    MouseDown: MouseEvent
+    MouseUp: MouseEvent
+    ContextMenu: MouseEvent
+}
+export type DOMProps<T extends Element = Element> = {
     [name: string]: Attribute | object | Handler<Event>
     [event: `on${string}`]: Handler<Event> | null | undefined
     key?: string | number | object | null
-    ref?: ((node: Element | null) => void) | null
+    ref?: ((node: T | null) => void) | null
     style?: Style | null
     checked?: boolean | null
-    value?: string | number | null
-    onDoubleClick?: Handler<MouseEvent> | null
-    onKeyDown?: Handler<KeyboardEvent> | null
-    onKeyUp?: Handler<KeyboardEvent> | null
+    defaultChecked?: boolean | null
+    value?: FieldValue<T>
+    defaultValue?: FieldValue<T>
+    multiple?: boolean | null
+    draggable?: boolean | 'true' | 'false' | null
+    spellCheck?: boolean | 'true' | 'false' | null
+    contentEditable?: boolean | 'true' | 'false' | 'inherit' | 'plaintext-only' | null
 } & {
-    [K in keyof HTMLElementEventMap as `on${Capitalize<K>}`]?: Handler<HTMLElementEventMap[K]> | null
+    [K in keyof Events as `on${Capitalize<K>}${'' | 'Capture'}`]?: Handler<Events[K] & {currentTarget: T}> | null
 }
 
 export type Component<P> = (new () => GenComponent<P, any, any>) | ((props: P) => Child)
@@ -35,7 +53,7 @@ export function createRoot(container: Element | DocumentFragment): {
 
 type Patch<S> = Partial<S> | null | undefined
 type Args<T> = undefined extends T ? [value?: T] : [value: T]
-type DomEvent<K> = K extends keyof GlobalEventHandlersEventMap ? GlobalEventHandlersEventMap[K] : Event
+type DomEvent<K> = K extends keyof WindowEventMap ? WindowEventMap[K] : Event
 
 export class GenComponent<P = unknown, S extends object = Record<string, unknown>, Scene = GenScene | undefined> {
     constructor(...args: Args<Scene>)
@@ -52,7 +70,7 @@ export class GenComponent<P = unknown, S extends object = Record<string, unknown
     componentDidMount?(): void
     componentDidUpdate?(previousProps: P, previousState: S): void
     componentWillUnmount?(): void
-    setState(update: Patch<S> | ((state: S, props: P) => Patch<S>), callback?: (this: this) => void): void
+    setState(update: Patch<S> | ((this: this, state: S, props: P) => Patch<S>), callback?: (this: this) => void): void
     forceUpdate(callback?: (this: this) => void): void
     unmount(): void
 }
