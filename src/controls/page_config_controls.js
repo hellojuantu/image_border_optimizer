@@ -26,6 +26,7 @@ export default class PageConfigControls extends GenControls {
         super(scene)
         this.textControl = textControl
         this.shapeControl = shapeControl
+        this.boardFiles = bindBoardFiles(this)
         this.setup()
         this.viewport = new Viewport(this)
         this.setupCanvasGestures()
@@ -190,7 +191,6 @@ export default class PageConfigControls extends GenControls {
 
     setupUploadImageEvent() {
         this.clipboard = bindClipboard(this)
-        this.boardFiles = bindBoardFiles(this)
         const rail = e('.left')
         const destination = event => {
             const rect = rail.getBoundingClientRect()

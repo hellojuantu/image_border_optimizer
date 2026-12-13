@@ -66,7 +66,8 @@ export default class CommandMenu extends GenComponent {
             return
         }
 
-        if ((event.ctrlKey || event.metaKey) && ['z', 'y'].includes(event.key.toLowerCase()) && !event.target.matches('input')) {
+        const history = (event.ctrlKey || event.metaKey) && ['z', 'y'].includes(event.key.toLowerCase())
+        if (!event.target.matches('input') && (history || this.props.page.boardFiles.isShortcut(event))) {
             this.returnToTrigger()
             return
         }

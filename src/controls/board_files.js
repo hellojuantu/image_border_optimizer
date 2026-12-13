@@ -60,24 +60,36 @@ export function bindBoardFiles(page) {
         }
     }
 
-    function exportImage() {
+    function exportImage(event) {
         if (opening || busy()) {
             return
         }
 
         page.prepareExport()
+        if (event?.detail) {
+            page.canvas.focus({preventScroll: true})
+        }
+
         showExportImage(page)
     }
 
-    scene.listen(window, 'keydown', event => {
+    function isShortcut(event) {
+        if (event.defaultPrevented || event.isComposing || !(event.ctrlKey || event.metaKey) || event.altKey) {
+            return false
+        }
+
         const key = event.key.toLowerCase()
-        const supported = event.shiftKey ? key === 'e' : key === 'o' || key === 's'
-        if (!supported || event.defaultPrevented || event.isComposing || !(event.ctrlKey || event.metaKey) || event.altKey) {
+        return event.shiftKey ? key === 'e' : key === 'o' || key === 's'
+    }
+
+    scene.listen(window, 'keydown', event => {
+        if (!isShortcut(event)) {
             return
         }
 
         event.preventDefault()
         if (!event.repeat && !busy()) {
+            const key = event.key.toLowerCase()
             if (key === 'e') {
                 exportImage()
             } else if (key === 's') {
@@ -88,5 +100,5 @@ export function bindBoardFiles(page) {
         }
     })
 
-    return {open, save, exportImage}
+    return {open, save, exportImage, isShortcut}
 }
