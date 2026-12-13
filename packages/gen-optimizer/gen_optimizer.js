@@ -1,3 +1,5 @@
+import {runAll} from './run_all.js'
+
 export default class GenOptimizer {
     #lifetime = new AbortController()
     #ready = false
@@ -83,12 +85,12 @@ export default class GenOptimizer {
         const held = target === this.canvas ? new Map() : null
         if (held) {
             this.#listenInput(target, 'blur', () => {
-                for (const {action, key, code} of held.values()) {
+                const released = [...held.values()]
+                held.clear()
+                runAll(released, ({action, key, code}) => {
                     action('up', new KeyboardEvent('keyup', {key, code}))
                     this.requestDraw()
-                }
-
-                held.clear()
+                })
             })
         }
 
@@ -149,6 +151,10 @@ export default class GenOptimizer {
                 this.canvas.focus({preventScroll: true})
             } else {
                 document.activeElement?.blur()
+            }
+
+            if (!this.#ready) {
+                return
             }
 
             this.canvas.setPointerCapture(event.pointerId)

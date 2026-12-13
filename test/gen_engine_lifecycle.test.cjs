@@ -117,3 +117,29 @@ test('startup and cleanup errors both reach the caller and input stays closed', 
 
     assert.deepEqual(result, ['restore', 'cleanup', 'Engine destroyed', 'Engine destroyed'])
 })
+
+test('teardown stops sibling elements and cancels a pointer press during focus', async t => {
+    const page = await openRuntime(t)
+    await page.evaluate(async () => {
+        const {GenOptimizer, GenScene} = await import('/index.js')
+        for (const phase of ['update', 'draw']) {
+            const engine = new GenOptimizer(document.createElement('canvas'))
+            const scene = new GenScene(engine)
+            scene.elements.push({update() {}, draw() {}, [phase]: () => engine.destroy()}, {
+                [phase]: () => document.querySelector('output').append(phase),
+                ...phase === 'draw' && {update() {}},
+            })
+
+            await engine.runWithScene(scene)
+        }
+
+        const canvas = document.querySelector('canvas')
+        const engine = new GenOptimizer(canvas)
+        await engine.runWithScene(new GenScene(engine))
+        canvas.addEventListener('focus', () => engine.destroy())
+        canvas.addEventListener('pointerdown', () => document.querySelector('output').append(String(engine.drawing)))
+    })
+
+    await page.locator('canvas').click()
+    assert.equal(await page.locator('output').textContent(), 'false')
+})

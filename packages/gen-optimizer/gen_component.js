@@ -1,3 +1,6 @@
+import {createRoot} from './dom.js'
+import {runAll} from './run_all.js'
+
 let nextOrder = 0
 let updates = []
 
@@ -5,23 +8,13 @@ function flushUpdates() {
     const batch = updates
     updates = []
     batch.sort((a, b) => a.order - b.order)
-    for (const {render} of batch) {
-        try {
-            render()
-        } catch (error) {
-            queueMicrotask(() => {
-                throw error
-            })
-        }
-    }
+    runAll(batch, job => job.render())
 }
 
 export default class GenComponent {
     state = {}
     #lifetime
-    #order
     #props
-    #committed
     #pending
 
     constructor(scene) {
@@ -33,7 +26,7 @@ export default class GenComponent {
     }
 
     get signal() {
-        return this.#lifetime?.signal ?? AbortSignal.abort()
+        return this.#lifetime?.controller.signal ?? AbortSignal.abort()
     }
 
     listen(target, type, handler, options = {}) {
@@ -42,135 +35,139 @@ export default class GenComponent {
     }
 
     onCleanup(callback) {
-        this.signal.addEventListener('abort', callback, {once: true})
+        this.#lifetime?.cleanup.push(callback)
     }
 
-    #shouldUpdate(props, state, lifetime) {
-        this.state = this.#committed.state
-        try {
-            return this.shouldComponentUpdate(props, state) !== false
-        } finally {
-            if (this.#lifetime === lifetime) {
-                this.state = state
-            }
+    mount(container, props) {
+        if (this.#lifetime) {
+            throw new Error('Component already mounted')
         }
+
+        return this.#commit(props, true, createRoot(container))
     }
 
     buildWith(props) {
-        if (!this.#lifetime) {
-            this.#lifetime = new AbortController()
-            this.#order = nextOrder++
+        return this.#commit(props, true)
+    }
+
+    #commit(props, explicit, root) {
+        const mounting = !this.#lifetime
+        const lifetime = this.#lifetime ??= {
+            order: nextOrder++, controller: new AbortController(), cleanup: [], root,
         }
 
-        const lifetime = this.#lifetime
-        const previous = this.#committed
+        if (lifetime.rendering) {
+            throw new Error('Component is already rendering')
+        }
+
         const pending = this.#pending
         this.#pending = null
-        const state = this.state
-        let repaint = true
+        const oldProps = this.props
+        const oldState = this.state
+        let nextState = oldState
+        let repaint = explicit || pending?.force
+        lifetime.rendering = true
         try {
-            if (previous && !pending?.force && this.shouldComponentUpdate) {
-                repaint = this.#shouldUpdate(props, state, lifetime)
-                if (lifetime.signal.aborted) {
+            for (const update of pending?.patches ?? []) {
+                const patch = typeof update === 'function' ? update(nextState, props) : update
+                if (this.#lifetime !== lifetime) {
+                    return this
+                }
+
+                if (patch != null) {
+                    nextState = {...nextState, ...patch}
+                    repaint = true
+                }
+            }
+
+            if (repaint && !mounting && !pending?.force) {
+                repaint = this.shouldComponentUpdate?.(props, nextState) !== false
+                if (this.#lifetime !== lifetime) {
                     return this
                 }
             }
 
             this.#props = props
+            this.state = nextState
             if (repaint) {
-                this.render?.(props)
+                const view = this.render?.(props)
+                if (this.#lifetime !== lifetime) {
+                    return this
+                }
+
+                lifetime.root?.render(view)
             }
 
-            if (lifetime.signal.aborted) {
-                return this
-            }
-
-            this.#committed = {props, state}
-            if (!previous) {
+            lifetime.rendering = false
+            if (mounting && this.#lifetime === lifetime) {
+                lifetime.mounted = true
                 this.componentDidMount?.()
             }
         } catch (error) {
             if (this.#lifetime === lifetime) {
-                if (previous) {
-                    this.#props = previous.props
-                    if (pending?.queued) {
-                        if (this.#pending) {
-                            pending.callbacks.push(...this.#pending.callbacks)
-                            pending.force ||= this.#pending.force
-                        }
-
-                        this.#pending = pending
+                if (mounting) {
+                    try {
+                        this.unmount()
+                    } catch (cleanup) {
+                        throw new AggregateError([error, cleanup], 'Mount and cleanup failed')
                     }
                 } else {
-                    this.unmount()
+                    this.state = oldState
+                    this.#props = oldProps
+                    if (explicit && pending) {
+                        this.#restore(pending)
+                    }
                 }
             }
 
             throw error
+        } finally {
+            lifetime.rendering = false
         }
 
-        if (previous && repaint) {
-            this.componentDidUpdate?.(previous.props, previous.state)
+        if (!mounting && repaint && this.#lifetime === lifetime) {
+            this.componentDidUpdate?.(oldProps, oldState)
         }
 
         if (pending?.callbacks.length) {
-            this.#runCallbacks(pending.callbacks, lifetime)
+            runAll(pending.callbacks, callback => {
+                if (this.#lifetime === lifetime) {
+                    callback.call(this)
+                }
+            })
         }
 
         return this
     }
 
-    #runCallbacks(callbacks, lifetime) {
-        const errors = []
-        for (const callback of callbacks) {
-            if (lifetime.signal.aborted) {
-                break
-            }
-
-            try {
-                callback.call(this)
-            } catch (error) {
-                errors.push(error)
-            }
+    #restore(pending) {
+        if (this.#pending) {
+            pending.patches.push(...this.#pending.patches)
+            pending.callbacks.push(...this.#pending.callbacks)
+            pending.force ||= this.#pending.force
         }
 
-        if (errors.length) {
-            throw errors.length === 1 ? errors[0] : new AggregateError(errors, 'Update callbacks failed')
-        }
+        this.#pending = pending
     }
 
     setState(update, callback) {
-        const lifetime = this.#lifetime
-        if (!lifetime) {
-            return
+        if (this.#lifetime && (update != null || callback)) {
+            this.#enqueue(callback).patches.push(update)
         }
-
-        const patch = typeof update === 'function' ? update(this.state, this.props) : update
-        if (lifetime.signal.aborted || patch == null) {
-            return
-        }
-
-        if (!Object.keys(patch).some(key => !Object.is(this.state[key], patch[key]))) {
-            return
-        }
-
-        this.state = {...this.state, ...patch}
-        this.#enqueue(callback)
     }
 
     forceUpdate(callback) {
         if (this.#lifetime) {
-            this.#enqueue(callback, true)
+            this.#enqueue(callback).force = true
         }
     }
 
-    #enqueue(callback, force = false) {
+    #enqueue(callback) {
         if (!this.#pending) {
-            const pending = this.#pending = {callbacks: [], force: false, queued: true}
+            const pending = this.#pending = {patches: [], callbacks: [], force: false}
             const render = () => {
                 if (this.#pending === pending) {
-                    pending.queued = false
-                    this.buildWith(this.props)
+                    this.#commit(this.props, false)
                 }
             }
 
@@ -178,13 +175,14 @@ export default class GenComponent {
                 queueMicrotask(flushUpdates)
             }
 
-            updates.push({order: this.#order, render})
+            updates.push({order: this.#lifetime.order, render})
         }
 
-        this.#pending.force ||= force
         if (callback) {
             this.#pending.callbacks.push(callback)
         }
+
+        return this.#pending
     }
 
     unmount() {
@@ -193,21 +191,22 @@ export default class GenComponent {
             return
         }
 
-        const committed = this.#committed
         this.#pending = null
-        this.#committed = null
         this.#lifetime = null
-        this.#props = committed?.props
-        try {
-            if (committed) {
+        const release = () => {
+            if (lifetime.mounted) {
                 this.componentWillUnmount?.()
             }
-        } finally {
+        }
+
+        const detach = () => {
             if (!this.#lifetime) {
                 this.#props = undefined
             }
 
-            lifetime.abort()
+            lifetime.controller.abort()
         }
+
+        runAll([release, detach, ...lifetime.cleanup, () => lifetime.root?.unmount()], callback => callback())
     }
 }

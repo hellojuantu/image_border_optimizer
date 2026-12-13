@@ -93,7 +93,7 @@ export default class Minimap extends GenComponent {
         this.viewport.className = 'minimap-viewport'
         this.map.append(this.canvas, this.viewport)
         this.button.closest('.view-controls').append(this.map)
-        this.listen(this.button, 'click', () => this.setState({open: !this.state.open}))
+        this.listen(this.button, 'click', () => this.setState(({open}) => ({open: !open})))
         this.listen(document, 'keydown', event => {
             if (this.state.open && event.key === 'Escape' && !event.defaultPrevented && !this.scene.optimizer.drawing
                 && !this.scene.page.viewport.pan && !event.target.closest('dialog, [contenteditable], input')) {

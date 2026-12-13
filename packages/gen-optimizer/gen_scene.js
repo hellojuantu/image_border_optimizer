@@ -1,3 +1,5 @@
+import {runAll} from './run_all.js'
+
 export default class GenScene {
     constructor(optimizer) {
         this.optimizer = optimizer
@@ -33,29 +35,24 @@ export default class GenScene {
 
     unmount() {
         this.lifetime.abort()
-        const errors = []
-        for (const name of this.components.keys()) {
-            try {
-                this.unbindComponent(name)
-            } catch (error) {
-                errors.push(error)
-            }
-        }
-
-        if (errors.length) {
-            throw errors.length === 1 ? errors[0] : new AggregateError(errors, 'Component cleanup failed')
-        }
+        runAll(this.components.keys(), name => this.unbindComponent(name))
     }
 
     draw() {
-        for (const element of this.elements) {
-            element.draw()
-        }
+        this.#visit('draw')
     }
 
     update() {
+        this.#visit('update')
+    }
+
+    #visit(method) {
         for (const element of this.elements) {
-            element.update()
+            if (this.lifetime.signal.aborted) {
+                break
+            }
+
+            element[method]()
         }
     }
 }

@@ -42,7 +42,7 @@ export default class MobilePanels extends GenComponent {
         this.listen(this.toolbar, 'click', event => {
             const panel = event.target.closest('[data-panel]')?.dataset.panel
             if (panel || this.state.open) {
-                this.setState({open: panel && panel !== this.state.open ? panel : null})
+                this.setState(({open}) => ({open: panel && panel !== open ? panel : null}))
             }
         })
 
