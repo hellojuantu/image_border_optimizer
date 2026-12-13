@@ -1,5 +1,6 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
+const {waitForPreviews} = require('./gallery.cjs')
 const {readFile} = require('node:fs/promises')
 const {editor, boardPanel} = require('../../../test-support/editor.cjs')
 
@@ -38,4 +39,28 @@ test('every gallery link opens a drawing that survives Save board and Open board
             assert.deepEqual(await boardPanel(target), panels[0])
         })
     }
+})
+
+test('reopening Examples after observation recovers replaces fallback links with drawn cards', async t => {
+    const page = await editor(t)
+    const open = page.getByRole('link', {name: 'Browse examples'})
+    const gallery = page.getByRole('dialog', {name: 'Examples'})
+    await page.evaluate(() => {
+        window.restoreObserver = window.IntersectionObserver
+        window.IntersectionObserver = undefined
+    })
+    await open.click()
+    const release = gallery.getByRole('link', {name: 'Release flow'})
+    await release.waitFor()
+    assert.equal(await gallery.locator('canvas').count(), 0)
+    await page.keyboard.press('Escape')
+    await gallery.waitFor({state: 'hidden'})
+    await page.evaluate(() => window.IntersectionObserver = window.restoreObserver)
+    await open.click()
+    const preview = release.locator('canvas')
+    await preview.scrollIntoViewIfNeeded()
+    await waitForPreviews(page)
+    await release.click()
+    await page.locator('.layer-label').nth(7).waitFor()
+    assert.equal(await page.locator('.image-active .image-name').innerText(), 'Release flow.png')
 })

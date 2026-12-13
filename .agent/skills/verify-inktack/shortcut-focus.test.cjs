@@ -1,0 +1,84 @@
+const {test} = require('node:test')
+const assert = require('node:assert/strict')
+const {editor, drag, boardPanel} = require('../../../test-support/editor.cjs')
+
+const help = page => page.getByRole('dialog', {name: 'Keyboard shortcuts'})
+
+test('the ContextMenu key opens canvas and layer actions and Escape returns focus to each trigger', async t => {
+    const page = await editor(t)
+    const canvas = page.locator('#id-canvas')
+    await canvas.press('ContextMenu')
+    const blank = page.getByRole('menu', {name: 'Canvas actions'})
+    assert.ok(await blank.getByRole('menuitem', {name: 'Select all'}).isDisabled())
+    await page.keyboard.press('Escape')
+    await blank.waitFor({state: 'hidden'})
+    await canvas.and(page.locator(':focus')).waitFor()
+
+    await page.keyboard.press('r')
+    await drag(page, [340, 180], [480, 260])
+    await page.keyboard.press('Escape')
+    const row = page.getByRole('region', {name: 'Layers'}).getByRole('button', {name: 'Rectangle', exact: true})
+    await row.press('ContextMenu')
+    const menu = page.getByRole('menu', {name: 'Layer actions'})
+    await menu.getByRole('menuitem', {name: 'Duplicate'}).and(page.locator(':focus')).waitFor()
+    await page.keyboard.press('Escape')
+    await menu.waitFor({state: 'hidden'})
+    await row.and(page.locator(':focus')).waitFor()
+    assert.equal(await row.getAttribute('aria-pressed'), 'true')
+})
+
+test('a question mark typed into a rectangle label is saved without opening help', async t => {
+    const page = await editor(t)
+    await page.keyboard.press('r')
+    await drag(page, [340, 180], [480, 260])
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('Ready')
+    await page.keyboard.press('Shift+Slash')
+    assert.ok(await help(page).isHidden())
+    assert.equal(await page.locator('#id-text').innerText(), 'Ready?')
+    await page.keyboard.press('Escape')
+    const {layers} = await boardPanel(page)
+    assert.equal(layers.length, 1)
+    assert.equal(layers[0].label.text, 'Ready?')
+})
+
+for (const gesture of ['pen stroke', 'Space drag']) {
+    test('question mark opens help only after releasing a ' + gesture, async t => {
+        const page = await editor(t)
+        const pan = gesture === 'Space drag'
+        const {x, y} = await page.locator('#id-canvas').boundingBox()
+        if (pan) {
+            await page.keyboard.down('Space')
+        } else {
+            await page.keyboard.press('p')
+        }
+
+        await page.mouse.move(x + 340, y + 180)
+        await page.mouse.down()
+        await page.mouse.move(x + 400, y + 220, {steps: 4})
+        await page.keyboard.press('Shift+Slash')
+        assert.ok(await help(page).isHidden())
+        await page.mouse.move(x + 460, y + 260, {steps: 4})
+        await page.mouse.up()
+        if (pan) {
+            await page.keyboard.up('Space')
+        }
+
+        await page.keyboard.press('Shift+Slash')
+        await help(page).waitFor()
+        await page.keyboard.press('Escape')
+        if (pan) {
+            // Drawing at the drag endpoint should place the rectangle at the original world point.
+            await page.keyboard.press('r')
+            await drag(page, [460, 260], [560, 340])
+        }
+
+        const {layers} = await boardPanel(page)
+        assert.equal(layers.length, 1)
+        const layer = layers[0]
+        assert.deepEqual([layer.type, layer.x, layer.y], [pan ? 'rect' : 'pen', 340, 180])
+        if (!pan) {
+            assert.deepEqual([layer.w, layer.h], [120, 80])
+        }
+    })
+}

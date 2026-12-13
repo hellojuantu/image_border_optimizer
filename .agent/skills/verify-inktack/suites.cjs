@@ -20,13 +20,33 @@ const groups = {
     svg: ['export_svg', 'export_svg_image', 'export_svg_paths', 'svg_text_fidelity'],
 }
 
+const journeys = {
+    gallery: ['gallery'],
+    workflows: ['workflows', 'crop'],
+    canvases: ['append', 'draft-recovery'],
+    history: ['history-limit'],
+    guides: ['geometry', 'label-position'],
+    drawing: ['geometry'],
+    text: ['label-position'],
+    layers: ['menu-target'],
+    navigation: ['find-visibility'],
+    settings: ['shortcut-focus'],
+    properties: ['style-transfer'],
+    import: ['import-crop', 'menu-target'],
+    images: ['import-crop'],
+    mobile: ['touch-properties'],
+    export: ['export-retry', 'folder-retry'],
+}
+
 function suites() {
     const all = Object.fromEntries(Object.entries(groups).map(([name, tests]) =>
         [name, tests.map(test => 'test/' + test + '.test.cjs')]))
     const skill = '.agent/skills/verify-inktack/'
     all.layout = ['.agent/skills/editor-ui/layout.test.cjs']
-    all.gallery = [skill + 'gallery.test.cjs']
-    all.workflows = [skill + 'workflows.test.cjs', skill + 'crop.test.cjs']
+    for (const [group, tests] of Object.entries(journeys)) {
+        all[group] = [...(all[group] ?? []), ...tests.map(name => skill + name + '.test.cjs')]
+    }
+
     const mapped = new Set(Object.values(all).flat())
     const missing = ['test/', skill, '.agent/skills/editor-ui/'].flatMap(dir =>
         readdirSync(dir).filter(file => file.endsWith('.test.cjs')).map(file => dir + file))
