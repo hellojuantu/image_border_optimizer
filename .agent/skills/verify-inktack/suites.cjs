@@ -14,7 +14,7 @@ const groups = {
     rotation: ['rotation', 'rotation_storage', 'rotated_hits', 'rotated_bindings'],
     import: ['image_entry', 'clipboard', 'pending_paste', 'context_menu', 'editor'],
     images: ['image_board', 'image_properties', 'mirrored_image', 'crop'],
-    settings: ['choice', 'theme', 'file_menu', 'editor', 'context_menu'],
+    settings: ['choice', 'theme', 'file_menu', 'editor', 'context_menu', 'board'],
     mobile: ['mobile', 'touch', 'crop', 'welcome_layout'],
     export: ['export_image', 'export_batch', 'commit', 'editor', 'find', 'context_menu'],
     svg: ['export_svg', 'export_svg_image', 'export_svg_paths', 'svg_text_fidelity'],
@@ -23,10 +23,14 @@ const groups = {
 function suites() {
     const all = Object.fromEntries(Object.entries(groups).map(([name, tests]) =>
         [name, tests.map(test => 'test/' + test + '.test.cjs')]))
+    const skill = '.agent/skills/verify-inktack/'
     all.layout = ['.agent/skills/editor-ui/layout.test.cjs']
+    all.gallery = [skill + 'gallery.test.cjs']
+    all.workflows = [skill + 'workflows.test.cjs', skill + 'crop.test.cjs']
     const mapped = new Set(Object.values(all).flat())
-    const missing = readdirSync('test').filter(file => file.endsWith('.test.cjs')
-        && !file.startsWith('gen_') && file !== 'block_spacing.test.cjs' && !mapped.has('test/' + file))
+    const missing = ['test/', skill, '.agent/skills/editor-ui/'].flatMap(dir =>
+        readdirSync(dir).filter(file => file.endsWith('.test.cjs')).map(file => dir + file))
+        .filter(file => !file.startsWith('test/gen_') && file !== 'test/block_spacing.test.cjs' && !mapped.has(file))
     if (missing.length) {
         throw new Error('Add the unmapped editor suites to suites.cjs and the feature map: ' + missing.join(', '))
     }

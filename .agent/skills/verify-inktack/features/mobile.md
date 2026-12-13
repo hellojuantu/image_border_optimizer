@@ -22,6 +22,6 @@ Start each journey on a blank board at 100% zoom. Run the mobile group from the 
 
 - Begin a Pen stroke, then add a second finger and pinch. The provisional stroke disappears and Undo stays disabled.
 - Draw a centered rectangle, pinch to 200% and rotate. The same point stays centered at 200%. Open **Browse examples → Release flow** from a fresh board in landscape. Rotate to portrait and check that the full example still fits.
-- Select an [image](import.md) and choose **Properties → Crop image**. Properties closes. Drag a crop edge, pan off the image and tap **Return to content**. **Cancel crop** restores the full image. Repeat with **Apply crop** to keep the smaller frame.
+- Select an [image](import.md) with a red left half and blue right half. Choose **Properties → Crop image**. Drag the left edge to the center, lift your finger, pan the image offscreen with two fingers and tap **Return to content**. **Cancel crop** restores the full image. Repeat with **Apply crop** and check the exported PNG shows blue. Run `mobile workflows` for both mouse and touch paths.
 
 Chrome simulates touch and pen input, rotation by resizing the viewport, and keyboard occlusion by changing `visualViewport`. Some drags use a mouse. Repeat on a physical phone to verify native keyboard focus, safe areas and gesture handling. Record the device, browser and orientation.

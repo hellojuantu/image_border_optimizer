@@ -31,6 +31,7 @@ On a single 2 px rectangle, enter each width without pressing Enter first.
 
 ## Edit text without losing the caret
 
+- At 125% zoom, group free text with a labeled ellipse. Choose **Align text right**, then **Align text top**. Only the ellipse label moves to the top. Undo once. Both remain right-aligned and neither layer changes position.
 - Double-click blank space at 150% zoom. The first line centers vertically on the pointer. Type `AB`, move left once, set **Text color** to `#abcdef` and confirm with Enter. Press Escape to return to the text, type `!` and finish with Escape. The layer reads `A!B`. Select the text and change font family. Typing replaces the selection.
 - Double-click existing text and replace it with several lines including a blank line. During IME composition, Enter and Escape leave the editor open. Finish with Ctrl+Enter. Hover the Layers row and edit again using Enter without moving the pointer. The row and its tooltip must both show the new lines. Undo restores the previous text in one step.
 - At 1280 × 400 and 150% zoom, start near the top and grow one line to eight. The editing hint hides before it covers text and returns when the text shrinks.

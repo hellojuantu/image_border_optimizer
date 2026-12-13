@@ -38,6 +38,13 @@ The first drive downloads a 190 × 140 PNG. The second checks an imported layer 
 
 Each drive starts with a blank 1600 × 960 editor in light mode. Use `resize` for layout checks and `reload` to test persistence in that profile. Use the mobile group for touch and simulated keyboard checks. Each drive keeps the arguments, screenshots, accessibility tree, downloads and trace under the printed evidence path. Use synthetic data.
 
+Use `activate` to follow gallery links or choose menu items. Use `fill` to replace a field and `see` to wait for a result. The first command exports **Publish** alone. The second creates a label, duplicates it through the context menu and checks both copies are searchable.
+
+```sh
+"$check" drive activate link 'Browse examples' activate link 'Release flow' expect button 'Release flow.png' press Control+f fill searchbox 'Find on canvas' Publish see '1 of 1' press Control+Shift+e click SVG download 'Save SVG'
+"$check" drive double 450 300 type Review press Escape context 450 300 activate menuitem Duplicate press Control+f type Review see '1 of 2'
+```
+
 ## Proof
 
 ```sh

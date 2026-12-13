@@ -14,6 +14,7 @@ Start with a disposable profile. Keep the same origin and profile for reloads an
 
 ## Separate drafts
 
+- Run `.agent/skills/verify-inktack/check.cjs run gallery`. Each gallery link must open the named drawing. Save it and use **Open board** in a fresh profile. Compare the paper and every layer in order, including bindings and group IDs. The TAP parent counts separately from the examples.
 - Open **Browse examples → Release flow** in the same tab. Edit it, open **Main menu → Examples** and press Escape. Undo must still work. Make another edit, switch examples and return. Each example keeps its own changes. **My board** returns to the primary draft.
 - **Clear** the only demo canvas, undo, redo and reload. Expect the original layers, selection, grid and zoom with Undo disabled. Repeat with **New canvas** after clearing. Both empty canvases must survive reload.
 
@@ -22,6 +23,7 @@ Start with a disposable profile. Keep the same origin and profile for reloads an
 - At 701 × 390 choose **Main menu → New canvas**, toggle the panel and reload. The switcher stays available and the guide stays hidden. Delete the first row. Check that **Cancel** has focus, then confirm **Delete**. The guide centers in the window.
 - Without another click, press Ctrl+Z **once**. Both rows return in order with Canvas 2 active. A closed dialog can swallow the first shortcut. Redo and reload. Only Canvas 2 remains. Add another canvas and expect Canvas 3.
 - Rename with F2, keeping the extension. Drag a row by its handle, switch canvases and reload. Check row order, active canvas and its layers.
+- In three canvases draw a rectangle, diamond and ellipse respectively. Delete the active middle canvas. The rectangle appears. Undo once. The first canvas stays active. Reopen the middle canvas, nudge its diamond and check the third still contains the ellipse.
 
 ## Recovery
 

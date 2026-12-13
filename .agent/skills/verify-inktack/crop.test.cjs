@@ -1,0 +1,100 @@
+const {test} = require('node:test')
+const assert = require('node:assert/strict')
+const {readFile} = require('node:fs/promises')
+const {editor, boardPanel, drag, saveCanvasPng} = require('../../../test-support/editor.cjs')
+
+async function dropImage(page, x, y) {
+    await page.locator('#id-canvas').evaluate(async (target, [clientX, clientY]) => {
+        const tile = new OffscreenCanvas(120, 80)
+        const context = tile.getContext('2d')
+        context.fillStyle = 'red'
+        context.fillRect(0, 0, 60, 80)
+        context.fillStyle = 'blue'
+        context.fillRect(60, 0, 60, 80)
+        const dataTransfer = new DataTransfer()
+        dataTransfer.items.add(new File([await tile.convertToBlob()], 'colors.png', {type: 'image/png'}))
+        target.dispatchEvent(new DragEvent('drop', {dataTransfer, clientX, clientY}))
+    }, [x, y])
+
+    await page.getByText('Image imported', {exact: true}).waitFor()
+}
+
+async function exportedColor(page, x, y) {
+    const png = await readFile(await (await saveCanvasPng(page)).path())
+    return page.evaluate(async ({bytes, x, y}) => {
+        const image = await createImageBitmap(new Blob([Uint8Array.from(bytes)]))
+        const context = new OffscreenCanvas(image.width, image.height).getContext('2d')
+        context.drawImage(image, 0, 0)
+        return [...context.getImageData(x, y, 1, 1).data]
+    }, {bytes: [...png], x, y})
+}
+
+test('mirroring a group then cropping a member preserves the visible half through board transfer', async t => {
+    const page = await editor(t)
+    await dropImage(page, 440, 220)
+    await page.keyboard.press('r')
+    await drag(page, [410, 310], [590, 330])
+    await page.keyboard.press('Control+a')
+    await page.keyboard.press('Control+g')
+    await page.keyboard.down('Alt')
+    await drag(page, [590, 330], [410, 330])
+    await page.keyboard.up('Alt')
+    await page.mouse.dblclick(500, 260)
+    await page.keyboard.press('Enter')
+    await drag(page, [440, 260], [500, 260])
+    await page.keyboard.press('Enter')
+    const [file] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Control+s')])
+    const other = await editor(t)
+    const [chooser] = await Promise.all([
+        other.waitForEvent('filechooser'),
+        other.getByRole('button', {name: 'Open board'}).click(),
+    ])
+
+    await chooser.setFiles(await file.path())
+    await other.getByRole('button', {name: 'colors.png'}).waitFor()
+    for (const current of [page, other]) {
+        const {layers} = await boardPanel(current)
+        const image = layers.find(item => item.type === 'image')
+        assert.equal(image.flipX, true)
+        assert.deepEqual(image.crop, {x: 0, y: 0, w: .5, h: 1})
+        assert.deepEqual(await exportedColor(current, 140, 60), [255, 0, 0, 255])
+        assert.deepEqual(await exportedColor(current, 80, 60), [255, 255, 255, 255])
+    }
+})
+
+test('a touch crop survives two-finger pan and Return to content until Cancel or Apply', async t => {
+    const page = await editor(t, null, {isMobile: true, hasTouch: true, viewport: {width: 320, height: 568}})
+    const session = await page.context().newCDPSession(page)
+    const touch = (type, ...points) => session.send('Input.dispatchTouchEvent', {
+        type: 'touch' + type,
+        touchPoints: points.map(([x, y], id) => ({x, y, id})),
+    })
+
+    const tap = name => page.getByRole('button', {name, exact: true}).tap()
+    await dropImage(page, 100, 180)
+    const [initial] = (await boardPanel(page)).layers
+    for (const action of ['Cancel crop', 'Apply crop']) {
+        await tap('Fit')
+        const center = await page.locator('.center').boundingBox()
+        const y = Math.round(center.y + center.height / 2)
+        await tap('Properties')
+        await tap('Crop image')
+        await touch('Start', [100, y])
+        await touch('Move', [160, y])
+        await touch('End')
+        await touch('Start', [70, 100], [220, 100])
+        await touch('Move', [70, 480], [220, 480])
+        await touch('End')
+        await tap('Return to content')
+        await tap(action)
+        const [saved] = (await boardPanel(page)).layers
+        if (action === 'Cancel crop') {
+            assert.deepEqual(saved, initial)
+        } else {
+            assert.equal(saved.w, 60)
+            assert.deepEqual(saved.crop, {x: .5, y: 0, w: .5, h: 1})
+        }
+    }
+
+    assert.deepEqual(await exportedColor(page, 50, 60), [0, 0, 255, 255])
+})
