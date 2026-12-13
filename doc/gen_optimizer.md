@@ -44,20 +44,20 @@ Build a color picker in a separate page. The editor keeps its own entry point. T
 import {createRoot, useState} from '@inktack/gen-optimizer'
 
 function ColorField({color, onColor}) {
-	return (
-		<section>
-			<label>
-				Color <input type="color" value={color}
-					onInput={event => onColor(event.currentTarget.value)}/>
-			</label>
-			<output>{color}</output>
-		</section>
-	)
+    return (
+        <section>
+            <label>
+                Color <input type="color" value={color}
+                    onInput={event => onColor(event.currentTarget.value)}/>
+            </label>
+            <output>{color}</output>
+        </section>
+    )
 }
 
 function Picker() {
-	const [color, setColor] = useState('#096c63')
-	return <ColorField color={color} onColor={setColor}/>
+    const [color, setColor] = useState('#096c63')
+    return <ColorField color={color} onColor={setColor}/>
 }
 
 const root = createRoot(document.querySelector('main'))
@@ -68,8 +68,8 @@ root.render(<Picker/>)
 
 ```sh
 ./node_modules/.bin/webpack --mode development \
-	--entry 'babel-loader!./.cache/gen-demo/main.jsx' \
-	--output-path "$PWD/.cache/gen-demo"
+    --entry 'babel-loader!./.cache/gen-demo/main.jsx' \
+    --output-path "$PWD/.cache/gen-demo"
 ```
 
 5. Open `.cache/gen-demo/index.html` in a browser. Choose a color. The output next to the picker shows the new hex value.
@@ -88,60 +88,60 @@ const height = 140
 const center = {x: width / 2, y: height / 2}
 
 class Controls extends GenComponent {
-	state = {color: '#096c63', point: center}
+    state = {color: '#096c63', point: center}
 
-	componentDidUpdate() {
-		this.scene.optimizer.requestDraw()
-	}
+    componentDidUpdate() {
+        this.scene.optimizer.requestDraw()
+    }
 
-	render() {
-		const {color, point} = this.state
-		return (
-			<section>
-				<label>
-					Color <input type="color" value={color}
-						onInput={event => this.setState({color: event.currentTarget.value})}/>
-				</label>
-				<button type="button" onClick={() => this.setState({point: center})}>Center</button>
-				<output>{Math.round(point.x)}, {Math.round(point.y)}</output>
-			</section>
-		)
-	}
+    render() {
+        const {color, point} = this.state
+        return (
+            <section>
+                <label>
+                    Color <input type="color" value={color}
+                        onInput={event => this.setState({color: event.currentTarget.value})}/>
+                </label>
+                <button type="button" onClick={() => this.setState({point: center})}>Center</button>
+                <output>{Math.round(point.x)}, {Math.round(point.y)}</output>
+            </section>
+        )
+    }
 }
 
 class DotScene extends GenScene {
-	restore() {
-		this.onResolutionChange()
-		const controls = this.bindComponent('controls', new Controls(this))
-		controls.mount(controlsHost.current)
+    restore() {
+        this.onResolutionChange()
+        const controls = this.bindComponent('controls', new Controls(this))
+        controls.mount(controlsHost.current)
 
-		this.optimizer.registerPointer((event, action, point) => {
-			if (action === 'down' || action === 'move') {
-				const x = Math.max(0, Math.min(width, point.x))
-				const y = Math.max(0, Math.min(height, point.y))
-				controls.setState({point: {x, y}})
-			}
-		})
-		this.optimizer.registerAction('Home', (status, event) => {
-			if (status === 'down') {
-				event.preventDefault()
-				controls.setState({point: center})
-			}
-		})
-	}
+        this.optimizer.registerPointer((event, action, point) => {
+            if (action === 'down' || action === 'move') {
+                const x = Math.max(0, Math.min(width, point.x))
+                const y = Math.max(0, Math.min(height, point.y))
+                controls.setState({point: {x, y}})
+            }
+        })
+        this.optimizer.registerAction('Home', (status, event) => {
+            if (status === 'down') {
+                event.preventDefault()
+                controls.setState({point: center})
+            }
+        })
+    }
 
-	onResolutionChange() {
-		this.optimizer.updateCanvasHW(height, width)
-	}
+    onResolutionChange() {
+        this.optimizer.updateCanvasHW(height, width)
+    }
 
-	draw() {
-		const {point, color} = this.getComponent('controls').state
-		const ctx = this.context
-		ctx.fillStyle = color
-		ctx.beginPath()
-		ctx.arc(point.x, point.y, 12, 0, 2 * Math.PI)
-		ctx.fill()
-	}
+    draw() {
+        const {point, color} = this.getComponent('controls').state
+        const ctx = this.context
+        ctx.fillStyle = color
+        ctx.beginPath()
+        ctx.arc(point.x, point.y, 12, 0, 2 * Math.PI)
+        ctx.fill()
+    }
 }
 
 const canvas = createRef()
@@ -149,23 +149,23 @@ const controlsHost = createRef()
 const stop = createRef()
 const root = createRoot(document.querySelector('main'))
 root.render(
-	<>
-		<canvas ref={canvas} aria-label="Move the dot" style={{background: '#eef3f3', touchAction: 'none'}}/>
-		<div id="controls" ref={controlsHost}/>
-		<button type="button" id="stop" ref={stop}>Stop</button>
-	</>
+    <>
+        <canvas ref={canvas} aria-label="Move the dot" style={{background: '#eef3f3', touchAction: 'none'}}/>
+        <div id="controls" ref={controlsHost}/>
+        <button type="button" id="stop" ref={stop}>Stop</button>
+    </>
 )
 
 const engine = new GenOptimizer(canvas.current, {
-	pixelRatio: () => window.devicePixelRatio || 1,
+    pixelRatio: () => window.devicePixelRatio || 1,
 })
 const scene = new DotScene(engine)
 scene.listen(stop.current, 'click', () => {
-	engine.destroy()
-	root.unmount()
+    engine.destroy()
+    root.unmount()
 })
 engine.runWithScene(scene).catch(error => {
-	root.render(<p role="alert">{error.message}</p>)
+    root.render(<p role="alert">{error.message}</p>)
 })
 ```
 
