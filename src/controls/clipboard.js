@@ -85,7 +85,7 @@ export function bindClipboard(page) {
         }
 
         event.preventDefault()
-        page.setTool('select')
+        page.prepareInsertion()
         const bounds = shapeBounds(shapes)
         const {x, y} = page.viewport.centerItem(bounds.w, bounds.h)
         shapeControl.insertLayers(shapes, x - bounds.x, y - bounds.y)

@@ -42,7 +42,7 @@ export default class ShapeControls extends GenControls {
         this.selection = new Selection(() => this.shapes)
         this.setupKey()
         scene.listen(document, 'click', event => {
-            if (this.crop && !this.optimizer.drawing && event.target !== this.canvas
+            if (this.crop && !this.optimizer.drawing && !this.canvasArea.contains(event.target)
                 && !event.target.closest('.image-crop, [data-panel=properties], .canvas-zoom, .minimap')) {
                 this.finishCrop(true)
             }
@@ -418,7 +418,7 @@ export default class ShapeControls extends GenControls {
 
             const key = event.key.toLowerCase()
             if (this.crop && (directions[event.key] || key === 'delete' || key === 'backspace'
-                || (key.length === 1 && (event.metaKey || event.ctrlKey)))) {
+                || ((event.metaKey || event.ctrlKey) && ['a', 'c', 'd', 'g', 's', 'v', 'x', 'y', 'z'].includes(key)))) {
                 this.finishCrop(true)
             }
 

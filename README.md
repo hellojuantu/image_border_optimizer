@@ -42,6 +42,8 @@ Open the [release flow](https://inktack.com/?demo=release), double-click **Proto
 | Frame a batch of screenshots | Drop them on the left sidebar. Adjust the border, padding and shadow. On an empty board, choose **Show panels** first. |
 | Compare several images side by side | Drop them directly onto the board. Each image becomes a movable layer. |
 
+Double-click an image layer to crop it. Drag an edge and press **Enter** to apply or **Esc** to cancel. An editable board keeps the original pixels, so you can expand the crop later. Share a PNG if the hidden area is private.
+
 Hold **Space** and drag to pan. Press **Q** to keep a drawing tool active. Select multiple objects to group, align or resize them together.
 
 **Export all** saves a ZIP or separate PNGs, depending on **Settings → Export mode** and browser support. Use **Save board** for an editable `.board` file. Automatic drafts stay in the current browser on the current site.

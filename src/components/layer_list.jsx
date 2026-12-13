@@ -65,6 +65,10 @@ export default class LayerList extends GenComponent {
         }
 
         event.preventDefault()
+        if (shapeControl.crop) {
+            shapeControl.finishCrop(true)
+        }
+
         if (!this.select(shape, {preserve: true})) {
             return
         }
