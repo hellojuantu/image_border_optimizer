@@ -112,11 +112,6 @@ export default class Viewport {
 
     sync() {
         const {panel} = this.page
-        e('.canvas-hw').hidden = !panel.image.file
-        for (const input of document.querySelectorAll('.canvas-hw-input')) {
-            input.value = panel[input.dataset.prop]
-        }
-
         if (panel.view.zoom) {
             this.page.setZoom(panel.view.zoom)
         } else {

@@ -1,8 +1,6 @@
 import {config, createFrame} from '../config/config'
 import {bindExamples} from '../components/examples.jsx'
 import Welcome from '../components/welcome'
-import Minimap from '../components/minimap'
-import MobilePanels from '../components/mobile'
 import {GenScene} from '@inktack/gen-optimizer'
 import GenMessage from '../gen_optimizer/gen_message'
 import {restoreDraft} from "./draft"
@@ -23,8 +21,6 @@ export default class MainScene extends GenScene {
         const shapeControl = ShapeControls.new(this).addElement()
         const textControl = TextControls.new(this, shapeControl).addElement()
         this.page = PageConfigControls.new(this, imageControl, textControl, shapeControl)
-        this.bindComponent('mobile', new MobilePanels(this)).buildWith()
-        this.bindComponent('minimap', new Minimap(this)).mount(document.getElementById('minimap'))
     }
 
     get panel() {
@@ -69,7 +65,7 @@ export default class MainScene extends GenScene {
     }
 
     afterDraw() {
-        this.getComponent('minimap').refresh()
+        this.getComponent('footer').refresh()
     }
 
     afterFrame() {

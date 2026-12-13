@@ -1,3 +1,8 @@
+import {icon} from './icons'
+import {config} from '../config/config'
+import CommandMenu from './command_menu'
+import CanvasSize from './canvas_size'
+import {compact} from './mobile'
 import {GenComponent} from '@inktack/gen-optimizer'
 import {applyCanvasTheme} from './theme'
 import {shapeBounds} from '../controls/selection'
@@ -58,39 +63,89 @@ function paint(canvas, panel, frame, {scale, dx, dy}) {
     context.restore()
 }
 
-export default class Minimap extends GenComponent {
-    state = {open: false}
-    button = document.querySelector('[data-minimap]')
-    map = document.getElementById('minimap')
+class ZoomMenu extends CommandMenu {
+    inline = compact
 
-    render() {
-        this.button.setAttribute('aria-pressed', String(this.state.open))
-        this.map.hidden = !this.state.open
-        return <>
-            <canvas ref={canvas => this.canvas = canvas}/>
-            <span className="minimap-viewport" ref={viewport => this.viewport = viewport}/>
-        </>
+    render({page, open, toggle}) {
+        return (
+            <div className="canvas-zoom" role="group" aria-label="Zoom">
+                <button type="button" data-zoom-menu aria-controls="zoom-options" title="Zoom" {...this.triggerProps}>{Math.round(config.zoom.value)}%</button>
+                <section id="zoom-options" role="group" aria-label="Zoom controls" {...this.menuProps}>
+                    <ZoomOptions page={page}/>
+                </section>
+                <button type="button" data-minimap data-icon="map" aria-label="Minimap" aria-pressed={open} aria-controls="minimap" title="Minimap" onClick={toggle}>{icon('map')}</button>
+            </div>
+        )
+    }
+}
+
+function ZoomOptions({page}) {
+    const change = ({target}) => {
+        if (target.valueAsNumber >= 1) {
+            page.viewport.zoomAt(target.valueAsNumber)
+        }
     }
 
-    componentDidUpdate() {
-        if (this.state.open) {
-            this.refresh()
-        } else {
+    return (
+        <>
+            <button type="button" className="command" data-zoom="out" onClick={() => page.viewport.step(.8)} title="Zoom out" aria-label="Zoom out"><i data-icon="minus">{icon('minus')}</i><span>Zoom out</span></button>
+            <label><input value={config.zoom.value} min="1" max="1600" aria-label="Zoom percentage" className="zoom-input" type="number" onInput={change} onChange={event => event.target.value = config.zoom.value}/>%</label>
+            <button type="button" className="command" data-zoom="in" onClick={() => page.viewport.step(1.25)} title="Zoom in" aria-label="Zoom in"><i data-icon="plus">{icon('plus')}</i><span>Zoom in</span></button>
+            <button type="button" className="command" data-value="action.fit" onClick={() => page.viewport.fit()} aria-keyshortcuts="Shift+1">Fit<kbd aria-hidden="true">⇧1</kbd></button>
+            <button type="button" className="command" data-zoom-selection disabled={!page.shapeControl.selection.items.size} onClick={() => page.viewport.fit(true)} aria-keyshortcuts="Shift+2">Zoom to selection<kbd aria-hidden="true">⇧2</kbd></button>
+            <button type="button" className="command" data-zoom-reset onClick={() => page.viewport.zoomAt(100)} aria-keyshortcuts="Shift+0">Reset zoom<kbd aria-hidden="true">⇧0</kbd></button>
+        </>
+    )
+}
+
+export default class Footer extends GenComponent {
+    state = {open: false}
+    toggle = () => this.setState(({open}) => ({open: !open}))
+
+    render({page}) {
+        const {open} = this.state
+        return (
+            <>
+                <div className="view-controls">
+                    <aside className="minimap" id="minimap" aria-label="Canvas overview" hidden={!open}
+                        ref={map => this.map = map} onPointerDown={event => this.start(event)}
+                        onPointerMove={event => {
+                            if (this.drag?.id === event.pointerId) {
+                                this.pan(event)
+                            }
+                        }}
+                        onPointerUp={this.finish} onPointerCancel={this.finish} onLostPointerCapture={this.finish}>
+                        <canvas ref={canvas => this.canvas = canvas}/>
+                        <span className="minimap-viewport" ref={viewport => this.viewport = viewport}/>
+                    </aside>
+                    <ZoomMenu page={page} open={open} toggle={this.toggle}/>
+                    <div className="history" role="group" aria-label="History"/>
+                </div>
+                {!compact.matches && <CanvasSize page={page}/>}
+            </>
+        )
+    }
+
+    finish = event => {
+        if (this.drag?.id === event.pointerId) {
             this.release()
+            this.refresh()
+        }
+    }
+
+    componentDidUpdate(previousProps, previousState) {
+        if (!this.state.open) {
+            this.release()
+        } else if (!previousState.open) {
+            this.refresh()
         }
     }
 
     componentWillUnmount() {
-        this.state = {open: false}
         this.release()
-        this.button.setAttribute('aria-pressed', 'false')
-        this.button.removeAttribute('aria-controls')
-        this.map.remove()
     }
 
     componentDidMount() {
-        this.button.setAttribute('aria-controls', this.map.id)
-        this.listen(this.button, 'click', () => this.setState(({open}) => ({open: !open})))
         this.listen(document, 'keydown', event => {
             if (this.state.open && event.key === 'Escape' && !event.defaultPrevented && !this.scene.optimizer.drawing
                 && !this.scene.page.viewport.pan && !event.target.closest('dialog, [contenteditable], input')) {
@@ -99,22 +154,6 @@ export default class Minimap extends GenComponent {
                 this.setState({open: false})
             }
         })
-
-        this.listen(this.map, 'pointerdown', event => this.start(event))
-        this.listen(this.map, 'pointermove', event => {
-            if (this.drag?.id === event.pointerId) {
-                this.pan(event)
-            }
-        })
-
-        for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
-            this.listen(this.map, type, event => {
-                if (this.drag?.id === event.pointerId) {
-                    this.release()
-                    this.refresh()
-                }
-            })
-        }
 
         this.listen(window, 'blur', () => {
             if (this.drag) {

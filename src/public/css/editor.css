@@ -727,17 +727,23 @@ footer .zoom-input {
     overflow: hidden;
 }
 
-.activity [role=progressbar], #workspace:empty::before {
+.activity [role=progressbar], #workspace:is(:empty, :has(> #app[inert]))::before {
     content: '';
-    display: block;
+    position: fixed;
+    top: 0;
+    left: 0;
     height: 3px;
     background: var(--accent);
     animation: reveal-activity 0s 180ms backwards;
 }
 
-.activity [role=progressbar]:not([aria-valuenow]), #workspace:empty::before {
+.activity [role=progressbar]:not([aria-valuenow]), #workspace:is(:empty, :has(> #app[inert]))::before {
     width: 30%;
     animation: reveal-activity 0s 180ms backwards, pending 1.2s ease-in-out infinite alternate;
+}
+
+#app[inert] + .activity {
+    opacity: 0;
 }
 
 @keyframes reveal-activity {
@@ -749,7 +755,7 @@ footer .zoom-input {
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .activity [role=progressbar]:not([aria-valuenow]), #workspace:empty::before {
+    .activity [role=progressbar]:not([aria-valuenow]), #workspace:is(:empty, :has(> #app[inert]))::before {
         animation-name: reveal-activity;
         width: 100%;
     }
