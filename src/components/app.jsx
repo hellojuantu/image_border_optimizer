@@ -1,6 +1,7 @@
 import {createContext, memo, useContext, useMemo} from '@inktack/gen-optimizer'
 import ThemePicker from './theme_picker'
 import CommandMenu from './command_menu'
+import Find from './find'
 import BoardSettings from './board_settings'
 import MobilePanels, {compact} from './mobile'
 import Footer from './footer'
@@ -57,6 +58,9 @@ class FileMenu extends CommandMenu {
                             currentTarget.value = ''
                         }}/>
                     <hr/>
+                    <button type="button" className="command" popovertarget="canvas-find" aria-keyshortcuts="Control+F Meta+F">
+                        <i data-icon="find">{icon('find')}</i>Find on canvas
+                    </button>
                     <button type="button" className="command" onClick={showShortcuts} aria-label="Keyboard shortcuts" aria-keyshortcuts="?">
                         <i data-icon="help">{icon('help')}</i>Keyboard shortcuts
                     </button>
@@ -172,6 +176,7 @@ class Toolbar extends MobilePanels {
         return (
             <>
                 <FileMenu page={page} panel={page.panel}/>
+                <Find page={page} onOpen={this.closePanels}/>
                 <div className="mobile-panels" role="group" aria-label="Panels">
                     <button type="button" data-panel="canvases" aria-controls="canvases" aria-expanded={open === 'canvases'} aria-label="Canvases and layers" title="Canvases and layers">
                         <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">

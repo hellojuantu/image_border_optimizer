@@ -1,0 +1,55 @@
+#canvas-find:popover-open {
+    display: flex;
+    align-items: center;
+    pointer-events: auto;
+    inset: max(var(--top, 72px), var(--viewport-top, 0px)) 0 auto;
+    width: min(380px, 100vw - 2 * var(--side, 12px));
+    margin: 0 auto;
+    padding: 4px;
+    border: none;
+    border-radius: 10px;
+    box-shadow: var(--panel-shadow);
+    color: inherit;
+    background: var(--surface, white);
+}
+
+#canvas-find input {
+    min-width: 0;
+    flex: 1;
+    padding: 0 8px;
+    height: var(--mobile-action, 36px);
+    background-color: var(--control-bg);
+    border: 1px solid transparent;
+    border-radius: 6px;
+}
+
+#canvas-find input:focus {
+    border-color: var(--accent);
+}
+
+#canvas-find output {
+    padding: 0 6px;
+    color: var(--muted);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+}
+
+#canvas-find button {
+    display: grid;
+    place-items: center;
+    width: var(--mobile-action, 36px);
+    aspect-ratio: 1;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    cursor: pointer;
+}
+
+#canvas-find button:enabled:hover {
+    background: var(--control-bg);
+}
+
+#canvas-find button:disabled {
+    cursor: default;
+    opacity: .45;
+}
