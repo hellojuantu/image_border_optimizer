@@ -1,6 +1,6 @@
 ---
 name: verify-gen-optimizer
-description: Verify the GenOptimizer JavaScript framework in Node and Chrome after changes to scene input, component lifecycle, state scheduling, JSX templates, refs or keyed DOM lists. Check real keyboard focus and layer order in InkTack.
+description: Verify the GenOptimizer JavaScript framework in Node and Chrome after changes to scene input, component lifecycle, state scheduling, function Hooks, JSX templates, refs or keyed DOM lists. Check real keyboard focus and layer order in InkTack.
 ---
 
 # Verify GenOptimizer
@@ -56,9 +56,12 @@ The optional [comparison](compare.cjs) uses the production UMD builds of React a
 ```sh
 npm install --prefix .cache/react --no-save --no-package-lock --ignore-scripts --no-audit --no-fund react@18.3.1 react-dom@18.3.1
 node .agent/skills/verify-gen-optimizer/compare.cjs .cache/react/node_modules
+node .agent/skills/verify-gen-optimizer/compare-hooks.cjs .cache/react/node_modules
 ```
 
 Check for 13 matches and exit code 0. Chrome loads both renderers locally. The same class tree exercises object and functional updates, fresh props, null and equal patches, skip, force, callbacks scheduling work, removal, sibling commits, the updater receiver and a skipped parent. A mismatch fails on the first different ordered trace. Inspect the state and DOM at the relevant phase, even if the final text matches.
+
+The [Hooks comparison](compare-hooks.cjs) runs nine subtests and one parent test. Require zero failures and skips. It checks state replacement, two-argument reducers, equality, refs, memoization, layout and passive effects, effect-driven updates and keyed remounts. Also run `node --test test/gen_hooks.test.cjs test/examples.test.cjs` on the built editor for multi-node output, retries and gallery observer cleanup. The React comparison covers only its named cases.
 
 ## Evidence
 
