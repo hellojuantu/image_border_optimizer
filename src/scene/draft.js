@@ -202,7 +202,8 @@ export async function decodePanels(scene, panels) {
     return panels.map(panel => restorePanel(scene, panel))
 }
 
-async function openDraft(scene, key) {
+async function openDraft(scene, example) {
+    const key = example ? 'demo/' + example.slug : 'current'
     const request = indexedDB.open('image-border-optimizer', 5)
     request.onupgradeneeded = () => {
         const db = request.result
@@ -223,8 +224,10 @@ async function openDraft(scene, key) {
     scene.lifetime.signal.addEventListener('abort', () => db.close(), {once: true})
     db.onversionchange = () => db.close()
     const workspace = db.transaction('workspace').objectStore('workspace')
-    const [draft, initialRevision] = await Promise.all([read(workspace.get(key)), read(workspace.index('revisionOf').getKey(key))])
+    const [saved, initialRevision] = await Promise.all([read(workspace.get(key)), read(workspace.index('revisionOf').getKey(key))])
     let revision = initialRevision ?? [key, 0]
+    const emptyDemo = example && saved?.panels.length === 1 && saved.panels[0].layers.length === 0
+    const draft = emptyDemo ? undefined : saved
     if (draft) {
         const panels = await decodePanels(scene, draft.panels)
         scene.panels.splice(0, scene.panels.length, ...panels)
@@ -279,7 +282,7 @@ async function openDraft(scene, key) {
 export async function restoreDraft(scene, example) {
     let storage
     try {
-        storage = await openDraft(scene, example ? 'demo/' + example.slug : 'current')
+        storage = await openDraft(scene, example)
     } catch {
         scene.autosavePaused('Autosave paused. Browser storage is unavailable.')
     }

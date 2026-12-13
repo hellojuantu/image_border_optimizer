@@ -60,7 +60,6 @@
 
 .selection-bar > button:last-child:not(:only-of-type) {
     color: #b22828;
-    border-color: transparent;
 }
 
 .selection-bar > button:last-child:not(:only-of-type):enabled:hover {
