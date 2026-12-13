@@ -17,11 +17,13 @@ export default class GenOptimizer {
     destroy() {
         this.#ready = false
         this.#lifetime.abort()
-        this.scene?.unmount?.()
-        cancelAnimationFrame(this.frame)
+        const scene = this.scene
         this.scene = null
+        cancelAnimationFrame(this.frame)
+        this.frame = null
         this.actions.clear()
         this.mouseActions.length = 0
+        scene?.unmount?.()
     }
 
     updateCanvasHW(h, w) {
@@ -78,14 +80,38 @@ export default class GenOptimizer {
             }, {once: true})
         }
 
+        const held = target === this.canvas ? new Map() : null
+        if (held) {
+            this.#listenInput(target, 'blur', () => {
+                for (const {action, key, code} of held.values()) {
+                    action('up', new KeyboardEvent('keyup', {key, code}))
+                    this.requestDraw()
+                }
+
+                held.clear()
+            })
+        }
+
         for (const type of ['keydown', 'keyup']) {
             this.#listenInput(target, type, event => {
-                const action = this.actions.get(event.key) || this.actions.get(event.key.toLowerCase())
+                const id = event.code || event.key
+                const release = type === 'keyup'
+                const action = held && (release || event.repeat) ? held.get(id)?.action
+                    : this.actions.get(event.key) || this.actions.get(event.key.toLowerCase())
+
                 if (!action || event.target.closest?.('input, textarea, select, dialog, [contenteditable]')) {
                     return
                 }
 
-                action(type === 'keydown' ? 'down' : 'up', event)
+                if (held) {
+                    if (release) {
+                        held.delete(id)
+                    } else {
+                        held.set(id, {action, key: event.key, code: event.code})
+                    }
+                }
+
+                action(release ? 'up' : 'down', event)
                 this.requestDraw()
             })
         }
