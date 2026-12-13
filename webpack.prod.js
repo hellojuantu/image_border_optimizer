@@ -9,7 +9,6 @@ module.exports = {
     mode: 'production',
     entry: {
         shared: [
-            'jszip',
             'file-saver',
             'sortablejs',
         ],
