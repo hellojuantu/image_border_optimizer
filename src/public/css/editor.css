@@ -651,7 +651,7 @@ footer button:disabled {
     touch-action: none;
 }
 
-.image-block:only-child :is(.image-handle, [data-value="action.delete"]) {
+.image-block:only-child [data-value="action.delete"] {
     display: none;
 }
 

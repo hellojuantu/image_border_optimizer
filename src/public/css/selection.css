@@ -121,14 +121,13 @@
     }
 }
 
-.layer-row:only-child .layer-handle, .layer-row:not(:has(.layer-move:enabled)) .layer-move,
+.layer-row:not(:has(.layer-move:enabled)) .layer-move,
 .layer-row .layer-actions {
     display: none;
 }
 
 @media (any-pointer: coarse) {
-    .layer-row:only-child .layer-handle, .layer-row:not(:has(.layer-move:enabled)) .layer-move,
-.layer-row .layer-actions {
+    .layer-row .layer-actions {
         display: grid;
     }
 

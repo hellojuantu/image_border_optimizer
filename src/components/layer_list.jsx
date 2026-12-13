@@ -34,7 +34,9 @@ export default class LayerList extends GenComponent {
         const sortable = Sortable.create(this.list, {
             handle: '.layer-handle',
             onEnd: ({oldIndex, newIndex}) => {
-                this.move(shapeControl.shapes[oldIndex], newIndex)
+                if (oldIndex !== newIndex) {
+                    this.move(shapeControl.shapes[oldIndex], newIndex)
+                }
             },
         })
 

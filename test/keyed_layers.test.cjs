@@ -8,7 +8,9 @@ test('a layer keeps its row and updated move targets through insertion, reorder,
     await page.keyboard.press('r')
     await drag(page, [340, 160], [460, 270])
     assert.ok(await page.getByTitle('Delete canvas').isHidden())
-    assert.ok(await rows.first().locator('.layer-handle').isHidden())
+    const grip = rows.first().locator('.layer-handle')
+    assert.ok(await grip.isVisible())
+    const left = (await rows.first().locator('.layer-label').boundingBox()).x
     const first = await rows.first().elementHandle()
     await page.keyboard.press('o')
     await drag(page, [600, 190], [720, 320])
@@ -17,6 +19,7 @@ test('a layer keeps its row and updated move targets through insertion, reorder,
     }
 
     await checkRow(1)
+    assert.equal((await rows.last().locator('.layer-label').boundingBox()).x, left)
     await rows.last().getByTitle('Move up').click()
     await checkRow(0)
     await page.keyboard.press('Enter')
@@ -30,8 +33,27 @@ test('a layer keeps its row and updated move targets through insertion, reorder,
     await page.keyboard.press('Delete')
     await rows.nth(1).waitFor({state: 'detached'})
     await checkRow(0)
+    assert.ok(await grip.isVisible())
     assert.ok(await rows.first().getByTitle('Move up').isHidden())
     assert.ok(await rows.first().getByTitle('Move down').isHidden())
+})
+
+test('dragging a single canvas or layer in place preserves the current selection', async t => {
+    const page = await editor(t)
+    await page.keyboard.press('d')
+    await drag(page, [340, 160], [460, 270])
+    const label = page.locator('.layer-label')
+    const canvasGrip = page.locator('.image-handle')
+    const layerGrip = page.locator('.layer-handle')
+    assert.ok(await canvasGrip.isVisible())
+    await canvasGrip.dragTo(page.locator('.image-name'))
+    assert.equal(await label.getAttribute('aria-pressed'), 'true')
+    await page.keyboard.press('Escape')
+    await layerGrip.dragTo(label)
+    assert.equal(await label.getAttribute('aria-pressed'), 'false')
+    const left = (await page.locator('.image-name').boundingBox()).x
+    await command(page, 'New canvas')
+    assert.equal((await page.locator('.image-name').first().boundingBox()).x, left)
 })
 
 test('drag handles reorder layers and canvases without losing either order on reload', async t => {
