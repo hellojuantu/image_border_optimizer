@@ -1,7 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
-const {openTransform, editor, drag} = require('../test-support/editor.cjs')
+const {saveCanvasPng, openTransform, editor, drag} = require('../test-support/editor.cjs')
 
 async function draw(page, key = 'r') {
     await page.keyboard.press(key)
@@ -9,7 +9,7 @@ async function draw(page, key = 'r') {
 }
 
 async function exported(page) {
-    const [download] = await Promise.all([page.waitForEvent('download'), page.getByTitle('Export PNG').click()])
+    const download = await saveCanvasPng(page)
     return readFile(await download.path())
 }
 

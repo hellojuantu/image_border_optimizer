@@ -19,26 +19,38 @@ function Options({label, choices, value, change}) {
 }
 
 function vectorFile(drawing) {
+    const source = renderSvg(drawing)
+    return {source, blob: new Blob([source], {type: 'image/svg+xml;charset=utf-8'})}
+}
+
+function previewVector(drawing) {
     try {
-        const source = renderSvg(drawing)
-        return {source, blob: new Blob([source], {type: 'image/svg+xml;charset=utf-8'})}
+        return vectorFile(drawing)
     } catch (error) {
         return {error: error.message || 'Could not create an SVG.'}
     }
 }
 
-function ExportImage({page, panel, selection}) {
+function ExportImage({page, panels, panel, selection}) {
     const preview = useRef(null)
     const [format, setFormat] = useState('PNG')
-    const [selected, setSelected] = useState(selection.length > 0)
+    const [area, setArea] = useState(selection.length ? 'selection' : 'canvas')
     const [background, setBackground] = useState(true)
-    const [scale, setScale] = useState(1)
+    const [scale, setScale] = useState([2, 3].includes(page.ratio) ? page.ratio : 1)
     const [pending, setPending] = useState(false)
     const [error, setError] = useState('')
-    const shapes = selected ? selection : panel.shapes
-    const drawing = {shapes, paper: {color: background ? panel.paper.color : null}}
+    const areas = [['canvas', 'Canvas'], ['selection', 'Selection', !selection.length]]
+    if (panels.length > 1) {
+        areas.push(['all', 'All'])
+    }
+
+    const all = area === 'all'
+    const destination = all ? (page.separateFiles ? 'files' : 'ZIP') : format
+    const shapes = area === 'selection' ? selection : panel.shapes
+    const drawingFor = (target, layers = target.shapes) => ({shapes: layers, paper: {color: background ? target.paper.color : null}})
+    const drawing = drawingFor(panel, shapes)
     const bounds = drawingBounds(drawing)
-    const vector = useMemo(() => format === 'SVG' ? vectorFile(drawing) : null, [format, shapes, background])
+    const vector = useMemo(() => format === 'SVG' ? previewVector(drawing) : null, [format, shapes, background])
     const {width, height, tooLarge} = exportSize(bounds, vector ? 1 : scale)
     const blocked = vector ? vector.error : tooLarge && 'Image too large. Reduce the scale or select fewer objects.'
     const canCopy = vector ? navigator.clipboard?.writeText : navigator.clipboard?.write && window.ClipboardItem
@@ -52,7 +64,16 @@ function ExportImage({page, panel, selection}) {
             preview.current.src = url
             return () => URL.revokeObjectURL(url)
         }
-    }, [vector, shapes, background, scale])
+    }, [vector, shapes, area, background, scale])
+
+    function encode(target) {
+        const content = target === panel ? drawing : drawingFor(target)
+        if (vector) {
+            return target === panel ? vector.blob : vectorFile(content).blob
+        }
+
+        return page.canvasBlob(content, scale)
+    }
 
     async function finish(copy) {
         if (pending || blocked) {
@@ -70,10 +91,13 @@ function ExportImage({page, panel, selection}) {
                 }
 
                 page.scene.message.success(vector ? 'SVG code copied' : 'Image copied')
-            } else if (vector) {
-                page.saveSvg(vector.blob)
+            } else if (all) {
+                if (!await page.saveAll(panels, format, encode)) {
+                    setPending(false)
+                    return
+                }
             } else {
-                await page.saveDrawing(drawing, scale)
+                page.saveDrawing(await encode(panel), format)
             }
 
             preview.current?.closest('dialog')?.close()
@@ -90,28 +114,30 @@ function ExportImage({page, panel, selection}) {
                     {!vector && <canvas ref={preview} aria-label="PNG preview"/>}
                     {vector?.blob && <img ref={preview} alt="SVG preview"/>}
                 </div>
-                <output>{width} × {height} px</output>
+                <output>{all && panel.name.replace(/\.png$/i, '') + ' · '}{width} × {height} px</output>
                 <Options label="Format" choices={[['PNG', 'PNG'], ['SVG', 'SVG']]} value={format} change={setFormat}/>
-                <Options label="Area" choices={[[false, 'Canvas'], [true, 'Selection', !selection.length]]}
-                    value={selected} change={setSelected}/>
+                <Options label="Area" choices={areas} value={area} change={setArea}/>
                 <Options label="Background" choices={[[true, 'Paper'], [false, 'Transparent']]}
                     value={background} change={setBackground}/>
                 {!vector && <Options label="Scale" choices={[[1, '1×'], [2, '2×'], [3, '3×']]} value={scale} change={setScale}/>}
             </div>
             <div className="actions" aria-busy={pending}>
                 <p role="alert">{blocked || error}</p>
-                <button type="button" aria-disabled={pending || null} disabled={!!blocked || !canCopy}
-                    onClick={() => finish(true)}>{vector ? 'Copy SVG code' : 'Copy PNG'}</button>
+                {all ? <span>{panels.length} canvases</span> :
+                    <button type="button" aria-disabled={pending || null} disabled={!!blocked || !canCopy}
+                        onClick={() => finish(true)}>{vector ? 'Copy SVG code' : 'Copy PNG'}</button>}
                 <button type="button" className="primary" aria-disabled={pending || null} disabled={!!blocked}
-                    onClick={() => finish(false)}>Save {format}</button>
+                    onClick={() => finish(false)}>Save {destination}</button>
             </div>
         </>
     )
 }
 
 export function showExportImage(page) {
+    const panels = page.panels.map(panel => ({...panel, shapes: panel.shapes.slice()}))
+    const panel = panels[page.panels.indexOf(page.panel)]
     createDialog('Export image', 'export-image', {
         signal: page.scene.lifetime.signal,
-        children: <ExportImage page={page} panel={page.panel} selection={page.shapeControl.selectedLayers()}/>,
+        children: <ExportImage page={page} panels={panels} panel={panel} selection={page.shapeControl.selectedLayers()}/>,
     }).show()
 }

@@ -123,26 +123,14 @@ export default class PanelSelector extends GenComponent {
                     title={name + ' · Double-click or press Enter to rename'} onDoubleClick={rename} onKeyDown={rename}>
                     {name}
                 </button>
-                <PanelAction label="Export PNG" symbol="download" value="action.download" run={() => control.downloadImages(index)}/>
-                <PanelAction label="Copy image" symbol="copy" value="action.copyImage" run={() => control.copyImage(index)}/>
-                <PanelAction label="Delete canvas" symbol="delete" value="action.delete" run={() => this.deleteCanvasWithDialog(index)}/>
+                <button type="button" aria-label="Delete canvas" title="Delete canvas" data-value="action.delete"
+                    onClick={event => {
+                        event.stopPropagation()
+                        this.deleteCanvasWithDialog(index)
+                    }}>
+                    {icon('delete')}
+                </button>
             </div>
         )
     }
-}
-
-function PanelAction({label, symbol, value, run}) {
-    const invoke = event => {
-        event.stopPropagation()
-        run()
-        if (event.detail) {
-            event.currentTarget.blur()
-        }
-    }
-
-    return (
-        <button type="button" aria-label={label} title={label} data-value={value} onClick={invoke}>
-            {icon(symbol)}
-        </button>
-    )
 }

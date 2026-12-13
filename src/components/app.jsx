@@ -50,7 +50,7 @@ class FileMenu extends CommandMenu {
                     <button type="button" className="command" data-save-board onClick={() => page.boardFiles.save()} aria-keyshortcuts="Control+S Meta+S">
                         <i data-icon="save">{icon('save')}</i><span>Save board</span>
                     </button>
-                    <button type="button" className="command" onClick={() => page.boardFiles.exportImage()} aria-label="Export image" aria-keyshortcuts="Control+Shift+E Meta+Shift+E">
+                    <button type="button" className="command" onClick={page.boardFiles.exportImage} aria-label="Export image" aria-keyshortcuts="Control+Shift+E Meta+Shift+E">
                         <i data-icon="download">{icon('download')}</i>Export image…
                     </button>
                     <a className="command" href="?examples"><i data-icon="examples">{icon('examples')}</i>Examples</a>
@@ -160,27 +160,22 @@ class Toolbar extends MobilePanels {
     }
 
     componentDidUpdate() {
-        const {focused, open} = this.state
-        if (!this.hasPanels && (focused || open === 'canvases')) {
-            this.setState({focused: false, open: open === 'canvases' ? null : open})
+        const {collapsed, open} = this.state
+        if (!this.hasPanels && (collapsed || open === 'canvases')) {
+            this.setState({collapsed: false, open: open === 'canvases' ? null : open})
         }
     }
 
-    togglePanels = () => {
-        this.setState(({focused}) => ({focused: !focused}))
-    }
-
     render({page}) {
-        const {open, focused} = this.state
-        const guide = !compact.matches && this.scene.getComponent('welcome')
-        const mode = focused ? 'focused' : guide ? 'welcome' : 'normal'
+        const {open, collapsed} = this.state
+        const expanded = compact.matches ? open === 'canvases' : !collapsed && this.hasPanels
 
         return (
             <>
                 <FileMenu page={page} panel={page.panel}/>
                 <Find page={page} onOpen={this.closePanels}/>
-                <div className="mobile-panels" role="group" aria-label="Panels">
-                    <button type="button" data-panel="canvases" hidden={!this.hasPanels} aria-controls="canvases" aria-expanded={open === 'canvases'} aria-label="Canvases and layers" title="Canvases and layers">
+                <div className={compact.matches ? 'mobile-panels' : 'mobile-panels sidebar-toggle'} role="group" aria-label="Panels">
+                    <button type="button" data-panel="canvases" hidden={!this.hasPanels} aria-controls="canvases" aria-expanded={expanded} aria-label="Canvases and layers" title="Canvases and layers">
                         <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">
                             <path d="M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/>
                         </svg>
@@ -191,11 +186,9 @@ class Toolbar extends MobilePanels {
                     <Tools page={page} open={open}/>
                 </div>
                 <div className="commands" role="group" aria-label="Workspace">
-                    <button type="button" onClick={() => page.downloadImages()} data-value="action.downloadImagesButton" className="primary" aria-label="Export all" title="Export all">
-                        <i data-icon="download">{icon('download')}</i><span>Export all</span>
+                    <button type="button" onClick={page.boardFiles.exportImage} className="primary" aria-label="Export" title="Export image">
+                        <i data-icon="download">{icon('download')}</i><span>Export</span>
                     </button>
-                    <button type="button" data-focus-mode={mode} hidden={!this.hasPanels} onClick={this.togglePanels} data-icon="focus"
-                        className="command" aria-label="Focus mode" title="Focus mode" aria-pressed={!!focused}>{icon('focus')}</button>
                 </div>
             </>
         )

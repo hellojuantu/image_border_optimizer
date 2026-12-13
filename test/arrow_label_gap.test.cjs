@@ -2,7 +2,7 @@ const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
 const JSZip = require('jszip')
-const {editor, drag, command} = require('../test-support/editor.cjs')
+const {editor, drag, command, saveAllCanvases} = require('../test-support/editor.cjs')
 
 async function center(canvas, offset = 0) {
     return canvas.evaluate(async (element, dx) => {
@@ -61,7 +61,7 @@ test('batch export leaves a non-active board’s paper visible between label gly
     await command(page, 'New canvas')
     const [file] = await Promise.all([
         page.waitForEvent('download'),
-        page.getByRole('button', {name: 'Export all'}).click(),
+        saveAllCanvases(page),
     ])
 
     const zip = await JSZip.loadAsync(await readFile(await file.path()))

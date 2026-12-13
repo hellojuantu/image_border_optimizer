@@ -1,7 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
-const {editor, drag} = require('../test-support/editor.cjs')
+const {saveCanvasPng, editor, drag} = require('../test-support/editor.cjs')
 
 async function arrow(page, from, to) {
     await page.keyboard.press('a')
@@ -38,10 +38,7 @@ test('a short arrow label clears both wings, remains editable and is included in
     await page.mouse.dblclick(x, y)
     assert.equal(await page.locator('#id-text').innerText(), 'Yes')
     await page.keyboard.press('Escape')
-    const [download] = await Promise.all([
-        page.waitForEvent('download'),
-        page.getByTitle('Export PNG').click(),
-    ])
+    const download = await saveCanvasPng(page)
 
     const png = await readFile(await download.path())
     assert.ok(png.readUInt32BE(20) > 90)

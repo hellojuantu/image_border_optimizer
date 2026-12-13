@@ -1,7 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
-const {editor, drag} = require('../test-support/editor.cjs')
+const {saveCanvasPng, editor, drag} = require('../test-support/editor.cjs')
 
 const menu = page => page.getByRole('button', {name: 'Main menu'})
 const mode = (page, name) => page.getByRole('radio', {name, exact: true})
@@ -79,7 +79,11 @@ test('dark ink and map preserve inserted pixels, board data, PNG bytes and undo 
     await page.keyboard.press('Escape')
     await page.getByTitle('Minimap').click()
     const map = page.locator('.minimap canvas')
-    const png = () => download(page, () => page.getByTitle('Export PNG').first().click())
+    const png = async () => {
+        const file = await saveCanvasPng(page)
+        return readFile(await file.path())
+    }
+
     const board = () => download(page, () => page.keyboard.press('Control+s'))
     const original = await png()
     const data = await board()

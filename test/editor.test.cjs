@@ -2,7 +2,7 @@ const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const { readFile } = require('node:fs/promises')
 const path = require('node:path')
-const { zoomPercent, editor, openTransform, zoomAction, setZoom, command, choose, setGrid, drag: dragOnCanvas, getBrowser } = require('../test-support/editor.cjs')
+const { zoomPercent, editor, openTransform, zoomAction, setZoom, command, choose, saveCanvasPng, saveAllCanvases, setGrid, drag: dragOnCanvas, getBrowser } = require('../test-support/editor.cjs')
 const JSZip = require('jszip')
 
 async function importTile(page) {
@@ -20,13 +20,23 @@ async function addTileCanvas(page, name) {
     await page.getByRole('dialog').waitFor({state: 'hidden'})
 }
 
-async function exportPanel(page, index = 0) {
+async function exportPanel(page, index) {
+    const download = await saveCanvasPng(page, index)
+    return readFile(await download.path())
+}
+
+async function downloadZip(page) {
+    await page.evaluate(() => {
+        window.showSaveFilePicker = undefined
+    })
+
     const [download] = await Promise.all([
         page.waitForEvent('download'),
-        page.getByRole('button', {name: 'Export PNG', exact: true}).nth(index).click(),
+        saveAllCanvases(page),
     ])
 
-    return readFile(await download.path())
+    assert.match(download.suggestedFilename(), /\.zip$/)
+    return JSZip.loadAsync(await readFile(await download.path()))
 }
 
 async function readPixels(page, png, points) {
@@ -257,7 +267,7 @@ test('switching tools keeps image style and text scales with the canvas', async 
     assert.equal(await page.locator('.tools [aria-pressed=true]').count(), 1)
 })
 
-test('HiDPI exports use the display scale exactly once and respect the saved setting', async t => {
+test('HiDPI export defaults to the display scale and respects the saved setting', async t => {
     const page = await getBrowser().newPage({deviceScaleFactor: 2})
     t.after(() => page.close())
     await page.goto('file://' + path.resolve('dist/index.html'))
@@ -504,7 +514,7 @@ test('marquee selection groups layers, moves them together and restores the grou
     assert.deepEqual(await page.locator('.layer-label').allInnerTexts(), ['Line'])
 })
 
-test('saving resolution updates the current canvas and exported PNG without a reload', async t => {
+test('saving resolution updates the current canvas and the PNG preview scale without a reload', async t => {
     const page = await getBrowser().newPage({deviceScaleFactor: 2})
     t.after(() => page.close())
     await page.goto('file://' + path.resolve('dist/index.html'))
@@ -541,22 +551,13 @@ test('English settings retain a saved export rule', async t => {
 
 test('a ZIP preserves canvas order and keeps both copies of a repeated canvas name', async t => {
     const page = await editor(t)
-    await page.evaluate(() => {
-        window.showSaveFilePicker = undefined
-    })
-
     for (const name of ['map', 'A & B', 'map']) {
         await addTileCanvas(page, name)
     }
 
     const names = await page.locator('.image-name').allTextContents()
     assert.deepEqual(names.slice(1), ['map.png', 'A & B.png', 'map.png'])
-    const [download] = await Promise.all([
-        page.waitForEvent('download'),
-        page.locator('[data-value="action.downloadImagesButton"]').click(),
-    ])
-
-    const zip = await JSZip.loadAsync(await readFile(await download.path()))
+    const zip = await downloadZip(page)
     assert.deepEqual(Object.keys(zip.files), [...names.slice(0, 3), 'map (2).png'])
     for (const file of Object.values(zip.files)) {
         const png = await file.async('nodebuffer')
@@ -631,20 +632,22 @@ test('copy reports a rejected clipboard write and releases the editor', async t 
         }
     })
 
-    await page.locator('.image-block').hover()
-    await page.getByRole('button', {name: 'Copy image', exact: true}).click()
-    await page.getByText(/Could not copy the image/).waitFor()
+    await page.getByRole('button', {name: 'Export', exact: true}).click()
+    const dialog = page.getByRole('dialog', {name: 'Export image'})
+    await dialog.getByRole('button', {name: 'Copy PNG'}).click()
+    await dialog.getByText(/Could not copy the image/).waitFor()
+    assert.ok(await dialog.getByRole('button', {name: 'Save PNG'}).isEnabled())
+    await page.keyboard.press('Escape')
+    await dialog.waitFor({state: 'hidden'})
     assert.equal(await page.locator('#app[aria-busy=true]').isVisible(), false)
     assert.equal(await page.getByText('Image copied').count(), 0)
+    await page.keyboard.press('Delete')
+    await page.locator('.layer-label').waitFor({state: 'detached'})
 })
 
 test('PNG and ZIP exports stay local and contain the same image', async t => {
     const page = await editor(t)
     await addTileCanvas(page, 'Review')
-    await page.evaluate(() => {
-        window.showSaveFilePicker = undefined
-    })
-
     const requests = []
     page.on('request', request => {
         if (request.url().startsWith('http')) {
@@ -652,13 +655,11 @@ test('PNG and ZIP exports stay local and contain the same image', async t => {
         }
     })
 
+    const row = page.locator('.image-active')
+    await row.hover()
+    assert.equal(await row.getByRole('button', {name: /Export PNG|Copy image/}).count(), 0)
     const png = await exportPanel(page, 1)
-    const [download] = await Promise.all([
-        page.waitForEvent('download'),
-        page.getByRole('button', {name: 'Export all'}).click(),
-    ])
-
-    const zip = await JSZip.loadAsync(await readFile(await download.path()))
+    const zip = await downloadZip(page)
     assert.deepEqual(await zip.file('Review.png').async('nodebuffer'), png)
     assert.deepEqual(requests, [])
 })
@@ -671,7 +672,7 @@ test('failed PNG encoding restores the selected canvas', async t => {
         HTMLCanvasElement.prototype.toBlob = callback => callback(null)
     })
 
-    await page.getByRole('button', {name: 'Export all'}).click()
+    await saveAllCanvases(page)
     await page.getByText('Could not create a PNG.').waitFor()
     assert.equal(await page.locator('.image-active').getAttribute('data-index'), '1')
     assert.equal(await page.locator('#app[aria-busy=true]').isVisible(), false)
@@ -700,12 +701,7 @@ test('a canvas drop and a drawn rectangle survive renaming and PNG export', asyn
     await page.locator('.image-name').dblclick()
     await page.locator('#pop-tips-input').fill('Review')
     await page.locator('[data-value="action.updateConfig"]').click()
-    await page.locator('.image-block').hover()
-    const [download] = await Promise.all([
-        page.waitForEvent('download'),
-        page.getByRole('button', {name: 'Export PNG', exact: true}).click(),
-    ])
-
+    const download = await saveCanvasPng(page)
     assert.equal(download.suggestedFilename(), 'Review.png')
     const pixels = await readPixels(page, await readFile(await download.path()), [[40, 40], [140, 60]])
     assert.deepEqual(pixels, [[0, 136, 255, 255], [32, 33, 36, 255]])
@@ -746,7 +742,7 @@ test('folder export preserves existing files and writes duplicate PNGs in order'
 
     await addTileCanvas(page, 'map')
     await addTileCanvas(page, 'map')
-    await page.getByRole('button', {name: 'Export all'}).click()
+    await saveAllCanvases(page, 'Save files')
     await page.getByText('Export complete').waitFor()
     const saved = await page.evaluate(async () => {
         const dir = await navigator.storage.getDirectory()
@@ -776,7 +772,7 @@ test('ZIP export opens the picker before rendering and saves a readable archive'
 
     await command(page, 'New canvas')
     const names = await page.locator('.image-name').allTextContents()
-    await page.getByRole('button', {name: 'Export all'}).click()
+    await saveAllCanvases(page)
     await page.getByText('Export complete').waitFor()
     const result = await page.evaluate(async () => {
         const dir = await navigator.storage.getDirectory()
@@ -805,7 +801,7 @@ test('cancelling the picker does not start a download or change the canvas', asy
     })
 
     await command(page, 'New canvas')
-    await page.getByRole('button', {name: 'Export all'}).click()
+    await saveAllCanvases(page)
     await page.locator('#app[aria-busy=true]').waitFor({state: 'hidden'})
     assert.equal(await page.evaluate(() => window.pickerOpened), true)
     assert.deepEqual(downloads, [])
@@ -827,7 +823,7 @@ test('a failed write restores the editor and does not report success', async t =
     })
 
     await command(page, 'New canvas')
-    await page.getByRole('button', {name: 'Export all'}).click()
+    await saveAllCanvases(page)
     await page.getByText(/Disk full/).waitFor()
     assert.equal(await page.getByText('Export complete').count(), 0)
     assert.equal(await page.locator('#app[aria-busy=true]').isVisible(), false)
@@ -840,14 +836,10 @@ test('browsers without folder access fall back to a ZIP download', async t => {
     await page.reload()
     await page.evaluate(() => {
         window.showDirectoryPicker = undefined
-        window.showSaveFilePicker = undefined
     })
 
-    const [download] = await Promise.all([
-        page.waitForEvent('download'),
-        page.getByRole('button', {name: 'Export all'}).click(),
-    ])
-
-    assert.match(download.suggestedFilename(), /\.zip$/)
+    await command(page, 'New canvas')
+    const zip = await downloadZip(page)
+    assert.deepEqual(Object.keys(zip.files), ['Whiteboard.png', 'Canvas 2.png'])
     await page.getByText(/Folder access is unavailable/).waitFor()
 })

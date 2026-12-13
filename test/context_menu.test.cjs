@@ -67,7 +67,7 @@ test('menus stay inside the window and leave native menus outside the canvas', a
     const canvas = page.locator('#id-canvas')
     const {width, height} = await canvas.boundingBox()
     await draw(page, 'Rectangle', [width - 90, height - 110], [width - 10, height - 10])
-    await page.getByTitle('Focus mode').click()
+    await page.keyboard.press('Escape')
     await canvas.click({button: 'right', position: {x: width - 20, y: height - 20}})
     const menu = page.getByRole('menu')
     assert.equal(await menu.getAttribute('aria-label'), 'Layer actions')

@@ -1,13 +1,10 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
-const {zoomPercent, openTransform, editor, zoomAction, drag, setGrid} = require('../test-support/editor.cjs')
+const {saveCanvasPng, zoomPercent, openTransform, editor, zoomAction, drag, setGrid} = require('../test-support/editor.cjs')
 
 async function png(page) {
-    const [file] = await Promise.all([
-        page.waitForEvent('download'),
-        page.getByTitle('Export PNG').first().click(),
-    ])
+    const file = await saveCanvasPng(page)
 
     return readFile(await file.path())
 }
@@ -21,7 +18,7 @@ async function pixel(page, bytes, x, y) {
     }, {data: Array.from(bytes), x, y})
 }
 
-test('pan, zoom and focus change the viewport without cropping exports or displacing hits', async t => {
+test('pan, zoom and sidebar changes affect the viewport without cropping exports or displacing hits', async t => {
     const page = await editor(t)
     const canvas = page.locator('#id-canvas')
     await setGrid(page, 'Dots')
@@ -36,11 +33,11 @@ test('pan, zoom and focus change the viewport without cropping exports or displa
     assert.equal(first.readUInt32BE(16), 180)
     assert.equal(first.readUInt32BE(20), 120)
     assert.deepEqual(await pixel(page, first, 30, 21), [32, 33, 36, 255])
-    await page.getByTitle('Focus mode').click()
+    await page.getByRole('button', {name: 'Canvases and layers'}).click()
     await zoomAction(page, 'Zoom in')
     await page.keyboard.press('h')
     await drag(page, [310, 130], [950, 390])
-    await page.getByTitle('Focus mode').click()
+    await page.getByRole('button', {name: 'Canvases and layers'}).click()
     assert.deepEqual(await png(page), first)
     await zoomAction(page, 'Zoom to fit')
     await page.keyboard.press('v')

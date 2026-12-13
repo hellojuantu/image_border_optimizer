@@ -1,7 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
-const {openTransform, editor, command, drag} = require('../test-support/editor.cjs')
+const {saveCanvasPng, openTransform, editor, command, drag} = require('../test-support/editor.cjs')
 
 async function addText(page) {
     await page.getByTitle('Text', {exact: true}).click()
@@ -10,15 +10,12 @@ async function addText(page) {
 }
 
 async function exportFirst(page) {
-    const [file] = await Promise.all([
-        page.waitForEvent('download'),
-        page.getByTitle('Export PNG', {exact: true}).first().click(),
-    ])
+    const file = await saveCanvasPng(page, 0)
 
     return readFile(await file.path())
 }
 
-test('exporting an inactive board uses text entered just before switching boards', async t => {
+test('switching back and exporting includes text entered just before switching boards', async t => {
     const page = await editor(t)
     await addText(page)
     await command(page, 'New canvas')
@@ -46,7 +43,7 @@ test('export leaves the selected shape connected to its inspector', async t => {
     assert.equal(await x.inputValue(), '800')
 })
 
-test('copying an inactive board keeps the current shape selected and copies the requested PNG', async t => {
+test('copying through the preview uses the active canvas and keeps its selection', async t => {
     const page = await editor(t)
     await page.evaluate(() => {
         navigator.clipboard.write = async ([item]) => {
@@ -60,9 +57,12 @@ test('copying an inactive board keeps the current shape selected and copies the 
     await command(page, 'New canvas')
     await page.keyboard.press('d')
     await drag(page, [470, 240], [620, 390])
-    await page.getByTitle('Copy image', {exact: true}).first().click()
+    await page.getByRole('button', {name: 'Export', exact: true}).click()
+    const dialog = page.getByRole('dialog', {name: 'Export image'})
+    await dialog.getByRole('button', {name: 'Canvas', exact: true}).click()
+    await dialog.getByRole('button', {name: 'Copy PNG'}).click()
     await page.getByText('Image copied').waitFor()
-    assert.equal(await page.evaluate(() => window.copiedWidth), 200)
+    assert.equal(await page.evaluate(() => window.copiedWidth), 190)
     assert.deepEqual(await page.locator('.layer-label[aria-pressed=true]').allInnerTexts(), ['Diamond'])
 })
 

@@ -1,6 +1,6 @@
 # Canvases
 
-Start in a disposable profile. Keep the origin and profile unchanged across draft reloads. On a single blank canvas, choosing a tool can reveal its properties. The canvas list and Focus mode stay hidden until a layer appears. With multiple canvases, keep the switcher available even when the current canvas is blank.
+Start in a disposable profile. Keep the origin and profile unchanged across draft reloads. On a single blank canvas, choosing a tool can reveal its properties. The **Canvases and layers** button stays hidden until a layer appears. Toggling it leaves the properties panel and zoom controls available. With multiple canvases, keep the switcher available even when the current canvas is blank.
 
 For example isolation, open **Browse examples**, choose **Release flow** and return through **My board**. Check cancelled gestures before reloading. A refresh can conceal a stale guide.
 

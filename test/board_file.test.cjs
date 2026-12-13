@@ -1,15 +1,16 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
-const {openTransform, editor, command, setGrid, drag, zoomAction, zoomPercent} = require('../test-support/editor.cjs')
+const {saveCanvasPng, openTransform, editor, command, setGrid, drag, zoomAction, zoomPercent} = require('../test-support/editor.cjs')
 
 async function download(page, action) {
     const [file] = await Promise.all([page.waitForEvent('download'), action()])
     return {name: file.suggestedFilename(), buffer: await readFile(await file.path())}
 }
 
-function png(page, index = 0) {
-    return download(page, () => page.getByTitle('Export PNG').nth(index).click())
+async function png(page, index = 0) {
+    const file = await saveCanvasPng(page, index)
+    return {name: file.suggestedFilename(), buffer: await readFile(await file.path())}
 }
 
 async function save(page, shortcut = false) {
@@ -69,6 +70,7 @@ test('the menu saves and reopens editable grouped connectors and image layers in
     await source.locator('.image-name').first().click()
     const first = await png(source)
     const second = await png(source, 1)
+    await source.locator('.image-name').first().click()
     const board = await save(source)
     assert.equal(board.name, 'Whiteboard.board')
     const data = JSON.parse(board.buffer.subarray(4, 4 + board.buffer.readUInt32BE(0)))

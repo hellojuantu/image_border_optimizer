@@ -1,7 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
-const {editor, drag} = require('../test-support/editor.cjs')
+const {saveCanvasPng, editor, drag} = require('../test-support/editor.cjs')
 
 async function fixture(t) {
     const page = await editor(t)
@@ -88,7 +88,11 @@ test('group flips mirror image pixels on each axis, cancel cleanly and survive u
 test('PNG and board files preserve mirrored pixels and reject invalid orientation flags', async t => {
     const source = await fixture(t)
     await mirror(source, [410, 330])
-    const png = page => download(page, () => page.getByTitle('Export PNG').click())
+    const png = async page => {
+        const file = await saveCanvasPng(page)
+        return readFile(await file.path())
+    }
+
     const exported = await png(source)
     assert.deepEqual(await colors(source, exported), ['green', 'red', 'yellow', 'blue'])
     const board = await download(source, () => source.keyboard.press('Control+s'))
