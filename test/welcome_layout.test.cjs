@@ -19,14 +19,26 @@ test('welcome actions stay clear of zoom and drawing tools in short windows', as
     }
 })
 
-test('the canvas list leaves Open images fully visible on a short desktop', async t => {
+test('only a single empty canvas shows a centered guide, even after deleting another canvas', async t => {
     const page = await editor(t)
     await page.setViewportSize({width: 701, height: 390})
+    const guide = page.locator('.welcome')
     await command(page, 'New canvas')
-    await command(page, 'New canvas')
-    const list = await page.locator('.canvas-panel').boundingBox()
-    const open = await page.locator('.welcome').getByRole('button', {name: 'Open images'}).boundingBox()
-    assert.ok(open.x >= list.x + list.width)
+    const panel = page.getByRole('button', {name: 'Canvases and layers'})
+    assert.ok(await guide.isHidden())
+    await panel.click()
+    assert.ok(await guide.isHidden())
+    await page.reload()
+    await panel.waitFor()
+    assert.ok(await guide.isHidden())
+    await page.getByRole('button', {name: 'Delete canvas'}).first().click()
+    await page.getByRole('button', {name: 'Delete', exact: true}).click()
+    await guide.waitFor()
+    const logo = await guide.locator('.ink-logo').boundingBox()
+    assert.ok(Math.abs(logo.x + logo.width / 2 - 701 / 2) < 1)
+    await page.keyboard.press('Control+z')
+    await panel.waitFor()
+    assert.ok(await guide.isHidden())
 })
 
 test('empty board guidance stays centered and clear of the toolbar', async t => {

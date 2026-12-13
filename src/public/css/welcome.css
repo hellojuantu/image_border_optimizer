@@ -1,8 +1,4 @@
-.home:has(.sidebar-toggle) .center:has(.welcome) {
-    grid-column: 2 / -1;
-}
-
-.home:has(.sidebar-toggle [data-panel=canvases][aria-expanded=false]) .welcome {
+.home:has(.sidebar-toggle) .welcome {
     position: fixed;
     inset: 72px 8px 64px;
 }

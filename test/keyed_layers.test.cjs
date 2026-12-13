@@ -100,3 +100,12 @@ test('switching canvases leaves the other canvas rows untouched', async t => {
     assert.deepEqual(writes, [])
     assert.equal(await page.locator('.image-name').first().getAttribute('aria-current'), 'true')
 })
+
+test('new canvases skip default names still in use after deletion', async t => {
+    const page = await editor(t)
+    await command(page, 'New canvas')
+    await page.getByRole('button', {name: 'Delete canvas'}).first().click()
+    await page.getByRole('button', {name: 'Delete', exact: true}).click()
+    await command(page, 'New canvas')
+    assert.deepEqual(await page.locator('.image-name').allInnerTexts(), ['Canvas 2.png', 'Canvas 3.png'])
+})

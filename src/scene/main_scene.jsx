@@ -25,7 +25,17 @@ export default class MainScene extends GenScene {
         return this.panels[config.index.value]
     }
 
-    createPanel(name = `Canvas ${(this.panels?.length || 0) + 1}.png`, id = newId()) {
+    nextCanvasName() {
+        const names = new Set(this.panels.map(panel => panel.name.toLowerCase()))
+        let index = this.panels.length + 1
+        while (names.has(`canvas ${index}.png`)) {
+            index++
+        }
+
+        return `Canvas ${index}.png`
+    }
+
+    createPanel(name = this.nextCanvasName(), id = newId()) {
         return {
             id, name, shapes: [],
             view: {x: 0, y: 0, zoom: 100},
@@ -53,7 +63,7 @@ export default class MainScene extends GenScene {
     }
 
     syncWelcome() {
-        const empty = !this.panel.shapes.length
+        const empty = this.panels.length === 1 && !this.panel.shapes.length
         if (!empty || this.tool !== 'select' || this.page.textControl.inputOpen) {
             this.unbindComponent('welcome')
         } else if (this.page.viewport.pan) {
