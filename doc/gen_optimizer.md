@@ -78,7 +78,7 @@ list.render([{id: 1, name: 'Draft'}])
 list.render([{id: 1, name: 'Published'}])
 ```
 
-Each key must be unique among siblings. The default key is the item itself. [LayerList](../src/components/layer_list.js) keeps a row per shape and recalculates its move targets after sorting. [PanelSelector](../src/components/panel_selector.js) reuses each canvas row across renames and reordering, updating its index and active state.
+Each key must be unique among siblings. When the requested row immediately follows the cursor, the list leaves it in place. The skipped row moves when its own key comes up. This keeps a single reorder to one DOM move in either direction. The default key is the item itself. [LayerList](../src/components/layer_list.js) keeps a row per shape and recalculates its move targets after sorting. [PanelSelector](../src/components/panel_selector.js) reuses each canvas row across renames and reordering, updating its index and active state.
 
 Use [bindView](../src/gen_optimizer/gen_view.js) once per row to update individual fields. Omitted fields keep their values. Each setter runs on first use and again when its value changes according to `Object.is`.
 

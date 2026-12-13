@@ -58,3 +58,23 @@ test('drag handles reorder layers and canvases without losing either order on re
     assert.deepEqual(await labels.allInnerTexts(), ['Rectangle', 'Ellipse'])
     assert.deepEqual(await names.allInnerTexts(), ['tile.png', 'Whiteboard.png'])
 })
+
+test('switching canvases leaves the other canvas rows untouched', async t => {
+    const page = await editor(t)
+    await page.locator('#image-upload-input').setInputFiles('test/fixtures/tile.png')
+    await page.locator('.image-name').nth(1).waitFor()
+    await page.locator('#image-upload-input').setInputFiles('test/fixtures/tile.png')
+    await page.locator('.image-name').nth(2).waitFor()
+    const writes = await page.locator('.image-list').evaluate(list => {
+        const [first, second] = list.children
+        const observer = new MutationObserver(() => {})
+        observer.observe(list, {subtree: true, attributes: true, childList: true})
+        first.querySelector('.image-name').click()
+        const records = observer.takeRecords()
+        return records.filter(({target, attributeName}) =>
+            second.contains(target) || attributeName === 'data-index').map(record => record.attributeName)
+    })
+
+    assert.deepEqual(writes, [])
+    assert.equal(await page.locator('.image-name').first().getAttribute('aria-current'), 'true')
+})
