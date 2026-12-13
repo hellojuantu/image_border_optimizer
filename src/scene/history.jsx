@@ -75,7 +75,7 @@ export function setupHistory(scene, capture, restore, persist) {
         }
 
         if (edited) {
-            const field = document.activeElement.closest('#id-text, .gen-attribute input, .canvas-hw input')
+            const field = document.activeElement.closest('#id-text, .gen-attribute input')
             if (!field || field !== editing) {
                 past.push(current)
                 if (past.length > historyLimit) {

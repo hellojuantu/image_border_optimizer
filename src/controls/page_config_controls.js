@@ -2,6 +2,7 @@ import {createRef} from '@inktack/gen-optimizer'
 import {mountControls} from '../components/app'
 import {decodeImage} from "../scene/images"
 import GenControls from "../gen_optimizer/gen_controls"
+import GenImage from "../gen_optimizer/gen_image"
 import Attribute from "../components/attribute"
 import LayerList from "../components/layer_list"
 import PanelSelector from "../components/panel_selector"
@@ -10,6 +11,7 @@ import {e, genRandomString} from "../gen_optimizer/gen_utils"
 import Viewport from './board'
 import {bindBoardFiles} from './board_files'
 import {bindClipboard} from './clipboard'
+import {shapeBounds} from './selection'
 import {renderPanel} from '../scene/render'
 import {layers} from '../scene/layers'
 import FileSaver from "file-saver"
@@ -18,11 +20,10 @@ import {exportBatch} from "./export_batch"
 const temporaryTools = new Set(['hand', 'eraser'])
 
 export default class PageConfigControls extends GenControls {
-    pickers = {images: createRef(), board: createRef(), layer: createRef()}
+    pickers = {images: createRef(), board: createRef()}
 
-    constructor(scene, panelControl, textControl, shapeControl) {
+    constructor(scene, textControl, shapeControl) {
         super(scene)
-        this.panelControl = panelControl
         this.textControl = textControl
         this.shapeControl = shapeControl
         this.setup()
@@ -39,15 +40,7 @@ export default class PageConfigControls extends GenControls {
         this.views = mountControls(this)
         scene.bindComponent('layers', new LayerList(this)).mount()
         scene.bindComponent('panelSelector', new PanelSelector(this)).mount()
-        scene.bindComponent('attribute', new Attribute(this)).mount(e('.attr-container'), this.panelControl.configAttribute())
-    }
-
-    upload(input, options) {
-        if (input.files.length) {
-            this.handleImageUpload(input.files, options)
-        }
-
-        input.value = ''
+        scene.bindComponent('attribute', new Attribute(this)).mount(e('.attr-container'), {})
     }
 
     clearCanvas() {
@@ -85,7 +78,7 @@ export default class PageConfigControls extends GenControls {
             return
         }
 
-        await this.handleImageUpload(files)
+        await this.importImages(files)
     }
 
     chooseTool(tool) {
@@ -134,7 +127,7 @@ export default class PageConfigControls extends GenControls {
     }
 
     toolFields() {
-        return layers[this.scene.tool]?.type.defaultConfigAttribute() ?? this.panelControl.configAttribute()
+        return layers[this.scene.tool]?.type.defaultConfigAttribute() ?? {}
     }
 
     setZoom(percentage) {
@@ -146,9 +139,9 @@ export default class PageConfigControls extends GenControls {
         this.optimizer.requestDraw()
     }
 
-    addPanels(images, active) {
+    addPanels(panels, active) {
         this.savePanel()
-        this.panels.push(...images)
+        this.panels.push(...panels)
         this.switchPanel(active ?? this.panels.length - 1)
         e('.image-active')?.scrollIntoView({block: 'nearest'})
     }
@@ -172,7 +165,7 @@ export default class PageConfigControls extends GenControls {
         this.scene.unbindComponent('welcome')
     }
 
-    handleImageUpload(files, {position, preset, center} = {}) {
+    importImages(files, position) {
         return this.scene.run('Importing images', async () => {
             const results = await Promise.all(Array.from(files, file => this.readImage(file)))
             const images = results.filter(Boolean)
@@ -180,23 +173,27 @@ export default class PageConfigControls extends GenControls {
                 return
             }
 
-            if (center || position) {
-                this.prepareInsertion()
-                images.forEach((image, index) => {
-                    const offset = index * 20
-                    const {x, y} = position || this.viewport.centerItem(image.width, image.height)
-                    this.shapeControl.handleImageEvent(image, x + offset, y + offset)
-                })
+            this.prepareInsertion()
+            const shapes = images.map((image, index) => {
+                const offset = index * 20
+                const shape = new GenImage(this.scene, offset, offset, image)
+                shape.idle()
+                return shape
+            }).reverse()
 
-                if (center && images.length === 1) {
-                    const {width, height} = this.viewport.visibleArea()
-                    const zoom = config.zoom.value / 100
-                    if (images[0].width * zoom > width || images[0].height * zoom > height) {
-                        this.viewport.fit(true)
-                    }
+            const {w, h} = shapeBounds(shapes)
+            const {x, y} = position ?? this.viewport.centerItem(w, h)
+            this.shapeControl.insertLayers(shapes, x, y)
+            if (!position) {
+                const {width, height} = this.viewport.visibleArea()
+                const zoom = config.zoom.value / 100
+                if (w * zoom > width || h * zoom > height) {
+                    this.viewport.fit(true)
                 }
-            } else {
-                this.addPanels(images.map(image => this.scene.createPanel(image, preset)))
+            }
+
+            if (shapes.length > 1) {
+                this.shapeControl.select(shapes[0])
             }
 
             this.scene.saveDraft?.()
@@ -254,8 +251,8 @@ export default class PageConfigControls extends GenControls {
 
                 const files = dropped.filter(file => file.type.startsWith('image/'))
                 if (files.length) {
-                    const options = destination(event) === rail ? {preset: 'framed'} : {position: this.scene.coordinates(event)}
-                    this.handleImageUpload(files, options)
+                    const position = destination(event) === rail ? undefined : this.scene.coordinates(event)
+                    this.importImages(files, position)
                 }
             }, true)
         }
@@ -291,9 +288,8 @@ export default class PageConfigControls extends GenControls {
 
     async exportImage(index) {
         const panel = this.panels[index]
-        const {image} = panel
         const name = persistedConfig.EXPORT_IMAGE_RULE.value === 'original'
-            ? image.dataset.name.replace(/[\\/]/g, '_')
+            ? panel.name.replace(/[\\/]/g, '_')
             : `${index + 1}.png`
 
         return {blob: await this.canvasBlob(panel), name}
@@ -420,14 +416,13 @@ export default class PageConfigControls extends GenControls {
     }
 
     switchPanel(index) {
+        config.index.value = index
         this.scene.unbindComponent('welcome')
         this.shapeControl.selection.clear()
-        config.index.value = index
         this.setTool('select')
         this.viewport.sync()
         this.shapeControl.refreshLayers()
         this.scene.getComponent('panelSelector').buildWith()
-        return this.panel.image
     }
 
     movePanel(from, to) {

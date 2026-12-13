@@ -2,24 +2,20 @@ import {zoomCommands, zoomShortcut} from '../controls/zoom'
 import {icon} from './icons'
 import {config} from '../config/config'
 import CommandMenu from './command_menu'
-import CanvasSize from './canvas_size'
 import {compact} from './mobile'
 import {GenComponent} from '@inktack/gen-optimizer'
 import {applyCanvasTheme} from './theme'
 import {shapeBounds} from '../controls/selection'
-import {drawingBounds, drawBackground} from '../scene/render'
 import '../public/css/minimap.css'
 
-function projection(canvas, view, frame, bounds) {
+function projection(canvas, view, bounds) {
     let {x, y, w, h} = view
     let right = x + w, bottom = y + h
-    for (const area of [frame, bounds]) {
-        if (area) {
-            x = Math.min(x, area.x)
-            y = Math.min(y, area.y)
-            right = Math.max(right, area.x + area.w)
-            bottom = Math.max(bottom, area.y + area.h)
-        }
+    if (bounds) {
+        x = Math.min(x, bounds.x)
+        y = Math.min(y, bounds.y)
+        right = Math.max(right, bounds.x + bounds.w)
+        bottom = Math.max(bottom, bounds.y + bounds.h)
     }
 
     const {clientWidth: width, clientHeight: height} = canvas
@@ -27,7 +23,7 @@ function projection(canvas, view, frame, bounds) {
     return {scale, dx: (width - (right + x) * scale) / 2, dy: (height - (bottom + y) * scale) / 2}
 }
 
-function paint(canvas, panel, frame, {scale, dx, dy}) {
+function paint(canvas, panel, {scale, dx, dy}) {
     const ratio = window.devicePixelRatio
     const width = Math.round(canvas.clientWidth * ratio)
     const height = Math.round(canvas.clientHeight * ratio)
@@ -43,17 +39,6 @@ function paint(canvas, panel, frame, {scale, dx, dy}) {
     context.scale(ratio, ratio)
     context.translate(dx, dy)
     context.scale(scale, scale)
-    if (frame) {
-        context.save()
-        context.fillStyle = 'white'
-        context.fillRect(0, 0, frame.w, frame.h)
-        context.beginPath()
-        context.rect(0, 0, frame.w, frame.h)
-        context.clip()
-        drawBackground(context, panel, frame, scale * ratio)
-        context.restore()
-    }
-
     for (let i = panel.shapes.length - 1; i >= 0; i--) {
         const shape = panel.shapes[i]
         if (!shape.isDeleted()) {
@@ -153,7 +138,6 @@ export default class Footer extends GenComponent {
                     <ZoomMenu page={page} open={open} toggle={this.toggle}/>
                     <div className="history" role="group" aria-label="History"/>
                 </div>
-                {!compact.matches && <CanvasSize page={page}/>}
             </>
         )
     }
@@ -214,9 +198,8 @@ export default class Footer extends GenComponent {
         }
 
         if (!this.drag) {
-            const frame = panel.image.file ? drawingBounds(panel) : null
-            this.transform = projection(this.canvas, {x, y, w, h}, frame, shapeBounds(panel.shapes))
-            paint(this.canvas, panel, frame, this.transform)
+            this.transform = projection(this.canvas, {x, y, w, h}, shapeBounds(panel.shapes))
+            paint(this.canvas, panel, this.transform)
         }
 
         const {scale, dx, dy} = this.transform

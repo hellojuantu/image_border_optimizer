@@ -35,7 +35,7 @@ export default class PanelSelector extends GenComponent {
         this.onCleanup(() => sortable.destroy())
     }
 
-    deleteImageWithDialog(delId) {
+    deleteCanvasWithDialog(delId) {
         if (this.control.panels.length === 1) {
             return
         }
@@ -46,7 +46,7 @@ export default class PanelSelector extends GenComponent {
                 this.control.textControl.closeInput()
             }
 
-            this.control.panelControl.delete(delId)
+            this.control.panels.splice(delId, 1)
             if (delId === active) {
                 this.control.switchPanel(Math.max(0, active - 1))
             } else {
@@ -62,13 +62,13 @@ export default class PanelSelector extends GenComponent {
         }, {
             compact: true,
             destructive: true,
-            children: <p>{this.control.panels[delId].image.dataset.name}</p>,
+            children: <p>{this.control.panels[delId].name}</p>,
         })
 
         dialog.show()
     }
 
-    renameCanvas(image) {
+    renameCanvas(panel) {
         let input
         const validate = event => {
             dialog.submit.disabled = !event.target.value.trim().replace(/\.png$/i, '').trim()
@@ -76,14 +76,14 @@ export default class PanelSelector extends GenComponent {
 
         const dialog = openDialog('Rename canvas', 'Rename', () => {
             const value = input.value.trim()
-            image.dataset.name = /\.png$/i.test(value) ? value : value + '.png'
+            panel.name = /\.png$/i.test(value) ? value : value + '.png'
             this.buildWith()
         }, {
             compact: true,
             submitValue: 'action.updateConfig',
             children: (
                 <input className="gen-input" id="pop-tips-input" aria-label="File name"
-                    autoComplete="off" required autoFocus value={image.dataset.name}
+                    autoComplete="off" required autoFocus value={panel.name}
                     ref={node => input = node} onInput={validate}/>
             ),
         })
@@ -98,8 +98,7 @@ export default class PanelSelector extends GenComponent {
 
     row(panel, index) {
         const {control} = this
-        const {image} = panel
-        const {name} = image.dataset
+        const {name} = panel
         const active = index === config.index.value
         const select = () => {
             if (!active) {
@@ -111,7 +110,7 @@ export default class PanelSelector extends GenComponent {
         const rename = event => {
             if (event.type === 'dblclick' || event.key === 'Enter' || event.key === 'F2') {
                 event.preventDefault()
-                this.renameCanvas(image)
+                this.renameCanvas(panel)
             }
         }
 
@@ -125,7 +124,7 @@ export default class PanelSelector extends GenComponent {
                 </button>
                 <PanelAction label="Export PNG" symbol="download" value="action.download" run={() => control.downloadImages(index)}/>
                 <PanelAction label="Copy image" symbol="copy" value="action.copyImage" run={() => control.copyImage(index)}/>
-                <PanelAction label="Delete canvas" symbol="delete" value="action.delete" run={() => this.deleteImageWithDialog(index)}/>
+                <PanelAction label="Delete canvas" symbol="delete" value="action.delete" run={() => this.deleteCanvasWithDialog(index)}/>
             </div>
         )
     }

@@ -2,6 +2,7 @@ import CommandMenu from './command_menu'
 import BoardSettings from './board_settings'
 import MobilePanels, {compact} from './mobile'
 import Footer from './footer'
+import {UnlockButton} from './selection_bar'
 import {icon} from './icons'
 import {showSettings} from './setting_dialog'
 import {showShortcuts} from './shortcuts'
@@ -24,15 +25,12 @@ class FileMenu extends CommandMenu {
     }
 
     render({page}) {
-        const {images, board} = page.pickers
+        const {board} = page.pickers
         return (
             <div className="file-actions">
                 <button type="button" className="menu-trigger" data-icon="menu" aria-label="Main menu" title="Main menu" aria-controls="file-menu" {...this.triggerProps}>{icon('menu')}</button>
                 <div className="file-menu" id="file-menu" role="group" aria-labelledby="file-menu-heading" {...this.menuProps}>
                     <div className="menu-heading" id="file-menu-heading"><span className="ink-logo">InkTack</span></div>
-                    <button type="button" data-value="action.uploadImageButton" onClick={() => images.current.click()} className="command" aria-label="Open images" title="Open images">
-                        <i data-icon="open">{icon('open')}</i><span>Open images</span>
-                    </button>
                     <button type="button" data-value="action.newBlank" onClick={() => page.newCanvas()} className="command" aria-label="New canvas" title="New canvas">
                         <i data-icon="plus">{icon('plus')}</i><span>New canvas</span>
                     </button>
@@ -89,12 +87,11 @@ class FileMenu extends CommandMenu {
                             </label>
                         </div>
                     </div>
-                    {!page.panel.image.file && <BoardSettings key={page.panel.paper} scene={page.scene}/>}
+                    <BoardSettings key={page.panel.paper} scene={page.scene}/>
                     <hr/>
                     <a href="https://github.com/hellojuantu/InkTack" className="command" target="_blank" rel="noopener noreferrer" aria-label="GitHub">
                         <i data-icon="external">{icon('external')}</i>GitHub
                     </a>
-                    <input type="file" id="image-upload-input" ref={images} onChange={event => page.upload(event.target)} accept="image/*" multiple hidden/>
                 </div>
             </div>
         )
@@ -103,7 +100,7 @@ class FileMenu extends CommandMenu {
 
 function Tools({page, open}) {
     const lock = page.toolLocked ? 'lock' : 'unlock'
-    const {layer} = page.pickers
+    const {images} = page.pickers
     return (
         <>
             <button type="button" data-extra data-lock data-icon={lock} onClick={() => page.toggleLock()} aria-label="Lock tool" title="Keep tool active (Q)" aria-keyshortcuts="Q" aria-pressed={page.toolLocked}>{icon(lock)}</button>
@@ -117,8 +114,14 @@ function Tools({page, open}) {
             <Tool page={page} name="line" label="Line" keys="L 6" shape extra/>
             <Tool page={page} name="pen" label="Pen" keys="P X 7"/>
             <Tool page={page} name="text" label="Text" keys="T 8"/>
-            <button type="button" data-extra data-insert onClick={() => layer.current.click()} data-icon="insert" aria-label="Insert image" title="Insert image" data-key="I" aria-keyshortcuts="I 9">{icon('insert')}</button>
-            <input id="layer-upload" ref={layer} onChange={event => page.upload(event.currentTarget, {center: true})} type="file" accept="image/*" hidden/>
+            <button type="button" data-extra data-insert onClick={() => images.current.click()} data-icon="insert" aria-label="Insert image" title="Insert image" data-key="I" aria-keyshortcuts="I 9">{icon('insert')}</button>
+            <input id="layer-upload" ref={images} onChange={({currentTarget}) => {
+                if (currentTarget.files.length) {
+                    page.importImages(currentTarget.files)
+                }
+
+                currentTarget.value = ''
+            }} type="file" accept="image/*" multiple hidden/>
             <Tool page={page} name="eraser" label="Eraser" keys="E 0"/>
             <button type="button" data-panel="more" aria-expanded={open === 'more'} aria-label="More tools" title="More tools">
                 <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -149,6 +152,7 @@ export function App({surface}) {
                         <div id="id-canvas-wrapper" ref={surface.wrapper}>
                             <canvas ref={surface.canvas} tabIndex={0} aria-label="Drawing canvas" aria-haspopup="menu" className="editor edit canvas-area" id="id-canvas" width="1000" height="800"></canvas>
                             <div id="text-overlay"/>
+                            <div id="selection-overlay"/>
                         </div>
                     </div>
                     <div id="onboarding"/>
@@ -211,6 +215,7 @@ class Toolbar extends MobilePanels {
 }
 
 export function mountControls(page) {
+    page.scene.bindComponent('unlock', new UnlockButton(page.scene)).mount(document.getElementById('selection-overlay'))
     const toolbar = page.scene.bindComponent('mobile', new Toolbar(page.scene)).mount(document.querySelector('.toolbar'), {page})
     const footer = page.scene.bindComponent('footer', new Footer(page.scene)).mount(document.querySelector('footer'), {page})
     return {

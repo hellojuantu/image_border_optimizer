@@ -45,7 +45,7 @@ export function applyCanvasTheme(context, panel, wrapper) {
     // A CSS-only canvas filter cannot exclude an embedded photo. Keep the
     // original paper and ink together on those boards in older browsers.
     const canFilter = native || !panel.shapes.some(shape => shape.image)
-    const filter = dark && !panel.image.file && canFilter ? darkFilter : 'none'
+    const filter = dark && canFilter ? darkFilter : 'none'
     if (native) {
         context.filter = filter
     } else {
@@ -53,9 +53,5 @@ export function applyCanvasTheme(context, panel, wrapper) {
     }
 
     wrapper?.style.setProperty('--ink-filter', filter)
-    if (panel.image.file) {
-        return dark ? '#19191e' : '#eaebed'
-    }
-
     return panel.paper.color
 }

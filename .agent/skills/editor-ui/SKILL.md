@@ -17,7 +17,7 @@ On an empty board, including a restored blank draft, check that **Open images**,
 ## Appearance
 
 - Start from **System** in **Main menu → Theme**. Check the toolbar, paper, guide, property fields, minimap and dialogs in each OS mode. Choose **Light** on a dark OS and **Dark** on a light OS. Reload and check the manual choice. Return to **System** and change the OS preference while the editor stays open. Run `node --test test/theme.test.cjs`.
-- On a whiteboard, use **Main menu → Background** and **Grid**. Try custom paper and dots with a layer selected. Verify focus and Escape in the color picker. Press Space on **Grid** to toggle dots without opening a list. Check that paper color survives export and dots stay out. On an imported image, check the frame controls and verify that the menu omits the paper controls. Compare the source image with its on-screen colors and decoded export.
+- On a whiteboard, use **Main menu → Background** and **Grid**. Try custom paper and dots with a layer selected. Verify focus and Escape in the color picker. Press Space on **Grid** to toggle dots without opening a list. Check that paper color survives export and dots stay out. Select an imported image and verify that the menu still shows the paper controls. Compare the source image with its on-screen colors and decoded export.
 - Open `?demo=sprint-retrospective` and scroll **Layers** to the last rows. In both themes, check that the slim thumb stays clear of **Move down**. In **Examples**, check keyboard scrolling and the system scrollbar in forced colors. Run `node --test test/theme.test.cjs`.
 
 ## Desktop
@@ -42,6 +42,6 @@ Use touch emulation at 320×568 and 390×844, then rotate to landscape. Check bo
 
 ## Files and evidence
 
-Compare **Open images**, a framed drop on **Canvases** and an image dropped onto the board as a layer. Check image dimensions in **Properties** on phones and in the footer on desktop. Export a PNG and inspect it for stray handles, grid dots or editor shadows. Save a `.board` file and open it in a fresh profile. Check that rotations, nested groups and labels remain editable. Ungroup once and verify the inner group still moves together.
+Try **Open images**, a drop on **Canvases** and a drop on the drawing. Each adds a layer to the same canvas. Check layer dimensions in **Transform** on desktop and phone. Export a PNG and inspect it for stray handles, grid dots or editor shadows. Save a `.board` file and open it in a fresh profile. Check that rotations, nested groups and labels remain editable. Ungroup once and verify the inner group still moves together.
 
 Run the relevant tests in `test/mobile.test.cjs`, `test/touch.test.cjs`, `test/edges.test.cjs`, `test/board_file.test.cjs` and `test/nested_groups.test.cjs`. Capture the failing and corrected views at matching sizes. Refresh the README screenshot from the live example when its visible controls or drawing change.

@@ -13,6 +13,16 @@ function action(page, name) {
     return page.getByRole('menuitem', {name, exact: true})
 }
 
+async function phone(t, query = '') {
+    const page = await getBrowser().newPage({hasTouch: true, isMobile: true, viewport: {width: 390, height: 780}})
+    t.after(() => page.close())
+    page.setDefaultTimeout(5000)
+    await page.route('https://**/*', route => route.abort())
+    await page.goto('file://' + path.resolve('dist/index.html') + query)
+    await page.locator('#app[aria-busy=false]').waitFor({state: 'attached'})
+    return page
+}
+
 async function png(page) {
     const [download] = await Promise.all([
         page.waitForEvent('download'),
@@ -67,7 +77,69 @@ test('locking protects geometry, label and PNG, with one undo and a persistent l
     assert.equal(await page.getByLabel('X', {exact: true}).inputValue(), '370')
 })
 
-test('locking a group excludes all members from selection and erasing until either member is unlocked', async t => {
+test('clicking a locked shape selects it read-only and offers an undoable unlock on the canvas', async t => {
+    const page = await editor(t)
+    const canvas = page.locator('#id-canvas')
+    const selected = page.locator('.layer-label[aria-pressed=true]')
+    const unlock = page.getByRole('button', {name: 'Unlock selection'})
+    await draw(page, 'r', [330, 180], [490, 280])
+    await page.keyboard.press('Control+Shift+l')
+    await unlock.waitFor()
+    await page.keyboard.press('Escape')
+    await unlock.waitFor({state: 'hidden'})
+    await drag(page, [360, 230], [600, 320])
+    assert.equal(await selected.count(), 0)
+    await unlock.waitFor({state: 'hidden'})
+    await canvas.click({position: {x: 410, y: 230}})
+    assert.deepEqual(await selected.allInnerTexts(), ['Rectangle'])
+    await page.keyboard.press('Delete')
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('Enter')
+    assert.equal(await page.locator('#id-text').count(), 0)
+    assert.ok(await page.getByLabel('Shape width').isHidden())
+    const button = await unlock.boundingBox()
+    assert.equal(button.x, 330)
+    assert.ok(button.y + button.height < 180)
+    await canvas.dispatchEvent('wheel', {deltaX: 30, deltaY: 20})
+    await page.waitForFunction(() => document.querySelector('.canvas-unlock')?.getBoundingClientRect().x === 300)
+    await canvas.dispatchEvent('wheel', {ctrlKey: true, deltaY: -200 * Math.log(2), clientX: 270, clientY: 160})
+    await page.waitForFunction(() => document.querySelector('.canvas-unlock')?.getBoundingClientRect().x === 330)
+    assert.equal((await unlock.boundingBox()).width, button.width)
+    await unlock.click()
+    await unlock.waitFor({state: 'hidden'})
+    assert.equal(await page.getByLabel('X', {exact: true}).inputValue(), '330')
+    await page.keyboard.press('Control+z')
+    await page.getByRole('button', {name: 'Unlock layer'}).waitFor()
+})
+
+test('a tap on either member offers to unlock and select the whole group without opening mobile panels', async t => {
+    const page = await phone(t)
+    await draw(page, 'r', [40, 80], [140, 180])
+    await draw(page, 'o', [210, 200], [310, 300])
+    await page.keyboard.press('Control+a')
+    await page.keyboard.press('Control+g')
+    await page.keyboard.press('Control+Shift+l')
+    const unlock = page.getByRole('button', {name: 'Unlock selection'})
+    for (const [x, y] of [[90, 130], [260, 250]]) {
+        await page.touchscreen.tap(190, 400)
+        await unlock.waitFor({state: 'hidden'})
+        await page.touchscreen.tap(x, y)
+        await unlock.waitFor()
+    }
+
+    const button = await unlock.boundingBox()
+    assert.equal(button.x, 40)
+    assert.ok(button.y > 300)
+    assert.ok(button.width >= 36 && button.height >= 36)
+    await unlock.tap()
+    await unlock.waitFor({state: 'hidden'})
+    assert.equal(await page.locator('.layer-row.locked').count(), 0)
+    assert.equal(await page.locator('.layer-label[aria-pressed=true]').count(), 2)
+    await page.getByRole('button', {name: 'Properties'}).tap()
+    await page.getByRole('button', {name: 'Ungroup', exact: true}).waitFor()
+})
+
+test('locking a group excludes all members from marquee selection and erasing until either member is unlocked', async t => {
     const page = await editor(t)
     const rows = page.locator('.layer-label')
     const locked = page.getByRole('button', {name: 'Unlock layer'})
@@ -111,6 +183,7 @@ test('locked layers allow click-through but keep their own right-click and keybo
     await page.getByRole('button', {name: 'Lock layer'}).click()
     await canvas.click({position})
     assert.deepEqual(await page.locator('.layer-label[aria-pressed=true]').allInnerTexts(), ['Rectangle'])
+    await page.getByRole('button', {name: 'Unlock selection'}).waitFor({state: 'hidden'})
     await canvas.click({position, button: 'right'})
     await action(page, 'Unlock').waitFor()
     assert.equal(await action(page, 'Delete').count(), 0)
@@ -194,11 +267,7 @@ test('idle desktop layers reserve the row for names and reveal the lock on hover
 })
 
 test('touch users can lock and unlock without hovering over a layer', async t => {
-    const page = await getBrowser().newPage({hasTouch: true, isMobile: true, viewport: {width: 390, height: 780}})
-    t.after(() => page.close())
-    page.setDefaultTimeout(5000)
-    await page.route('https://**/*', route => route.abort())
-    await page.goto('file://' + path.resolve('dist/index.html') + '?demo=release')
+    const page = await phone(t, '?demo=release')
     await page.getByRole('button', {name: 'Canvases and layers'}).tap()
     const row = page.locator('.layer-row').filter({hasText: 'Prototype'})
     const lock = row.getByRole('button', {name: 'Lock layer'})

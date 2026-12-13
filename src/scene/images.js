@@ -5,7 +5,6 @@ export async function decodeImage(file, name = file.name.replace(/\.[^.]+$/, '')
         image.src = url
         await image.decode()
         image.file = file
-        image.dataset.type = 'user_upload'
         image.dataset.name = name
         return image
     } finally {

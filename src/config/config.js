@@ -11,7 +11,7 @@ const ink = label => ({label, value: inks.Graphite, default: inks.Graphite, valu
 
 export var config = {
     index: {
-        label: "Background index",
+        label: "Canvas index",
         value: 0,
         default: 0,
         valueType: 'number',
@@ -57,20 +57,6 @@ export var config = {
         valueType: 'number',
         type: "number",
     },
-    canvasHeight: {
-        label: "Canvas height",
-        value: 800,
-        default: 800,
-        valueType: 'number',
-        type: "number",
-    },
-    canvasWidth: {
-        label: "Canvas width",
-        value: 1000,
-        default: 1000,
-        valueType: 'number',
-        type: "number",
-    },
 }
 
 export var uploadConfig = {
@@ -87,84 +73,11 @@ export const persistedConfig = {
     EXPORT_IMAGE_RULE: {
         label: 'File names',
         value: 'original',
-        choices: {original: 'Original names', number: 'Numbered (1.png, 2.png)'},
+        choices: {original: 'Canvas names', number: 'Numbered (1.png, 2.png)'},
     },
     HIDPI_CANVAS_ENABLED: {
         label: 'Resolution',
         value: 'true',
-        choices: {true: 'Display resolution', false: 'Image resolution'},
+        choices: {true: 'Display resolution', false: '1× resolution'},
     },
-}
-
-const frameFields = {
-    imageOffset: {
-        label: "Padding",
-        value: 0,
-        default: 0,
-        valueType: 'number',
-        min: -100,
-        max: 100,
-        type: "number",
-    },
-    borderLength: {
-        label: "Border width",
-        min: 0,
-        value: 0,
-        default: 0,
-        valueType: 'number',
-    },
-    borderColor: {
-        label: "Border color",
-        value: '#000000',
-        default: '#000000',
-        valueType: 'string',
-        type: "color",
-    },
-    shadowOffset: {
-        label: "Shadow offset",
-        value: 0,
-        default: 0,
-        valueType: 'number',
-        min: -50,
-        max: 50,
-        type: "number",
-    },
-    shadowColorAlpha: {
-        label: "Shadow opacity",
-        value: 0,
-        default: 0,
-        valueType: 'number',
-        min: 0,
-        max: 10,
-        type: "number",
-    },
-    shadowColor: {
-        label: "Shadow color",
-        value: '#000000',
-        default: '#000000',
-        valueType: 'string',
-        type: "color",
-    },
-    shadowBlur: {
-        label: "Shadow blur",
-        value: 0,
-        default: 0,
-        valueType: 'number',
-        min: 0,
-        max: 30,
-        type: "number",
-    },
-}
-
-export function createFrame(preset) {
-    const frame = structuredClone(frameFields)
-    if (preset === 'framed') {
-        frame.imageOffset.value = 24
-        frame.borderLength.value = 1
-        frame.shadowOffset.value = 5
-        frame.shadowColorAlpha.value = 3
-        frame.shadowBlur.value = 8
-    }
-
-    return frame
 }

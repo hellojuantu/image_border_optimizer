@@ -1,6 +1,5 @@
 import {showShortcuts} from '../components/shortcuts.jsx'
 import {applyCanvasTheme} from '../components/theme'
-import {drawingBounds} from '../scene/render'
 import {shapeBounds} from './selection'
 import {bindTouch} from './touch'
 import {config} from '../config/config'
@@ -25,10 +24,6 @@ function fitView(bounds, area, limit = 100) {
     }
 }
 
-function boardBounds(panel) {
-    return panel.image.file ? drawingBounds(panel) : shapeBounds(panel.shapes)
-}
-
 export function prepareBoard(page) {
     const {panel, canvasArea, optimizer, context, ratio} = page
     const {paper, view} = panel
@@ -39,7 +34,7 @@ export function prepareBoard(page) {
     const {canvasWrapper} = optimizer
     const style = canvasWrapper.style
     style.backgroundColor = applyCanvasTheme(context, panel, canvasWrapper)
-    const grid = !panel.image.file && paper.grid
+    const grid = paper.grid
     canvasWrapper.classList.toggle('grid', grid)
     if (grid) {
         const spacing = 24 * 2 ** -Math.floor(Math.log2(zoom))
@@ -84,11 +79,11 @@ export default class Viewport {
             if (previous && !this.pan && !this.page.optimizer.drawing) {
                 for (const panel of this.page.panels) {
                     const {view} = panel
-                    if (!view.zoom || (!panel.image.file && !panel.shapes.length)) {
+                    if (!view.zoom || !panel.shapes.length) {
                         continue
                     }
 
-                    const bounds = boardBounds(panel)
+                    const bounds = shapeBounds(panel.shapes)
                     const fitted = bounds && fitView(bounds, previous.area)
                     if (fitted && view.x === fitted.x && view.y === fitted.y && view.zoom === fitted.zoom) {
                         Object.assign(view, fitView(bounds, area))
@@ -133,7 +128,7 @@ export default class Viewport {
 
     fit(selectionOnly = false) {
         const {panel, shapeControl} = this.page
-        const bounds = selectionOnly ? shapeControl.selection.bounds() : boardBounds(panel)
+        const bounds = selectionOnly ? shapeControl.selection.bounds() : shapeBounds(panel.shapes)
         if (selectionOnly && !bounds) {
             return
         }

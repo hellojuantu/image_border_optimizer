@@ -83,22 +83,23 @@ test('the compact toolbar draws, edits and navigates layers without using the ke
     assert.ok(await page.locator('.mobile-panels').isVisible())
 })
 
-test('image dimensions move with the properties panel and stay editable after rotation', async t => {
+test('image layer dimensions stay in the properties panel and stay editable after rotation', async t => {
     const page = await phone(t)
-    await page.locator('#image-upload-input').setInputFiles('test/fixtures/tile.png')
-    await page.locator('.image-block').nth(1).waitFor({state: 'attached'})
+    await page.locator('#layer-upload').setInputFiles('test/fixtures/tile.png')
+    await page.locator('.layer-label').waitFor({state: 'attached'})
     await tap(page, 'Properties')
-    const width = page.getByLabel('Canvas width')
+    await tap(page, 'Transform')
+    const width = page.getByLabel('Shape width')
     await width.fill('256')
     await tap(page, 'Properties')
     await page.setViewportSize({width: 844, height: 390})
     await tap(page, 'Properties')
     assert.equal(await width.inputValue(), '256')
-    await page.getByLabel('Padding').fill('12')
+    await page.getByLabel('Shape height').fill('12')
     await page.setViewportSize({width: 1024, height: 768})
-    await page.locator('footer .canvas-hw').waitFor()
+    await width.waitFor()
     assert.equal(await width.inputValue(), '256')
-    assert.equal(await page.getByLabel('Padding').inputValue(), '12')
+    assert.equal(await page.getByLabel('Shape height').inputValue(), '12')
 })
 
 test('tapping the canvas dismisses mobile panels before drawing or editing text', async t => {

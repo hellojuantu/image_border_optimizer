@@ -1,7 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
-const {editor, drag, zoomAction} = require('../test-support/editor.cjs')
+const {editor, drag, zoomAction, command} = require('../test-support/editor.cjs')
 
 const toggle = page => page.getByRole('button', {name: 'Minimap', exact: true})
 const viewport = page => page.locator('.minimap-viewport')
@@ -76,10 +76,9 @@ test('a long canvas list leaves the first layer reachable above the minimap', as
     await rectangle(page)
     await page.setViewportSize({width: 701, height: 500})
     await toggle(page).click()
-    const buffer = await readFile('test/fixtures/tile.png')
-    await page.locator('#image-upload-input').setInputFiles(Array.from({length: 8}, (_, index) => ({
-        name: `Background ${index}.png`, mimeType: 'image/png', buffer,
-    })))
+    for (let i = 0; i < 8; i++) {
+        await command(page, 'New canvas')
+    }
 
     await page.locator('.image-name').nth(8).waitFor()
     await page.getByRole('button', {name: 'Whiteboard.png'}).click()
@@ -141,12 +140,13 @@ test('dragging the viewport tracks pointer movement and idle hover leaves the ov
     assert.deepEqual(await canvas.evaluate(element => Array.from(element.getContext('2d').getImageData(0, 0, 1, 1).data)), [0, 255, 0, 255])
 })
 
-test('the overview follows the active image frame and is released with its scene', async t => {
+test('the overview follows the active board and its image layers and is released with its scene', async t => {
     const page = await editor(t)
     await toggle(page).click()
     assert.equal(await boardInk(page), null)
-    await page.locator('#image-upload-input').setInputFiles('test/fixtures/tile.png')
-    await page.locator('.image-block').nth(1).waitFor()
+    await command(page, 'New canvas')
+    await page.locator('#layer-upload').setInputFiles('test/fixtures/tile.png')
+    await page.locator('.layer-label').waitFor()
     assert.ok(await boardInk(page))
     await page.locator('.image-name').first().click()
     assert.equal(await boardInk(page), null)

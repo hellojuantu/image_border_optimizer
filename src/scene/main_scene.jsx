@@ -1,11 +1,12 @@
-import {config, createFrame} from '../config/config'
+import {config} from '../config/config'
 import {bindExamples} from '../components/examples.jsx'
 import Welcome from '../components/welcome'
 import {GenScene} from '@inktack/gen-optimizer'
 import GenMessage from '../gen_optimizer/gen_message'
 import {restoreDraft} from "./draft"
 import TextControls from "../controls/text_controls"
-import PanelControls from "../controls/panel_controls"
+import {prepareBoard} from '../controls/board'
+import {newId} from '../gen_optimizer/gen_utils'
 import ShapeControls from "../controls/shape_controls"
 import PageConfigControls from "../controls/page_config_controls"
 
@@ -14,31 +15,27 @@ export default class MainScene extends GenScene {
         super(optimizer)
         this.run = run
         this.message = new GenMessage()
-        const board = this.createPanel()
-        board.image.dataset.name = 'Whiteboard.png'
-        this.panels = [board]
-        const imageControl = PanelControls.new(this).addElement()
+        this.panels = [this.createPanel('Whiteboard.png')]
         const shapeControl = ShapeControls.new(this).addElement()
         const textControl = TextControls.new(this, shapeControl).addElement()
-        this.page = PageConfigControls.new(this, imageControl, textControl, shapeControl)
+        this.page = PageConfigControls.new(this, textControl, shapeControl)
     }
 
     get panel() {
         return this.panels[config.index.value]
     }
 
-    createPanel(image, preset) {
-        if (!image) {
-            image = new Image(config.canvasWidth.default, config.canvasHeight.default)
-            image.dataset.type = 'default_blank'
-            image.dataset.name = `Canvas ${(this.panels?.length || 0) + 1}.png`
-        }
-
+    createPanel(name = `Canvas ${(this.panels?.length || 0) + 1}.png`, id = newId()) {
         return {
-            image, width: image.width, height: image.height, frame: createFrame(preset), shapes: [],
-            view: {x: 0, y: 0, zoom: image.file ? null : 100},
+            id, name, shapes: [],
+            view: {x: 0, y: 0, zoom: 100},
             paper: {color: '#ffffff', grid: false},
         }
+    }
+
+    draw() {
+        prepareBoard(this.page)
+        super.draw()
     }
 
     coordinates(event) {
@@ -56,7 +53,7 @@ export default class MainScene extends GenScene {
     }
 
     syncWelcome() {
-        const empty = !this.panel.image.file && !this.panel.shapes.length
+        const empty = !this.panel.shapes.length
         if (!empty || this.tool !== 'select' || this.page.textControl.inputOpen) {
             this.unbindComponent('welcome')
         } else if (!this.getComponent('welcome')) {

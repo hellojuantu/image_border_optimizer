@@ -68,7 +68,7 @@ test('teardown cancels a child render and stale callbacks cannot repopulate a re
     assert.deepEqual(events, ['active', 'cleanup'])
 })
 
-test('board settings follow the active paper and disappear for images and on teardown', async t => {
+test('board settings follow the active paper and survive image insertion and disappear on teardown', async t => {
     const page = await editor(t)
     const grid = page.locator('#board-grid')
     await setGrid(page, 'Dots')
@@ -76,9 +76,9 @@ test('board settings follow the active paper and disappear for images and on tea
     await command(page, 'New canvas')
     assert.equal(await grid.getAttribute('aria-checked'), 'false')
     await old.evaluate(button => button.click())
-    await page.locator('#image-upload-input').setInputFiles('test/fixtures/tile.png')
-    await page.locator('.image-name').nth(2).waitFor()
-    assert.equal(await grid.count(), 0)
+    await page.locator('#layer-upload').setInputFiles('test/fixtures/tile.png')
+    await page.locator('.layer-label').waitFor()
+    assert.equal(await grid.getAttribute('aria-checked'), 'false')
     await page.locator('.image-name').first().click()
     assert.equal(await grid.getAttribute('aria-checked'), 'true')
     await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide')))

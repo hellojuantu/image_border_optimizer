@@ -1,8 +1,8 @@
-import {config, createFrame, uploadConfig} from '../config/config'
+import {config, uploadConfig} from '../config/config'
 import {parseImageLink} from './image_link'
 
-const format = 'image-border-optimizer'
-const version = 2
+const format = 'inktack'
+const version = 3
 const headerLimit = 32 * 1024 * 1024
 
 function check(valid) {
@@ -11,7 +11,8 @@ function check(valid) {
     }
 }
 
-export function writeBoard({panels, index}) {
+export function writeBoard({panels: snapshots, index}) {
+    const panels = snapshots.map(({name, paper, layers}) => ({name, paper, layers}))
     const assets = new Map()
     const data = JSON.stringify({format, version, index, panels}, (key, value) => {
         if (key === 'file' && value) {
@@ -22,7 +23,7 @@ export function writeBoard({panels, index}) {
             return assets.get(value)
         }
 
-        return key === 'view' ? undefined : value
+        return value
     })
 
     const header = new Blob([data])
@@ -92,7 +93,6 @@ function readLayer(layer, source) {
     record.border = number(layer.border, type === 'image' ? 0 : 1, config.shapeBorder.max)
     if (type === 'image') {
         record.source = source(layer.source)
-        check(record.source.file)
         for (const key of ['flipX', 'flipY', 'rounded']) {
             if (layer[key] !== undefined) {
                 check(typeof layer[key] === 'boolean')
@@ -100,9 +100,7 @@ function readLayer(layer, source) {
             }
         }
 
-        if (layer.opacity !== undefined) {
-            record.opacity = number(layer.opacity, 0, 100)
-        }
+        record.opacity = number(layer.opacity, 0, 100)
 
         if (layer.crop !== undefined) {
             const {x, y, w, h} = layer.crop
@@ -165,13 +163,6 @@ function readLayer(layer, source) {
 }
 
 function readPanel(panel, source) {
-    const background = source(panel.source)
-    const frame = {}
-    for (const [key, field] of Object.entries(createFrame())) {
-        const value = panel.frame[key]
-        frame[key] = field.type === 'color' ? color(value) : number(value, field.min, field.max)
-    }
-
     const layers = panel.layers.map(layer => readLayer(layer, source))
     const groupLocks = new Map()
     for (const layer of layers) {
@@ -187,8 +178,7 @@ function readPanel(panel, source) {
     check(nodes.size === ids.length && layers.every(({fromId, toId}) => (!fromId || nodes.has(fromId)) && (!toId || nodes.has(toId))))
     check(typeof panel.paper.grid === 'boolean')
     return {
-        source: background, frame, layers,
-        width: number(panel.width, 1), height: number(panel.height, 1),
+        name: string(panel.name), layers,
         view: {x: 0, y: 0, zoom: null},
         paper: {color: color(panel.paper.color), grid: panel.paper.grid},
     }
@@ -205,10 +195,6 @@ export async function readBoard(file) {
     const assets = []
     function source({name, file: asset}) {
         string(name)
-        if (!asset) {
-            return {name}
-        }
-
         const {id, size, type} = asset
         check(Number.isInteger(id) && id >= 0 && id <= assets.length)
         check(Number.isInteger(size) && size > 0 && size <= uploadConfig.max_size && (type === 'application/octet-stream' || /^image\/[\w.+-]+$/.test(string(type))))

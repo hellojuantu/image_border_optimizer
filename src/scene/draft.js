@@ -74,8 +74,6 @@ function restoreLayer(scene, {type, source, label, fromId, toId, ...data}) {
     let shape
     if (type === 'image') {
         shape = new Shape(scene, data.x, data.y, images.get(source))
-        // Older IndexedDB drafts include an explicit undefined opacity.
-        data.opacity ??= shape.opacity
         if (data.crop) {
             data.crop = {...data.crop}
         }
@@ -135,11 +133,8 @@ export function cloneLayers(scene, shapes) {
 
 export function snapshot(scene) {
     const {textControl} = scene.page
-    const panels = scene.panels.map(({image, width, height, frame, shapes, view, paper}) => ({
-        source: imageData(image),
-        width,
-        height,
-        frame: Object.fromEntries(Object.entries(frame).map(([key, field]) => [key, field.value])),
+    const panels = scene.panels.map(({id, name, shapes, view, paper}) => ({
+        id, name,
         view: {...view},
         paper: {...paper},
         layers: shapes.filter(shape => !shape.isDeleted() && !shape.isCreating()).map(shape => ({
@@ -172,21 +167,10 @@ export function snapshot(scene) {
     return {panels, index}
 }
 
-function restorePanel(scene, {source, width, height, frame, layers, view, paper}) {
-    const image = images.get(source)
-    const panel = scene.createPanel(image)
-    panel.image.dataset.name = source.name
-    panel.width = width
-    panel.height = height
+function restorePanel(scene, {id, name, layers, view, paper}) {
+    const panel = scene.createPanel(name, id)
     panel.view = {...view}
     panel.paper = {...paper}
-
-    for (const [key, value] of Object.entries(frame)) {
-        if (panel.frame[key]) {
-            panel.frame[key].value = value
-        }
-    }
-
     panel.shapes = restoreLayers(scene, layers)
     return panel
 }
@@ -194,14 +178,14 @@ function restorePanel(scene, {source, width, height, frame, layers, view, paper}
 function restoreHistory(scene, data) {
     scene.page.textControl.closeInput()
     const {tool} = scene
-    const active = scene.page.panel.image
-    const views = new Map(scene.panels.map(panel => [panel.image, panel.view]))
+    const active = scene.page.panel.id
+    const views = new Map(scene.panels.map(panel => [panel.id, panel.view]))
     const panels = data.panels.map(panel => restorePanel(scene, panel))
     for (const panel of panels) {
-        panel.view = views.get(panel.image) ?? panel.view
+        panel.view = views.get(panel.id) ?? panel.view
     }
 
-    const index = panels.findIndex(panel => panel.image === active)
+    const index = panels.findIndex(panel => panel.id === active)
     scene.panels.splice(0, scene.panels.length, ...panels)
     scene.page.switchPanel(index < 0 ? data.index : index)
     if (tool !== 'select') {
@@ -210,8 +194,8 @@ function restoreHistory(scene, data) {
 }
 
 export async function decodePanels(scene, panels) {
-    const sources = panels.flatMap(panel => [panel.source, ...panel.layers.map(layer => layer.source)])
-    await Promise.all(sources.filter(source => source?.file).map(async source => {
+    const sources = panels.flatMap(panel => panel.layers.filter(layer => layer.type === 'image').map(layer => layer.source))
+    await Promise.all(sources.map(async source => {
         images.set(source, await decodeImage(source.file, source.name))
     }))
 
@@ -219,7 +203,7 @@ export async function decodePanels(scene, panels) {
 }
 
 async function openDraft(scene, key) {
-    const request = indexedDB.open('image-border-optimizer', 4)
+    const request = indexedDB.open('image-border-optimizer', 5)
     request.onupgradeneeded = () => {
         const db = request.result
         if (db.objectStoreNames.contains('workspace')) {
@@ -307,7 +291,7 @@ export async function restoreDraft(scene, example) {
     if (example && !storage?.draft) {
         const panel = scene.panels[0]
         panel.shapes = restoreLayers(scene, example.layers)
-        panel.image.dataset.name = example.title + '.png'
+        panel.name = example.title + '.png'
         panel.paper.grid = !!example.grid
         panel.view.zoom = null
         if (example.select) {

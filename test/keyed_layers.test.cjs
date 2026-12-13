@@ -1,6 +1,6 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
-const {editor, drag} = require('../test-support/editor.cjs')
+const {editor, drag, command} = require('../test-support/editor.cjs')
 
 test('a layer keeps its row and updated move targets through insertion, reorder, relabel and removal', async t => {
     const page = await editor(t)
@@ -45,25 +45,25 @@ test('drag handles reorder layers and canvases without losing either order on re
     const names = page.locator('.image-name')
     await rows.last().locator('.layer-handle').dragTo(rows.first(), {targetPosition: {x: 30, y: 4}})
     assert.deepEqual(await labels.allInnerTexts(), ['Rectangle', 'Ellipse'])
-    await page.locator('#image-upload-input').setInputFiles('test/fixtures/tile.png')
+    await command(page, 'New canvas')
     const canvases = page.locator('.image-block')
     await canvases.nth(1).waitFor()
     await canvases.last().locator('.image-handle').dragTo(canvases.first(), {targetPosition: {x: 40, y: 8}})
-    assert.deepEqual(await names.allInnerTexts(), ['tile.png', 'Whiteboard.png'])
+    assert.deepEqual(await names.allInnerTexts(), ['Canvas 2.png', 'Whiteboard.png'])
     assert.equal(await names.first().getAttribute('aria-current'), 'true')
     await names.last().click()
     assert.equal(await names.last().getAttribute('aria-current'), 'true')
     await page.reload()
     await labels.first().waitFor()
     assert.deepEqual(await labels.allInnerTexts(), ['Rectangle', 'Ellipse'])
-    assert.deepEqual(await names.allInnerTexts(), ['tile.png', 'Whiteboard.png'])
+    assert.deepEqual(await names.allInnerTexts(), ['Canvas 2.png', 'Whiteboard.png'])
 })
 
 test('switching canvases leaves the other canvas rows untouched', async t => {
     const page = await editor(t)
-    await page.locator('#image-upload-input').setInputFiles('test/fixtures/tile.png')
+    await command(page, 'New canvas')
     await page.locator('.image-name').nth(1).waitFor()
-    await page.locator('#image-upload-input').setInputFiles('test/fixtures/tile.png')
+    await command(page, 'New canvas')
     await page.locator('.image-name').nth(2).waitFor()
     const writes = await page.locator('.image-list').evaluate(list => {
         const [first, second] = list.children
