@@ -116,7 +116,7 @@ function InlineZoom({page}) {
 }
 
 export default class Footer extends GenComponent {
-    state = {open: false}
+    state = {open: false, offscreen: false}
     toggle = () => this.setState(({open}) => ({open: !open}))
 
     render({page}) {
@@ -138,6 +138,12 @@ export default class Footer extends GenComponent {
                     <ZoomMenu page={page} open={open} toggle={this.toggle}/>
                     <div className="history" role="group" aria-label="History"/>
                 </div>
+                {this.state.offscreen && (
+                    <button type="button" className="return-to-content" onClick={() => {
+                        page.viewport.fit()
+                        page.canvas.focus({preventScroll: true})
+                    }}>{icon('fit')}Return to content</button>
+                )}
             </>
         )
     }
@@ -179,8 +185,30 @@ export default class Footer extends GenComponent {
         })
     }
 
+    get visibleArea() {
+        const {panel, page} = this.scene
+        const {x, y, zoom} = panel.view
+        const w = page.canvas.width * 100 / zoom / page.ratio
+        const h = page.canvas.height * 100 / zoom / page.ratio
+        return {x, y, w, h}
+    }
+
+    updateVisibility(view = this.visibleArea) {
+        const {panel, page} = this.scene
+        const offscreen = !page.textControl.inputOpen && panel.shapes.length > 0 && !page.viewport.hasVisibleContent(view)
+        if (offscreen !== this.state.offscreen) {
+            this.setState({offscreen})
+        }
+    }
+
     refresh() {
-        if (!this.state.open || this.scene.optimizer.drawing) {
+        if (this.scene.optimizer.drawing) {
+            return
+        }
+
+        const view = this.visibleArea
+        this.updateVisibility(view)
+        if (!this.state.open) {
             return
         }
 
@@ -189,16 +217,14 @@ export default class Footer extends GenComponent {
             return
         }
 
-        const {panel, page} = this.scene
-        const {x, y, zoom} = panel.view
-        const w = page.canvasArea.clientWidth * 100 / zoom
-        const h = page.canvasArea.clientHeight * 100 / zoom
+        const {panel} = this.scene
+        const {x, y, w, h} = view
         if (this.drag && this.drag.panel !== panel) {
             this.release()
         }
 
         if (!this.drag) {
-            this.transform = projection(this.canvas, {x, y, w, h}, shapeBounds(panel.shapes))
+            this.transform = projection(this.canvas, view, shapeBounds(panel.shapes))
             paint(this.canvas, panel, this.transform)
         }
 

@@ -39,6 +39,29 @@ footer [hidden] {
     display: none;
 }
 
+.home footer .return-to-content {
+    position: fixed;
+    bottom: calc(var(--bottom, 0px) + 104px);
+    left: 50%;
+    transform: translateX(-50%);
+    width: auto;
+    height: 40px;
+    padding: 0 14px;
+    gap: 8px;
+    color: var(--accent);
+    background: var(--surface, white);
+    box-shadow: var(--panel-shadow);
+    pointer-events: auto;
+}
+
+.home footer .return-to-content:hover {
+    background: var(--active-bg);
+}
+
+.home:has(.toolbar [aria-expanded=true]) .return-to-content {
+    display: none;
+}
+
 .ink-palette {
     grid-column: 1 / -1;
     display: flex;
