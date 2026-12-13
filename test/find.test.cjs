@@ -130,3 +130,16 @@ test('opening find on a phone closes the canvas panel before navigating to a mat
     assert.ok(await page.locator('.canvas-panel').isHidden())
     assert.equal(await page.getByRole('search').getByRole('status').innerText(), '1 of 1')
 })
+
+test('find matches Greek sigma at word and query boundaries in text and labels', async t => {
+    const page = await editor(t)
+    await label(page, 't', 'ΚΟΣΜΟΣ')
+    await label(page, 'r', 'κοσμος')
+    await page.keyboard.press('Control+f')
+    const input = page.getByRole('searchbox')
+    const count = page.getByRole('search').getByRole('status')
+    for (const query of ['ΚΟΣ', 'κος', 'κοσ', 'οσ', 'ΚΟΣΜΟΣ']) {
+        await input.fill(query)
+        assert.equal(await count.innerText(), '1 of 2', query)
+    }
+})

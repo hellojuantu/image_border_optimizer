@@ -3,6 +3,10 @@ import {shapeBounds} from '../controls/selection'
 import {icon} from './icons'
 import '../public/css/find.css'
 
+function searchKey(text) {
+    return text.normalize().toLocaleLowerCase().replaceAll('ς', 'σ')
+}
+
 function isFind(event) {
     return (event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'f'
 }
@@ -31,9 +35,9 @@ export default class Find extends GenComponent {
 
     navigate(direction) {
         const {page} = this.props
-        const query = this.input.value.trim().normalize().toLocaleLowerCase()
+        const query = searchKey(this.input.value.trim())
         const matches = query ? page.panel.shapes.filter(shape =>
-            (shape.label?.text ?? shape.text)?.normalize().toLocaleLowerCase().includes(query)) : []
+            searchKey(shape.label?.text ?? shape.text ?? '').includes(query)) : []
 
         if (!matches.length) {
             this.match = null
