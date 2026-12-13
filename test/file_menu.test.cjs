@@ -47,6 +47,21 @@ test('menu actions hand focus to Settings and preserve the native file chooser',
     assert.equal(await page.locator('.image-active .image-name').innerText(), 'tile.png')
 })
 
+test('the main menu lines up with its trigger across the mobile breakpoint', async t => {
+    const page = await editor(t)
+    const trigger = page.getByRole('button', {name: 'Main menu'})
+    for (const width of [1280, 701, 700, 320]) {
+        await page.setViewportSize({width, height: 720})
+        await trigger.click()
+        const button = await trigger.boundingBox()
+        const menu = await page.locator('#file-menu').boundingBox()
+        assert.equal(menu.x, button.x)
+        assert.equal(menu.y, button.y + button.height + 8)
+        assert.ok(menu.x + menu.width <= width)
+        await page.keyboard.press('Escape')
+    }
+})
+
 test('file actions remain readable on narrow screens and outside clicks dismiss them', async t => {
     const page = await editor(t)
     await page.setViewportSize({width: 740, height: 320})

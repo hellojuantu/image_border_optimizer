@@ -6,7 +6,7 @@
 .file-menu {
     position: absolute;
     z-index: 20;
-    inset-inline-start: -8px;
+    inset-inline-start: 0;
     top: calc(100% + 8px);
     width: 232px;
     max-width: calc(100vw - 24px);
