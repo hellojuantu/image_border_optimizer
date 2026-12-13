@@ -3,7 +3,7 @@
     align-items: center;
     justify-content: flex-start;
     gap: 7px;
-    height: 32px;
+    height: var(--property-height);
     padding: 0 8px;
     border: 1px solid transparent;
     background: var(--control-bg);
@@ -121,7 +121,7 @@
 
 .stroke-pattern button {
     flex: 1;
-    height: 32px;
+    height: var(--property-height);
     border: 0;
     border-radius: 6px;
     background: var(--control-bg);
@@ -176,7 +176,7 @@
     grid-area: 1 / 1;
     width: 100%;
     min-width: 0;
-    height: 32px;
+    height: var(--property-height);
     margin: 0;
     padding: 0;
     border: 0;
@@ -216,10 +216,6 @@
 @media (any-pointer: coarse) {
     .opacity-slider {
         --thumb: 18px;
-    }
-
-    .opacity-slider input {
-        height: 40px;
     }
 }
 

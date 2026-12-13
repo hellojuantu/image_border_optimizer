@@ -25,7 +25,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    min-height: 32px;
+    min-height: var(--property-height);
     padding: 0;
     border: 0;
     border-radius: 6px;
@@ -65,10 +65,4 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     overflow: hidden;
-}
-
-@media (any-pointer: coarse) {
-    .image-buttons :is(button, a) {
-        min-height: 40px;
-    }
 }

@@ -33,7 +33,7 @@
     align-items: center;
     justify-content: center;
     gap: 6px;
-    height: 32px;
+    height: var(--property-height);
     padding: 0 9px;
     border: 1px solid var(--line);
     border-radius: 4px;
