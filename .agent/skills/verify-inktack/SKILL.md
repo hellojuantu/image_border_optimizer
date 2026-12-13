@@ -1,9 +1,9 @@
 ---
-name: verify-image-border-optimizer
-description: Exercise Image Border Optimizer in Chrome after changes to drawing, rotation, themes, board files, imports, touch, settings or downloads. Capture light and dark screenshots, accessibility trees, traces and actual PNG files.
+name: verify-inktack
+description: Exercise InkTack in Chrome after changes to drawing, rotation, themes, board files, imports, touch, settings or downloads. Capture light and dark screenshots, accessibility trees, traces and actual PNG files.
 ---
 
-# Verify Image Border Optimizer
+# Verify InkTack
 
 Run from the repository root with Node.js 22.13+ and Google Chrome. Set `BROWSER_CHANNEL` to use another installed Playwright Chromium channel.
 
@@ -12,7 +12,7 @@ Run from the repository root with Node.js 22.13+ and Google Chrome. Set `BROWSER
 ```sh
 npm ci
 npm run build
-skill=.agent/skills/verify-image-border-optimizer
+skill=.agent/skills/verify-inktack
 "$skill/check.cjs" doctor
 ```
 

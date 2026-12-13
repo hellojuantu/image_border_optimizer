@@ -1,11 +1,11 @@
 ---
 name: editor-ui
-description: Review whiteboard controls, rotation, themes, responsive panels and dialogs after UI or component changes in Image Border Optimizer.
+description: Review whiteboard controls, rotation, themes, responsive panels and dialogs after UI or component changes in InkTack.
 ---
 
 # Review the editor
 
-Start with the [verification skill](../verify-image-border-optimizer/SKILL.md). Use a fresh browser profile and the production build. Run `.agent/skills/verify-image-border-optimizer/check.cjs proof` and compare matching screenshots in the printed `light/` and `dark/` folders. They cover a blank board, the editable example at `?demo=release` and a reimported PNG. Review them alongside the traces and downloaded images.
+Start with the [verification skill](../verify-inktack/SKILL.md). Use a fresh browser profile and the production build. Run `.agent/skills/verify-inktack/check.cjs proof` and compare matching screenshots in the printed `light/` and `dark/` folders. They cover a blank board, the editable example at `?demo=release` and a reimported PNG. Review them alongside the traces and downloaded images.
 
 ## Getting started
 
