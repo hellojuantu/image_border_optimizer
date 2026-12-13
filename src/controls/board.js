@@ -110,6 +110,7 @@ export default class Viewport {
             }
 
             previous = {width, height, area}
+            this.area.dispatchEvent(new Event('resize'))
             this.refresh()
         })
 

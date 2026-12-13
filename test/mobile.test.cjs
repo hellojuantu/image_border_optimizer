@@ -535,11 +535,9 @@ test('find keeps the current match between the search bar and the on-screen keyb
     await page.keyboard.press('Escape')
     await tap(page, 'Main menu')
     await tap(page, 'Find on canvas')
-    await resizeKeyboard(page, 390, 0)
     await page.getByRole('searchbox').fill('Sample')
-    for (const [height, offset] of [[390, 0], [220, 110]]) {
-        await resizeKeyboard(page, height, offset)
-        await page.evaluate(() => new Promise(requestAnimationFrame))
+    const checkMatch = async (height, offset) => {
+        await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
         const bar = await page.getByRole('search').boundingBox()
         const ink = await page.locator('#id-canvas').evaluate(canvas => {
             const {width, height} = canvas
@@ -556,5 +554,15 @@ test('find keeps the current match between the search bar and the on-screen keyb
 
         assert.ok(bar.y >= offset)
         assert.ok(ink[0] > bar.y + bar.height && ink[1] < offset + height, 'Ink rows ' + ink)
+    }
+
+    for (const [width, height] of [[844, 390], [390, 390], [390, 844]]) {
+        await page.setViewportSize({width, height})
+        await checkMatch(height, 0)
+    }
+
+    for (const [height, offset] of [[390, 0], [220, 110]]) {
+        await resizeKeyboard(page, height, offset)
+        await checkMatch(height, offset)
     }
 })
