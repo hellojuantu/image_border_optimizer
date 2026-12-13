@@ -2,6 +2,14 @@
 
 Use the [editor proof](../SKILL.md#drive) to inspect downloaded PNGs. To exercise a different output path, change **Settings → Export mode**, save and choose **Export all**.
 
+## Selection and canvas previews
+
+The proof pans away from **Release flow**, finds **Publish** and saves that selection at 2×. Compare `selection-preview.png` with `selection.png`. The check samples the transparent margin, stroke and fill in the downloaded file.
+
+```sh
+node --test test/export_image.test.cjs test/find.test.cjs
+```
+
 ## Rotated bounds and inactive canvases
 
 ```sh

@@ -42,13 +42,16 @@ Open the [release flow](https://inktack.com/?demo=release). Double-click **Proto
 | Connect ideas | Draw an arrow between two shapes. Double-click a shape to label it. Move either shape to reroute the arrow. |
 | Arrange a diagram | Drag a selection around several objects to group, align or resize them. Click a locked object and use the padlock beside it to unlock it. |
 | Add a reference image | Drag, paste or choose **Insert image**. Each file becomes an editable layer on the current canvas. Double-click to crop, then press **Enter** to apply or **Esc** to cancel. |
+| Find text or labels | Press **Ctrl+F** (**⌘F** on Mac). Use **Enter** and **Shift+Enter** to move between matches on this canvas. |
 | Explore another version | Choose **New canvas**. Switch between canvases in the sidebar or drag their handles to reorder them. |
 
 ## Save and share
 
 InkTack saves drafts in this browser. Use **Save board** to keep an editable copy of all canvases in a `.board` file. It includes the original pixels of cropped images.
 
-Choose **Export PNG** on a canvas to share just the visible drawing. **Export all** saves a ZIP or separate PNGs, depending on **Settings → Export mode** and browser support.
+Choose **Export image** from the main menu to preview a selection or the whole canvas. Pick a scale from 1× to 3× and a paper or transparent background, then copy or save the PNG.
+
+For a quick download, choose **Export PNG** beside a canvas name. **Export all** saves a ZIP or separate PNGs, depending on **Settings → Export mode** and browser support.
 
 ## Run locally
 
