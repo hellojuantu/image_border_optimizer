@@ -3,6 +3,43 @@ const assert = require('node:assert/strict')
 const {editor, setZoom, drag} = require('../test-support/editor.cjs')
 const {inkBounds} = require('../test-support/ink_bounds.cjs')
 
+test('new text centers its first line on the pointer and keeps its position on re-entry', async t => {
+    const page = await editor(t)
+    const text = page.getByRole('textbox', {name: 'Text', exact: true})
+    await setZoom(page, 150)
+    await page.mouse.dblclick(430, 250)
+    const centered = async lines => {
+        const box = await text.boundingBox()
+        assert.ok(Math.abs(box.y + box.height / (2 * lines) - 250) <= 1, JSON.stringify(box))
+    }
+
+    await centered(1)
+    await page.getByRole('button', {name: 'L', exact: true}).click()
+    await text.fill('First\nSecond')
+    await centered(2)
+    await text.press('Escape')
+    await page.keyboard.press('Enter')
+    assert.equal(await text.innerText(), 'First\nSecond')
+    await centered(2)
+})
+
+test('the editing hint describes the active text field and leaves with it', async t => {
+    const page = await editor(t)
+    await page.keyboard.press('t')
+    await page.mouse.click(640, 80)
+    const input = page.getByRole('textbox', {name: 'Text', exact: true})
+    const hint = page.getByText(/to finish editing/)
+    assert.ok(await hint.isVisible())
+    const box = await input.boundingBox()
+    assert.ok((await hint.boundingBox()).y >= box.y + box.height)
+    const mac = await page.evaluate(() => /Mac|iPhone|iPad/.test(navigator.platform))
+    assert.match(await hint.textContent(), mac ? /Esc or ⌘Enter/ : /Esc or Ctrl\+Enter/)
+    assert.equal(await input.getAttribute('aria-describedby'), await hint.getAttribute('id'))
+    await input.press(mac ? 'Meta+Enter' : 'Control+Enter')
+    assert.ok(await hint.isHidden())
+    assert.ok(await input.isHidden())
+})
+
 test('double-click replaces all text, preserves blank lines and commits a single undo step', async t => {
     const page = await editor(t)
     const text = page.getByRole('textbox', {name: 'Text', exact: true})
@@ -10,7 +47,7 @@ test('double-click replaces all text, preserves blank lines and commits a single
     await page.mouse.dblclick(440, 210)
     await text.fill('Initial text')
     await text.press('Escape')
-    await page.mouse.dblclick(458, 222)
+    await page.mouse.dblclick(458, 210)
     assert.equal(await page.evaluate(() => window.getSelection().toString()), 'Initial text')
     await page.keyboard.type('First')
     await text.press('Enter')
@@ -24,7 +61,7 @@ test('double-click replaces all text, preserves blank lines and commits a single
     assert.equal(await row.getAttribute('title'), 'Initial text')
     await page.keyboard.press('Control+Shift+z')
     await page.keyboard.press('t')
-    await page.mouse.click(452, 222)
+    await page.mouse.click(452, 210)
     await text.press('Escape')
     assert.equal(await row.getAttribute('title'), 'First\n\nLast\n')
 })
@@ -80,7 +117,7 @@ test('zoomed multiline ink stays in place on commit and re-entry without selecti
     await page.mouse.dblclick(420, 200)
     await input.fill('Native\nCanvas')
     await input.press('ArrowRight')
-    const clip = {x: 405, y: 185, width: 180, height: 125}
+    const clip = {x: 405, y: 172, width: 180, height: 125}
     const editing = await inkBounds(page, clip)
     assert.ok(editing[2] > editing[0] && editing[3] > editing[1])
     await page.mouse.click(700, 390)

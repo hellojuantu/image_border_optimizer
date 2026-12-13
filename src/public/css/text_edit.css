@@ -21,3 +21,34 @@
     white-space: pre-wrap;
     overflow-wrap: anywhere;
 }
+
+#text-edit-hint {
+    position: fixed;
+    top: 68px;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 4px 8px;
+    border-radius: 6px;
+    background: var(--surface, white);
+    color: var(--muted);
+    font-size: 12px;
+    pointer-events: none;
+}
+
+#id-text[data-near-toolbar] + #text-edit-hint {
+    top: auto;
+    bottom: 68px;
+}
+
+#text-edit-hint kbd {
+    font: inherit;
+    padding: 1px 4px;
+    border-radius: 4px;
+    background: var(--control-bg);
+}
+
+@media (max-width: 700px), (pointer: coarse) {
+    #text-edit-hint {
+        display: none;
+    }
+}
