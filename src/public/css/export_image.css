@@ -1,0 +1,72 @@
+.export-preview {
+    display: grid;
+    place-items: center;
+    height: clamp(84px, 30dvh, 220px);
+    padding: 12px;
+    border-radius: 6px;
+    background: repeating-conic-gradient(#0001 0 25%, transparent 0 50%) 0 0 / 16px 16px var(--control-bg);
+}
+
+.export-preview canvas {
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+    object-fit: contain;
+}
+
+.export-image output {
+    text-align: center;
+    font: 12px/16px system-ui;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+}
+
+.export-options {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 4px;
+    font-size: 13px;
+}
+
+.export-options > div {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    width: 200px;
+    background: var(--control-bg);
+    border-radius: 8px;
+    padding: 2px;
+}
+
+.export-options button {
+    color: inherit;
+    height: calc(var(--control-height) - 4px);
+    font-size: 13px;
+}
+
+.export-options button[aria-pressed=true] {
+    color: var(--accent);
+    background: var(--active-bg);
+}
+
+@media (max-width: 365px) {
+    .export-options > div {
+        width: 100%;
+    }
+}
+
+.export-image .actions {
+    flex-wrap: wrap;
+}
+
+.export-image .actions p {
+    flex-basis: 100%;
+}
+
+.export-image .actions button[aria-disabled=true] {
+    opacity: .55;
+    cursor: progress;
+}

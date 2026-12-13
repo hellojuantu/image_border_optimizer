@@ -132,6 +132,7 @@ for (const mac of [false, true]) {
         assert.deepEqual(await keys('Select all'), [cmd, 'A'])
         assert.deepEqual(await keys('Open board'), [cmd, 'O'])
         assert.deepEqual(await keys('Save board'), [cmd, 'S'])
+        assert.deepEqual(await keys('Export image'), mac ? ['⇧', cmd, 'E'] : [cmd, 'Shift', 'E'])
         assert.deepEqual(await keys('Find on canvas'), [cmd, 'F'])
         assert.deepEqual(await keys('Undo'), [cmd, 'Z'])
         for (const width of [320, 390, 551, 701, 1440]) {

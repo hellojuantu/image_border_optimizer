@@ -1,0 +1,152 @@
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const {readFile} = require('node:fs/promises')
+const {editor, command, drag} = require('../test-support/editor.cjs')
+
+test('Export image previews the selection and downloads its transparent PNG at the chosen scale', async t => {
+    const page = await editor(t)
+    for (const x of [330, 650]) {
+        await page.keyboard.press('r')
+        await drag(page, [x, 240], [x + 120, 320])
+    }
+
+    await command(page, 'Export image')
+    const dialog = page.getByRole('dialog', {name: 'Export image'})
+    const button = name => dialog.getByRole('button', {name, exact: true})
+    const size = dialog.getByRole('status')
+    assert.equal(await button('Selection').getAttribute('aria-pressed'), 'true')
+    assert.equal(await size.textContent(), '160 × 120 px')
+    await button('Canvas').click()
+    assert.equal(await size.textContent(), '480 × 120 px')
+    await button('Selection').click()
+    await button('2×').click()
+    await button('Transparent').click()
+    assert.equal(await size.textContent(), '320 × 240 px')
+    const preview = await dialog.locator('canvas').evaluate(canvas => canvas.toDataURL())
+    const [download] = await Promise.all([page.waitForEvent('download'), button('Save PNG').click()])
+    const bytes = await readFile(await download.path())
+    assert.equal(download.suggestedFilename(), 'Whiteboard.png')
+    assert.deepEqual([bytes.readUInt32BE(16), bytes.readUInt32BE(20)], [320, 240])
+    const samples = await page.evaluate(async ({data, preview}) => {
+        async function pixels(src) {
+            const image = new Image()
+            image.src = src
+            await image.decode()
+            const ctx = new OffscreenCanvas(image.width, image.height).getContext('2d')
+            ctx.drawImage(image, 0, 0)
+            return [0, 41, 100].map(x => [...ctx.getImageData(x, 80, 1, 1).data])
+        }
+
+        return [await pixels(data), await pixels(preview)]
+    }, {data: 'data:image/png;base64,' + bytes.toString('base64'), preview})
+
+    assert.deepEqual(samples[0], [[0, 0, 0, 0], [32, 33, 36, 255], [0, 0, 0, 0]])
+    assert.deepEqual(samples[1], samples[0])
+    await dialog.waitFor({state: 'hidden'})
+    await page.keyboard.press('Control+z')
+    assert.equal(await page.locator('.layer-label').count(), 1)
+})
+
+test('Export shortcut uses the canvas without selection and Escape returns to drawing', async t => {
+    const page = await editor(t)
+    await page.keyboard.press('r')
+    await drag(page, [330, 240], [450, 320])
+    await page.mouse.click(560, 360)
+    await page.keyboard.press('Meta+Shift+e')
+    const dialog = page.getByRole('dialog', {name: 'Export image'})
+    await dialog.waitFor()
+    assert.equal(await dialog.getByRole('button', {name: 'Selection'}).isEnabled(), false)
+    assert.equal(await dialog.getByRole('status').textContent(), '160 × 120 px')
+    await page.keyboard.press('Escape')
+    await dialog.waitFor({state: 'hidden'})
+    await page.keyboard.press('r')
+    await drag(page, [550, 240], [670, 320])
+    assert.equal(await page.locator('.layer-label').count(), 2)
+})
+
+test('copy failures retain the selected options and allow saving the same PNG', async t => {
+    const page = await editor(t)
+    await page.keyboard.press('r')
+    await drag(page, [330, 240], [450, 320])
+    await page.keyboard.press('r')
+    await drag(page, [650, 240], [770, 320])
+    await page.evaluate(() => {
+        navigator.clipboard.write = async ([item]) => {
+            const png = await item.getType('image/png')
+            window.attemptedCopy = [...new Uint8Array(await png.arrayBuffer())]
+            throw new DOMException('Denied', 'NotAllowedError')
+        }
+    })
+
+    await page.keyboard.press('Control+Shift+e')
+    const dialog = page.getByRole('dialog', {name: 'Export image'})
+    const button = name => dialog.getByRole('button', {name, exact: true})
+    await button('Transparent').click()
+    await button('3×').click()
+    await button('Copy PNG').click()
+    await dialog.getByRole('alert').waitFor()
+    assert.equal(await button('Transparent').getAttribute('aria-pressed'), 'true')
+    const [file] = await Promise.all([page.waitForEvent('download'), button('Save PNG').click()])
+    const png = await readFile(await file.path())
+    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [480, 360])
+    assert.deepEqual(png, Buffer.from(await page.evaluate(() => window.attemptedCopy)))
+    await dialog.waitFor({state: 'hidden'})
+})
+
+test('oversized drawings explain disabled PNG actions even on a short screen', async t => {
+    const page = await editor(t)
+    await page.setViewportSize({width: 750, height: 375})
+    await page.locator('#id-canvas').dispatchEvent('wheel', {ctrlKey: true, deltaY: 2000, clientX: 400, clientY: 200})
+    await page.keyboard.press('r')
+    await drag(page, [240, 100], [500, 260])
+    await page.keyboard.press('Control+Shift+e')
+    const dialog = page.getByRole('dialog', {name: 'Export image'})
+    await dialog.getByRole('alert').waitFor()
+    for (const [width, height] of [[750, 375], [320, 568]]) {
+        await page.setViewportSize({width, height})
+        assert.ok(await dialog.getByRole('button', {name: 'Save PNG'}).isDisabled())
+        assert.ok(await dialog.getByRole('alert').evaluate(node => {
+            const box = node.getBoundingClientRect()
+            return [box.top + 1, box.bottom - 1].every(y => node.contains(document.elementFromPoint(box.left + 5, y)))
+        }))
+    }
+})
+
+test('PNG encoding failure keeps the dialog open and identifies the failed step', async t => {
+    const page = await editor(t)
+    await page.evaluate(() => {
+        HTMLCanvasElement.prototype.toBlob = callback => callback(null)
+        navigator.clipboard.write = async ([item]) => item.getType('image/png')
+    })
+
+    await command(page, 'Export image')
+    const dialog = page.getByRole('dialog', {name: 'Export image'})
+    await dialog.getByRole('button', {name: 'Copy PNG'}).click()
+    await dialog.getByText('Could not create a PNG.').waitFor()
+    assert.ok(await dialog.getByRole('button', {name: 'Save PNG'}).isEnabled())
+})
+
+test('pending and failed clipboard writes keep Delete inside the dialog', async t => {
+    const page = await editor(t)
+    await page.keyboard.press('r')
+    await drag(page, [330, 240], [450, 320])
+    await page.evaluate(() => {
+        navigator.clipboard.write = () => new Promise((resolve, reject) => {
+            window.denyWrite = () => reject(new DOMException('Denied', 'NotAllowedError'))
+        })
+    })
+
+    await command(page, 'Export image')
+    const dialog = page.getByRole('dialog', {name: 'Export image'})
+    await dialog.getByRole('button', {name: 'Copy PNG'}).click()
+    for (const state of ['pending', 'failed']) {
+        if (state === 'failed') {
+            await page.evaluate(() => window.denyWrite())
+            await dialog.getByRole('alert').waitFor()
+        }
+
+        await page.keyboard.press('Delete')
+        assert.equal(await page.locator('.layer-label').count(), 1, state)
+        assert.ok(await dialog.evaluate(node => node.contains(document.activeElement)), state)
+    }
+})

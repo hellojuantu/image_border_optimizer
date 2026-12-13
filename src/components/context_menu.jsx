@@ -75,6 +75,7 @@ export function showContextMenu(page, trigger, x, y, position) {
                 {control.canMoveSelection(-1) && <MenuItem label="Move up" action={() => control.moveSelection(-1)}/>}
                 {control.canMoveSelection(1) && <MenuItem label="Move down" action={() => control.moveSelection(1)}/>}
                 <hr/>
+                <MenuItem label="Export selection…" action={page.boardFiles.exportImage} shortcut="exportImage"/>
                 <MenuItem label="Copy style" action={clipboard.copyStyle} shortcut="copyStyle"/>
                 <MenuItem label="Paste style" action={clipboard.pasteStyle} shortcut="pasteStyle" disabled={!clipboard.hasStyle}/>
                 <hr/>

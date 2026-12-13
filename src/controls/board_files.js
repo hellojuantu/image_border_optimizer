@@ -1,3 +1,4 @@
+import {showExportImage} from '../components/export_image'
 import FileSaver from 'file-saver'
 import {snapshot, decodePanels} from '../scene/draft'
 import {readBoard, writeBoard} from '../scene/board_file'
@@ -59,16 +60,27 @@ export function bindBoardFiles(page) {
         }
     }
 
+    function exportImage() {
+        if (opening || busy()) {
+            return
+        }
+
+        page.prepareExport()
+        showExportImage(page)
+    }
+
     scene.listen(window, 'keydown', event => {
         const key = event.key.toLowerCase()
-        if (event.defaultPrevented || event.isComposing || !(event.ctrlKey || event.metaKey)
-            || event.altKey || event.shiftKey || !['o', 's'].includes(key)) {
+        const supported = event.shiftKey ? key === 'e' : key === 'o' || key === 's'
+        if (!supported || event.defaultPrevented || event.isComposing || !(event.ctrlKey || event.metaKey) || event.altKey) {
             return
         }
 
         event.preventDefault()
         if (!event.repeat && !busy()) {
-            if (key === 's') {
+            if (key === 'e') {
+                exportImage()
+            } else if (key === 's') {
                 save()
             } else {
                 page.pickers.board.current.click()
@@ -76,5 +88,5 @@ export function bindBoardFiles(page) {
         }
     })
 
-    return {open, save}
+    return {open, save, exportImage}
 }

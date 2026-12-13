@@ -239,14 +239,18 @@ export default class PageConfigControls extends GenControls {
         }
     }
 
-    canvasBlob(panel = this.panel) {
-        const canvas = renderPanel(panel, this.ratio)
+    canvasBlob(panel = this.panel, scale = this.ratio) {
+        const canvas = renderPanel(panel, scale)
         return new Promise((resolve, reject) => {
             canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Could not create a PNG.')))
         })
     }
 
     prepareExport() {
+        if (this.shapeControl.crop) {
+            this.shapeControl.finishCrop(true)
+        }
+
         if (this.textControl.inputOpen) {
             this.textControl.submit(true)
         }
@@ -258,22 +262,40 @@ export default class PageConfigControls extends GenControls {
         return this.scene.run('Copying image', async () => {
             try {
                 this.prepareExport()
-                const item = new ClipboardItem({'image/png': this.canvasBlob(this.panels[index])})
-                await navigator.clipboard.write([item])
+                await this.copyDrawing(this.panels[index], this.ratio)
                 this.scene.message.success('Image copied')
-            } catch {
-                this.scene.message.error('Could not copy the image. Check your browser permissions.')
+            } catch (error) {
+                this.scene.message.error(error.message)
             }
         })
     }
 
-    async exportImage(index) {
+    async copyDrawing(drawing, scale) {
+        const png = this.canvasBlob(drawing, scale)
+        try {
+            const item = new ClipboardItem({'image/png': png})
+            await Promise.all([png, navigator.clipboard.write([item])])
+        } catch {
+            await png
+            throw new Error('Could not copy the image. Check your browser permissions.')
+        }
+    }
+
+    exportName(index) {
         const panel = this.panels[index]
-        const name = persistedConfig.EXPORT_IMAGE_RULE.value === 'original'
+        return persistedConfig.EXPORT_IMAGE_RULE.value === 'original'
             ? panel.name.replace(/[\\/]/g, '_')
             : `${index + 1}.png`
+    }
 
-        return {blob: await this.canvasBlob(panel), name}
+    async saveDrawing(drawing, scale, index = config.index.value) {
+        const name = this.exportName(index)
+        FileSaver.saveAs(await this.canvasBlob(drawing, scale), name)
+    }
+
+    async exportImage(index) {
+        const name = this.exportName(index)
+        return {blob: await this.canvasBlob(this.panels[index]), name}
     }
 
     async downloadImages(index) {
@@ -294,8 +316,7 @@ export default class PageConfigControls extends GenControls {
     async exportImages(index, progress) {
         this.prepareExport()
         if (index !== undefined) {
-            const {blob, name} = await this.exportImage(index)
-            FileSaver.saveAs(blob, name)
+            await this.saveDrawing(this.panels[index], this.ratio, index)
         } else {
             let mode = persistedConfig.EXPORT_MODE.value
             if (mode === 'separate' && !window.showDirectoryPicker) {
