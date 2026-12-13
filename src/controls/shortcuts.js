@@ -6,6 +6,7 @@ const alt = mac ? ['⌥', cmd] : [cmd, 'Alt']
 export const shortcuts = {
     open: [cmd, 'O'],
     save: [cmd, 'S'],
+    exportImage: [...shift, 'E'],
     find: [cmd, 'F'],
     undo: [cmd, 'Z'],
     redo: [...shift, 'Z'],

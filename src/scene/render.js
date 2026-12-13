@@ -1,6 +1,6 @@
 import {shapeBounds} from '../controls/selection'
 
-function drawingBounds(panel) {
+export function drawingBounds(panel) {
     const bounds = shapeBounds(panel.shapes)
     if (!bounds) {
         return {x: 0, y: 0, w: 1000, h: 800}
@@ -10,19 +10,27 @@ function drawingBounds(panel) {
     return {x: bounds.x - pad, y: bounds.y - pad, w: bounds.w + 2 * pad, h: bounds.h + 2 * pad}
 }
 
-export function renderPanel(panel, ratio, output = document.createElement('canvas')) {
-    const bounds = drawingBounds(panel)
+export function exportSize(bounds, ratio) {
     const width = Math.ceil(bounds.w * ratio)
     const height = Math.ceil(bounds.h * ratio)
-    if (width > 32767 || height > 32767 || width * height > 64000000) {
+    return {width, height, tooLarge: width > 32767 || height > 32767 || width * height > 64000000}
+}
+
+export function renderPanel(panel, ratio, output = document.createElement('canvas')) {
+    const bounds = drawingBounds(panel)
+    const {width, height, tooLarge} = exportSize(bounds, ratio)
+    if (tooLarge) {
         throw new Error('Drawing too large to export. Reduce the resolution or bring the objects closer together.')
     }
 
     output.width = width
     output.height = height
     const context = output.getContext('2d')
-    context.fillStyle = panel.paper.color
-    context.fillRect(0, 0, width, height)
+    if (panel.paper.color) {
+        context.fillStyle = panel.paper.color
+        context.fillRect(0, 0, width, height)
+    }
+
     context.scale(ratio, ratio)
     context.translate(-bounds.x, -bounds.y)
     for (let index = panel.shapes.length - 1; index >= 0; index--) {

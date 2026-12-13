@@ -50,6 +50,9 @@ class FileMenu extends CommandMenu {
                     <button type="button" className="command" data-save-board onClick={() => page.boardFiles.save()} aria-keyshortcuts="Control+S Meta+S">
                         <i data-icon="save">{icon('save')}</i><span>Save board</span>
                     </button>
+                    <button type="button" className="command" onClick={() => page.boardFiles.exportImage()} aria-label="Export image" aria-keyshortcuts="Control+Shift+E Meta+Shift+E">
+                        <i data-icon="download">{icon('download')}</i>Export image…
+                    </button>
                     <a className="command" href="?examples"><i data-icon="examples">{icon('examples')}</i>Examples</a>
                     <a className="command" href="?" data-workspace hidden><i data-icon="home">{icon('home')}</i>My board</a>
                     <input type="file" id="board-upload" accept=".board" hidden ref={board}
