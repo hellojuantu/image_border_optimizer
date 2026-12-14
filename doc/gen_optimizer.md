@@ -618,6 +618,6 @@ node --test --test-concurrency=3 test/gen_*.test.cjs
 
 To check the [consumer fixture](../.agent/skills/verify-gen-optimizer/consumer.tsx) with TypeScript 5.9, run the [strict TSX command](../.agent/skills/verify-gen-optimizer/SKILL.md#strict-tsx). The fixture checks provider values, required props after `memo`, ref handles, subscriptions, and portal targets. Its `@ts-expect-error` lines verify that invalid uses still fail.
 
-For the full suite, `npm test` runs lint, builds the site, and runs Node and browser tests. The [JSX lint rule](../eslint.config.mjs) and [its fixtures](../test/block_spacing.test.cjs) cover hand-built elements and HTML injection in editor views.
+[ESLint configuration](../eslint.config.mjs) · [Lint fixtures](../test/block_spacing.test.cjs)
 
 For a recorded focus and reorder check, run `.agent/skills/verify-gen-optimizer/check proof` after building. The [verification guide](../.agent/skills/verify-gen-optimizer/SKILL.md) explains how to inspect the trace, screenshots, and logs. For isolated examples, see the [package and JSX tests](../test/gen_package.test.cjs), [canvas runtime tests](../test/gen_runtime.test.cjs), and [startup and teardown tests](../test/gen_engine_lifecycle.test.cjs).
