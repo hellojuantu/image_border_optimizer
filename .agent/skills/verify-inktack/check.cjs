@@ -34,7 +34,8 @@ async function checkExport(page, output, name, width, height, filename = 'Whiteb
         for (let y = 0; y < height; y++) {
             for (let x = 0; x < width; x++) {
                 const edge = Math.min(x, y, width - x - 1, height - y - 1)
-                const expected = edge === inset || edge === inset + 1 ? graphite : paper
+                const onBorder = edge === inset || edge === inset + 1
+                const expected = onBorder ? graphite : paper
                 const start = 4 * (y * width + x)
                 if (expected.some((value, i) => pixels[start + i] !== value)) {
                     return {x, y, expected, actual: [...pixels.slice(start, start + 4)]}

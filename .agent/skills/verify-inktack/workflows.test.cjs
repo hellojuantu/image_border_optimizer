@@ -210,7 +210,12 @@ test('cancelling a folder export permits a retry without overwriting a file or d
         const dir = await navigator.storage.getDirectory()
         const contents = {}
         for await (const [name, handle] of dir.entries()) {
-            contents[name] = handle.kind === 'directory' ? 'directory' : await (await handle.getFile()).text()
+            if (handle.kind === 'directory') {
+                contents[name] = 'directory'
+            } else {
+                const file = await handle.getFile()
+                contents[name] = await file.text()
+            }
         }
 
         return contents

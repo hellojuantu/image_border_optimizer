@@ -68,7 +68,6 @@ for (const gesture of ['pen stroke', 'Space drag']) {
         await help(page).waitFor()
         await page.keyboard.press('Escape')
         if (pan) {
-            // Drawing at the drag endpoint should place the rectangle at the original world point.
             await page.keyboard.press('r')
             await drag(page, [460, 260], [560, 340])
         }

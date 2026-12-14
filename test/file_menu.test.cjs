@@ -115,10 +115,7 @@ test('shortcut help follows the toolbar, leaves text input alone and fits a phon
 
 for (const mac of [false, true]) {
     test('shortcut help shows key combinations and gestures on ' + (mac ? 'Mac' : 'Windows'), async t => {
-        const page = await editor(t, mac
-            ? () => Object.defineProperty(navigator, 'platform', {value: 'MacIntel'})
-            : () => Object.defineProperty(navigator, 'platform', {value: 'Win32'}))
-
+        const page = await editor(t, null, {platform: mac ? 'MacIntel' : 'Win32'})
         const cmd = mac ? '⌘' : 'Ctrl'
         const alt = mac ? '⌥' : 'Alt'
         await page.keyboard.press('Shift+Slash')

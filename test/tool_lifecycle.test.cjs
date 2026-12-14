@@ -24,7 +24,8 @@ test('fast toolbar drags use the release point even when Chrome skips the last m
     for (const name of ['Rectangle', 'Diamond', 'Ellipse', 'Arrow', 'Line', 'Pen']) {
         await page.locator('.tools').getByRole('button', {name, exact: true}).click()
         await send('mousePressed', 340, 200)
-        const moves = name === 'Rectangle' ? [] : [[450, name === 'Ellipse' ? 200 : 295]]
+        const moveY = name === 'Ellipse' ? 200 : 295
+        const moves = name === 'Rectangle' ? [] : [[450, moveY]]
         for (const [x, y] of moves) {
             await send('mouseMoved', x, y)
         }

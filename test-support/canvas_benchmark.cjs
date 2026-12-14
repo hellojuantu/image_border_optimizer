@@ -1,5 +1,3 @@
-// Usage: node test-support/canvas_benchmark.cjs /path/to/before/dist /path/to/after/dist
-// Compare production builds. PROFILE=1 samples Chrome separately from reported runs.
 const assert = require('node:assert/strict')
 const {readFileSync} = require('node:fs')
 const path = require('node:path')
@@ -26,8 +24,12 @@ async function setup(browser, dist, {pen, images}, errors) {
     page.on('pageerror', error => errors.push(error.message))
     await page.route('**/*', route => {
         const {origin, pathname} = new URL(route.request().url())
-        return origin === 'https://bench.test'
-            ? route.fulfill({path: path.join(dist, pathname === '/' ? 'index.html' : pathname)}) : route.abort()
+        if (origin !== 'https://bench.test') {
+            return route.abort()
+        }
+
+        const file = pathname === '/' ? 'index.html' : pathname
+        return route.fulfill({path: path.join(dist, file)})
     })
 
     await page.goto('https://bench.test/')
@@ -47,7 +49,6 @@ async function setup(browser, dist, {pen, images}, errors) {
     return page
 }
 
-// Replay a captured gesture one move per frame, without waiting for vsync.
 // The readback forces the browser to process drawing even on intermediate frames.
 async function replay({pen, frames}) {
     const canvas = document.querySelector('#id-canvas')

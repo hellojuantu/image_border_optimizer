@@ -84,9 +84,7 @@ test('buttons and wheel can zoom back out of the minimum scale', async t => {
 
 for (const [platform, modifier, key] of [['MacIntel', 'Cmd', 'Meta'], ['Win32', 'Ctrl', 'Control']]) {
     test(platform + ' zoom hints match the keyboard commands on the board and inside the menu', async t => {
-        const page = await editor(t, platform === 'MacIntel' ? () => Object.defineProperty(navigator, 'platform', {value: 'MacIntel'})
-            : () => Object.defineProperty(navigator, 'platform', {value: 'Win32'}))
-
+        const page = await editor(t, null, {platform})
         await menu(page).click()
         assert.deepEqual(await options(page).locator('kbd').allTextContents(),
             [modifier + '++', modifier + '+-', 'Shift+1', 'Shift+2', 'Shift+0'])

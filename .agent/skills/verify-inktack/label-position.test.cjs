@@ -19,7 +19,6 @@ test('lengthening a labeled arrow opens a centered gap and undo restores the rai
             return {
                 raised: ink(416, 230, 48, 50),
                 shaft: [440, 510, 550, 590].map(x => ink(x, 300)),
-                // The two Hs straddle the new midpoint, with clear space between them.
                 letters: [530, 553].map(x => ink(x, 290, 17, 6)),
             }
         })

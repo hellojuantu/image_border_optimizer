@@ -11,7 +11,7 @@ before(async () => {
 
 after(() => browser?.close())
 
-async function editor(t, init, options) {
+async function editor(t, init, {platform, ...options} = {}) {
     const page = await browser.newPage({locale: 'zh-CN', ...options})
     const errors = []
     page.on('pageerror', error => errors.push(error.message))
@@ -30,6 +30,10 @@ async function editor(t, init, options) {
         const file = url.pathname === '/' ? 'index.html' : url.pathname
         return route.fulfill({ path: path.join(__dirname, '../dist', file) })
     })
+
+    if (platform) {
+        await page.addInitScript(value => Object.defineProperty(navigator, 'platform', {value}), platform)
+    }
 
     if (init) {
         await page.addInitScript(init)
