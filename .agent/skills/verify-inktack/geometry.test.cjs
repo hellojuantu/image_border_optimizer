@@ -31,3 +31,16 @@ for (const [distance, bound] of [[10, true], [11, false]]) {
         assert.deepEqual([arrow.toX, arrow.toY], [bound ? box.x - 6 : 700 - distance, 200])
     })
 }
+
+test('returning to the starting vertical axis keeps the last nonempty rectangle', async t => {
+    const page = await editor(t)
+    await page.keyboard.press('r')
+    await page.mouse.move(340, 200)
+    await page.mouse.down()
+    await page.mouse.move(450, 295)
+    await page.mouse.move(340, 355)
+    await page.mouse.up()
+    assert.equal(await page.locator('.layer-label[aria-pressed=true]').textContent(), 'Rectangle')
+    const [box] = (await boardPanel(page)).layers
+    assert.deepEqual([box.x, box.y, box.w, box.h], [340, 200, 110, 95])
+})

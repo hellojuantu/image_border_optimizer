@@ -11,7 +11,7 @@ The [embedding consumer](../../../../test/gen_embedding.test.cjs) creates a sepa
 ## Driving it
 
 ```sh
-node --test test/gen_embedding.test.cjs test/gen_engine_lifecycle.test.cjs
+node --test test/gen_embedding.test.cjs test/gen_engine_lifecycle.test.cjs .agent/skills/verify-gen-optimizer/pointer-release.test.cjs
 node --test --test-name-pattern='destroy during blur|edits inside a shadow root' test/gen_batch.test.cjs test/gen_commit.test.cjs
 ```
 
@@ -20,7 +20,7 @@ node --test --test-name-pattern='destroy during blur|edits inside a shadow root'
 3. With window shortcuts enabled, press K on **Host**, in the text input and on the canvas. Expect `down up down up` from the button and canvas. The canvas gains no `tabindex`.
 4. Call `updateCanvasHW(50, 100)` on A and `updateCanvasHW(20, 30)` on wrapped B. Expect A to measure 100 × 50 CSS pixels and B's wrapper 30 × 20. The body keeps both inline dimensions unset. A detached canvas sized with (40, 60) has a 60 × 40 bitmap at ratio 1.
 5. In the [lifecycle consumer](../../../../test/gen_engine_lifecycle.test.cjs), try a second scene during restoration and again after startup. Both reject with `Scene already started`. Only the first scene draws, once at startup and once on request. Starting after destruction rejects with `Engine destroyed`.
-6. Throw during restore or the first draw after queuing a frame. Expect the original error, an aborted scene, no pending frame, no temporary tab stop and no response to `ping`. If unmount also throws, expect both errors in order, `restore` then `cleanup`. Registering either pointer or key input then throws `Engine destroyed`.
+6. Call `requestDraw()` and throw during restore, then repeat during the first draw. Only the draw can queue a frame. Expect the original error, an aborted scene, no pending frame, no temporary tab stop and no response to `ping`. If unmount also throws, expect both errors in order, `restore` then `cleanup`. Registering either pointer or key input then throws `Engine destroyed`.
 7. Queue another draw and destroy the engine inside `update` or `draw`. After two animation frames the traces must be `update` and `update draw` respectively. No sibling element runs after destruction. Destroy on canvas focus during pointerdown and check that `drawing` stays false.
 
 ## Gotchas

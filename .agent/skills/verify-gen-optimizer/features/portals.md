@@ -8,7 +8,7 @@
 
 ## How to get to it
 
-Run both commands from the repository root. The first loads local package sources. The second needs a matching editor build.
+Run from the repository root with a matching editor build.
 
 Open **Main menu → Settings**. In `src/components/dialog.jsx`, `createDialog` mounts a root in a document fragment and portals the dialog into `document.body`. For event routing, use the fixture with a source section in `main` and a target `aside`.
 

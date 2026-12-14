@@ -6,7 +6,7 @@ Freehand previews, independent strokes, single dots, stroke resizing and importe
 
 ## How to get to it
 
-On a blank canvas at 100% zoom, turn off **Lock tool**. Choose **Pen** (P) and set **Stroke width** to 6. Return focus to the canvas before using shortcuts.
+On a blank canvas at 100% zoom, turn off **Lock tool**. Choose **Pen** (P), open **Custom width** and set **Pen width** to 6. Return focus to the canvas before using shortcuts.
 
 ## Driving it
 

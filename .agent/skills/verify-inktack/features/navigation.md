@@ -25,6 +25,6 @@ node --test test/board.test.cjs test/canvas_frames.test.cjs test/edges.test.cjs
 
 ## Gotchas
 
-- At phone width enter `1` in **Zoom percentage**. Zoom out stays at 1%. Zoom in reaches 2%. Repeat with Ctrl+wheel on desktop. Use Cmd on macOS.
+- At phone width enter `1` in **Zoom percentage**. Zoom out stays at 1%. Zoom in reaches 2%. On desktop start at 1% and send Ctrl+wheel (Cmd on macOS) with `deltaY = -100` for 2%.
 - Open the **Release flow** example at 1440 × 900. Shrink to 701 × 610 and expect a fit below 100%. Enlarge the window again for 100%. Zoom in manually and resize to 800 × 610. The view stays at 125%.
 - Ctrl+= and Ctrl+- work from the board and the open zoom menu. With the shortcuts dialog open, Ctrl+= leaves editor zoom unchanged. Use [Find](find.md) for browser magnification checks.
