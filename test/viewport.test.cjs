@@ -57,7 +57,7 @@ test('an outline larger than the minimum zoom extent opens on its stroke', async
     await drag(page, [320, 180], [520, 380])
     const panel = await boardPanel(page)
     panel.layers[0].w = panel.layers[0].h = 200000
-    const header = Buffer.from(JSON.stringify({format: 'inktack', version: 3, index: 0, panels: [panel]}))
+    const header = Buffer.from(JSON.stringify({format: 'inktack', version: 4, index: 0, panels: [panel]}))
     const size = Buffer.alloc(4)
     size.writeUInt32BE(header.length)
     await page.locator('#board-upload').setInputFiles({
@@ -198,16 +198,20 @@ test('the old workspace resets once and new whiteboard edits survive reload', as
         }
 
         sessionStorage.seeded = 'yes'
-        const request = indexedDB.open('image-border-optimizer', 4)
+        const request = indexedDB.open('image-border-optimizer', 5)
         request.onupgradeneeded = () => {
             const workspace = request.result.createObjectStore('workspace')
+            workspace.createIndex('revisionOf', 'revisionOf', {unique: true})
             const panel = {
-                source: {name: 'legacy.png'}, width: 256, height: 128, frame: {}, fixed: true,
-                layers: [{type: 'rect', x: 30, y: 20, w: 80, h: 40, color: '#123456', border: 2}],
+                id: 'old', name: 'Whiteboard.png', paper: {color: '#ffffff', grid: false}, view: {x: 0, y: 0, zoom: 100},
+                layers: [
+                    {type: 'arrow', fromId: 'box', fromX: 116, fromY: 40, toX: 220, toY: 40, route: 'Straight', groupIds: []},
+                    {type: 'rect', nodeId: 'box', x: 30, y: 20, w: 80, h: 40, color: '#123456', border: 2, groupIds: []},
+                ],
             }
 
             workspace.put({panels: [panel], index: 0}, 'current')
-            workspace.put('legacy data', 'example-release')
+            workspace.put({panels: [panel], index: 0}, 'demo/release')
         }
 
         request.onsuccess = () => request.result.close()
@@ -227,13 +231,13 @@ test('the old workspace resets once and new whiteboard edits survive reload', as
         const request = indexedDB.open('image-border-optimizer')
         request.onsuccess = () => {
             const db = request.result
-            const previous = db.transaction('workspace').objectStore('workspace').get('example-release')
+            const previous = db.transaction('workspace').objectStore('workspace').get('demo/release')
             previous.onsuccess = () => resolve({version: db.version, removed: previous.result === undefined})
             db.close()
         }
     }))
 
-    assert.deepEqual(result, {version: 5, removed: true})
+    assert.deepEqual(result, {version: 6, removed: true})
     await page.keyboard.press('r')
     await drag(page, [350, 220], [450, 280])
     await layers.waitFor()

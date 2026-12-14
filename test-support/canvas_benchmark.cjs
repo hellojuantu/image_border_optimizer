@@ -15,7 +15,7 @@ function imageBoard(count) {
     }))
 
     const panel = {name: 'Sheet.png', paper: {color: '#ffffff', grid: false}, layers}
-    const header = Buffer.from(JSON.stringify({format: 'inktack', version: 3, panels: [panel], index: 0}))
+    const header = Buffer.from(JSON.stringify({format: 'inktack', version: 4, panels: [panel], index: 0}))
     const size = Buffer.alloc(4)
     size.writeUInt32BE(header.length)
     return {name: 'Sheet.board', mimeType: 'application/octet-stream', buffer: Buffer.concat([size, header, image])}

@@ -75,11 +75,14 @@ test('the menu saves and reopens editable grouped connectors and image layers in
     assert.equal(board.name, 'Whiteboard.board')
     const data = JSON.parse(board.buffer.subarray(4, 4 + board.buffer.readUInt32BE(0)))
     assert.equal(data.format, 'inktack')
-    assert.equal(data.version, 3)
+    assert.equal(data.version, 4)
     for (const panel of data.panels) {
         assert.deepEqual(Object.keys(panel).sort(), ['layers', 'name', 'paper'])
     }
 
+    const [connector, endNode, startNode] = data.panels[0].layers
+    assert.deepEqual(connector.fromBinding, {nodeId: startNode.nodeId, mode: 'auto', x: 0.5, y: 0.5})
+    assert.deepEqual(connector.toBinding, {nodeId: endNode.nodeId, mode: 'auto', x: 0.5, y: 0.5})
     assert.equal(data.panels[1].layers[0].source.name, 'map.png')
 
     const page = await editor(t)
@@ -103,19 +106,40 @@ test('the menu saves and reopens editable grouped connectors and image layers in
     await unlock.first().click()
     assert.equal(await page.locator('.layer-label[aria-pressed=true]').count(), 3)
     await page.getByRole('button', {name: 'Ungroup', exact: true}).click()
-    const [original] = data.panels[0].layers
     await labels.last().click()
     await page.keyboard.press('Shift+ArrowRight')
     const [arrow, , start] = (await boardPanel(page)).layers
     assert.equal(start.x, 310)
-    assert.equal(arrow.fromX, original.fromX + 10)
-    assert.equal(arrow.toX, original.toX)
+    assert.equal(arrow.fromX, connector.fromX + 10)
+    assert.equal(arrow.toX, connector.toX)
     await labels.first().click()
     await page.keyboard.press('Enter')
     assert.equal(await page.locator('#id-text').innerText(), 'Next')
     await page.locator('#id-text').fill('Proceed')
     await page.keyboard.press('Escape')
     assert.equal(await labels.first().innerText(), 'Proceed')
+})
+
+test('board import and draft reload preserve independent inside and outline anchors', async t => {
+    const source = await editor(t)
+    await draw(source, 'r', [300, 160], [400, 240])
+    await draw(source, 'r', [700, 160], [800, 240])
+    await draw(source, 'a', [375, 180], [700, 220])
+    const file = await save(source)
+    const [arrow, right, left] = JSON.parse(file.buffer.subarray(4)).panels[0].layers
+    assert.deepEqual(arrow.fromBinding, {nodeId: left.nodeId, mode: 'inside', x: 0.75, y: 0.25})
+    assert.deepEqual(arrow.toBinding, {nodeId: right.nodeId, mode: 'orbit', x: 0, y: 0.75})
+    for (const key of ['fromId', 'toId', 'inside']) {
+        assert.ok(!(key in arrow))
+    }
+
+    const page = await editor(t)
+    await open(page, file)
+    await page.locator('.layer-label').nth(2).waitFor()
+    assert.deepEqual((await boardPanel(page)).layers[0], arrow)
+    await page.reload()
+    await page.locator('.layer-label').nth(2).waitFor()
+    assert.deepEqual((await boardPanel(page)).layers[0], arrow)
 })
 
 test('Ctrl+S captures live text and image layers, Ctrl+O appends and one undo restores existing work', async t => {
@@ -239,20 +263,33 @@ test('a cleared font and a decodable image with a generic MIME type can round-tr
 })
 
 for (const [name, change] of [
-    ['an obsolete format version', board => board.version = 2],
-    ['conflicting group locks', board => board.panels[0].layers[0].locked = true],
-    ['invalid label alignment', board => board.panels[0].layers[1].label.textAlign = 'top'],
+    ['version 2', board => board.version = 2],
+    ['version 3', board => board.version = 3],
+    ['conflicting group locks', (board, arrow) => arrow.locked = true],
+    ['invalid label alignment', (board, arrow, end) => end.label.textAlign = 'top'],
+    ['a legacy start ID', (board, arrow, end, start) => arrow.fromId = start.nodeId],
+    ['a legacy end ID', (board, arrow, end) => arrow.toId = end.nodeId],
+    ['a legacy inside field', (board, arrow) => arrow.inside = null],
+    ['a missing anchor target', (board, arrow) => arrow.toBinding.nodeId = 'missing'],
+    ['an unknown anchor mode', (board, arrow) => arrow.fromBinding.mode = 'edge'],
+    ['an incomplete anchor', (board, arrow) => delete arrow.fromBinding.x],
+    ['an out-of-range anchor', (board, arrow) => arrow.toBinding.y = 1.01],
+    ['an edge anchor at the center', (board, arrow) => arrow.fromBinding.mode = 'orbit'],
+    ['an anchor outside the ellipse', (board, arrow) => Object.assign(arrow.toBinding, {mode: 'inside', y: 0})],
+    ['an off-center auto anchor', (board, arrow) => arrow.fromBinding.x = 0.25],
+    ['an anchor on a rectangle', (board, arrow, end, start) => start.toBinding = arrow.toBinding],
 ]) {
     test('opening a board with ' + name + ' leaves the current drawing intact', async t => {
         const page = await editor(t)
         await draw(page, 'r', [300, 160], [460, 240], 'Start')
         await draw(page, 'o', [510, 160], [670, 240], 'End')
+        await draw(page, 'a', [380, 200], [510, 200])
         await page.keyboard.press('Control+a')
         await page.keyboard.press('Control+g')
         const before = await save(page)
         const data = JSON.parse(before.buffer.subarray(4))
         assert.equal(data.panels[0].layers[0].groupIds.length, 1)
-        change(data)
+        change(data, ...data.panels[0].layers)
         const header = Buffer.from(JSON.stringify(data))
         const buffer = Buffer.alloc(header.length + 4)
         buffer.writeUInt32BE(header.length)

@@ -51,8 +51,12 @@ export function arrow(x1, y1, x2, y2, title = '', options = {}) {
     }
 }
 
-export function link(fromId, toId, title = '', options = {}) {
-    return {...arrow(0, 0, 0, 0, title, options), fromId, toId}
+function autoBinding(nodeId) {
+    return {nodeId, mode: 'auto', x: 0.5, y: 0.5}
+}
+
+export function link(from, to, title = '', options = {}) {
+    return {...arrow(0, 0, 0, 0, title, options), fromBinding: autoBinding(from), toBinding: autoBinding(to)}
 }
 
 export function pen(points, options = {}) {

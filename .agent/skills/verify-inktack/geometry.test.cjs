@@ -27,7 +27,7 @@ for (const [distance, bound] of [[10, true], [11, false]]) {
         const [arrow, box] = (await boardPanel(page)).layers
         assert.equal(box.x, 800)
         assert.deepEqual([arrow.fromX, arrow.fromY], [350, 200])
-        assert.equal(arrow.toId, bound ? box.nodeId : undefined)
+        assert.equal(arrow.toBinding?.nodeId, bound ? box.nodeId : undefined)
         assert.deepEqual([arrow.toX, arrow.toY], [bound ? box.x - 6 : 700 - distance, 200])
     })
 }

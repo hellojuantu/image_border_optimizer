@@ -1,8 +1,8 @@
 import {config} from '../config/config'
-import {anchor, findTarget, drawTarget} from './connector'
+import {pickBinding, focusPoint, resolveEndpoint, drawTarget} from './connector'
 import {applyStroke} from './stroke'
 import {drawLabel, labelBackdrop, labelLayout} from './shape_label'
-import {localPoint, worldPoint} from './rotation'
+import {routeArrow} from './arrow_route'
 import GenLine from "./gen_line"
 
 export default class GenArrow extends GenLine {
@@ -17,143 +17,64 @@ export default class GenArrow extends GenLine {
         return super.selected()
     }
 
-    beginConnection(skipBinding) {
-        this.candidate = findTarget(this.panel.shapes, this.fromX, this.fromY, skipBinding)
-        this.origin = {x: this.fromX, y: this.fromY, target: this.candidate}
+    beginConnection(modifiers) {
+        this.fromBinding = pickBinding(this.panel.shapes, this.fromX, this.fromY, this.route, modifiers)
+        this.toBinding = this.fromBinding
+        this.candidate = this.fromBinding
     }
 
-    setEndpoint(end, x, y, skipBinding) {
-        if (this.origin) {
-            this.fromTarget = this.origin.target
-            super.setEndpoint('from', this.origin.x, this.origin.y)
-        }
-
-        this.candidate = findTarget(this.panel.shapes, x, y, skipBinding)
-        this[end + 'Target'] = this.candidate
+    setEndpoint(end, x, y, modifiers) {
+        this.candidate = pickBinding(this.panel.shapes, x, y, this.route, modifiers)
+        this[end + 'Binding'] = this.candidate
         super.setEndpoint(end, x, y)
-        const box = this.fromTarget
-        if (box && box === this.toTarget) {
-            const from = localPoint(box, this.fromX, this.fromY)
-            const to = localPoint(box, this.toX, this.toY)
-            this.inside = {
-                x1: (from.x - box.x) / box.w, y1: (from.y - box.y) / box.h,
-                x2: (to.x - box.x) / box.w, y2: (to.y - box.y) / box.h,
-            }
-        } else {
-            this.inside = null
-        }
-
         this.update()
     }
 
     idle() {
-        this.origin = null
         this.candidate = null
         super.idle()
     }
 
     moveTo(x, y, moving) {
-        if (!moving?.has(this.fromTarget)) {
-            this.fromTarget = null
+        if (!moving?.has(this.fromBinding?.target)) {
+            this.fromBinding = null
         }
 
-        if (!moving?.has(this.toTarget)) {
-            this.toTarget = null
+        if (!moving?.has(this.toBinding?.target)) {
+            this.toBinding = null
         }
 
         super.moveTo(x, y)
     }
 
     update() {
-        if (this.fromTarget?.isDeleted()) {
-            this.fromTarget = null
+        if (this.fromBinding?.target.isDeleted()) {
+            this.fromBinding = null
         }
 
-        if (this.toTarget?.isDeleted()) {
-            this.toTarget = null
+        if (this.toBinding?.target.isDeleted()) {
+            this.toBinding = null
         }
 
-        const {fromTarget: from, toTarget: to} = this
-        if (this.inside && from && from === to) {
-            const {x1, y1, x2, y2} = this.inside
-            const start = worldPoint(from, from.x + from.w * x1, from.y + from.h * y1)
-            const end = worldPoint(from, from.x + from.w * x2, from.y + from.h * y2)
-            super.setEndpoint('from', start.x, start.y)
-            super.setEndpoint('to', end.x, end.y)
-            super.update()
-            return
-        }
-
-        this.inside = null
-        if (from && from.w && from.h) {
-            const towardX = to ? to.x + to.w / 2 : this.toX
-            const towardY = to ? to.y + to.h / 2 : this.toY
-            const start = this.anchorToward(from, towardX, towardY)
-            super.setEndpoint('from', start.x, start.y)
-        }
-
-        if (to && to.w && to.h) {
-            const towardX = from ? from.x + from.w / 2 : this.fromX
-            const towardY = from ? from.y + from.h / 2 : this.fromY
-            const end = this.anchorToward(to, towardX, towardY)
-            super.setEndpoint('to', end.x, end.y)
-        }
-
+        const {fromBinding, toBinding, route} = this
+        const from = fromBinding ? focusPoint(fromBinding) : {x: this.fromX, y: this.fromY}
+        const to = toBinding ? focusPoint(toBinding) : {x: this.toX, y: this.toY}
+        const same = fromBinding && fromBinding.target === toBinding?.target
+        const loopbackOnRight = Math.abs(to.y - from.y) > Math.abs(to.x - from.x)
+        const start = resolveEndpoint(fromBinding, from, to, route, loopbackOnRight, same)
+        const end = resolveEndpoint(toBinding, to, from, route, loopbackOnRight, same)
+        this.routeSegments = route === 'Elbow' || route === 'Loopback' ? routeArrow(route, start, end, loopbackOnRight) : null
+        super.setEndpoint('from', start.x, start.y)
+        super.setEndpoint('to', end.x, end.y)
         super.update()
     }
 
-    get loopbackOnRight() {
-        const {fromTarget: from, toTarget: to} = this
-        const x1 = from ? from.x + from.w / 2 : this.fromX
-        const y1 = from ? from.y + from.h / 2 : this.fromY
-        const x2 = to ? to.x + to.w / 2 : this.toX
-        const y2 = to ? to.y + to.h / 2 : this.toY
-        return Math.abs(y2 - y1) > Math.abs(x2 - x1)
-    }
-
-    anchorToward(node, x, y) {
-        const cx = node.x + node.w / 2
-        const cy = node.y + node.h / 2
-        if (this.route === 'Loopback') {
-            return this.loopbackOnRight ? anchor(node, cx + 1, cy) : anchor(node, cx, cy + 1)
-        }
-
-        if (this.route !== 'Elbow') {
-            return anchor(node, x, y)
-        }
-
-        return Math.abs(x - cx) >= Math.abs(y - cy) ? anchor(node, x, cy) : anchor(node, cx, y)
-    }
-
     shaft() {
-        const {fromX, fromY, toX, toY} = this
-        if (this.route === 'Loopback' && !this.inside) {
-            if (this.loopbackOnRight) {
-                const x = Math.max(fromX, toX) + 90
-                return [[fromX, fromY, x, fromY], [x, fromY, x, toY], [x, toY, toX, toY]]
-            }
-
-            const y = Math.max(fromY, toY) + 90
-            return [[fromX, fromY, fromX, y], [fromX, y, toX, y], [toX, y, toX, toY]]
-        }
-
-        if (this.route === 'Elbow' && !this.inside && fromX !== toX && fromY !== toY) {
-            const dx = toX - fromX
-            const dy = toY - fromY
-            const x = fromX + dx / 2
-            const y = fromY + dy / 2
-            if (Math.abs(dx) >= Math.abs(dy)) {
-                return [[fromX, fromY, x, fromY], [x, fromY, x, toY], [x, toY, toX, toY]]
-            }
-
-            return [[fromX, fromY, fromX, y], [fromX, y, toX, y], [toX, y, toX, toY]]
-        }
-
-        return super.segments()
+        return this.routeSegments ?? super.segments()
     }
 
     checkStatus() {
-        if (this.fromTarget === this.toTarget) {
+        if (this.fromBinding?.target === this.toBinding?.target) {
             super.checkStatus()
         }
     }

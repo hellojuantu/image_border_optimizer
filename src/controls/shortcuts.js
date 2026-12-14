@@ -23,6 +23,8 @@ export const shortcuts = {
     copyStyle: [...alt, 'C'],
     pasteStyle: [...alt, 'V'],
     snap: [cmd, 'Drag'],
+    pinEndpoint: [mac ? '⌥' : 'Alt', 'Drag'],
+    skipBinding: [cmd, 'Drag'],
     finish: [cmd, 'Enter'],
 }
 

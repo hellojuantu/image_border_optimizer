@@ -101,7 +101,7 @@ test('text, labels, strokes and connector anchors follow the resized group', asy
     assert.equal(await page.getByLabel('Font size', {exact: true}).inputValue(), '40')
     assert.equal(a.label.font, '40px system-ui')
     assert.deepEqual([text.x, text.y, text.font], [520, 180 + 2 * (original[3].y - 180), '40px system-ui'])
-    assert.deepEqual([arrow.fromId, arrow.toId], [a.nodeId, b.nodeId])
+    assert.deepEqual([arrow.fromBinding.nodeId, arrow.toBinding.nodeId], [a.nodeId, b.nodeId])
     assert.deepEqual([arrow.fromX, arrow.fromY, arrow.toX, arrow.toY], [466, 260, 694, 260])
     assert.deepEqual([line.fromX, line.fromY, line.toX, line.toY], [500, 280, 640, 290])
     assert.deepEqual(geometry([pen]), [[510, 300, 140, 20]])

@@ -52,6 +52,8 @@ export function showShortcuts() {
         ['Lock or unlock', shortcuts.lock],
         ['Crop image', ['Enter']],
         ['Snap to objects', shortcuts.snap],
+        ['Pin arrow endpoint', shortcuts.pinEndpoint],
+        ['Skip arrow binding', shortcuts.skipBinding],
     ]
 
     const text = [

@@ -163,7 +163,7 @@ test('the preview and other canvases use the same relative font size in download
     ]
 
     const panels = ['First', 'Second'].map(name => ({name, layers, paper: {grid: false, color: '#ffffff'}}))
-    const header = Buffer.from(JSON.stringify({format: 'inktack', version: 3, index: 0, panels}))
+    const header = Buffer.from(JSON.stringify({format: 'inktack', version: 4, index: 0, panels}))
     const length = Buffer.alloc(4)
     length.writeUInt32BE(header.length)
     await page.locator('#board-upload').setInputFiles({

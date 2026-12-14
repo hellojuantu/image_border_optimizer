@@ -5,7 +5,7 @@ const {editor, choose} = require('../test-support/editor.cjs')
 async function comparePreviews(t, layers) {
     const page = await editor(t)
     const header = Buffer.from(JSON.stringify({
-        format: 'inktack', version: 3, index: 0,
+        format: 'inktack', version: 4, index: 0,
         panels: [{name: 'Drawing', layers, paper: {color: '#ffffff', grid: false}}],
     }))
 

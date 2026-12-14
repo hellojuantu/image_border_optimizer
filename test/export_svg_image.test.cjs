@@ -26,7 +26,7 @@ async function openImage(page, asset, type, frame) {
     }
 
     const header = Buffer.from(JSON.stringify({
-        format: 'inktack', version: 3, index: 0,
+        format: 'inktack', version: 4, index: 0,
         panels: [{name: 'Tile', layers: [layer], paper: {color: '#ffffff', grid: false}}],
     }))
 
