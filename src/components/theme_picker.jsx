@@ -12,14 +12,10 @@ function subscribe(notify) {
 function savedTheme() {
     try {
         const saved = localStorage.getItem(storageKey)
-        if (saved === 'light' || saved === 'dark') {
-            return saved
-        }
+        return ['light', 'dark'].includes(saved) ? saved : 'system'
     } catch {
-        // Private browsing may deny access.
+        return 'system'
     }
-
-    return 'system'
 }
 
 export default function ThemePicker({scene}) {
@@ -34,7 +30,7 @@ export default function ThemePicker({scene}) {
         try {
             localStorage.setItem(storageKey, target.value)
         } catch {
-            // Keep the in-memory choice even if storage is full.
+            return
         }
     }
 

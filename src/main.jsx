@@ -27,7 +27,7 @@ async function start(run, {canvas, area, wrapper}) {
         keyboardTarget: window,
         area: area.current,
         wrapper: wrapper.current,
-        pixelRatio: () => persistedConfig.HIDPI_CANVAS_ENABLED.value === 'true' ? window.devicePixelRatio || 1 : 1,
+        pixelRatio: () => persistedConfig.HIDPI_CANVAS_ENABLED.value === 'true' ? window.devicePixelRatio : 1,
     })
 
     const scene = new MainScene(optimizer, run)

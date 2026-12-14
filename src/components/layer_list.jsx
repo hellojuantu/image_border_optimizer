@@ -84,7 +84,8 @@ export default class LayerList extends GenComponent {
         const x = anchored ? rect.left + rect.width / 2 : event.clientX
         const y = anchored ? rect.top + rect.height / 2 : event.clientY
         this.closeMenu?.()
-        const position = !shape && !keyboard ? this.scene.coordinates(event) : null
+        const canvasPointer = !shape && !keyboard
+        const position = canvasPointer ? this.scene.coordinates(event) : null
         this.closeMenu = showContextMenu(this.control, trigger, x, y, position)
     }
 
@@ -200,7 +201,8 @@ class LayerRow extends PureComponent {
     updateTitle(button) {
         const {name} = this.props
         const label = button.querySelector('span')
-        button.title = name.includes('\n') || label.scrollWidth > label.clientWidth ? name : ''
+        const truncated = name.includes('\n') || label.scrollWidth > label.clientWidth
+        button.title = truncated ? name : ''
     }
 
     render({list, shape, name, symbol, locked, grouped, selected, above, below}) {

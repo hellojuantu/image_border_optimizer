@@ -49,12 +49,14 @@ function subscriberBars() {
     let count = 0
     return [...changes, ['Jun 30', finalCount, 15]].map(([label, value, inset], i) => {
         const end = i === 0 || i === changes.length
-        const color = end ? navy : value > 0 ? teal : orange
+        const changeColor = value > 0 ? teal : orange
+        const color = end ? navy : changeColor
         const x = 12 + 143 * i
         const baseline = 440 - count * 0.7
         const height = Math.abs(value) * 0.7
         const y = end ? 440 - height : Math.min(baseline, baseline - value * 0.7)
-        const amount = end ? String(value) : (value > 0 ? '+' : '−') + Math.abs(value)
+        const sign = value > 0 ? '+' : '−'
+        const amount = end ? String(value) : sign + Math.abs(value)
         count += value
         return [
             i ? [line(x - 53, baseline, x, baseline, grid)] : [],

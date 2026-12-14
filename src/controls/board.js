@@ -242,7 +242,13 @@ export default class Viewport {
             })
         } else {
             const {view} = this.page.panel
-            const distance = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? this.area.clientHeight : 1
+            let distance = 1
+            if (event.deltaMode === WheelEvent.DOM_DELTA_LINE) {
+                distance = 16
+            } else if (event.deltaMode === WheelEvent.DOM_DELTA_PAGE) {
+                distance = this.area.clientHeight
+            }
+
             view.x += (event.deltaX || (event.shiftKey ? event.deltaY : 0)) * distance / scale()
             view.y += (event.shiftKey ? 0 : event.deltaY) * distance / scale()
             this.refresh()

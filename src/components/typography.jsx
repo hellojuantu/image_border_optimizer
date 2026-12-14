@@ -28,7 +28,8 @@ function parseFont(font) {
 
 function sharedValue(styles, key) {
     const first = styles[0][key]
-    return styles.every(style => style[key] === first) ? first : ''
+    const shared = styles.every(style => style[key] === first)
+    return shared ? first : ''
 }
 
 const alignmentIcons = {
@@ -40,10 +41,14 @@ const alignmentIcons = {
     bottom: 'M3 20h18M6 15h12M6 11h12',
 }
 
+function verticalAlignment(item) {
+    return item.verticalAlign ?? 'middle'
+}
+
 function Alignment({title, targets, vertical, onChange}) {
     const property = vertical ? 'verticalAlign' : 'textAlign'
     const positions = vertical ? ['top', 'middle', 'bottom'] : ['left', 'center', 'right']
-    const current = vertical ? item => item.verticalAlign ?? 'middle' : textAlignment
+    const current = vertical ? verticalAlignment : textAlignment
     const align = position => {
         for (const target of targets) {
             target[property] = position

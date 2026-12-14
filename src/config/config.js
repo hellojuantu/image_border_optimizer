@@ -7,14 +7,13 @@ export const inks = {
     Violet: '#8050bc',
 }
 
-const ink = label => ({label, value: inks.Graphite, default: inks.Graphite, valueType: 'string', type: 'color'})
+const ink = label => ({label, value: inks.Graphite, default: inks.Graphite, type: 'color'})
 
 export var config = {
     index: {
         label: "Canvas index",
         value: 0,
         default: 0,
-        valueType: 'number',
         min: 0,
         type: "number",
     },
@@ -22,7 +21,6 @@ export var config = {
         label: "Pen width",
         value: 2,
         default: 2,
-        valueType: 'number',
         min: 1,
         max: 20,
         type: "number",
@@ -32,7 +30,6 @@ export var config = {
         label: "Text font",
         value: "20px system-ui",
         default: "20px system-ui",
-        valueType: "string",
         type: "text",
     },
     textColor: ink('Text color'),
@@ -41,7 +38,6 @@ export var config = {
         label: "Stroke width",
         value: 2,
         default: 2,
-        valueType: 'number',
         min: 1,
         max: 20,
         type: "number",
@@ -49,12 +45,11 @@ export var config = {
     shapeFill: {label: 'Fill', type: 'color', value: 'none', default: 'none'},
     route: {label: 'Route', options: ['Straight', 'Elbow', 'Loopback'], value: 'Straight', default: 'Straight'},
     pattern: {label: 'Stroke style', type: 'pattern', value: 'Solid', default: 'Solid'},
-    opacity: {label: 'Opacity', type: 'range', min: 0, max: 100, valueType: 'number', value: 100, default: 100},
+    opacity: {label: 'Opacity', type: 'range', min: 0, max: 100, value: 100, default: 100},
     zoom: {
         label: "Zoom",
         value: 100,
         default: 100,
-        valueType: 'number',
         type: "number",
     },
 }

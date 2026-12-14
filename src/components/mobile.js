@@ -39,14 +39,14 @@ export default class MobilePanels extends GenComponent {
 
         this.listen(matchMedia('(max-width: 549px)'), 'change', this.closePanels)
         this.listen(this.toolbar, 'click', event => {
-            const panel = event.target.closest('[data-panel]')?.dataset.panel
+            const panel = event.target.closest('[data-panel]')?.dataset.panel ?? null
             if (panel === 'canvases' && !compact.matches) {
                 this.setState(({collapsed}) => ({collapsed: !collapsed}))
             } else if (panel === 'properties' && this.state.open === panel) {
                 this.closePanels()
                 this.props.page.textControl.focusInput()
             } else if (panel || this.state.open) {
-                this.setState(({open}) => ({open: panel && panel !== open ? panel : null}))
+                this.setState(({open}) => ({open: panel === open ? null : panel}))
             }
         })
 
