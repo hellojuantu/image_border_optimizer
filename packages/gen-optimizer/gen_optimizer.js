@@ -123,10 +123,27 @@ export default class GenOptimizer {
         }
     }
 
+    canvasPoint(event) {
+        if (event.target === this.canvas) {
+            return {x: event.offsetX, y: event.offsetY}
+        }
+
+        const rect = this.canvas.getBoundingClientRect()
+        return {x: event.clientX - rect.left, y: event.clientY - rect.top}
+    }
+
     setupMouse(keyboardTarget) {
         this.mouseActions = []
         let pointerId
+        let mouseDrag
+        let pendingLoss
+        const clearLoss = () => {
+            clearTimeout(pendingLoss)
+            pendingLoss = null
+        }
+
         this.#lifetime.signal.addEventListener('abort', () => {
+            clearLoss()
             if (pointerId != null && this.canvas.hasPointerCapture(pointerId)) {
                 this.canvas.releasePointerCapture(pointerId)
             }
@@ -135,7 +152,7 @@ export default class GenOptimizer {
         }, {once: true})
 
         const dispatch = (event, action) => {
-            const point = this.scene.coordinates?.(event) ?? {x: event.offsetX, y: event.offsetY}
+            const point = this.scene.coordinates?.(event) ?? this.canvasPoint(event)
             for (const listener of this.mouseActions) {
                 listener(event, action, point)
             }
@@ -161,8 +178,10 @@ export default class GenOptimizer {
                 return
             }
 
+            clearLoss()
             this.canvas.setPointerCapture(event.pointerId)
             pointerId = event.pointerId
+            mouseDrag = event.pointerType === 'mouse'
             this.drawing = true
             dispatch(event, 'down')
         })
@@ -174,17 +193,41 @@ export default class GenOptimizer {
         })
 
         const finish = event => {
-            if (!this.drawing || event.pointerId !== pointerId) {
+            if (!this.drawing || (event.type !== 'mouseup' && event.pointerId !== pointerId)) {
                 return
             }
 
+            clearLoss()
             this.drawing = false
             dispatch(event, 'up')
         }
 
+        // A mouse release can land on an overlay after capture loss. Chrome
+        // also sends mouseup if pointerup was intercepted before the canvas.
+        const release = event => {
+            if (mouseDrag && event.button === 0 && (event.target === this.canvas || pendingLoss != null)) {
+                finish(event)
+            }
+        }
+
+        const view = this.canvas.ownerDocument.defaultView
+        for (const type of ['pointerup', 'mouseup']) {
+            view?.addEventListener(type, release, {capture: true, signal: this.#lifetime.signal})
+        }
+
         listen('pointerup', finish)
         listen('pointercancel', finish)
-        listen('lostpointercapture', finish)
+        listen('lostpointercapture', event => {
+            // Chrome can deliver capture loss immediately before the same mouse
+            // release. Give pointerup this turn, otherwise cancel the gesture.
+            if (this.drawing && event.pointerId === pointerId && mouseDrag
+                && !event.buttons && !this.canvas.hasPointerCapture(pointerId)) {
+                pendingLoss ??= setTimeout(() => finish(event), 0)
+            } else {
+                finish(event)
+            }
+        })
+
         for (const action of ['dblclick', 'mouseenter', 'mouseleave']) {
             listen(action, event => dispatch(event, action))
         }

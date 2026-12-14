@@ -38,6 +38,41 @@ test('a standalone canvas handles pointer and keyboard input, then releases the 
     assert.equal(await page.locator('.messages').count(), 0)
 })
 
+test('mouse capture loss at release lets pointerup finish once, but loss mid-drag cancels', async t => {
+    const page = await openRuntime(t)
+    await page.evaluate(async () => {
+        const {GenOptimizer, GenScene} = await import('/index.js')
+        const canvas = document.querySelector('canvas')
+        const engine = new GenOptimizer(canvas)
+        engine.registerPointer((event, action) => {
+            if (action === 'up') {
+                document.querySelector('output').append(event.type + ' ')
+            }
+        })
+
+        canvas.addEventListener('pointermove', event => {
+            if (canvas.hasPointerCapture(event.pointerId)) {
+                canvas.releasePointerCapture(event.pointerId)
+            }
+        })
+
+        await engine.runWithScene(new GenScene(engine))
+    })
+
+    for (const moving of [false, true]) {
+        await page.mouse.move(40, 40)
+        await page.mouse.down()
+        await page.mouse.move(80, 80)
+        if (moving) {
+            await page.mouse.move(100, 80)
+        }
+
+        await page.mouse.up()
+    }
+
+    assert.equal(await page.locator('output').textContent(), 'pointerup lostpointercapture ')
+})
+
 test('explicit keys retain nodes across object replacement and reject duplicate keys before changes', async t => {
     const page = await openRuntime(t)
     const result = await page.evaluate(async () => {

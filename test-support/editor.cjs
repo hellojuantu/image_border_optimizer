@@ -49,6 +49,14 @@ async function dragOnCanvas(page, from, to, steps = 5) {
     await page.mouse.up()
 }
 
+// Unlike page.mouse.up(), a protocol release can land beyond the last move.
+async function mouseInput(page) {
+    const client = await page.context().newCDPSession(page)
+    return (type, x, y) => client.send('Input.dispatchMouseEvent', {
+        type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1,
+    })
+}
+
 async function command(page, name) {
     await page.getByRole('button', {name: 'Main menu'}).click()
     await page.locator('#file-menu').getByRole('button', {name, exact: true}).click()
@@ -135,4 +143,4 @@ async function setGrid(page, value) {
     await page.keyboard.press('Escape')
 }
 
-module.exports = {editor, openWidth, setWidth, saveCanvasPng, saveAllCanvases, boardPanel, command, choose, setGrid, zoomAction, zoomPercent, setZoom, drag: dragOnCanvas, getBrowser: () => browser}
+module.exports = {editor, openWidth, setWidth, saveCanvasPng, saveAllCanvases, boardPanel, command, choose, setGrid, zoomAction, zoomPercent, setZoom, drag: dragOnCanvas, mouseInput, getBrowser: () => browser}

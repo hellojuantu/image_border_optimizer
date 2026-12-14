@@ -1,7 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
-const {editor, drag, boardPanel} = require('../test-support/editor.cjs')
+const {editor, drag, boardPanel, mouseInput} = require('../test-support/editor.cjs')
 
 test('a single shape has only style controls and moves, resizes and rotates directly on the canvas', async t => {
     const page = await editor(t)
@@ -18,6 +18,21 @@ test('a single shape has only style controls and moves, resizes and rotates dire
     await drag(page, [500, 156], [584, 240])
     const [{x, y, w, h, angle}] = (await boardPanel(page)).layers
     assert.deepEqual([x, y, w, h, angle], [380, 180, 240, 120, Math.PI / 2])
+})
+
+test('a fast corner drag preserves the last nonempty resize when the final move hits the opposite edge', async t => {
+    const page = await editor(t)
+    await page.keyboard.press('r')
+    await drag(page, [340, 200], [530, 355])
+    const send = await mouseInput(page)
+    await send('mousePressed', 530, 355)
+    await send('mouseMoved', 410, 320)
+    await send('mouseMoved', 340, 320)
+    await send('mouseReleased', 300, 320)
+    const bounds = async () => (await boardPanel(page)).layers.map(({x, y, w, h}) => [x, y, w, h])
+    assert.deepEqual(await bounds(), [[340, 200, 70, 120]])
+    await page.keyboard.press('Control+z')
+    assert.deepEqual(await bounds(), [[340, 200, 190, 155]])
 })
 
 test('zero opacity can be recovered through Layers after saving and reopening a board', async t => {

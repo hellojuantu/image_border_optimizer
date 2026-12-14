@@ -182,6 +182,7 @@ export class GenOptimizer {
     updateCanvasHW(height: number, width: number): void
     applyResolution(): void
     setCursor(cursor: string): void
+    canvasPoint(event: MouseEvent): Point
     registerAction(key: string, callback: (status: 'down' | 'up', event: KeyboardEvent) => void): void
     registerPointer(callback: (event: MouseEvent, action: PointerAction, point: Point) => void): void
     runWithScene(scene: SceneDriver): Promise<void>
