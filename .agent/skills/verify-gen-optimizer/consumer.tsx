@@ -162,7 +162,7 @@ scene.listen(window, 'pagehide', event => {
     if (!event.persisted) {
         engine.destroy()
     }
-})
+}, {capture: false})
 engine.runWithScene(scene)
 
 // @ts-expect-error step is required for class components

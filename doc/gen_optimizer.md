@@ -394,7 +394,7 @@ Both `mount` and `buildWith` run synchronously and return the instance. A first 
 3. **Update.** During `shouldComponentUpdate(nextProps, nextState)`, `this.props` and `this.state` still hold the previous values. Returning `false` commits the new values and skips both `render` and `componentDidUpdate`. Otherwise, the framework assigns the new values, renders, then calls `componentDidUpdate(previousProps, previousState)`.
 4. **Unmount.** The framework cancels pending work and calls `componentWillUnmount()` if the mount hook stage began. It clears props, aborts listeners, runs registered cleanup callbacks in order, and unmounts the owned view. For a renderer-owned tree the hook runs before the host is removed. Releasing a callback ref calls it with `null` only if it received a node. A ref scheduled for a discarded mount never attaches. The [cleanup tests](../test/gen_cleanup.test.cjs) cover these cases.
 
-Use `this.listen(target, type, handler, options?)` to scope a native listener to the active lifetime. The component supplies its own abort signal. Register other cleanup with `this.onCleanup(callback)` when you acquire the resource. Capture `const signal = this.signal` before asynchronous work and check `signal.aborted` after awaiting it. A remounted instance has a different signal.
+Use `this.listen(target, type, handler, options?)` to scope a native listener to the active lifetime. A listener stops when the component unmounts or the supplied signal aborts, whichever happens first. Register other cleanup with `this.onCleanup(callback)` when you acquire the resource. Capture `const signal = this.signal` before asynchronous work and check `signal.aborted` after awaiting it. A remounted instance has a different signal.
 
 `unmount()` is safe to repeat. Remounting the same instance retains its state. Create a new instance for fresh state. The [component implementation](../packages/gen-optimizer/gen_component.js) ignores calls to `setState` and `forceUpdate` outside an active lifetime.
 
@@ -543,7 +543,7 @@ The initial draw and direct draws skip `afterFrame`. InkTack uses `afterDraw` to
 
 - `new GenScene(engine)` exposes `optimizer`, `canvas`, and `context`. Its default `update` and `draw` visit `elements` in array order. Each element implements both methods. Call the superclass method if an override should keep that traversal.
 - `scene.bindComponent(name, instance)` registers and returns an unmountable instance. Names must be unique. Mount the instance separately. `getComponent(name)` returns the instance or `undefined`. `unbindComponent(name)` removes it and calls its `unmount()`.
-- `scene.listen(target, type, callback, capture?)` uses the scene's abort signal. `scene.unmount()` aborts those listeners and unbinds all named components. If you override it, call `super.unmount()`. Release resources owned by drawing elements yourself.
+- `scene.listen(target, type, callback, options?)` accepts a capture boolean or event listener options such as `{capture: true, once: true}`. An optional caller signal can end the listener early. `scene.unmount()` aborts those listeners and unbinds all named components. If you override it, call `super.unmount()`. Release resources owned by drawing elements yourself.
 
 ## Sizing and coordinates
 

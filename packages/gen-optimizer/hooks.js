@@ -36,7 +36,7 @@ function state(kind, reducer, initial, init) {
     } else {
         const owner = current
         next.value = init ? init(initial) : initial
-        const queue = next.queue = {actions: []}
+        const queue = next.queue = {actions: [], value: next.value}
         queue.dispatch = action => {
             if (owner.signal.aborted) {
                 return
@@ -227,7 +227,7 @@ function guarded(owner, action, parent = owner[parentView]) {
         try {
             action()
         } catch (error) {
-            if (!owner[catchError](error, parent)) {
+            if (!owner[catchError](error, {parent})) {
                 throw error
             }
         }

@@ -1,4 +1,5 @@
 import {afterRender, commit, createRoot, rethrowAfterRender, mountView, skipPatch, visitChildren} from './dom.js'
+import {listen} from './listen.js'
 import {runAll} from './run_all.js'
 
 export const discardUpdate = Symbol('discardUpdate')
@@ -119,9 +120,8 @@ export default class GenComponent {
         return this.#lifetime?.controller.signal ?? AbortSignal.abort()
     }
 
-    listen(target, type, handler, options = {}) {
-        const settings = typeof options === 'boolean' ? {capture: options} : options
-        target.addEventListener(type, handler, {...settings, signal: this.signal})
+    listen(target, type, handler, options) {
+        listen(this.signal, target, type, handler, options)
     }
 
     onCleanup(callback) {
@@ -137,14 +137,14 @@ export default class GenComponent {
             throw new Error('Component already mounted')
         }
 
-        return this.#commit(props, true, root)
+        return this.#commit(props, {root})
     }
 
     buildWith(props) {
-        return this.#commit(props, true)
+        return this.#commit(props)
     }
 
-    #commit(props, explicit, root) {
+    #commit(props, {explicit = true, root} = {}) {
         const queuedManualUpdate = !explicit && !this.#lifetime.root
         return commit(() => this.#render(props, explicit, root), queuedManualUpdate)
     }
@@ -153,7 +153,7 @@ export default class GenComponent {
         return this.#lifetime?.parent
     }
 
-    [catchError](error, parent = this[parentView], duringRender = false) {
+    [catchError](error, {parent = this[parentView], duringRender = false} = {}) {
         const stack = ['    at ' + (this.type?.name || this.constructor.name)]
         for (let lifetime = parent; lifetime; lifetime = lifetime.parent) {
             const node = lifetime.component
@@ -237,8 +237,13 @@ export default class GenComponent {
             const owner = root?.owner
             const parent = owner ? owner.#lifetime : undefined
             this.#lifetime = {
-                component: this, parent, depth: parent ? parent.depth + 1 : 0,
-                order: nextOrder++, controller: new AbortController(), cleanup: [], root,
+                component: this,
+                parent,
+                depth: parent ? parent.depth + 1 : 0,
+                order: nextOrder++,
+                controller: new AbortController(),
+                cleanup: [],
+                root,
             }
         }
 
@@ -330,7 +335,7 @@ export default class GenComponent {
         } catch (error) {
             if (this.#lifetime === lifetime) {
                 if (mounting) {
-                    this[catchError](error, this[parentView], true)
+                    this[catchError](error, {duringRender: true})
                     this.#failedMount(error)
                 } else {
                     lifetime.contexts = oldContexts
@@ -348,7 +353,7 @@ export default class GenComponent {
                 }
             }
 
-            if (!this[catchError](error, this[parentView], true)) {
+            if (!this[catchError](error, {duringRender: true})) {
                 throw error
             }
 
@@ -391,7 +396,7 @@ export default class GenComponent {
         try {
             this.unmount()
         } catch (cleanup) {
-            throw new AggregateError([error, cleanup], 'Mount and cleanup failed')
+            throw new AggregateError([error, cleanup], 'Mount and cleanup failed', {cause: cleanup})
         }
 
         throw error
@@ -425,7 +430,7 @@ export default class GenComponent {
             pending.lifetime = this.#lifetime
             pending.render = () => {
                 if (this.#pending === pending) {
-                    this.#commit(this.props, false)
+                    this.#commit(this.props, {explicit: false})
                 }
             }
 
@@ -468,7 +473,7 @@ export default class GenComponent {
         try {
             runAll([release, detach, ...lifetime.cleanup, () => lifetime.root?.unmount()], callback => callback())
         } catch (error) {
-            if (!this[catchError](error, lifetime.parent)) {
+            if (!this[catchError](error, {parent: lifetime.parent})) {
                 throw error
             }
         }
