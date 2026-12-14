@@ -29,4 +29,4 @@ node --test .agent/skills/verify-inktack/append.test.cjs
 
 - Only a single empty white **Whiteboard.png** with **Grid** off qualifies for replacement. A renamed or tinted empty canvas also forces append.
 - Two canvases can share a name. Reopen a saved rectangle on its original board, draw an ellipse on the copy, zoom to 125% and undo. The copy stays active at 125% with just the rectangle. The original stays at 100%.
-- The file suite also rejects version 2, inconsistent locks within a group and invalid label alignment. Each rejection must leave the existing board intact.
+- Open version 4 files only. Reject versions 2 and 3, legacy arrow fields, invalid binding modes, out-of-range coordinates, missing targets, inconsistent locks within a group and invalid label alignment. Each rejection must leave the existing board intact.

@@ -25,5 +25,6 @@ node --test .agent/skills/verify-inktack/draft-recovery.test.cjs
 
 ## Gotchas
 
+- In a disposable browser profile with a version 5 workspace, launch the new editor. The database upgrade clears old drafts. Draw a new connector and reload to verify that the new draft persists.
 - With IndexedDB unavailable, expect **Autosave paused**. Draw a rectangle and verify in-memory undo and redo. Save a board before leaving.
 - The teardown suite simulates page transitions. For a real [browser Back check](../../verify-gen-optimizer/restore.test.cjs), confirm `pageshow.persisted` is true and that undo still works after returning.
