@@ -1,5 +1,6 @@
-import {showExportImage} from '../components/export_image'
 import FileSaver from 'file-saver'
+
+import {showExportImage} from '../components/export_image'
 import {snapshot, decodePanels} from '../scene/draft'
 import {readBoard, writeBoard} from '../scene/board_file'
 

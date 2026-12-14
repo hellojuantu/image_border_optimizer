@@ -9,54 +9,54 @@ export const inks = {
 
 const ink = label => ({label, value: inks.Graphite, default: inks.Graphite, type: 'color'})
 
-export var config = {
+export const config = {
     index: {
-        label: "Canvas index",
+        label: 'Canvas index',
         value: 0,
         default: 0,
         min: 0,
-        type: "number",
+        type: 'number',
     },
     penWeight: {
-        label: "Pen width",
+        label: 'Pen width',
         value: 2,
         default: 2,
         min: 1,
         max: 20,
-        type: "number",
+        type: 'number',
     },
     penColor: ink('Pen color'),
     textFont: {
-        label: "Text font",
-        value: "20px system-ui",
-        default: "20px system-ui",
-        type: "text",
+        label: 'Text font',
+        value: '20px system-ui',
+        default: '20px system-ui',
+        type: 'text',
     },
     textColor: ink('Text color'),
     shapeColor: ink('Stroke color'),
     shapeBorder: {
-        label: "Stroke width",
+        label: 'Stroke width',
         value: 2,
         default: 2,
         min: 1,
         max: 20,
-        type: "number",
+        type: 'number',
     },
     shapeFill: {label: 'Fill', type: 'color', value: 'none', default: 'none'},
     route: {label: 'Route', options: ['Straight', 'Elbow', 'Loopback'], value: 'Straight', default: 'Straight'},
     pattern: {label: 'Stroke style', type: 'pattern', value: 'Solid', default: 'Solid'},
     opacity: {label: 'Opacity', type: 'range', min: 0, max: 100, value: 100, default: 100},
     zoom: {
-        label: "Zoom",
+        label: 'Zoom',
         value: 100,
         default: 100,
-        type: "number",
+        type: 'number',
     },
 }
 
-export var uploadConfig = {
+export const uploadConfig = {
     max_size: 3 * 1024 * 1024,
-    max_size_desc: "3 MiB"
+    max_size_desc: '3 MiB',
 }
 
 export const persistedConfig = {

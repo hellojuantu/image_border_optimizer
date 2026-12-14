@@ -26,8 +26,8 @@ export default class GenControls {
     }
 
     pointInFrame(x, y) {
-        let xIn = x >= this.x && x <= this.x + this.w
-        let yIn = y >= this.y && y <= this.y + this.h
+        const xIn = x >= this.x && x <= this.x + this.w
+        const yIn = y >= this.y && y <= this.y + this.h
         return xIn && yIn
     }
 

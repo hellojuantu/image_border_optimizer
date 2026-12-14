@@ -34,7 +34,14 @@ function encodeVisiblePixels(shape, {width, height, tooLarge}) {
     canvas.width = width
     canvas.height = height
     shape.draw(canvas.getContext('2d'), {
-        ...shape, x: 0, y: 0, w: width, h: height, border: 0, rounded: false, opacity: 100,
+        ...shape,
+        x: 0,
+        y: 0,
+        w: width,
+        h: height,
+        border: 0,
+        rounded: false,
+        opacity: 100,
     })
 
     const url = canvas.toDataURL()

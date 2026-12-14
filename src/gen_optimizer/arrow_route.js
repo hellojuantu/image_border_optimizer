@@ -4,7 +4,8 @@ const segmentPenalty = 24
 const maxSimpleElbowSegments = 3
 
 function bounds({x, y, w, h, angle = 0}) {
-    const c = Math.abs(Math.cos(angle)), s = Math.abs(Math.sin(angle))
+    const c = Math.abs(Math.cos(angle))
+    const s = Math.abs(Math.sin(angle))
     const rx = (w * c + h * s) / 2, ry = (h * c + w * s) / 2
     const cx = x + w / 2, cy = y + h / 2
     return {left: cx - rx, right: cx + rx, top: cy - ry, bottom: cy + ry}
@@ -47,7 +48,8 @@ function exit(point, box, opposite, other) {
 function segments(points) {
     const result = []
     for (let i = 1; i < points.length; i++) {
-        const {x, y} = points[i - 1], {x: u, y: v} = points[i]
+        const {x, y} = points[i - 1]
+        const {x: u, y: v} = points[i]
         if (x === u && y === v) {
             continue
         }
@@ -75,10 +77,12 @@ function crosses([x, y, u, v], box) {
 
 function candidatePaths(start, end, {from, to, boxes}, loop, loopbackOnRight) {
     const dx = end.x - start.x, dy = end.y - start.y
-    const a = exit(start, from, end, to), b = exit(end, to, start, from)
+    const a = exit(start, from, end, to)
+    const b = exit(end, to, start, from)
     const viaX = x => [{x, y: a.y}, {x, y: b.y}]
     const viaY = y => [{x: a.x, y}, {x: b.x, y}]
-    const midX = viaX(start.x + dx / 2), midY = viaY(start.y + dy / 2)
+    const midX = viaX(start.x + dx / 2)
+    const midY = viaY(start.y + dy / 2)
     const gap = loop ? loopbackClearance : clearance
     const right = Math.max(start.x, end.x, ...boxes.map(box => box.right)) + gap
     const bottom = Math.max(start.y, end.y, ...boxes.map(box => box.bottom)) + gap
@@ -90,8 +94,9 @@ function candidatePaths(start, end, {from, to, boxes}, loop, loopbackOnRight) {
     const inside = Math.abs(dx) >= Math.abs(dy) ? [midX, midY] : [midY, midX]
     inside.push([{x: a.x, y: b.y}], [{x: b.x, y: a.y}])
     if (from && to) {
-        inside.push(viaX((Math.min(from.right, to.right) + Math.max(from.left, to.left)) / 2))
-        inside.push(viaY((Math.min(from.bottom, to.bottom) + Math.max(from.top, to.top)) / 2))
+        const betweenX = (Math.min(from.right, to.right) + Math.max(from.left, to.left)) / 2
+        const betweenY = (Math.min(from.bottom, to.bottom) + Math.max(from.top, to.top)) / 2
+        inside.push(viaX(betweenX), viaY(betweenY))
     }
 
     for (const x of [left, right]) {
@@ -104,7 +109,8 @@ function candidatePaths(start, end, {from, to, boxes}, loop, loopbackOnRight) {
 }
 
 function scorePath(shaft, {from, to, boxes}) {
-    let crossings = 0, length = 0
+    let crossings = 0
+    let length = 0
     for (const [i, segment] of shaft.entries()) {
         const [x, y, u, v] = segment
         length += Math.abs(u - x) + Math.abs(v - y)
@@ -134,7 +140,9 @@ export function routeArrow(route, start, end, loopbackOnRight) {
     const loop = route === 'Loopback'
     const {a, b, inside, outside} = candidatePaths(start, end, obstacles, loop, loopbackOnRight)
     const paths = loop ? [...outside, ...inside] : [...inside, ...outside]
-    let best, fewestCrossings = Infinity, lowestCost = Infinity
+    let best
+    let fewestCrossings = Infinity
+    let lowestCost = Infinity
     for (const path of paths) {
         const shaft = segments([start, a, ...path, b, end])
         if (!shaft) {

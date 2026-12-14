@@ -1,11 +1,13 @@
+import {GenComponent} from '@inktack/gen-optimizer'
+
 import {zoomCommands, zoomShortcut} from '../controls/zoom'
 import {icon} from './icons'
 import {config} from '../config/config'
 import CommandMenu from './command_menu'
 import {compact} from './mobile'
-import {GenComponent} from '@inktack/gen-optimizer'
 import {applyCanvasTheme} from './theme'
 import {visibleBounds} from '../controls/selection'
+
 import '../public/css/minimap.css'
 
 function projection(canvas, view, bounds) {
@@ -19,8 +21,12 @@ function projection(canvas, view, bounds) {
     }
 
     const {clientWidth: width, clientHeight: height} = canvas
-    const scale = Math.min((width - 16) / (right - x), (height - 16) / (bottom - y))
-    return {scale, dx: (width - (right + x) * scale) / 2, dy: (height - (bottom + y) * scale) / 2}
+    const scaleX = (width - 16) / (right - x)
+    const scaleY = (height - 16) / (bottom - y)
+    const scale = Math.min(scaleX, scaleY)
+    const dx = (width - (right + x) * scale) / 2
+    const dy = (height - (bottom + y) * scale) / 2
+    return {scale, dx, dy}
 }
 
 function paint(canvas, panel, {scale, dx, dy}) {
@@ -157,7 +163,7 @@ export default class Footer extends GenComponent {
         }
     }
 
-    componentDidUpdate(previousProps, previousState) {
+    componentDidUpdate(_previousProps, previousState) {
         if (!this.state.open) {
             this.release()
         } else if (!previousState.open) {
@@ -236,7 +242,10 @@ export default class Footer extends GenComponent {
         const left = (x + w / 2) * scale + dx - width / 2
         const top = (y + h / 2) * scale + dy - height / 2
         Object.assign(this.viewport.style, {
-            width: width + 'px', height: height + 'px', left: left + 'px', top: top + 'px',
+            width: width + 'px',
+            height: height + 'px',
+            left: left + 'px',
+            top: top + 'px',
         })
     }
 

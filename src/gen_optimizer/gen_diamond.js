@@ -7,9 +7,9 @@ export default class GenDiamond extends GenRect {
     }
 
     pointInFrame(x, y) {
-        const dx = Math.abs((x - this.x) * 2 / this.w - 1)
-        const dy = Math.abs((y - this.y) * 2 / this.h - 1)
-        return dx + dy <= 1
+        const dx = (x - this.x) * 2 / this.w - 1
+        const dy = (y - this.y) * 2 / this.h - 1
+        return Math.abs(dx) + Math.abs(dy) <= 1
     }
 
     outline(context, inset) {

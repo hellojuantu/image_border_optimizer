@@ -1,7 +1,7 @@
 import {applyStroke, strokeFields} from './stroke'
-import GenShape from "./gen_shape"
-import {config} from "../config/config"
-import GenDragger from "./gen_dragger"
+import GenShape from './gen_shape'
+import {config} from '../config/config'
+import GenDragger from './gen_dragger'
 
 export default class GenLine extends GenShape {
     constructor(scene, fromX, fromY, toX = fromX, toY = fromY) {
@@ -72,7 +72,8 @@ export default class GenLine extends GenShape {
     }
 
     path(segments = this.segments(), path = new Path2D()) {
-        let endX, endY
+        let endX
+        let endY
         for (const [x1, y1, x2, y2] of segments) {
             if (x1 !== endX || y1 !== endY) {
                 path.moveTo(x1, y1)

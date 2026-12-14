@@ -1,6 +1,7 @@
 import {zipSync} from 'fflate'
-import FileSaver from "file-saver"
-import {genRandomString} from "../gen_optimizer/gen_utils"
+import FileSaver from 'file-saver'
+
+import {genRandomString} from '../gen_optimizer/gen_utils'
 
 async function chooseDestination(mode) {
     try {

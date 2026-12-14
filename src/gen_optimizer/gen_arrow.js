@@ -4,7 +4,7 @@ import {applyStroke} from './stroke'
 import {drawLabel, labelBackdrop, labelLayout} from './shape_label'
 import {routeArrow} from './arrow_route'
 import ArrowHandle from './arrow_handle'
-import GenLine from "./gen_line"
+import GenLine from './gen_line'
 
 export default class GenArrow extends GenLine {
     route = config.route.value
@@ -46,7 +46,8 @@ export default class GenArrow extends GenLine {
         this[end + 'Binding'] = picked
         if (origin) {
             this.fromBinding = pickBinding([origin.binding.target], origin.x, origin.y, route, {
-                ...origin.modifiers, other: picked ? focusPoint(picked) : {x, y},
+                ...origin.modifiers,
+                other: picked ? focusPoint(picked) : {x, y},
             })
         }
 

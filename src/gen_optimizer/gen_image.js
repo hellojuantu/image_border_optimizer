@@ -1,6 +1,6 @@
-import GenBox from "./gen_box"
-import {config} from "../config/config"
-import {exportSize} from "../scene/render"
+import GenBox from './gen_box'
+import {config} from '../config/config'
+import {exportSize} from '../scene/render'
 
 export function imageRadius({rounded, w, h}) {
     return rounded ? Math.min(20, w / 5, h / 5) : 0
@@ -35,8 +35,10 @@ function cropWithinCanvasLimit(image, crop, {x, y, w, h}) {
         return croppedImages.get(crop)
     }
 
-    const left = Math.floor(x), top = Math.floor(y)
-    const width = Math.ceil(pixel(x + w)) - left, height = Math.ceil(pixel(y + h)) - top
+    const left = Math.floor(x)
+    const top = Math.floor(y)
+    const width = Math.ceil(pixel(x + w)) - left
+    const height = Math.ceil(pixel(y + h)) - top
     if (width === image.width && height === image.height) {
         return image
     }
@@ -92,9 +94,9 @@ export default class GenImage extends GenBox {
 
     static configAttribute() {
         return {
-            "config.shapeBorder": {...config.shapeBorder, min: 0, default: 0},
-            "config.shapeColor": {...config.shapeColor},
-            "config.opacity": {...config.opacity, default: 100},
+            'config.shapeBorder': {...config.shapeBorder, min: 0, default: 0},
+            'config.shapeColor': {...config.shapeColor},
+            'config.opacity': {...config.opacity, default: 100},
         }
     }
 

@@ -8,10 +8,10 @@ import {cloneLayers} from '../scene/draft'
 import Selection, {shapeBounds} from './selection'
 import {anchors, drawGuides, snapMove} from './smart_guides'
 import {resizeHandles, startTransform} from './selection_transform'
-import GenControls from "../gen_optimizer/gen_controls"
+import GenControls from '../gen_optimizer/gen_controls'
 import {layers} from '../scene/layers'
-import {config} from "../config/config"
-import GenImage from "../gen_optimizer/gen_image"
+import {config} from '../config/config'
+import GenImage from '../gen_optimizer/gen_image'
 
 function constrainedEnd(shape, x, y, nx, ny) {
     const dx = nx - x
@@ -47,7 +47,7 @@ export default class ShapeControls extends GenControls {
                 && !event.target.closest('.image-crop, [data-panel=properties], .canvas-zoom, .minimap, .return-to-content')) {
                 this.finishCrop(true)
             }
-        }, true)
+        }, {capture: true})
     }
 
     get crop() {
@@ -253,7 +253,7 @@ export default class ShapeControls extends GenControls {
         let move = transform.move
         return {
             moving: true,
-            move: (nx, ny, shift, alt, snap) => {
+            move: (nx, ny, _shift, alt, snap) => {
                 if (alt && !copies) {
                     if (Math.hypot(nx - x, ny - y) * config.zoom.value / 100 < 3) {
                         return
@@ -322,7 +322,7 @@ export default class ShapeControls extends GenControls {
             }
 
             if (additive && hit.target === hit.shape) {
-                this.select(hit.shape, true)
+                this.select(hit.shape, additive)
                 return {}
             }
 
@@ -590,7 +590,7 @@ export default class ShapeControls extends GenControls {
             items.has(shape) && shapes[index + step] && this.selection.contains(shapes[index + step]) && !items.has(shapes[index + step]))
     }
 
-    moveSelection(step, toEdge = false) {
+    moveSelection(step, {toEdge} = {}) {
         const {items} = this.selection
         const order = this.shapes.filter(shape => items.has(shape))
         if (step > 0) {
@@ -665,8 +665,10 @@ export default class ShapeControls extends GenControls {
         const {x, y} = this.panel.view
         const pixel = 100 / config.zoom.value / this.ratio
         return {
-            left: x - pixel, right: x + (canvas.width + 1) * pixel,
-            top: y - pixel, bottom: y + (canvas.height + 1) * pixel,
+            left: x - pixel,
+            right: x + (canvas.width + 1) * pixel,
+            top: y - pixel,
+            bottom: y + (canvas.height + 1) * pixel,
         }
     }
 
@@ -729,11 +731,11 @@ export default class ShapeControls extends GenControls {
         }
 
         if (this.marquee) {
-            this.drawBounds(this.marquee, true)
+            this.drawBounds(this.marquee, {shade: true})
         }
     }
 
-    drawBounds({x, y, w, h}, shade = false) {
+    drawBounds({x, y, w, h}, {shade} = {}) {
         const {context} = this
         context.save()
         context.strokeStyle = '#245dd1'

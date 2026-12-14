@@ -1,4 +1,5 @@
 import {GenComponent, useLayoutEffect, useRef, useState} from '@inktack/gen-optimizer'
+
 import {Choice} from './choice'
 import {styleProperties} from '../controls/layer_style'
 import {SelectionTypography, Typography} from './typography'
@@ -82,8 +83,8 @@ function WidthOptions({field, input, onChange}) {
             }
         }
 
-        document.addEventListener('pointerdown', outside, true)
-        return () => document.removeEventListener('pointerdown', outside, true)
+        document.addEventListener('pointerdown', outside, {capture: true})
+        return () => document.removeEventListener('pointerdown', outside, {capture: true})
     }, [open])
 
     const commit = () => {
@@ -157,8 +158,15 @@ function FieldInput({field, id, fieldKey, name, onChange}) {
     const {type} = field
     const mixedWidth = field.mixed && type !== 'range'
     const input = {
-        id, name, type, 'data-value': fieldKey, 'aria-label': field.label,
-        autoComplete: 'off', min: field.min, max: field.max, value: mixedWidth ? '' : field.value,
+        id,
+        name,
+        type,
+        'data-value': fieldKey,
+        'aria-label': field.label,
+        autoComplete: 'off',
+        min: field.min,
+        max: field.max,
+        value: mixedWidth ? '' : field.value,
     }
 
     if (type === 'range') {

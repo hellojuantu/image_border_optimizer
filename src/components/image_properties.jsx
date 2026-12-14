@@ -1,8 +1,10 @@
 import {createPortal} from '@inktack/gen-optimizer'
+
 import {parseImageLink} from '../scene/image_link'
 import {openDialog} from './dialog'
 import {icon} from './icons'
 import {compact} from './mobile'
+
 import '../public/css/image_properties.css'
 
 function ImageButton({label, symbol, ...props}) {
@@ -73,10 +75,10 @@ export function ImageActions({control, onChange}) {
             <div role="group" aria-label="Layers">
                 Layers
                 <div className="image-buttons">
-                    <ImageButton label="Send to back" symbol="back" disabled={!back} onClick={() => control.moveSelection(1, true)}/>
+                    <ImageButton label="Send to back" symbol="back" disabled={!back} onClick={() => control.moveSelection(1, {toEdge: true})}/>
                     <ImageButton label="Send backward" symbol="backward" disabled={!back} onClick={() => control.moveSelection(1)}/>
                     <ImageButton label="Bring forward" symbol="forward" disabled={!front} onClick={() => control.moveSelection(-1)}/>
-                    <ImageButton label="Bring to front" symbol="front" disabled={!front} onClick={() => control.moveSelection(-1, true)}/>
+                    <ImageButton label="Bring to front" symbol="front" disabled={!front} onClick={() => control.moveSelection(-1, {toEdge: true})}/>
                 </div>
             </div>
             <div role="group" aria-label="Actions">

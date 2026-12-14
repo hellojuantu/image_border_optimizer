@@ -1,4 +1,5 @@
 import {GenComponent} from '@inktack/gen-optimizer'
+
 import {Choice} from './choice'
 import {openDialog} from './dialog.jsx'
 import {persistedConfig} from '../config/config'
@@ -34,8 +35,7 @@ export function showSettings(scene) {
     openDialog('Settings', 'Save', save, {
         children: <>
             {Object.entries(persistedConfig).map(([name, setting]) =>
-                <SettingRow key={name} name={name} setting={setting}/>
-            )}
+                <SettingRow key={name} name={name} setting={setting}/>)}
             <p role="alert" ref={node => error = node}/>
         </>,
     }).show()

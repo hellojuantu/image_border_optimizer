@@ -1,6 +1,7 @@
 import {config} from '../config/config'
 import {shapeBounds} from './selection'
 import {localPoint} from '../gen_optimizer/rotation'
+
 import '../public/css/eraser.css'
 
 function target(shape) {
@@ -22,7 +23,8 @@ export function startErasing(control, x, y, altKey) {
     const key = shape => shape.groupId || shape
 
     function sample(nx, ny, restore = false) {
-        const steps = Math.max(1, Math.ceil(Math.hypot(nx - x, ny - y) * zoom / 2))
+        const distance = Math.hypot(nx - x, ny - y) * zoom
+        const steps = Math.max(1, Math.ceil(distance / 2))
         const margin = 4 / zoom
         const left = Math.min(x, nx) - margin
         const right = Math.max(x, nx) + margin
@@ -73,7 +75,7 @@ export function startErasing(control, x, y, altKey) {
 
     sample(x, y, altKey)
     return {
-        move(nx, ny, shift, alt) {
+        move(nx, ny, _shift, alt) {
             if (control.eraser) {
                 sample(nx, ny, alt)
             }

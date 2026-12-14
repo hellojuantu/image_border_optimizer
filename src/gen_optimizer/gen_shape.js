@@ -1,6 +1,6 @@
 import {withRotation} from './rotation'
 import {config} from '../config/config'
-import GenControls from "./gen_controls"
+import GenControls from './gen_controls'
 
 export default class GenShape extends GenControls {
     constructor(scene) {

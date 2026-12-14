@@ -8,11 +8,13 @@ const bold = {ink: navy, weight: 700}
 
 function note(x, y, tone, label, votes, angle) {
     const group = 'note-' + x + '-' + y
+    const center = (votes - 1) / 2
     return [
         rect(x, y, 256, 133, label, {tone, angle, group, border: 1, size: 21}),
-        Array.from({length: votes}, (_, i) => oval(x + 121 + (i - (votes - 1) / 2) * 22, y + 102, 14, 14, '', {
-            color: navy, fill: navy, group,
-        })),
+        Array.from({length: votes}, (_, i) => {
+            const voteX = x + 121 + (i - center) * 22
+            return oval(voteX, y + 102, 14, 14, '', {color: navy, fill: navy, group})
+        }),
     ]
 }
 
@@ -210,7 +212,9 @@ function table(x, y, name, tone) {
     return [
         Array.from({length: 6}, (_, i) => {
             const angle = i * Math.PI / 3
-            return oval(x + Math.cos(angle) * 75 - 15, y + Math.sin(angle) * 75 - 15, 30, 30, '', {group, tone, fill: white})
+            const seatX = x + Math.cos(angle) * 75 - 15
+            const seatY = y + Math.sin(angle) * 75 - 15
+            return oval(seatX, seatY, 30, 30, '', {group, tone, fill: white})
         }),
         oval(x - 52, y - 52, 104, 104, name, {tone, group, size: 25, weight: 700}),
     ]

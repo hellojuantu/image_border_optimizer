@@ -1,5 +1,5 @@
-import GenShape from "./gen_shape"
-import {config} from "../config/config"
+import GenShape from './gen_shape'
+import {config} from '../config/config'
 
 export function textAlignment(target) {
     return target.textAlign ?? (target.isText ? 'left' : 'center')
@@ -41,8 +41,8 @@ export default class GenText extends GenShape {
 
     static configAttribute() {
         return {
-            "config.textFont": config.textFont,
-            "config.textColor": config.textColor,
+            'config.textFont': config.textFont,
+            'config.textColor': config.textColor,
         }
     }
 
@@ -75,8 +75,9 @@ export default class GenText extends GenShape {
             const ink = this.context.measureText(line)
             this.w = Math.max(this.w, ink.width)
             const horizontal = Math.max(0, ink.actualBoundingBoxLeft, ink.actualBoundingBoxRight - ink.width)
-            const vertical = Math.max(0, ink.actualBoundingBoxAscent - this.ascent,
-                ink.actualBoundingBoxDescent - (this.lineHeight - this.ascent))
+            const above = ink.actualBoundingBoxAscent - this.ascent
+            const below = ink.actualBoundingBoxDescent - (this.lineHeight - this.ascent)
+            const vertical = Math.max(0, above, below)
 
             this.overhang = Math.max(this.overhang, Math.hypot(horizontal, vertical))
         }

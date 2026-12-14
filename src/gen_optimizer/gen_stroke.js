@@ -42,7 +42,10 @@ export default class GenStroke extends GenBox {
 
     idle() {
         if (!this.vertices) {
-            let left = this.x, right = this.x, top = this.y, bottom = this.y
+            let left = this.x
+            let right = this.x
+            let top = this.y
+            let bottom = this.y
             for (const [x, y] of this.samples) {
                 left = Math.min(left, x)
                 right = Math.max(right, x)

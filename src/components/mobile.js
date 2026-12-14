@@ -1,4 +1,5 @@
 import {GenComponent} from '@inktack/gen-optimizer'
+
 import '../public/css/mobile.css'
 
 export const compact = matchMedia('(max-width: 700px), (pointer: coarse) and (max-height: 500px) and (max-width: 960px)')
@@ -54,7 +55,7 @@ export default class MobilePanels extends GenComponent {
             if (this.state.open && !event.target.closest('[data-panel], .tools, .left, .right, .color-picker, .layer-menu, dialog')) {
                 this.closePanels()
             }
-        }, true)
+        }, {capture: true})
 
         this.listen(document, 'keydown', event => {
             if (this.state.open && event.key === 'Escape' && !event.target.closest('dialog, .layer-menu')) {

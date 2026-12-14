@@ -23,3 +23,12 @@ const ids = new Map(Object.entries(layers).map(([id, layer]) => [layer.type, id]
 export function layerId(shape) {
     return ids.get(shape.constructor)
 }
+
+export function layerText(shape) {
+    return shape.isText ? shape.text : shape.label?.text
+}
+
+export function layerName(shape) {
+    const content = shape instanceof GenImage ? shape.image.dataset.name : layerText(shape)
+    return content || layers[layerId(shape)].name
+}

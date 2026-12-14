@@ -4,7 +4,10 @@ import {shapeBounds, visibleBounds, visibleIntersection} from './selection'
 import {bindTouch} from './touch'
 import {config} from '../config/config'
 import {e} from '../gen_optimizer/gen_utils'
+import GenLine from '../gen_optimizer/gen_line'
+import GenStroke from '../gen_optimizer/gen_stroke'
 import {worldPoint} from '../gen_optimizer/rotation'
+
 import '../public/css/board.css'
 
 const scale = () => config.zoom.value / 100
@@ -16,13 +19,28 @@ function zoomStep(factor) {
 }
 
 function fitView(bounds, area, limit = 100) {
-    const zoom = Math.max(1, Math.min(limit, Math.floor(100 * Math.min(area.width / bounds.w, area.height / bounds.h))))
+    const fit = Math.min(area.width / bounds.w, area.height / bounds.h)
+    const zoom = Math.max(1, Math.min(limit, Math.floor(100 * fit)))
     const factor = zoom / 100
+    const centerX = bounds.x + bounds.w / 2
+    const centerY = bounds.y + bounds.h / 2
     return {
-        x: Math.round((bounds.x + bounds.w / 2) * factor - area.x) / factor,
-        y: Math.round((bounds.y + bounds.h / 2) * factor - area.y) / factor,
+        x: Math.round(centerX * factor - area.x) / factor,
+        y: Math.round(centerY * factor - area.y) / factor,
         zoom,
     }
+}
+
+function pointOnShape(shape) {
+    if (shape instanceof GenLine) {
+        return shape.segments()[0]
+    }
+
+    if (shape instanceof GenStroke) {
+        return shape.points()[0]
+    }
+
+    return [shape.x + shape.w / 2, shape.y]
 }
 
 function fitContent(shapes, area) {
@@ -42,7 +60,7 @@ function fitContent(shapes, area) {
         return fitView(frame, area)
     }
 
-    const [x, y] = first.segments?.()[0] ?? first.points?.()[0] ?? [first.x + first.w / 2, first.y]
+    const [x, y] = pointOnShape(first)
     return fitView({...worldPoint(first, x, y), w: 0, h: 0}, area)
 }
 
@@ -238,7 +256,8 @@ export default class Viewport {
         if (event.ctrlKey || event.metaKey) {
             const rect = this.area.getBoundingClientRect()
             this.zoomAt(zoomStep(Math.exp(-event.deltaY * 0.005)), {
-                x: event.clientX - rect.left, y: event.clientY - rect.top,
+                x: event.clientX - rect.left,
+                y: event.clientY - rect.top,
             })
         } else {
             const {view} = this.page.panel
@@ -258,9 +277,12 @@ export default class Viewport {
     centerItem(width, height) {
         const {x, y} = this.visibleArea()
         const {view} = this.page.panel
+        const factor = scale()
+        const centerX = view.x + x / factor
+        const centerY = view.y + y / factor
         return {
-            x: Math.round(view.x + x / scale() - width / 2),
-            y: Math.round(view.y + y / scale() - height / 2),
+            x: Math.round(centerX - width / 2),
+            y: Math.round(centerY - height / 2),
         }
     }
 
@@ -334,11 +356,10 @@ export default class Viewport {
             event.stopPropagation()
             this.area.setPointerCapture(event.pointerId)
             const {view} = this.page.panel
-            this.pan = {id: event.pointerId, x: event.clientX, y: event.clientY,
-                left: view.x, top: view.y}
+            this.pan = {id: event.pointerId, restoreWelcome: false, x: event.clientX, y: event.clientY, left: view.x, top: view.y}
 
             this.updateCursor()
-        }, true)
+        }, {capture: true})
 
         scene.listen(this.area, 'pointermove', event => {
             if (this.pan?.id !== event.pointerId) {

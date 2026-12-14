@@ -1,11 +1,13 @@
 import {createRoot} from '@inktack/gen-optimizer'
-import GenControls from "../gen_optimizer/gen_controls"
-import {e, selectAll} from "../gen_optimizer/gen_utils"
-import {config} from "../config/config"
-import GenText, {fontMetrics, textAlignment} from "../gen_optimizer/gen_text"
+
+import GenControls from '../gen_optimizer/gen_controls'
+import {e, selectAll} from '../gen_optimizer/gen_utils'
+import {config} from '../config/config'
+import GenText, {fontMetrics, textAlignment} from '../gen_optimizer/gen_text'
 import {worldPoint} from '../gen_optimizer/rotation'
 import {labelLayout} from '../gen_optimizer/shape_label'
 import {shortcutLabel} from './shortcuts'
+
 import '../public/css/text_edit.css'
 
 export default class TextControls extends GenControls {
@@ -306,7 +308,7 @@ export default class TextControls extends GenControls {
         }
 
         this.editing = null
-        const input = e("#" + this.inputId)
+        const input = e('#' + this.inputId)
         this.editor?.unmount()
         this.editor = null
         this.range = null

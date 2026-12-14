@@ -1,7 +1,8 @@
 import {GenComponent} from '@inktack/gen-optimizer'
+import Sortable from 'sortablejs'
+
 import {icon} from './icons'
 import {config} from '../config/config'
-import Sortable from 'sortablejs'
 import {openDialog} from './dialog.jsx'
 
 export default class PanelSelector extends GenComponent {

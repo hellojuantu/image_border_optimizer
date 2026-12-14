@@ -148,8 +148,10 @@ function readLayer(layer, source) {
         if (layer.crop !== undefined) {
             const {x, y, w, h} = layer.crop
             record.crop = {
-                x: number(x, 0, 1), y: number(y, 0, 1),
-                w: number(w, Number.MIN_VALUE, 1), h: number(h, Number.MIN_VALUE, 1),
+                x: number(x, 0, 1),
+                y: number(y, 0, 1),
+                w: number(w, Number.MIN_VALUE, 1),
+                h: number(h, Number.MIN_VALUE, 1),
             }
 
             check(x + w <= 1 && y + h <= 1)
@@ -209,7 +211,8 @@ function readPanel(panel, source) {
 
     check(typeof panel.paper.grid === 'boolean')
     return {
-        name: string(panel.name), layers,
+        name: string(panel.name),
+        layers,
         view: {x: 0, y: 0, zoom: null},
         paper: {color: color(panel.paper.color), grid: panel.paper.grid},
     }

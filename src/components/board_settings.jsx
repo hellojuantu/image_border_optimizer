@@ -1,4 +1,5 @@
 import {GenComponent} from '@inktack/gen-optimizer'
+
 import {ColorControl} from './color_picker'
 
 export default class BoardSettings extends GenComponent {

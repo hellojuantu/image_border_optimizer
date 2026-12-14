@@ -114,8 +114,10 @@ const garden = example('bloom-storyboard', 'Bloom storyboard', [
     oval(730, 214, 87, 36, '', {...flat(pine), angle: -29}),
     oval(667, 214, 79, 35, '', {...flat('#4aa373'), angle: 34}),
     Array.from({length: 8}, (_, i) => {
-        const a = i * Math.PI / 4
-        return oval(700 + Math.cos(a) * 49, 135 + Math.sin(a) * 49, 80, 40, '', {...flat(coral, 'bloom'), angle: i * 45})
+        const angle = i * Math.PI / 4
+        const x = 700 + Math.cos(angle) * 49
+        const y = 135 + Math.sin(angle) * 49
+        return oval(x, y, 80, 40, '', {...flat(coral, 'bloom'), angle: i * 45})
     }),
     oval(709, 124, 62, 62, '', flat(gold, 'bloom')),
     [0, 302, 604].map(x => line(x, 460, x + 272, 460, {color: pine, border: 5})),
@@ -166,11 +168,12 @@ const cream = '#fff4d8'
 const orange = '#fa6433'
 
 function citrus(x, y, scale, fruit, leaf, group) {
+    const highlight = fruit === cream ? pine : cream
     return [
         oval(x, y + 44 * scale, 156 * scale, 156 * scale, '', flat(fruit, group)),
         oval(x + 74 * scale, y + 4 * scale, 76 * scale, 31 * scale, '', {...flat(leaf, group), angle: -26}),
         oval(x + 23 * scale, y + 10 * scale, 55 * scale, 25 * scale, '', {...flat(leaf, group), angle: 29}),
-        oval(x + 32 * scale, y + 72 * scale, 18 * scale, 35 * scale, '', {...flat(fruit === cream ? pine : cream, group), angle: 36}),
+        oval(x + 32 * scale, y + 72 * scale, 18 * scale, 35 * scale, '', {...flat(highlight, group), angle: 36}),
     ]
 }
 
@@ -214,7 +217,11 @@ const sail = example('regatta-print', 'Regatta poster', [
     line(598, 62, 598, 358, {color: ink, border: 6}),
     sailPanel(584, 100, -142, 230, paper),
     sailPanel(612, 169, 148, 160, ink),
-    [0, 1, 2, 3].map(i => line(429 + i * 15, 353 + i * 9, 788 - i * 15, 353 + i * 9, {color: gold, border: 12, group: 'hull'})),
+    [0, 1, 2, 3].map(i => {
+        const inset = i * 15
+        const y = 353 + i * 9
+        return line(429 + inset, y, 788 - inset, y, {color: gold, border: 12, group: 'hull'})
+    }),
     [[30, 406, 144], [95, 448, 252], [324, 395, 113], [413, 470, 172], [550, 424, 220], [686, 462, 128]].map(([x, y, w]) =>
         line(x, y, x + w, y, {color: '#a0def2', border: 4})),
 ])
@@ -235,10 +242,14 @@ const issue = example('editorial-grid', 'Magazine spread', [
     line(469, 289, 847, 83, {color: pine, border: 1}),
     rect(549, 163, 218, 46, 'Panorama   /   16:9', {...flat(pine), ink: paper, size: 18}),
     text(468, 302, 'The last ridge before the pass.', 16, {ink: muted}),
-    [30, 230, 468, 668].map((x, col) => {
+    [[30, 98], [230, 151], [468, 76], [668, 112]].map(([x, lastLineWidth], col) => {
         const count = col < 2 ? 6 : 8
-        return Array.from({length: count}, (_, i) =>
-            line(x, 463 - i * 17, x + (i ? 178 : [98, 151, 76, 112][col]), 463 - i * 17, {color: '#99a2ab', border: 6, group: 'copy-' + col}))
+        const group = 'copy-' + col
+        return Array.from({length: count}, (_, i) => {
+            const y = 463 - i * 17
+            const width = i ? 178 : lastLineWidth
+            return line(x, y, x + width, y, {color: '#99a2ab', border: 6, group})
+        })
     }),
     [28, 228, 467, 667].map(x => rect(x, 12, 182, 476, '', {color: '#ac4faf', fill: '#f7d1f7', opacity: 18, border: 1, group: 'guides'})),
 ])

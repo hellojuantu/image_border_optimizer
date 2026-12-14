@@ -1,8 +1,9 @@
 import {GenComponent, PureComponent} from '@inktack/gen-optimizer'
+import Sortable from 'sortablejs'
+
 import {showContextMenu} from './context_menu'
 import {icon} from './icons'
-import Sortable from 'sortablejs'
-import {layerId, layers} from '../scene/layers'
+import {layerId, layerName} from '../scene/layers'
 
 export default class LayerList extends GenComponent {
     constructor(control) {
@@ -170,7 +171,7 @@ export default class LayerList extends GenComponent {
     row(shape, above, below) {
         const {shapes, selection} = this.control.shapeControl
         const symbol = layerId(shape)
-        const name = shape.image?.dataset.name || shape.label?.text || shape.text || layers[symbol].name
+        const name = layerName(shape)
         const locked = !!shape.locked
         const target = index => {
             if (locked || !shapes[index] || (selection.contains(shape) && !selection.contains(shapes[index]))) {

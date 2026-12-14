@@ -65,7 +65,8 @@ export function createDialog(title, className, {onClose, ...props}) {
         <Dialog {...props} ref={ref} title={title} className={className} onClose={() => {
             root.unmount()
             onClose?.()
-        }}/>, document.body
+        }}/>,
+        document.body
     ))
 
     return ref.current
@@ -73,7 +74,9 @@ export function createDialog(title, className, {onClose, ...props}) {
 
 export function openDialog(title, action, onSubmit, options = {}) {
     return createDialog(title, options.compact ? 'gen-pop-tips' : 'dialog', {
-        ...options, action, onSubmit,
+        ...options,
+        action,
+        onSubmit,
         children: <div className="fields">{options.children}</div>,
     })
 }
