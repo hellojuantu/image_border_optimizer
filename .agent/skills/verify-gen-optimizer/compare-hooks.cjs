@@ -472,7 +472,11 @@ async function compare(name) {
         } else if (name === 'keyed fragment ranges') {
             function Pair({id, hidden}) {
                 const [label] = useState(id)
-                return hidden ? null : [h('input', {key: 'field', defaultValue: label}), h('b', {key: 'name'}, label)]
+                if (hidden) {
+                    return null
+                }
+
+                return [h('input', {key: 'field', defaultValue: label}), h('b', {key: 'name'}, label)]
             }
 
             function List({order, hide}) {

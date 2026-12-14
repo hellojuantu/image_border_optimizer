@@ -27,12 +27,26 @@ export function placeNodes(parent, nodes, cursor) {
         return
     }
 
+    const {last, previous, after} = longestIncreasingSubsequence(nodes, start, cursor)
+    let keep = last
+    cursor = after
+    for (let i = nodes.length - 1; i >= start; i--) {
+        if (i === keep) {
+            keep = previous[i]
+        } else {
+            moveNode(parent, nodes[i], cursor)
+        }
+
+        cursor = nodes[i]
+    }
+}
+
+function longestIncreasingSubsequence(nodes, start, cursor) {
     const positions = new Map()
     for (let i = start; i < nodes.length; i++) {
         positions.set(nodes[i], i)
     }
 
-    // Leave the longest increasing subsequence of existing nodes in place.
     const tails = []
     const previous = []
     while (positions.has(cursor)) {
@@ -53,16 +67,7 @@ export function placeNodes(parent, nodes, cursor) {
         cursor = cursor.nextSibling
     }
 
-    let keep = tails.at(-1)
-    for (let i = nodes.length - 1; i >= start; i--) {
-        if (i === keep) {
-            keep = previous[i]
-        } else {
-            moveNode(parent, nodes[i], cursor)
-        }
-
-        cursor = nodes[i]
-    }
+    return {last: tails.at(-1), previous, after: cursor}
 }
 
 export default class GenList {

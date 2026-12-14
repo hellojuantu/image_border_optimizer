@@ -1,4 +1,4 @@
-import {afterRender, commit, createRoot, deferError, mountView, skipPatch, visitChildren} from './dom.js'
+import {afterRender, commit, createRoot, rethrowAfterRender, mountView, skipPatch, visitChildren} from './dom.js'
 import {runAll} from './run_all.js'
 
 export const discardUpdate = Symbol('discardUpdate')
@@ -145,9 +145,8 @@ export default class GenComponent {
     }
 
     #commit(props, explicit, root) {
-        // Manual parents can use updated refs to supply props to a queued child in componentDidUpdate.
-        const isolated = !explicit && !this.#lifetime.root
-        return commit(() => this.#render(props, explicit, root), isolated)
+        const queuedManualUpdate = !explicit && !this.#lifetime.root
+        return commit(() => this.#render(props, explicit, root), queuedManualUpdate)
     }
 
     get [parentView]() {
@@ -225,7 +224,7 @@ export default class GenComponent {
             if (changingProviders && child.#contextChanged()) {
                 child.buildWith(child.props)
             } else if (activeBatch?.has(child.#pending)) {
-                deferError(child.#pending.render)
+                rethrowAfterRender(child.#pending.render)
             } else {
                 child.#flushChildren()
             }
@@ -235,7 +234,8 @@ export default class GenComponent {
     #render(props, explicit, root) {
         const mounting = !this.#lifetime
         if (mounting) {
-            const parent = root?.owner?.#lifetime
+            const owner = root?.owner
+            const parent = owner ? owner.#lifetime : undefined
             this.#lifetime = {
                 component: this, parent, depth: parent ? parent.depth + 1 : 0,
                 order: nextOrder++, controller: new AbortController(), cleanup: [], root,

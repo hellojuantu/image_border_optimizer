@@ -256,7 +256,11 @@ test('nullable control props preserve initial form defaults', async t => {
             h('input', {type: 'radio', checked: null, defaultChecked: true})))
 
         const form = host.firstChild
-        const read = () => Array.from(form.elements, field => ['checkbox', 'radio'].includes(field.type) ? field.checked : field.value)
+        const read = () => Array.from(form.elements, field => {
+            const checkable = field.type === 'checkbox' || field.type === 'radio'
+            return checkable ? field.checked : field.value
+        })
+
         const initial = read()
         form.reset()
         return [initial, read()]
@@ -320,7 +324,15 @@ test('a keyed reorder moves only the rows outside the longest ordered subsequenc
                 update: (node, id) => node.textContent = id,
             })
 
-            const render = order => jsx ? root.render([...order].map(id => h(Row, {key: id, id}))) : list.render([...order])
+            function render(order) {
+                const ids = [...order]
+                if (jsx) {
+                    root.render(ids.map(id => h(Row, {key: id, id})))
+                } else {
+                    list.render(ids)
+                }
+            }
+
             const observer = new MutationObserver(() => {})
             observer.observe(host, {childList: true})
             render('abcdef')

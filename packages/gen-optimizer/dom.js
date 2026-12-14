@@ -58,7 +58,7 @@ export function commit(render, isolated = false) {
 
     const queue = effects = {cleanups: [], setups: []}
     if (!outer && passive) {
-        deferError(flushPassive)
+        rethrowAfterRender(flushPassive)
     }
 
     let result
@@ -192,7 +192,9 @@ function patchProps(node, previous, next) {
     changes(previous, next, (name, value, old) => {
         if (name === 'ref' || name === 'defaultValue' || name === 'defaultChecked') {
             return
-        } else if (/^on/i.test(name)) {
+        }
+
+        if (/^on/i.test(name)) {
             setHandler(node, name, value)
         } else if (name === 'style') {
             changes(old ?? {}, value ?? {}, (field, style) => {
@@ -213,7 +215,13 @@ function patchProps(node, previous, next) {
                 node[name] = name === 'checked' ? false : ''
             }
         } else {
-            const attr = name === 'className' ? 'class' : name === 'htmlFor' ? 'for' : name
+            let attr = name
+            if (name === 'className') {
+                attr = 'class'
+            } else if (name === 'htmlFor') {
+                attr = 'for'
+            }
+
             const flag = typeof value === 'boolean' && !/^(aria-|data-|draggable$|spellcheck$|contenteditable$)/i.test(attr)
             if (value == null || (flag && !value)) {
                 node.removeAttribute(attr)
@@ -249,8 +257,7 @@ function setRef(item, ref) {
     }
 }
 
-// Finish transferring ownership of the new tree before surfacing cleanup failures.
-export function deferError(action) {
+export function rethrowAfterRender(action) {
     try {
         action()
     } catch (error) {
@@ -379,7 +386,7 @@ function patchPortal(parent, previous, view, owner) {
     }
 
     if (previous && !sameTarget) {
-        deferError(() => runAll(previous.children, remove))
+        rethrowAfterRender(() => runAll(previous.children, remove))
     }
 
     const item = previous ?? {node: parent.ownerDocument.createTextNode(''), live: true}
@@ -453,7 +460,7 @@ function patch(parent, previous, view, owner, transfers) {
         if (transfers) {
             transfers.push(item)
         } else {
-            deferError(() => setRef(item, props.ref))
+            rethrowAfterRender(() => setRef(item, props.ref))
         }
     }
 
@@ -475,7 +482,8 @@ function reconcile(parent, previous, views, owner, nested = false) {
         return previous
     }
 
-    const anchor = nested && previous.length ? previous[0].node.previousSibling : null
+    const hasNestedChildren = nested && previous.length > 0
+    const anchor = hasNestedChildren ? previous[0].node.previousSibling : null
     if (previous.length === views.length && previous.every(({view, node, component}, i) =>
         view.type === views[i].type && Object.is(view.key, views[i].key) && !component?.signal.aborted
         && (nested || node === (i ? previous[i - 1].node?.nextSibling : parent.firstChild)))) {
@@ -506,13 +514,13 @@ function reconcile(parent, previous, views, owner, nested = false) {
             }
         }
     } catch (error) {
-        deferError(() => runAll(added, release))
+        rethrowAfterRender(() => runAll(added, release))
         throw error
     }
 
-    deferError(() => runAll(removed, remove))
+    rethrowAfterRender(() => runAll(removed, remove))
     for (const item of transfers) {
-        deferError(() => setRef(item, item.view.props.ref))
+        rethrowAfterRender(() => setRef(item, item.view.props.ref))
     }
 
     if (!nested || previous.length) {
