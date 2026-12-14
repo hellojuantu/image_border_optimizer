@@ -23,7 +23,7 @@ test('after phone rotation, one Undo reverts a tapped width preset and keeps the
     assert.equal(await button('Properties').getAttribute('aria-expanded'), 'false')
     await button('Undo').tap()
     await page.reload()
-    await page.locator('.layer-label').waitFor({state: 'attached'})
+    await page.locator('.canvas-objects button').waitFor({state: 'attached'})
     await button('Export').tap()
     await button('SVG').tap()
     const [file] = await Promise.all([page.waitForEvent('download'), button('Save SVG').tap()])

@@ -3,7 +3,7 @@ const {execFileSync} = require('node:child_process')
 
 const groups = {
     welcome: ['welcome', 'welcome_layout', 'examples'],
-    canvases: ['editor', 'keyed_layers', 'board_file', 'draft_tabs', 'startup', 'activity', 'teardown'],
+    board: ['editor', 'keyed_layers', 'board_file', 'draft_tabs', 'startup', 'activity', 'teardown'],
     history: ['history', 'history_navigation', 'width_commit', 'pending_paste', 'commit'],
     navigation: ['viewport', 'minimap', 'zoom_menu', 'edges', 'find', 'focus', 'file_menu', 'pending_paste'],
     drawing: ['drawing', 'tool_lifecycle', 'canvas_frames', 'eraser', 'alt_drag', 'transform'],
@@ -16,14 +16,14 @@ const groups = {
     images: ['image_board', 'image_properties', 'mirrored_image', 'crop'],
     settings: ['choice', 'theme', 'file_menu', 'editor', 'context_menu', 'board'],
     mobile: ['mobile', 'touch', 'crop', 'welcome_layout'],
-    export: ['export_image', 'export_batch', 'commit', 'editor', 'find', 'context_menu'],
+    export: ['export_image', 'commit', 'editor', 'find', 'context_menu'],
     svg: ['export_svg', 'export_svg_image', 'export_svg_paths', 'svg_text_fidelity'],
 }
 
 const journeys = {
     gallery: ['gallery'],
     workflows: ['workflows', 'crop'],
-    canvases: ['append', 'draft-recovery'],
+    board: ['open-board', 'draft-recovery'],
     history: ['history-limit'],
     guides: ['geometry', 'label-position'],
     drawing: ['geometry'],
@@ -35,7 +35,6 @@ const journeys = {
     import: ['import-crop', 'menu-target'],
     images: ['import-crop'],
     mobile: ['touch-properties'],
-    export: ['export-retry', 'folder-retry'],
 }
 
 function suites() {

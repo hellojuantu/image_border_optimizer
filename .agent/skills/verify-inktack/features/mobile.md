@@ -8,7 +8,7 @@
 
 ## How to get to it
 
-Start each journey on a blank board at 100% zoom with touch enabled. Use 390 × 780 in portrait unless a step gives another size. Choose **Pen** and tap **Properties** to reach colors. Draw a layer or choose **Main menu → New canvas** to reveal **Canvases and layers**.
+Start each journey on a blank board at 100% zoom with touch enabled. Use 390 × 780 in portrait unless a step gives another size. Choose **Pen** and tap **Properties** to reach colors.
 
 ## Driving it
 
@@ -20,7 +20,7 @@ node --test .agent/skills/verify-inktack/touch-properties.test.cjs
 
 - **Rotate with a panel open.** Choose **Pen → Properties → Red**. Leave Properties open and rotate to 780 × 390. The panel closes. Tap once at (680, 160). Expect one red dot under your finger. One **Undo** clears it.
 - **Dismiss by tapping.** Stay in portrait with Pen active and Properties open. Tap the exposed canvas. The first tap closes the panel and the next draws a dot. Repeat with Text. Only the second tap opens an editor.
-- **Use the compact toolbar.** At 320 × 460 check that the welcome actions clear the zoom and drawing controls. At 320 × 568 choose **More tools → Ellipse**. Ellipse takes the Rectangle slot. Draw just above the footer. Open **Canvases and layers → Layer actions** on the only row. Duplicate it, lock the copy and reopen its menu. Only **Unlock** appears. Unlock and delete the copy. The original remains.
+- **Use the compact toolbar.** At 320 × 460 check that the welcome actions clear the zoom and drawing controls. At 320 × 568 choose **More tools → Ellipse**. Draw just above the footer. Open **Properties → Actions**, duplicate the ellipse and lock the copy. Unlock and delete the copy. The original remains.
 - **Keep the caret.** Choose **Text**, tap the canvas, type `Demo` and place the caret before the last letter. Choose **Properties → Blue**, close Properties with its button and type `!`. Expect blue `Dem!o` in the same editor.
 - **Edit and search above the keyboard.** Continue the previous exercise with `Dem!o` still open for editing. Rotate to 844 × 390. Open **Properties → Text color** and focus **Hex color**. The field stays visible and focused as the keyboard opens and the page scrolls. Enter `#2468AC` and confirm. The text color reads `#2468ac`. Commit the text. Choose **Main menu → Find on canvas** and search for `Dem!o`. Rotate with the keyboard visible. The entire word stays between the search bar and the keyboard.
 - **Interrupt a stroke.** Begin a Pen stroke with one finger, add a second finger and pinch. The provisional stroke disappears and Undo stays disabled. On a fresh board, pinch with two fingers while drawing with a stylus. The pen stroke continues and zoom stays at 100%.

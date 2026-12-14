@@ -7,14 +7,14 @@ test('a transparent image transfers its color and width to a line without hiding
     await page.keyboard.press('l')
     await drag(page, [350, 180], [550, 190])
     await page.locator('#layer-upload').setInputFiles('test/fixtures/tile.png')
-    const layers = page.getByRole('region', {name: 'Layers'})
+    const layers = page.getByRole('group', {name: 'Canvas objects'})
     await layers.getByRole('button', {name: 'tile.png', exact: true}).waitFor()
     await page.getByRole('button', {name: 'Blue', exact: true}).click()
     await setWidth(page, 4)
     await page.getByLabel('Opacity').fill('0')
     await page.locator('#id-canvas').focus()
     await page.keyboard.press('Control+Alt+c')
-    await layers.getByRole('button', {name: 'Line', exact: true}).click()
+    await layers.getByRole('button', {name: 'Line', exact: true}).press('Space')
 
     const original = (await boardPanel(page)).layers
     const [image, line] = original

@@ -11,7 +11,7 @@ const help = `drive ACTION...   Replay actions on a fresh editor. Files stay und
   fill ROLE NAME VAL Replace the contents of a named input
   expect ROLE NAME   Wait for one visible control with that role and exact name
   see TEXT           Wait for one visible exact text match
-  within ROLE NAME   Scope named controls, for example within region Layers
+  within ROLE NAME   Scope named controls, for example within group 'Canvas objects'
   root               Look up controls across the whole page again
   drag X Y X Y       Drag between viewport points
   resize W H         Resize the window in CSS pixels
@@ -46,7 +46,7 @@ async function drive(page, output, args) {
         see: () => scope.getByText(take(), {exact: true}).waitFor(),
         within: () => {
             scope = named()
-            return scope.waitFor()
+            return scope.waitFor({state: 'attached'})
         },
         root: () => {
             scope = page

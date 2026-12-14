@@ -51,30 +51,12 @@ test('Escape after a failed and successful Find keeps all of hello visible at 72
     const search = page.getByRole('search')
     await input.fill('missing')
     await search.getByText('No results').waitFor()
-    await page.locator('.canvas-panel').waitFor()
     await input.fill('hello')
     await search.getByText('1 of 1').waitFor()
     await input.press('Escape')
     await input.waitFor({state: 'hidden'})
     assert.equal(await page.evaluate(() => visualViewport.scale), 3)
     assert.equal(await visibleInk(page), ink)
-})
-
-test('clicking Export canvas with Find open at 701 × 600 opens the canvas preview', async t => {
-    const page = await textBoard(t)
-    await page.setViewportSize({width: 701, height: 600})
-    await page.keyboard.press('Control+f')
-    await page.getByRole('searchbox', {name: 'Find on canvas'}).waitFor()
-    await page.getByRole('group', {name: 'Canvases', exact: true})
-        .getByRole('button', {name: 'Export canvas'}).click()
-
-    const dialog = page.getByRole('dialog', {name: 'Export image'})
-    const preview = dialog.getByLabel('PNG preview')
-    await preview.waitFor()
-    assert.ok(await preview.evaluate(canvas => {
-        const {data} = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height)
-        return data.some((value, i) => i % 4 === 3 && value > 100 && data[i - 1] < 100)
-    }))
-
-    assert.equal(await dialog.getByRole('button', {name: 'Canvas', exact: true}).getAttribute('aria-pressed'), 'true')
+    await page.keyboard.press('r')
+    await page.getByRole('button', {name: 'Fill Sky'}).waitFor()
 })

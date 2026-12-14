@@ -11,7 +11,7 @@ Use a blank canvas at 100% zoom. Press R and drag from (400, 240) to (600, 320).
 
 ## Driving it
 
-1. Drag the rectangle body 40 units right, then undo and reselect it. Drag a corner with Shift to keep proportions and with Alt to keep the center fixed. Shift+Alt preserves both. Undo each resize and reselect the rectangle. Alt on a corner leaves one row. Alt on the body creates a [copy](selection.md). Undo the copy and reselect the original.
+1. Drag the rectangle body 40 units right, then undo and reselect it. Drag a corner with Shift to keep proportions and with Alt to keep the center fixed. Shift+Alt preserves both. Undo each resize and reselect the rectangle. Alt on a corner leaves one rectangle. Alt on the body creates a [copy](selection.md). Undo the copy and reselect the original.
 2. Drag the rotation handle from (500, 216) to (564, 280). Expect a quarter turn. Drag the visible lower-left corner from (460, 380) to (440, 420). The opposite corner stays at (540, 180). Saved width and height are 240 and 100 along the rotated axes. Undo once to get the rotated 200 × 80 rectangle back.
 3. Undo the rotation, reselect and zoom in. The handle stays 24 screen pixels above the top edge. Shift-drag it toward a diagonal and check that the angle snaps in 15° steps, including 45°.
 4. Select two boxes with Ctrl+A and resize the selection. Their positions and sizes scale together. Undo once, reselect both with Ctrl+A, group them with Ctrl+G and pull one corner horizontally. The group scales proportionally. Start rotating it and press Escape before release. Both members return to their resized positions. Undo now reverses the resize.

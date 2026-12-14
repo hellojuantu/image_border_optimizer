@@ -34,15 +34,14 @@ test('every gallery link opens a drawing that survives Save board and Open board
 
             await gallery.getByRole('link', {name: title, exact: true}).click()
             const name = title + '.png'
-            await page.getByRole('button', {name, exact: true}).waitFor()
+            await page.locator('.canvas-objects button').first().waitFor()
             assert.equal(await page.title(), title + ' · InkTack')
             const [file] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Control+s')])
             const bytes = await readFile(await file.path())
-            const {panels} = JSON.parse(bytes.subarray(4, 4 + bytes.readUInt32BE(0)))
-            assert.equal(panels.length, 1)
-            assert.equal(panels[0].name, name)
-            assert.ok(panels[0].layers.length)
-            const {layers} = panels[0]
+            const board = JSON.parse(bytes.subarray(4, 4 + bytes.readUInt32BE(0)))
+            assert.equal(board.name, name)
+            const {layers} = board
+            assert.ok(layers.length)
             for (const {fromBinding, toBinding} of layers) {
                 for (const binding of [fromBinding, toBinding].filter(Boolean)) {
                     const node = layers.find(layer => layer.nodeId === binding.nodeId)
@@ -59,8 +58,8 @@ test('every gallery link opens a drawing that survives Save board and Open board
             ])
 
             await chooser.setFiles({name: file.suggestedFilename(), mimeType: 'application/octet-stream', buffer: bytes})
-            await target.getByRole('button', {name, exact: true}).waitFor()
-            assert.deepEqual(await boardPanel(target), panels[0])
+            await target.locator('.canvas-objects button').first().waitFor()
+            assert.deepEqual(await boardPanel(target), board)
         })
     }
 })
@@ -86,6 +85,6 @@ test('reopening Examples after observation recovers replaces fallback links with
     await preview.scrollIntoViewIfNeeded()
     await waitForPreviews(page)
     await release.click()
-    await page.locator('.layer-label').nth(7).waitFor()
-    assert.equal(await page.locator('.image-active .image-name').innerText(), 'Release flow.png')
+    await page.locator('.canvas-objects button').nth(7).waitFor()
+    assert.equal((await boardPanel(page)).name, 'Release flow.png')
 })

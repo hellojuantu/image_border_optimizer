@@ -59,8 +59,8 @@ async function navigateBack(page, releasePointer = false) {
 async function savedLayers(page) {
     const [download] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Control+s')])
     const bytes = await readFile(await download.path())
-    const {panels} = JSON.parse(bytes.subarray(4, 4 + bytes.readUInt32BE(0)))
-    return panels[0].layers
+    const {layers} = JSON.parse(bytes.subarray(4, 4 + bytes.readUInt32BE(0)))
+    return layers
 }
 
 test('Back restores the live editor and its undo history from the browser cache', async t => {
@@ -70,7 +70,7 @@ test('Back restores the live editor and its undo history from the browser cache'
     await page.mouse.down()
     await page.mouse.move(520, 350, {steps: 4})
     await page.mouse.up()
-    const rows = page.getByRole('region', {name: 'Layers'})
+    const rows = page.getByRole('group', {name: 'Canvas objects'})
     const rectangle = rows.getByRole('button', {name: 'Rectangle', exact: true})
     await rectangle.waitFor()
     await navigateBack(page)
@@ -98,7 +98,7 @@ test('Back keeps an unfinished text edit available for completion and undo', asy
     await text.press('End')
     await page.keyboard.type(' after')
     await page.keyboard.press('Escape')
-    const row = page.locator('.layer-label')
+    const row = page.locator('.canvas-objects button')
     assert.deepEqual(await row.allInnerTexts(), ['Before after'])
     await page.keyboard.press('Control+z')
     assert.equal(await row.count(), 0)

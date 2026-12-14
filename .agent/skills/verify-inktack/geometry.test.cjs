@@ -40,7 +40,7 @@ test('returning to the starting vertical axis keeps the last nonempty rectangle'
     await page.mouse.move(450, 295)
     await page.mouse.move(340, 355)
     await page.mouse.up()
-    assert.equal(await page.locator('.layer-label[aria-pressed=true]').textContent(), 'Rectangle')
+    assert.equal(await page.locator('.canvas-objects button[aria-pressed=true]').textContent(), 'Rectangle')
     const [box] = (await boardPanel(page)).layers
     assert.deepEqual([box.x, box.y, box.w, box.h], [340, 200, 110, 95])
 })

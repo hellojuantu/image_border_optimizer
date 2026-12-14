@@ -10,9 +10,9 @@ Use Pen (P) at width 8 to draw two vertical strokes from y = 180 to 300 at x = 3
 
 ## Driving it
 
-1. Sweep quickly from (320, 240) to (580, 240) and hold the pointer down. Both entire strokes fade, including the portions above the sweep. Both rows remain in Layers.
+1. Sweep quickly from (320, 240) to (580, 240) and hold the pointer down. Both entire strokes fade, including the portions above the sweep. Both objects remain in **Canvas objects**.
 2. Hold Alt or Option and retrace to (480, 240). Only the right stroke recovers. Press Escape before releasing. Both strokes return to their original opacity. Release the pointer, repeat the full sweep, retrace with Alt and release to remove just the left stroke. Undo once.
-3. Sweep across both again and release without retracing. Both rows disappear and Eraser stays active. One Undo restores both. Redo removes both in one step.
+3. Sweep across both again and release without retracing. Both objects disappear and Eraser stays active. One Undo restores both. Redo removes both in one step.
 4. Draw an unfilled, unlabeled rectangle at 50% opacity. Press E and sweep well inside it, then start another sweep across the border. Only the border hit fades the shape. Press Escape and verify 50% opacity returns. Rotate the rectangle, press E and repeat on its visible edge.
 
 ```sh

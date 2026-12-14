@@ -26,7 +26,7 @@ test('a late image insert keeps keyboard Unlock on the original group and restor
     await page.locator('#layer-upload').setInputFiles('test/fixtures/tile.png')
     await page.waitForFunction(() => !!window.finishDecode)
 
-    const row = page.getByRole('region', {name: 'Layers'}).getByRole('button', {name: 'Rectangle', exact: true})
+    const row = page.getByRole('group', {name: 'Canvas objects'}).getByRole('button', {name: 'Rectangle', exact: true})
     await row.press('Shift+F10')
     const unlock = page.getByRole('menuitem', {name: 'Unlock', exact: true}).and(page.locator(':focus'))
     await unlock.waitFor()

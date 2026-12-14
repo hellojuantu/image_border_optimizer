@@ -30,7 +30,7 @@ test('Save board rescues a live label added after a conflict on the same rectang
     await drag(first, [350, 180], [460, 260])
     const other = await context.newPage()
     await other.goto(first.url())
-    await other.locator('.layer-label').click()
+    await other.locator('.canvas-objects button').press('Space')
     await first.keyboard.press('Shift+ArrowRight')
     await other.keyboard.press('Shift+ArrowLeft')
     const alert = other.getByRole('alert').filter({hasText: 'Another tab changed this draft'})
@@ -44,9 +44,8 @@ test('Save board rescues a live label added after a conflict on the same rectang
 
     const buffer = await readFile(await file.path())
     assert.match(file.suggestedFilename(), /\.board$/)
-    const {panels} = JSON.parse(buffer.subarray(4, 4 + buffer.readUInt32BE(0)))
-    assert.deepEqual(panels.map(panel => panel.layers.map(layer => [layer.type, layer.x, layer.label?.text])),
-        [[['rect', 340, 'Local revision']]])
+    const {layers} = JSON.parse(buffer.subarray(4, 4 + buffer.readUInt32BE(0)))
+    assert.deepEqual(layers.map(layer => [layer.type, layer.x, layer.label?.text]), [['rect', 340, 'Local revision']])
 
     const fresh = await editor(t)
     const [chooser] = await Promise.all([
@@ -55,14 +54,14 @@ test('Save board rescues a live label added after a conflict on the same rectang
     ])
 
     await chooser.setFiles({name: file.suggestedFilename(), mimeType: 'application/octet-stream', buffer})
-    await fresh.getByRole('button', {name: 'Local revision', exact: true}).click()
+    await fresh.getByRole('button', {name: 'Local revision', exact: true}).press('Space')
     await fresh.keyboard.press('ArrowRight')
     await fresh.reload()
     await fresh.getByRole('button', {name: 'Local revision', exact: true}).waitFor()
-    assert.deepEqual((await boardPanel(fresh)).layers, [{...panels[0].layers[0], x: 341}])
+    assert.deepEqual((await boardPanel(fresh)).layers, [{...layers[0], x: 341}])
 
     await other.reload()
-    await other.locator('.layer-label').waitFor()
+    await other.locator('.canvas-objects button').waitFor()
     assert.deepEqual((await boardPanel(other)).layers.map(layer => [layer.type, layer.x, layer.label]),
         [['rect', 360, undefined]])
 })

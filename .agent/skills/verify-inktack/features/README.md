@@ -11,14 +11,14 @@ Use `.agent/skills/verify-inktack/check.cjs map` for a searchable JSON list of p
 | Groups | Follow the user action |
 | --- | --- |
 | `welcome gallery` | [First mark and clearing](welcome.md) · [Examples and demo drafts](examples.md) |
-| `canvases history` | [Canvas list](canvases.md) · [Save and open a board](board-files.md) · [Autosave and competing tabs](drafts.md) · [Undo and redo](history.md) |
+| `board history` | [Save and open a board](board-files.md) · [Autosave and competing tabs](drafts.md) · [Undo and redo](history.md) |
 | `drawing guides` | [Shapes and lines](shapes.md) · [Pen](pen.md) · [Eraser](eraser.md) · [Arrows and bindings](connectors.md) · [Snapping](snapping.md) |
-| `layers rotation drawing workflows` | [Selection and alignment](selection.md) · [Layer rows](layers.md) · [Nested groups](groups.md) · [Locks](locking.md) · [Move, resize and rotate](transforms.md) |
+| `layers rotation drawing workflows` | [Selection and alignment](selection.md) · [Object order](layers.md) · [Nested groups](groups.md) · [Locks](locking.md) · [Move, resize and rotate](transforms.md) |
 | `properties text` | [Colors](colors.md) · [Strokes, edges and opacity](properties.md) · [Copy a style](style-clipboard.md) · [Text and labels](text.md) · [Fonts and alignment](typography.md) |
 | `import images` | [Import and drop](import.md) · [Clipboard and delayed paste](clipboard.md) · [Crop and mirror](crop.md) |
 | `navigation` | [Find](find.md) · [Zoom and pan](navigation.md) · [Minimap](minimap.md) · [Return to content](return-to-content.md) |
-| `export svg` | [Preview and area](export.md) · [PNG pixels](png.md) · [Standalone SVG](svg.md) · [ZIP and folders](batch-export.md) |
-| `settings layout layers` | [Main menu and paper](main-menu.md) · [Context menus](context-menu.md) · [Shortcuts and help](shortcuts.md) · [Theme](theme.md) · [Export preferences](settings.md) · [Panel layout](../../editor-ui/SKILL.md) |
+| `export svg` | [Preview and area](export.md) · [PNG pixels](png.md) · [Standalone SVG](svg.md) |
+| `settings layout layers` | [Main menu and paper](main-menu.md) · [Context menus](context-menu.md) · [Shortcuts and help](shortcuts.md) · [Theme](theme.md) · [Resolution](settings.md) · [Panel layout](../../editor-ui/SKILL.md) |
 | `mobile` | [Touch, rotation and on-screen keyboard](mobile.md) |
 | `workflows` | [Cross-feature checks](workflows.md) · [Failures, retry and recovery](recovery.md) |
 

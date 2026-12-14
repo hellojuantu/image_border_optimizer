@@ -21,7 +21,7 @@ test('50 nudges evict rectangle creation and can all be undone and redone', asyn
     assert.deepEqual((await boardPanel(page)).layers, [])
     await redo.click()
     await expectOffset(0)
-    await page.locator('.layer-label').click()
+    await page.locator('.canvas-objects button').press('Space')
     for (let i = 0; i < limit; i++) {
         await page.keyboard.press('ArrowRight')
     }

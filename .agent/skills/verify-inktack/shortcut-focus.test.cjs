@@ -17,7 +17,7 @@ test('the ContextMenu key opens canvas and layer actions and Escape returns focu
     await page.keyboard.press('r')
     await drag(page, [340, 180], [480, 260])
     await page.keyboard.press('Escape')
-    const row = page.getByRole('region', {name: 'Layers'}).getByRole('button', {name: 'Rectangle', exact: true})
+    const row = page.getByRole('group', {name: 'Canvas objects'}).getByRole('button', {name: 'Rectangle', exact: true})
     await row.press('ContextMenu')
     const menu = page.getByRole('menu', {name: 'Layer actions'})
     await menu.getByRole('menuitem', {name: 'Duplicate'}).and(page.locator(':focus')).waitFor()

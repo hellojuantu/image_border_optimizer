@@ -14,7 +14,7 @@ Chrome 159.0.8154.58 on macOS, comparing the production editor at `a24c39e` with
 
 The local page test uses fresh browser contexts, checks the welcome state and opens the menu. Production startup scripts shrank from 132,711 to 77,161 bytes when gzipped. Network latency, actual transfer compression and presentation to a physical display are outside the measurement.
 
-In a separate CPU profile, reconciliation and patching dominated repeated updates. Each timed run changes a sibling counter 2,500 times with a reused list or 200 times with a rebuilt list. The test checks the final counter, row count, text and node identity. Reuse skips the stable branch. The editor uses this for SVG icons. An interactive layer list still handles selection, sorting, focus and scrolling.
+In a separate CPU profile, reconciliation and patching dominated repeated updates. Each timed run changes a sibling counter 2,500 times with a reused list or 200 times with a rebuilt list. The test checks the final counter, row count, text and node identity. Reuse skips the stable branch. The editor uses this for SVG icons. Keyboard navigation uses a keyed button for each object on the canvas.
 
 ## Canvas
 

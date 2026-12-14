@@ -14,7 +14,7 @@ Start with a fresh blank board. Find **Undo** and **Redo** beside the zoom contr
 1. Draw one rectangle with R. Zoom in, select **Hand** and pan 80 pixels right and down. Click **Undo** once. The rectangle disappears, Undo becomes disabled and the view and Hand tool stay put. **Redo** restores the rectangle at the panned location.
 2. Undo again and draw an ellipse with O. Redo should be disabled. Reload. Only Ellipse should remain, with an empty undo stack. Select it and move it to prove the restored layer is editable.
 3. On a fresh canvas press T, click and type `Caption`. Choose **Select**, select Caption and note **Font size**. Type `42` there and press Ctrl+Z inside the field. The layer must remain. Set the size to `36` and click **Undo**. Reselect Caption and check its original size. Undo again to remove all of Caption, then press Ctrl+Y to restore it.
-4. On a new board draw Rectangle, create a second canvas and insert `test/fixtures/tile.png`. Quickly undo twice and redo twice. Expect Rectangle on the first canvas and tile.png on the second. Return to the first canvas and undo the import. The first canvas stays active. Another Undo removes the second canvas.
+4. On a new board draw a rectangle, then import `test/fixtures/tile.png`. Quickly undo twice and redo twice. Check both objects return. Undo the import and verify the rectangle remains.
 
 ```sh
 node --test test/history.test.cjs test/history_navigation.test.cjs test/width_commit.test.cjs test/pending_paste.test.cjs

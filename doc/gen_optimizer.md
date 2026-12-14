@@ -218,7 +218,7 @@ Use a stable `key` on each sibling that can move. A matching key and type preser
 
 The renderer leaves a longest increasing subsequence of existing nodes in place and moves the rest. For example, moving `A B C D` to `C D B A` keeps `C D` together and moves only `B` and `A`. Browsers with `moveBefore` preserve native focus during the move. The fallback restores focus and selection but can emit blur and focus events.
 
-For example, [LayerList](../src/components/layer_list.jsx) uses `<LayerRow key={shape} .../>` because each shape keeps its object identity. Use `key={record.id}` when a data refresh creates new objects for the same records.
+For example, [CanvasObjects](../src/components/canvas_objects.jsx) uses `<button key={shape} .../>` because each shape keeps its object identity. Use `key={record.id}` when a data refresh creates new objects for the same records.
 
 Create an object ref once per host. A class can declare `field = createRef()` and render `<input ref={this.field}/>`. In TypeScript use `createRef<HTMLInputElement>()`. Read `this.field.current` in a mount hook or event handler. It starts at `null`, points at the committed element and returns to `null` on release. A keyed reorder retains the same node. Keep the ref outside `render` so an update preserves the handle. The [drawing example](#build-a-drawing-app) passes a canvas directly to the engine through a ref.
 
@@ -310,7 +310,7 @@ A change under `Object.is` reaches consumers through skipped ancestors. Replace 
 
 - `memo(Component, compare?)` wraps a function component. Define the wrapper outside render to preserve its identity. The default comparison checks the same set of own enumerable string keys and compares each prop with `Object.is`. Local state, store updates, and context changes can still trigger a render.
 - A custom `compare(previous, next)` returns `true` to reuse the last rendered props. Include callbacks and children if they affect behavior. Skipping a changed callback can keep an old closure active.
-- `PureComponent` extends `GenComponent` and compares both props and state shallowly. `forceUpdate()` bypasses this check. [LayerRow](../src/components/layer_list.jsx) receives the mutable shape and separate values for the name, lock, group, selection, and move targets. Comparing the shape alone would miss edits made in place.
+- `PureComponent` extends `GenComponent` and compares both props and state shallowly. `forceUpdate()` bypasses this check. Pass changed values explicitly when a mutable object retains its identity.
 
 The [context tests](../test/gen_context.test.cjs) cover nested providers, skipped ancestors, custom comparisons, and independent roots.
 
@@ -502,7 +502,7 @@ The probes run without React Strict Mode. They do not cover development warnings
 ### How InkTack divides work
 
 - [Workspace](../src/main.jsx) owns the stable editor shell, startup status and pending operations. Each task has an identity. Completing a second import cannot hide progress for the first. A CSS delay avoids flashing an indicator on quick operations. A failed startup exposes a reload action.
-- [Toolbar](../src/components/app.jsx) renders the active tool and mobile panels. The same panel mode drives the toggle label, pressed state and layout. The welcome component requests a toolbar refresh when it mounts or leaves so image placement can measure the new layout immediately. FileMenu shares command behavior with the zoom menu. Changing the active paper keys a fresh settings component. The [welcome view](../src/components/welcome.jsx) derives its contrast directly from that paper.
+- [Toolbar](../src/components/app.jsx) renders the active tool and the mobile Properties toggle. FileMenu shares command behavior with the zoom menu. The [welcome view](../src/components/welcome.jsx) derives its contrast from the board background.
 - [Footer](../src/components/footer.jsx) owns zoom, the map toggle, its pointer events, and overview canvas. The overview projects the visible area and the bounds of the active canvas’s layers.
 - [History](../src/scene/history.jsx) owns the undo and redo stacks and their buttons. Edits and panel switches persist immediately. Continuous viewport changes share a pending write for up to 120 ms. Page exit flushes it. An abrupt browser crash can lose the last fraction of a second of navigation.
 - [MainScene](../src/scene/main_scene.jsx) connects these views with the canvas engine. The engine owns input, pixel ratio, and drawing. Browser APIs such as pointer capture, file pickers, and modal focus still need explicit calls.

@@ -20,7 +20,7 @@ node --test test/export_image.test.cjs test/export_svg_image.test.cjs test/expor
 3. Draw a 120 × 100 rectangle and place a distant image at 0% opacity. **Canvas** at 1× stays 160 × 140 px and saving remains enabled. For the imported pen in the SVG suite, check the blue stroke at (75, 75) in the transparent PNG preview even though its vertices lie outside the saved box.
 4. Crop a red 120 × 120 tile to its centered 60 × 60 blue square. Save at 3×. Sample (60, 150), (239, 150), (150, 60) and (150, 239). All four edges must be opaque blue. In the [mirrored group check](workflows.md), the paper PNG stays red at (140, 60) and white at (80, 60) after reopening the board.
 5. Select a 120 × 80 rectangle and choose **Transparent → 3×**. Delay **Copy PNG**, press Delete, deny the write and press Delete again. Focus stays inside the dialog and the layer survives. Retry with permission or save `Whiteboard.png` at 480 × 360 px. Its bytes must match the attempted copy. A null encoder result should show **Could not create a PNG.** and allow another save.
-6. Draw a 120 × 80 rectangle on Whiteboard and add a second canvas. Delay encoding a 1× PNG from the first row. Press Escape, delete that canvas and release the encoder. The file must still be `Whiteboard.png` at 160 × 120 px.
+6. Draw a 120 × 80 rectangle. Save the canvas at 1× and check that `Whiteboard.png` measures 160 × 120 px.
 
 ## Gotchas
 

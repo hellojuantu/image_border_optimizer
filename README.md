@@ -43,18 +43,16 @@ Open the [release flow](https://inktack.com/?demo=release). Double-click **Proto
 | Arrange a diagram | Drag a selection around several objects to group, align or resize them. Click a locked object and use the padlock beside it to unlock it. |
 | Add a reference image | Drag, paste or choose **Insert image**. Each file becomes an editable layer on the current canvas. Double-click to crop, then press **Enter** to apply or **Esc** to cancel. |
 | Find text or labels | Press **Ctrl+F** (**⌘F** on Mac). Use **Enter** and **Shift+Enter** to move between matches on this canvas. |
-| Explore another version | Choose **New canvas**. Switch between canvases in the sidebar or drag their handles to reorder them. |
+| Change the stacking order | Select an object and use **Layers** in the left panel. To reach an object under another, focus the canvas, press Tab, then use ↑ or ↓ and Space. |
 
 ## Save and share
 
-InkTack saves drafts in this browser. This release clears earlier drafts on upgrade and opens only version 4 `.board` files. Use **Save board** to keep an editable copy of all canvases in a `.board` file. It includes the original pixels of cropped images.
+InkTack saves one whiteboard in this browser. **Save board** downloads an editable `.board` file, including the original pixels of cropped images. **Open board** replaces the drawing. Undo once to bring it back. This release opens version 5 files and starts a fresh draft without importing earlier drafts.
 
 Click **Export** or press **Ctrl+Shift+E** (**⌘⇧E** on Mac) to preview a selection or the whole canvas. Choose a paper or transparent background.
 
 - **PNG** saves or copies the image at 1×, 2× or 3×.
 - **SVG** saves a scalable file or copies its markup. Shapes and text stay editable in vector tools. Imported images are embedded as PNGs after cropping. Text uses fonts available on the viewing device.
-
-Use the export button beside a canvas name to preview that canvas without switching to it. To export every canvas, choose **All** in the preview. InkTack applies the same format and background choice to every canvas. **Settings → Export mode** lets you save a ZIP or separate files in browsers with folder access.
 
 ## Run locally
 

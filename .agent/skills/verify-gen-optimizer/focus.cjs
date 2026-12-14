@@ -9,8 +9,8 @@ test('focus follows the moved layer and its order survives reload', async t => {
     const output = process.argv[2]
     const page = await editor(t)
     const trace = page.context().tracing
-    const layers = page.getByRole('region', {name: 'Layers'})
-    const labels = layers.locator('.layer-label')
+    const layers = page.getByRole('group', {name: 'Canvas objects'})
+    const labels = layers.getByRole('button')
     const rectangle = layers.getByRole('button', {name: 'Rectangle', exact: true})
     const capture = async name => {
         const prefix = path.join(output, name)
@@ -27,7 +27,10 @@ test('focus follows the moved layer and its order survives reload', async t => {
         await drag(page, [600, 190], [720, 320])
         assert.deepEqual(await labels.allInnerTexts(), ['Ellipse', 'Rectangle'])
         await capture('before')
-        await layers.getByRole('button', {name: 'Move up'}).last().click()
+        await page.locator('#id-canvas').press('Tab')
+        await page.keyboard.press('ArrowDown')
+        await page.keyboard.press('Shift+F10')
+        await page.getByRole('menuitem', {name: 'Move up'}).press('Enter')
         assert.deepEqual(await labels.allInnerTexts(), ['Rectangle', 'Ellipse'])
         const checkFocus = async () => {
             const focused = await labels.first().evaluate((node, first) => node === first && node === document.activeElement, original)
