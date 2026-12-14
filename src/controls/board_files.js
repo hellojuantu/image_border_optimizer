@@ -95,7 +95,11 @@ export function bindBoardFiles(page) {
             return key === 'e' ? exportImage : null
         }
 
-        return key === 's' ? save : key === 'o' ? chooseBoard : null
+        if (key === 's') {
+            return save
+        }
+
+        return key === 'o' ? chooseBoard : null
     }
 
     scene.listen(window, 'keydown', event => {

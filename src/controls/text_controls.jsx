@@ -216,13 +216,14 @@ export default class TextControls extends GenControls {
             }
         }
 
+        const newText = !this.container && !this.editing
         this.editor.render(
             <>
                 <div id={this.inputId} contentEditable="plaintext-only" role="textbox" aria-multiline="true"
                     className={this.container ? 'shape-text' : null} aria-label={this.container ? 'Shape label' : 'Text'}
                     aria-describedby="text-edit-hint" spellCheck="false"
                     data-x={this.container ? null : text.x} data-y={this.editing?.y}
-                    data-anchor-y={this.container || this.editing ? null : text.y}
+                    data-anchor-y={newText ? text.y : null}
                     data-value={text.text} data-font={text.font} style={{color: text.color}}
                     onBlur={rememberRange} onKeyDown={submit} onInput={edit}>
                     {text.text.replace(/\n$/, '\n\n')}
@@ -239,12 +240,11 @@ export default class TextControls extends GenControls {
     }
 
     pendingLabel() {
-        const input = e('#' + this.inputId)
-        if (!this.container || !input?.dataset.value.trim()) {
+        const {value, font} = e('#' + this.inputId).dataset
+        if (!value.trim()) {
             return null
         }
 
-        const {value, font} = input.dataset
         return {text: value, font, color: config.textColor.value, ...this.alignment}
     }
 

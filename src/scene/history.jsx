@@ -49,7 +49,7 @@ export function setupHistory(scene, capture, restore, persist) {
     let editing
     let navigation
     let pendingView
-    const busy = () => scene.optimizer.drawing || scene.page.exporting || scene.page.viewport?.pan
+    const busy = () => scene.optimizer.drawing || scene.page.exporting || scene.page.viewport.pan
 
     function update() {
         root.render(<HistoryButtons canUndo={past.length > 0} canRedo={future.length > 0} onUndo={undo} onRedo={redo}/>)
@@ -138,7 +138,6 @@ export function setupHistory(scene, capture, restore, persist) {
         }
     })
 
-    scene.saveDraft = save
     scene.lifetime.signal.addEventListener('abort', () => clearTimeout(pendingView), {once: true})
     scene.listen(window, 'pagehide', event => {
         if (event.persisted) {
@@ -162,4 +161,6 @@ export function setupHistory(scene, capture, restore, persist) {
     for (const type of ['input', 'submit', 'click', 'pointerup', 'dragend', 'keyup']) {
         scene.listen(document, type, save)
     }
+
+    return save
 }

@@ -79,7 +79,7 @@ export default class MainScene extends GenScene {
     }
 
     afterFrame() {
-        this.saveDraft?.()
+        this.saveDraft()
     }
 
     unmount() {
@@ -93,12 +93,14 @@ export default class MainScene extends GenScene {
 
     async restore() {
         const example = await bindExamples(this)
-        const index = await restoreDraft(this, example)
+        const restored = await restoreDraft(this, example)
         if (this.lifetime.signal.aborted) {
             return
         }
 
-        this.page.switchPanel(index)
+        this.saveDraft = restored.saveDraft
+        this.page.switchPanel(restored.index)
+        this.page.bindFileInput()
         if (this.initialSelection) {
             this.page.shapeControl.select(this.initialSelection)
             delete this.initialSelection
