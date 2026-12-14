@@ -205,7 +205,7 @@ export class GenScene {
     bindComponent<C extends Unmountable>(name: string, component: C): C
     getComponent<C extends Unmountable = Unmountable>(name: string): C | undefined
     unbindComponent(name: string): void
-    listen<K extends string>(target: EventTarget, type: K, callback: (event: DomEvent<K>) => void, capture?: boolean): void
+    listen<K extends string>(target: EventTarget, type: K, callback: (event: DomEvent<K>) => void, options?: boolean | AddEventListenerOptions): void
     unmount(): void
     draw(): void
     update(): void

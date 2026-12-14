@@ -1,21 +1,22 @@
 import {createRef} from '@inktack/gen-optimizer'
+import FileSaver from 'file-saver'
+
 import {mountControls} from '../components/app'
-import {decodeImage} from "../scene/images"
-import GenControls from "../gen_optimizer/gen_controls"
-import GenImage from "../gen_optimizer/gen_image"
-import Attribute from "../components/attribute"
-import LayerList from "../components/layer_list"
-import PanelSelector from "../components/panel_selector"
-import {config, persistedConfig, uploadConfig} from "../config/config"
-import {e} from "../gen_optimizer/gen_utils"
+import {decodeImage} from '../scene/images'
+import GenControls from '../gen_optimizer/gen_controls'
+import GenImage from '../gen_optimizer/gen_image'
+import Attribute from '../components/attribute'
+import LayerList from '../components/layer_list'
+import PanelSelector from '../components/panel_selector'
+import {config, persistedConfig, uploadConfig} from '../config/config'
+import {e} from '../gen_optimizer/gen_utils'
 import Viewport from './board'
 import {bindBoardFiles} from './board_files'
 import {bindClipboard} from './clipboard'
 import {shapeBounds} from './selection'
 import {renderPanel} from '../scene/render'
 import {layers} from '../scene/layers'
-import FileSaver from "file-saver"
-import {exportBatch} from "./export_batch"
+import {exportBatch} from './export_batch'
 
 const temporaryTools = new Set(['hand', 'eraser'])
 
@@ -244,7 +245,7 @@ export default class PageConfigControls extends GenControls {
                 const active = destination(event)
                 rail.classList.toggle('file-drop', active === rail)
                 this.canvas.classList.toggle('file-drop', active === this.canvas)
-            }, true)
+            }, {capture: true})
 
             this.scene.listen(target, 'dragleave', event => {
                 if (!target.contains(event.relatedTarget)) {
@@ -270,7 +271,7 @@ export default class PageConfigControls extends GenControls {
                     const position = destination(event) === rail ? undefined : this.scene.coordinates(event)
                     this.importImages(files, position)
                 }
-            }, true)
+            }, {capture: true})
         }
     }
 
@@ -365,7 +366,7 @@ export default class PageConfigControls extends GenControls {
         }
 
         for (const key of ['Control', 'Meta', 'Alt']) {
-            this.optimizer.registerAction(key, (status, event) => {
+            this.optimizer.registerAction(key, (_status, event) => {
                 if (modifierPoint && !event.repeat && (key !== 'Alt' || !gesture?.moving)) {
                     move(modifierPoint, event)
                 }

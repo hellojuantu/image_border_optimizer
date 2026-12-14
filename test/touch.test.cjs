@@ -143,7 +143,13 @@ test('rotating a phone after pinching preserves the center of the drawing', asyn
 test('touch contacts do not interrupt a stylus drawing or change its viewport', async t => {
     const {client, page, touch, rows} = await touchscreen(t)
     const pen = (type, y) => client.send('Input.dispatchMouseEvent', {
-        pointerType: 'pen', type, x: 440, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1,
+        pointerType: 'pen',
+        type,
+        x: 440,
+        y,
+        button: 'left',
+        buttons: type === 'mouseReleased' ? 0 : 1,
+        clickCount: 1,
     })
 
     await page.keyboard.press('p')

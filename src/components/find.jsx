@@ -1,7 +1,10 @@
 import {GenComponent} from '@inktack/gen-optimizer'
+
+import {layerText} from '../scene/layers'
 import {shapeBounds} from '../controls/selection'
 import {isFindShortcut} from '../controls/shortcuts'
 import {icon} from './icons'
+
 import '../public/css/find.css'
 
 function searchKey(text) {
@@ -53,7 +56,7 @@ export default class Find extends GenComponent {
             return
         }
 
-        const matches = page.panel.shapes.filter(shape => searchKey(shape.label?.text ?? shape.text ?? '').includes(query))
+        const matches = page.panel.shapes.filter(shape => searchKey(layerText(shape) ?? '').includes(query))
         if (!matches.length) {
             this.clearMatch(0)
             return
@@ -101,8 +104,10 @@ export default class Find extends GenComponent {
         let target
         if (cramped) {
             target = {
-                x: offsetLeft + width / 2, y: (barBottom + offsetTop + height) / 2,
-                width: Math.max(1, width - 12), height: Math.max(1, offsetTop + height - barBottom - 12),
+                x: offsetLeft + width / 2,
+                y: (barBottom + offsetTop + height) / 2,
+                width: Math.max(1, width - 12),
+                height: Math.max(1, offsetTop + height - barBottom - 12),
             }
         } else {
             target = {x: (left + right) / 2, y: (top + bottom) / 2, width: right - left, height: bottom - top}

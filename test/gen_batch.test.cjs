@@ -51,7 +51,7 @@ test('sibling hooks see the whole commit and callback updates wait for the next 
 test('functional updaters receive the instance and incoming props', async () => {
     const {GenComponent} = require('@inktack/gen-optimizer')
     const counter = new GenComponent().buildWith({step: 1})
-    counter.setState(function (state, props) {
+    counter.setState(function (_state, props) {
         return {receiver: this === counter, previous: this?.props?.step, next: props.step}
     })
 

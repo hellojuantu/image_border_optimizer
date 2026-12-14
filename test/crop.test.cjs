@@ -91,7 +91,12 @@ test('crop previews can be cancelled even mid-drag, and rotated handles track zo
     await drag(page, [580, 140], [540, 200])
     await page.getByRole('button', {name: 'Apply crop'}).click()
     assert.deepEqual(await layer(page), {
-        ...initial, x: 445, y: 245, w: 90, h: 60, crop: {x: .25, y: .25, w: .75, h: .75},
+        ...initial,
+        x: 445,
+        y: 245,
+        w: 90,
+        h: 60,
+        crop: {x: .25, y: .25, w: .75, h: .75},
     })
 })
 

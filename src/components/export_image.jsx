@@ -1,9 +1,11 @@
 import {useLayoutEffect, useMemo, useRef, useState} from '@inktack/gen-optimizer'
+
 import {cloneLayers} from '../scene/draft'
 import {drawingBounds, exportSize, renderPanel} from '../scene/render'
 import {renderSvg} from '../scene/svg'
 import {svgSizeError} from '../scene/svg_image'
 import {createDialog} from './dialog'
+
 import '../public/css/export_image.css'
 
 function Options({label, choices, value, change}) {
@@ -13,8 +15,7 @@ function Options({label, choices, value, change}) {
             <div>
                 {choices.map(([option, name, disabled]) =>
                     <button type="button" aria-pressed={option === value} disabled={disabled}
-                        onClick={() => change(option)}>{name}</button>
-                )}
+                        onClick={() => change(option)}>{name}</button>)}
             </div>
         </div>
     )

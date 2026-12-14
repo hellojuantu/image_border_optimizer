@@ -22,11 +22,15 @@ export function radiusAt(target, x, y) {
 function ellipseProjection(x, y, rx, ry) {
     const scale = Math.hypot(x / rx, y / ry)
     if (scale > 1) {
-        const a = rx * rx, b = ry * ry
-        let low = 0, high = Math.hypot(rx * x, ry * y)
+        const a = rx * rx
+        const b = ry * ry
+        let low = 0
+        let high = Math.hypot(rx * x, ry * y)
         for (let i = 0; i < 48; i++) {
             const t = (low + high) / 2
-            if (Math.hypot(rx * x / (a + t), ry * y / (b + t)) > 1) {
+            const normalizedX = rx * x / (a + t)
+            const normalizedY = ry * y / (b + t)
+            if (Math.hypot(normalizedX, normalizedY) > 1) {
                 low = t
             } else {
                 high = t
@@ -41,13 +45,16 @@ function ellipseProjection(x, y, rx, ry) {
 
 function outlinePoint(shape, x, y) {
     const rx = shape.w / 2, ry = shape.h / 2
-    const dx = Math.abs(x), dy = Math.abs(y)
+    const dx = Math.abs(x)
+    const dy = Math.abs(y)
     if (shape instanceof GenCircle) {
         return ellipseProjection(x, y, rx, ry)
     }
 
     if (shape instanceof GenDiamond) {
-        const t = clamp(((rx - dx) * rx + dy * ry) / (rx * rx + ry * ry))
+        const projection = (rx - dx) * rx + dy * ry
+        const edgeLengthSquared = rx * rx + ry * ry
+        const t = clamp(projection / edgeLengthSquared)
         return {x: (x < 0 ? -1 : 1) * (1 - t) * rx, y: (y < 0 ? -1 : 1) * t * ry}
     }
 
@@ -156,7 +163,10 @@ export function pickBinding(shapes, x, y, route, {skip, fixed, constrained, othe
     const straight = route === 'Straight'
     const inside = radius < 1 - 1e-9
     const bind = (mode, point) => ({
-        target, mode, x: clamp(0.5 + point.x / w), y: clamp(0.5 + point.y / h),
+        target,
+        mode,
+        x: clamp(0.5 + point.x / w),
+        y: clamp(0.5 + point.y / h),
     })
 
     if (fixed || (inside && straight && !focus)) {
@@ -212,7 +222,9 @@ function exitDistance(shape, x, y, dx, dy) {
     if (shape instanceof GenCircle) {
         const a = dx * dx + dy * dy
         const b = x * dx + y * dy
-        return Math.max(0, (Math.sqrt(Math.max(0, b * b + a * (1 - x * x - y * y))) - b) / a)
+        const discriminant = b * b + a * (1 - x * x - y * y)
+        const distance = (Math.sqrt(Math.max(0, discriminant)) - b) / a
+        return Math.max(0, distance)
     }
 
     const exit = (p, d) => d ? (Math.sign(d) - p) / d : Infinity
@@ -221,6 +233,12 @@ function exitDistance(shape, x, y, dx, dy) {
     }
 
     return Math.max(0, Math.min(exit(x, dx), exit(y, dy)))
+}
+
+function offsetFromCenter(target, offset) {
+    const centerX = target.x + target.w / 2
+    const centerY = target.y + target.h / 2
+    return worldPoint(target, centerX + offset.x, centerY + offset.y)
 }
 
 export function resolveEndpoint(binding, point, other, route, loopbackOnRight, sameTarget) {
@@ -235,8 +253,8 @@ export function resolveEndpoint(binding, point, other, route, loopbackOnRight, s
     if (mode === 'orbit' && (route !== 'Straight' || (!dx && !dy))) {
         const edge = outlinePoint(target, x * target.w / 2, y * target.h / 2)
         const direction = normal(target, edge.x / target.w, edge.y / target.h)
-        const q = worldPoint(target, target.x + target.w / 2 + edge.x, target.y + target.h / 2 + edge.y)
-        return {x: q.x + direction.x * gap, y: q.y + direction.y * gap, direction, target}
+        const anchor = offsetFromCenter(target, edge)
+        return {x: anchor.x + direction.x * gap, y: anchor.y + direction.y * gap, direction, target}
     }
 
     if (route === 'Loopback') {
@@ -254,7 +272,9 @@ export function resolveEndpoint(binding, point, other, route, loopbackOnRight, s
     const direction = length ? {x: dx / length, y: dy / length} : {x: 1, y: 0}
     const local = rotatePoint(direction.x, direction.y, 0, 0, -target.angle)
     const rx = target.w / 2 + gap, ry = target.h / 2 + gap
-    const distance = exitDistance(target, x * target.w / (2 * rx), y * target.h / (2 * ry), local.x / rx, local.y / ry)
+    const startX = x * target.w / (2 * rx)
+    const startY = y * target.h / (2 * ry)
+    const distance = exitDistance(target, startX, startY, local.x / rx, local.y / ry)
     return {x: point.x + direction.x * distance, y: point.y + direction.y * distance, direction, target}
 }
 
@@ -289,7 +309,7 @@ export function drawTarget(context, candidate) {
         }
 
         for (const p of points) {
-            const mid = worldPoint(target, target.x + w / 2 + p.x, target.y + h / 2 + p.y)
+            const mid = offsetFromCenter(target, p)
             const snapped = binding.x === 0.5 + p.x / w && binding.y === 0.5 + p.y / h
             context.fillStyle = snapped ? '#6abdfc' : '#41414199'
             context.beginPath()

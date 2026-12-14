@@ -38,7 +38,8 @@ export default class ImageCrop {
         this.full = {
             x: x - (flipX ? 1 - crop.x - crop.w : crop.x) * w / crop.w,
             y: y - (flipY ? 1 - crop.y - crop.h : crop.y) * h / crop.h,
-            w: w / crop.w, h: h / crop.h,
+            w: w / crop.w,
+            h: h / crop.h,
         }
     }
 
@@ -106,7 +107,8 @@ export default class ImageCrop {
         shape.crop = {
             x: clamp(shape.flipX ? 1 - left - width : left, 0, 1 - width),
             y: clamp(shape.flipY ? 1 - top - height : top, 0, 1 - height),
-            w: width, h: height,
+            w: width,
+            h: height,
         }
     }
 

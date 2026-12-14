@@ -55,6 +55,7 @@ test('a board decoded during drawing is rejected without disturbing the gesture 
             await new Promise(resolve => window.resumeDecode = resolve)
         }
     })
+
     const picker = page.locator('#board-upload')
     await picker.setInputFiles(file)
     await page.waitForFunction(() => !!window.resumeDecode)
@@ -91,6 +92,7 @@ test('a failed board save reports an error and a retry downloads the unchanged d
             throw new Error('Cannot create download URL')
         }
     })
+
     await page.keyboard.press('Control+s')
     await page.getByText('Could not save this board.').waitFor()
     assert.deepEqual(downloads, [])

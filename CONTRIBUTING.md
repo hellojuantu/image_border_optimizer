@@ -20,3 +20,18 @@
 | Layout and input | [Editor UI](.agent/skills/editor-ui/SKILL.md) | `node --test test/mobile.test.cjs test/welcome_layout.test.cjs` |
 
 The proof commands write screenshots and logs to `.cache/verify/`. For changes to the editor UI, check both themes and a phone-sized viewport.
+
+## Readability checks
+
+Run `npm run lint` for ESLint and the [object contract checks](lint/contracts.mjs). Run `npm run lint:fix` to fix spacing and quotes, then review the diff. Run `node --test lint/*.test.cjs test/block_spacing.test.cjs` when changing the rules.
+
+The [ESLint configuration](eslint.config.mjs) applies common checks to application code, tests and verification scripts. Keep simple choices on one line. Use a leading underscore for a required but unused positional parameter. Preserve the original error when wrapping it.
+
+In `src` and `packages`, the project also checks the following.
+
+- [Calls](lint/calls.mjs) keep arguments together or put one per line. A multiline trailing callback or options object may follow inline arguments. Name a calculation with four operations, or two calculations with three each. Calls within arithmetic count toward the limit.
+- [Boolean arguments](lint/booleans.mjs) need names in calls with three or more arguments or multiple literal flags. Use `scene.listen(canvas, 'click', handler, {capture: true})`.
+- [Declarations](lint/declarations.mjs) stand alone, except short coordinate pairs. [Imports](lint/imports.mjs) group packages before local modules. Keep stylesheet and side effect imports in execution order.
+- The TypeScript compiler API checks JavaScript for undeclared fields on known records, repeated fallbacks and redundant guards. Dynamic writes and uncertain types limit what it can prove.
+
+`npm run lint:review` lists local functions whose callers always negate the result. Review side effects before changing their meaning. These suggestions do not block tests.

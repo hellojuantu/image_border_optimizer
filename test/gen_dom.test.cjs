@@ -9,7 +9,9 @@ test('a root owns its content and updates text, styles and attributes only when 
         const container = document.querySelector('main')
         const root = createRoot(container)
         const view = count => h('button', {
-            className: 'counter', disabled: true, 'aria-pressed': false,
+            className: 'counter',
+            disabled: true,
+            'aria-pressed': false,
             style: {color: 'red', '--size': '12px'},
         }, 'Count ', [[count], null, false], ' <b>')
 
@@ -30,8 +32,10 @@ test('a root owns its content and updates text, styles and attributes only when 
 
     assert.deepEqual(result, {
         initial: ['Count 0 <b>', 'counter', true, 'false', '12px'],
-        unchanged: 0, changes: ['characterData'],
-        updated: ['Ready', '', false, false, 'blue', ''], empty: true,
+        unchanged: 0,
+        changes: ['characterData'],
+        updated: ['Ready', '', false, false, 'blue', ''],
+        empty: true,
     })
 })
 

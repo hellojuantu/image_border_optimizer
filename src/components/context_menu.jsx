@@ -1,5 +1,7 @@
 import {element} from '@inktack/gen-optimizer'
+
 import {isFindShortcut, shortcutLabel} from '../controls/shortcuts'
+
 import '../public/css/context_menu.css'
 
 export function showContextMenu(page, trigger, x, y, position) {

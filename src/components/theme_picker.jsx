@@ -1,4 +1,5 @@
 import {useId, useLayoutEffect, useState, useSyncExternalStore} from '@inktack/gen-optimizer'
+
 import {applyTheme} from './theme'
 
 const storageKey = 'image-border-optimizer.theme'

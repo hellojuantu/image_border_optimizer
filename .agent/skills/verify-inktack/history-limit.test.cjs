@@ -25,6 +25,7 @@ test('50 nudges evict rectangle creation and can all be undone and redone', asyn
     for (let i = 0; i < limit; i++) {
         await page.keyboard.press('ArrowRight')
     }
+
     await expectOffset(limit)
 
     for (const [key, button, before, after] of [
@@ -35,6 +36,7 @@ test('50 nudges evict rectangle creation and can all be undone and redone', asyn
         for (let i = 0; i < limit - 1; i++) {
             await page.keyboard.press(key)
         }
+
         await page.keyboard.up('Control')
         await expectOffset(before)
         assert.ok(await button.isEnabled())

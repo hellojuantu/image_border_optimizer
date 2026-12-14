@@ -93,7 +93,11 @@ const library = example('reading-room', 'Library seat heatmap', [
         row.map((count, i) => {
             const level = Math.floor(count / 20)
             return rect(100 + i * 105, 143 + j * 61, 97, 53, String(count), {
-                color: shades[level], fill: shades[level], ink: level > 2 ? '#ffffff' : navy, weight: 600, size: 21,
+                color: shades[level],
+                fill: shades[level],
+                ink: level > 2 ? '#ffffff' : navy,
+                weight: 600,
+                size: 21,
             })
         }),
     ]),
@@ -172,11 +176,18 @@ const trig = example('sine-wave', 'From circle to sine wave', [
     arrow(361, 289, 879, 289, '', {color: muted}),
     text(340, 129, '1', 18, bold),
     text(330, 422, '−1', 18, bold),
-    [0, 90, 180, 270, 360].map((angle, i) => [
-        line(370 + i * 120, 290, 370 + i * 120, 298, {color: muted}),
-        text(363 + i * 120 - (i ? 11 : 0), 466, angle + '°', 18, {ink: muted}),
-    ]),
-    pen(Array.from({length: 121}, (_, i) => [370 + i * 4, 289 - 146 * Math.sin(i * Math.PI / 60)]), {color: teal, border: 5}),
+    [0, 90, 180, 270, 360].map((angle, i) => {
+        const x = 370 + i * 120
+        const labelX = x - (i ? 18 : 7)
+        return [
+            line(x, 290, x, 298, {color: muted}),
+            text(labelX, 466, angle + '°', 18, {ink: muted}),
+        ]
+    }),
+    pen(Array.from({length: 121}, (_, i) => {
+        const theta = i * Math.PI / 60
+        return [370 + i * 4, 289 - 146 * Math.sin(theta)]
+    }), {color: teal, border: 5}),
     line(219, sineHeight, 450, sineHeight, {pattern: 'Dashed', color: orange}),
     line(450, 289, 450, sineHeight, {color: orange, border: 4}),
     dot(219, sineHeight, 7, orange),
@@ -190,14 +201,30 @@ const carbon = example('carbon-12', 'Carbon-12 shell model', [
     oval(13, 18, 440, 440, '', {color: '#93b6ed', fill: '#f5f9ff', border: 3, group: 'outer'}),
     oval(109, 114, 248, 248, '', {color: '#93b6ed', fill: '#e3edfd', border: 3, group: 'inner'}),
     [0, 90, 180, 270, 45, 225].map((degrees, i) => {
-        const radius = i < 4 ? 220 : 124
+        const outer = i < 4
+        const radius = outer ? 220 : 124
         const theta = degrees * Math.PI / 180
-        return oval(215 + radius * Math.cos(theta), 220 + radius * Math.sin(theta), 36, 36, '−',
-            {color: blue, fill: blue, ink: '#ffffff', weight: 700, size: 24, group: i < 4 ? 'outer' : 'inner'})
+        const x = 215 + radius * Math.cos(theta)
+        const y = 220 + radius * Math.sin(theta)
+        const group = outer ? 'outer' : 'inner'
+        return oval(x, y, 36, 36, '−', {color: blue, fill: blue, ink: '#ffffff', weight: 700, size: 24, group})
     }),
-    [[1, 0, 1], [0, 1, 0, 1], [1, 0, 1], [0, 0]].map((row, j) =>
-        row.map((proton, i) => oval(214 + (i - (row.length - 1) / 2) * 40, 169 + j * 35, 38, 38, proton ? '+' : '',
-            {fill: proton ? '#d75435' : '#7b8fa9', color: '#ffffff', ink: '#ffffff', weight: 700, size: 22, group: 'nucleus'}))),
+    [[1, 0, 1], [0, 1, 0, 1], [1, 0, 1], [0, 0]].map((row, j) => {
+        const center = (row.length - 1) / 2
+        const y = 169 + j * 35
+        return row.map((proton, i) => {
+            const x = 214 + (i - center) * 40
+            const fill = proton ? '#d75435' : '#7b8fa9'
+            return oval(x, y, 38, 38, proton ? '+' : '', {
+                fill,
+                color: '#ffffff',
+                ink: '#ffffff',
+                weight: 700,
+                size: 22,
+                group: 'nucleus',
+            })
+        })
+    }),
     text(538, 7, 'Carbon-12', 36, bold),
     text(538, 68, 'A neutral atom', 21, {ink: muted}),
     [['#d75435', '6 protons', '+6'], ['#7b8fa9', '6 neutrons', '0'], [blue, '6 electrons', '−6']].map(([color, label, charge], i) => [

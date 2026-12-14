@@ -1,6 +1,8 @@
 import {element} from '@inktack/gen-optimizer'
+
 import {textAlignment} from '../gen_optimizer/gen_text'
 import {Choice} from './choice'
+
 import '../public/css/typography.css'
 
 const families = [

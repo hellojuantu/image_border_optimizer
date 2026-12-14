@@ -15,6 +15,7 @@ async function dropTile(page, includeGeneric = false) {
         dataTransfer.items.add(new File([png], 'tile.bin', {type: 'image/png'}))
         canvas.dispatchEvent(new DragEvent('drop', {dataTransfer, clientX: 440, clientY: 220}))
     }, includeGeneric)
+
     await page.getByRole('button', {name: 'tile.png', exact: true}).waitFor()
 }
 
@@ -34,6 +35,7 @@ for (const action of ['Cancel crop', 'Apply crop']) {
                 window.finishPaste = () => resolve([{types: ['text/plain'], getType: () => new Blob(['Late paste'])}])
             })
         })
+
         await dropTile(page)
         const [original] = (await boardPanel(page)).layers
         await page.mouse.click(350, 430, {button: 'right'})

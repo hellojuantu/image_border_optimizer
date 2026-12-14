@@ -1,6 +1,8 @@
 import {GenComponent} from '@inktack/gen-optimizer'
+
 import {mac, shortcutLabel} from '../controls/shortcuts'
 import {icon} from './icons'
+
 import '../public/css/selection.css'
 
 export class UnlockButton extends GenComponent {
@@ -98,8 +100,7 @@ export function SelectionBar({selection, actions}) {
     return (
         <div className="selection-bar">
             {groups > 1 && !selection.hasLocked && ['x', 'y'].map(axis =>
-                <Arrangement key={axis} axis={axis} count={groups} arrange={actions.arrange}/>
-            )}
+                <Arrangement key={axis} axis={axis} count={groups} arrange={actions.arrange}/>)}
             {buttons.map(([label, shortcut, enabled, run]) => enabled && (
                 <button key={label} type="button" title={label + ' (' + shortcut + ')'} onClick={run}>
                     {label}{mac && <kbd aria-hidden="true">{shortcut}</kbd>}

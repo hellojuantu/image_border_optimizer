@@ -48,6 +48,7 @@ async function measure(browser, directory) {
         const root = createRoot(host)
         const list = () => h('ol', null, Array.from({length: 250}, (_, i) =>
             h('li', {key: i}, h('button', {title: String(i)}, 'Layer ', i))))
+
         const rows = list()
         const measure = (rebuild, count) => {
             const update = i => root.render(h('div', null, h('output', null, i), rebuild ? list() : rows))

@@ -80,10 +80,14 @@ export default [
         ['Leader', 'Replica B', 'Replica C'].map((role, row) => [
             text(0, 183 + row * 89, role, 20, {weight: 600}),
             ['Created', 'Paid', 'Packed', 'Shipped', 'Delivered'].map((event, i) => {
-                const present = i < 5 - row
+                const x = 162 + i * 142
+                const y = 164 + row * 89
+                if (i >= 5 - row) {
+                    return rect(x, y, 130, 68, '', {pattern: 'Dashed', fill: 'none', opacity: 28})
+                }
+
                 const tone = i === 4 ? 'orange' : 'teal'
-                return rect(162 + i * 142, 164 + row * 89, 130, 68, present ? event : '',
-                    present ? {tone, size: 18} : {pattern: 'Dashed', fill: 'none', opacity: 28})
+                return rect(x, y, 130, 68, event, {tone, size: 18})
             }),
         ]),
         line(724, 114, 724, 433, {tone: 'purple', pattern: 'Dashed'}),

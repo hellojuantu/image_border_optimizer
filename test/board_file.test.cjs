@@ -35,7 +35,10 @@ async function drop(target, {name, buffer, mimeType}) {
         dataTransfer.items.add(new File([Uint8Array.from(bytes)], name, {type}))
         const box = element.getBoundingClientRect()
         element.dispatchEvent(new DragEvent('drop', {
-            dataTransfer, bubbles: true, clientX: box.x + box.width / 2, clientY: box.y + box.height / 2,
+            dataTransfer,
+            bubbles: true,
+            clientX: box.x + box.width / 2,
+            clientY: box.y + box.height / 2,
         }))
     }, {name, bytes: [...buffer], type: mimeType})
 }
@@ -62,7 +65,9 @@ test('the menu saves and reopens editable grouped connectors and image layers in
     assert.equal(await source.getByTitle('Unlock layer').count(), 3)
     await command(source, 'New canvas')
     await source.locator('#layer-upload').setInputFiles({
-        name: 'map.png', buffer: await readFile('test/fixtures/tile.png'), mimeType: 'image/png',
+        name: 'map.png',
+        buffer: await readFile('test/fixtures/tile.png'),
+        mimeType: 'image/png',
     })
 
     await source.locator('.layer-label').waitFor()
@@ -122,8 +127,16 @@ test('the menu saves and reopens editable grouped connectors and image layers in
 
 test('a labeled line survives opening, saving and reopening a board', async t => {
     const line = {
-        type: 'line', groupIds: [], fromX: 320, fromY: 180, toX: 480, toY: 260,
-        color: '#202124', border: 2, pattern: 'Solid', opacity: 100,
+        type: 'line',
+        groupIds: [],
+        fromX: 320,
+        fromY: 180,
+        toX: 480,
+        toY: 260,
+        color: '#202124',
+        border: 2,
+        pattern: 'Solid',
+        opacity: 100,
         label: {text: 'Review', font: '20px Arial', color: '#202124', textAlign: 'center'},
     }
 
@@ -273,7 +286,9 @@ test('a cleared font and a decodable image with a generic MIME type can round-tr
     await source.locator('#id-text').press('Escape')
     await command(source, 'New canvas')
     await source.locator('#layer-upload').setInputFiles({
-        name: 'tile.bin', mimeType: 'application/octet-stream', buffer: await readFile('test/fixtures/tile.png'),
+        name: 'tile.bin',
+        mimeType: 'application/octet-stream',
+        buffer: await readFile('test/fixtures/tile.png'),
     })
 
     await source.locator('.layer-label').waitFor()
@@ -290,20 +305,20 @@ test('a cleared font and a decodable image with a generic MIME type can round-tr
 })
 
 for (const [name, change] of [
-    ['version 2', board => board.version = 2],
-    ['version 3', board => board.version = 3],
-    ['conflicting group locks', (board, arrow) => arrow.locked = true],
-    ['invalid label alignment', (board, arrow, end) => end.label.textAlign = 'top'],
-    ['a legacy start ID', (board, arrow, end, start) => arrow.fromId = start.nodeId],
-    ['a legacy end ID', (board, arrow, end) => arrow.toId = end.nodeId],
-    ['a legacy inside field', (board, arrow) => arrow.inside = null],
-    ['a missing anchor target', (board, arrow) => arrow.toBinding.nodeId = 'missing'],
-    ['an unknown anchor mode', (board, arrow) => arrow.fromBinding.mode = 'edge'],
-    ['an incomplete anchor', (board, arrow) => delete arrow.fromBinding.x],
-    ['an out-of-range anchor', (board, arrow) => arrow.toBinding.y = 10.01],
-    ['an anchor outside the ellipse', (board, arrow) => Object.assign(arrow.toBinding, {mode: 'inside', x: 0, y: 0})],
-    ['an off-center auto anchor', (board, arrow) => Object.assign(arrow.fromBinding, {mode: 'auto', x: 0.25})],
-    ['an anchor on a rectangle', (board, arrow, end, start) => start.toBinding = arrow.toBinding],
+    ['version 2', ({board}) => board.version = 2],
+    ['version 3', ({board}) => board.version = 3],
+    ['conflicting group locks', ({arrow}) => arrow.locked = true],
+    ['invalid label alignment', ({end}) => end.label.textAlign = 'top'],
+    ['a legacy start ID', ({arrow, start}) => arrow.fromId = start.nodeId],
+    ['a legacy end ID', ({arrow, end}) => arrow.toId = end.nodeId],
+    ['a legacy inside field', ({arrow}) => arrow.inside = null],
+    ['a missing anchor target', ({arrow}) => arrow.toBinding.nodeId = 'missing'],
+    ['an unknown anchor mode', ({arrow}) => arrow.fromBinding.mode = 'edge'],
+    ['an incomplete anchor', ({arrow}) => delete arrow.fromBinding.x],
+    ['an out-of-range anchor', ({arrow}) => arrow.toBinding.y = 10.01],
+    ['an anchor outside the ellipse', ({arrow}) => Object.assign(arrow.toBinding, {mode: 'inside', x: 0, y: 0})],
+    ['an off-center auto anchor', ({arrow}) => Object.assign(arrow.fromBinding, {mode: 'auto', x: 0.25})],
+    ['an anchor on a rectangle', ({arrow, start}) => start.toBinding = arrow.toBinding],
 ]) {
     test('opening a board with ' + name + ' leaves the current drawing intact', async t => {
         const page = await editor(t)
@@ -315,7 +330,8 @@ for (const [name, change] of [
         const before = await save(page)
         const data = JSON.parse(before.buffer.subarray(4))
         assert.equal(data.panels[0].layers[0].groupIds.length, 1)
-        change(data, ...data.panels[0].layers)
+        const [arrow, end, start] = data.panels[0].layers
+        change({board: data, arrow, end, start})
         const header = Buffer.from(JSON.stringify(data))
         const buffer = Buffer.alloc(header.length + 4)
         buffer.writeUInt32BE(header.length)

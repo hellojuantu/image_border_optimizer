@@ -315,7 +315,10 @@ function patchComponent(parent, previous, view, owner) {
 
     const component = view.create(view.type)
     const item = {
-        view, component, children: [],
+        view,
+        component,
+        children: [],
+        removing: false,
         get node() {
             return this.anchor ?? this.children[0]?.node
         },
@@ -337,7 +340,7 @@ function patchComponent(parent, previous, view, owner) {
                 views.push({type: null, text: ''})
             }
 
-            item.children = reconcile(parent, item.children, views, component, true)
+            item.children = reconcile(parent, item.children, views, component, {nested: true})
             component[didPatch]?.()
         },
         unmount() {
@@ -354,7 +357,7 @@ function patchComponent(parent, previous, view, owner) {
     return item
 }
 
-function selectOptions(node, value, initial) {
+function selectOptions(node, value, {initial = false} = {}) {
     const selected = new Set(Array.isArray(value) ? value.map(String) : [String(value)])
     for (const option of node.options) {
         const match = selected.has(option.value)
@@ -378,7 +381,7 @@ function patchPortal(parent, previous, view, owner) {
     const {container} = view.props
     const sameTarget = previous?.view.props.container === container
     const before = sameTarget ? previous.children : []
-    const children = reconcile(container, before, view.children, owner, true)
+    const children = reconcile(container, before, view.children, owner, {nested: true})
     if (!before.length) {
         const nodes = []
         collectNodes(children, nodes)
@@ -426,7 +429,7 @@ function patch(parent, previous, view, owner, transfers) {
     patchProps(node, previous?.view.props ?? {}, props)
     if (!previous && props.defaultValue != null) {
         if (node.localName === 'select') {
-            selectOptions(node, props.defaultValue, true)
+            selectOptions(node, props.defaultValue, {initial: true})
         } else if ('defaultValue' in node) {
             node.defaultValue = props.defaultValue
         }
@@ -437,7 +440,7 @@ function patch(parent, previous, view, owner, transfers) {
     }
 
     if (props.value != null && node.localName === 'select' && node.multiple) {
-        selectOptions(node, props.value, false)
+        selectOptions(node, props.value)
     } else if (props.value != null && 'value' in node && node.value !== String(props.value)) {
         const editingNumber = node.type === 'number' && doc.activeElement === node && node.value !== ''
             && props.value !== '' && node.valueAsNumber === Number(props.value)
@@ -477,7 +480,7 @@ function collectNodes(items, nodes) {
     }
 }
 
-function reconcile(parent, previous, views, owner, nested = false) {
+function reconcile(parent, previous, views, owner, {nested = false} = {}) {
     if (!previous.length && !views.length) {
         return previous
     }

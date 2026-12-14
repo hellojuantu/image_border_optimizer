@@ -1,5 +1,7 @@
 import {GenComponent} from '@inktack/gen-optimizer'
+
 import {isFindShortcut} from '../controls/shortcuts'
+
 import '../public/css/file_menu.css'
 
 export default class CommandMenu extends GenComponent {
@@ -31,7 +33,7 @@ export default class CommandMenu extends GenComponent {
         return Array.from(this.menu.querySelectorAll('.command:not(:disabled, [hidden])'))
     }
 
-    componentDidUpdate(previousProps, previousState) {
+    componentDidUpdate(_previousProps, previousState) {
         const {open, initialIndex} = this.state
         if (open && (!previousState.open || initialIndex !== previousState.initialIndex)) {
             this.commands.at(initialIndex)?.focus()
@@ -113,7 +115,7 @@ export default class CommandMenu extends GenComponent {
             }
         }
 
-        this.listen(document, 'pointerdown', dismissOutside, true)
+        this.listen(document, 'pointerdown', dismissOutside, {capture: true})
         this.listen(document, 'focusin', dismissOutside)
         this.listen(window, 'blur', () => this.close())
         this.listen(window, 'resize', () => this.close())

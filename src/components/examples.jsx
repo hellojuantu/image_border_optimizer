@@ -1,7 +1,9 @@
 import {GenComponent, useLayoutEffect, useMemo, useRef, useState} from '@inktack/gen-optimizer'
+
 import {createDialog} from './dialog.jsx'
 import {restoreLayers} from '../scene/draft'
 import {renderPanel} from '../scene/render'
+
 import '../public/css/examples.css'
 
 async function loadExamples(scene) {

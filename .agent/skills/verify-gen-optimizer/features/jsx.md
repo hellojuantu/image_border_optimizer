@@ -23,4 +23,4 @@ node --test test/gen_package.test.cjs test/block_spacing.test.cjs
 
 ## Gotchas
 
-Set `TSC` to the TypeScript 5.9 executable if it is outside your PATH. An unused error directive means the compiler accepted an invalid call. Run the key cases through Babel because calling `h` directly skips the transform.
+The check runs the local TypeScript 5.9 compiler installed by `npm ci`. An unused error directive means the compiler accepted an invalid call. Run the key cases through Babel because calling `h` directly skips the transform.

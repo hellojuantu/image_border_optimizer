@@ -69,7 +69,7 @@ export function bindTouch(viewport) {
         if (touches.size === 2) {
             begin()
         }
-    }, true)
+    }, {capture: true})
 
     scene.listen(area, 'pointermove', event => {
         if (!touches.has(event.pointerId)) {
@@ -97,7 +97,7 @@ export function bindTouch(viewport) {
         view.x = anchor.x - x * 100 / view.zoom
         view.y = anchor.y - y * 100 / view.zoom
         viewport.refresh()
-    }, true)
+    }, {capture: true})
 
     function reset() {
         touches.clear()
@@ -125,7 +125,7 @@ export function bindTouch(viewport) {
     }
 
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
-        scene.listen(area, type, finish, true)
+        scene.listen(area, type, finish, {capture: true})
     }
 
     scene.listen(window, 'blur', () => {

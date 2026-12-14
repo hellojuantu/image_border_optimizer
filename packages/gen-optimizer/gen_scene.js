@@ -1,3 +1,4 @@
+import {listen} from './listen.js'
 import {runAll} from './run_all.js'
 
 export default class GenScene {
@@ -29,8 +30,8 @@ export default class GenScene {
         component?.unmount()
     }
 
-    listen(target, type, callback, capture = false) {
-        target.addEventListener(type, callback, {signal: this.lifetime.signal, capture})
+    listen(target, type, handler, options) {
+        listen(this.lifetime.signal, target, type, handler, options)
     }
 
     unmount() {

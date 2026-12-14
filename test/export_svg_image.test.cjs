@@ -14,26 +14,43 @@ async function imageBoard(t, opacity, sizePx = 160) {
     </svg>`)
 
     return openImage(page, asset, 'image/svg+xml', {
-        w: 120, h: 80, border: 6,
-        rounded: true, opacity, flipX: true, flipY: true, crop: {x: 0.25, y: 0.25, w: 0.5, h: 0.5},
+        w: 120,
+        h: 80,
+        border: 6,
+        rounded: true,
+        opacity,
+        flipX: true,
+        flipY: true,
+        crop: {x: 0.25, y: 0.25, w: 0.5, h: 0.5},
     })
 }
 
 async function openImage(page, asset, type, frame) {
     const layer = {
-        type: 'image', groupIds: [], x: -60, y: 90, border: 0, color: '#000000', opacity: 100, ...frame,
+        type: 'image',
+        groupIds: [],
+        x: -60,
+        y: 90,
+        border: 0,
+        color: '#000000',
+        opacity: 100,
+        ...frame,
         source: {name: 'tile.png', file: {type, size: asset.length, id: 0}},
     }
 
     const header = Buffer.from(JSON.stringify({
-        format: 'inktack', version: 4, index: 0,
+        format: 'inktack',
+        version: 4,
+        index: 0,
         panels: [{name: 'Tile', layers: [layer], paper: {color: '#ffffff', grid: false}}],
     }))
 
     const size = Buffer.alloc(4)
     size.writeUInt32BE(header.length)
     await page.locator('#board-upload').setInputFiles({
-        name: 'tile.board', mimeType: 'application/octet-stream', buffer: Buffer.concat([size, header, asset]),
+        name: 'tile.board',
+        mimeType: 'application/octet-stream',
+        buffer: Buffer.concat([size, header, asset]),
     })
 
     await page.locator('.layer-label').waitFor()
@@ -105,7 +122,9 @@ test('a fractional crop keeps alternating single-pixel stripes distinct in the d
     })
 
     await openImage(page, Buffer.from(asset), 'image/png', {
-        w: 300, h: 320, crop: {x: 0.5 / 16, y: 0, w: 15 / 16, h: 1},
+        w: 300,
+        h: 320,
+        crop: {x: 0.5 / 16, y: 0, w: 15 / 16, h: 1},
     })
 
     const [black, white] = await savedPixels(page, 'SVG', [[40, 120], [60, 120]])
@@ -147,7 +166,9 @@ test('3× PNG filtering stays inside the crop on every edge', async t => {
     })
 
     await openImage(page, Buffer.from(asset), 'image/png', {
-        w: 60, h: 60, crop: {x: 0.25, y: 0.25, w: 0.5, h: 0.5},
+        w: 60,
+        h: 60,
+        crop: {x: 0.25, y: 0.25, w: 0.5, h: 0.5},
     })
 
     const pixels = await savedPixels(page, 'PNG', [[60, 150], [239, 150], [150, 60], [150, 239]])

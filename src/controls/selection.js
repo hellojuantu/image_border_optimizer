@@ -50,7 +50,10 @@ function penPoints(shape) {
 function worldBounds(shape) {
     const {x, y, w, h, border, angle} = shape
     if (shape.vertices) {
-        let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity
+        let left = Infinity
+        let top = Infinity
+        let right = -Infinity
+        let bottom = -Infinity
         for (const [px, py] of penPoints(shape)) {
             left = Math.min(left, px)
             top = Math.min(top, py)
@@ -77,13 +80,16 @@ function worldBounds(shape) {
         return w * u + h * v
     }
 
-    const width = extent(cos, sin), height = extent(sin, cos)
+    const width = extent(cos, sin)
+    const height = extent(sin, cos)
     return {x: x + (w - width) / 2, y: y + (h - height) / 2, w: width, h: height}
 }
 
 function crossesUnitCircle([x, y], [endX, endY]) {
     const dx = endX - x, dy = endY - y
-    const t = Math.max(0, Math.min(1, -(x * dx + y * dy) / (dx * dx + dy * dy || 1)))
+    const lengthSquared = dx * dx + dy * dy
+    const projection = -(x * dx + y * dy) / (lengthSquared || 1)
+    const t = Math.max(0, Math.min(1, projection))
     return Math.hypot(x + t * dx, y + t * dy) <= 1
 }
 
@@ -163,7 +169,10 @@ function layerBounds(shape) {
 }
 
 export function shapeBounds(shapes) {
-    let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity
+    let left = Infinity
+    let top = Infinity
+    let right = -Infinity
+    let bottom = -Infinity
     for (const shape of shapes) {
         for (const {x, y, w, h} of layerBounds(shape)) {
             left = Math.min(left, x)
@@ -186,7 +195,8 @@ export function visibleIntersection(shape, view) {
     }
 
     const bounds = shapeBounds([shape])
-    const x = Math.max(view.x, bounds.x), y = Math.max(view.y, bounds.y)
+    const x = Math.max(view.x, bounds.x)
+    const y = Math.max(view.y, bounds.y)
     const right = Math.min(view.x + view.w, bounds.x + bounds.w)
     const bottom = Math.min(view.y + view.h, bounds.y + bounds.h)
     if (x >= right || y >= bottom) {
@@ -217,8 +227,7 @@ export function visibleIntersection(shape, view) {
             const label = labelLayout(shape, shape.label)
             const cx = label.x + textOffset(label.textAlign, label.w - label.width) + label.width / 2
             const center = worldPoint(shape, cx, label.y + label.h / 2)
-            const box = {x: center.x - label.width / 2, y: center.y - label.h / 2,
-                w: label.width, h: label.h, angle: shape.angle}
+            const box = {x: center.x - label.width / 2, y: center.y - label.h / 2, w: label.width, h: label.h, angle: shape.angle}
 
             const ink = shape.angle ? worldBounds(box) : box
             return overlaps(ink, view) ? ink : null

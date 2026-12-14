@@ -73,6 +73,7 @@ test('reopening Examples after observation recovers replaces fallback links with
         window.restoreObserver = window.IntersectionObserver
         window.IntersectionObserver = undefined
     })
+
     await open.click()
     const release = gallery.getByRole('link', {name: 'Release flow'})
     await release.waitFor()

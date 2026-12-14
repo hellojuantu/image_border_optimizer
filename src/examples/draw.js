@@ -17,7 +17,11 @@ function font(size, weight = 400) {
 
 function style({tone = 'gray', color, border = 2, opacity = 100, pattern = 'Solid', group, angle = 0}) {
     return {
-        color: color ?? palette[tone].color, border, opacity, pattern, angle: angle * Math.PI / 180,
+        color: color ?? palette[tone].color,
+        border,
+        opacity,
+        pattern,
+        angle: angle * Math.PI / 180,
         groupIds: group ? [group] : [],
     }
 }
@@ -28,8 +32,15 @@ function label(text, {ink = '#202124', size = 19, weight}) {
 
 function node(type) {
     return (x, y, w, h, title = '', options = {}) => ({
-        type, x, y, w, h, ...style(options), nodeId: options.id,
-        fill: options.fill ?? palette[options.tone ?? 'gray'].fill, label: label(title, options),
+        type,
+        x,
+        y,
+        w,
+        h,
+        ...style(options),
+        nodeId: options.id,
+        fill: options.fill ?? palette[options.tone ?? 'gray'].fill,
+        label: label(title, options),
     })
 }
 
@@ -48,14 +59,17 @@ export function line(fromX, fromY, toX, toY, options = {}) {
 
 export function arrow(x1, y1, x2, y2, title = '', options = {}) {
     return {
-        ...line(x1, y1, x2, y2, options), type: 'arrow', route: options.route ?? 'Straight',
+        ...line(x1, y1, x2, y2, options),
+        type: 'arrow',
+        route: options.route ?? 'Straight',
         label: label(title, {size: 16, ...options}),
     }
 }
 
 export function link(from, to, title = '', options = {}) {
     return nodes => {
-        const a = nodes.get(from), b = nodes.get(to)
+        const a = nodes.get(from)
+        const b = nodes.get(to)
         return {
             ...arrow(0, 0, 0, 0, title, options),
             fromBinding: outlineBinding(a, b, options.route),
@@ -67,8 +81,10 @@ export function link(from, to, title = '', options = {}) {
 export function pen(points, options = {}) {
     const xs = points.map(([x]) => x)
     const ys = points.map(([, y]) => y)
-    const x = Math.min(...xs), y = Math.min(...ys)
-    const w = Math.max(1, Math.max(...xs) - x), h = Math.max(1, Math.max(...ys) - y)
+    const x = Math.min(...xs)
+    const y = Math.min(...ys)
+    const w = Math.max(1, Math.max(...xs) - x)
+    const h = Math.max(1, Math.max(...ys) - y)
     const {angle, groupIds, color, border} = style(options)
     const vertices = points.map(([px, py]) => [(px - x) / w, (py - y) / h])
     return {type: 'pen', x, y, w, h, vertices, angle, groupIds, color, border}

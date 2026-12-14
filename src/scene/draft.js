@@ -158,11 +158,14 @@ export function cloneLayers(scene, shapes) {
 export function snapshot(scene) {
     const {textControl} = scene.page
     const panels = scene.panels.map(({id, name, shapes, view, paper}) => ({
-        id, name,
+        id,
+        name,
         view: {...view},
         paper: {...paper},
         layers: shapes.filter(shape => !shape.isDeleted() && !shape.isCreating()).map(shape => ({
-            ...layerData(shape, textControl), groupIds: shape.groupIds, locked: shape.locked || undefined,
+            ...layerData(shape, textControl),
+            groupIds: shape.groupIds,
+            locked: shape.locked || undefined,
         })),
     }))
 
@@ -172,8 +175,15 @@ export function snapshot(scene) {
         const input = document.getElementById(textControl.inputId)
         const {x, y, value, font} = input.dataset
         const layer = {
-            type: 'text', x: Number(x), y: Number(y), color: config.textColor.value,
-            text: value, font, ...textControl.alignment, ...rotation(textControl.editing), groupIds: textControl.editing?.groupIds ?? [],
+            type: 'text',
+            x: Number(x),
+            y: Number(y),
+            color: config.textColor.value,
+            text: value,
+            font,
+            ...textControl.alignment,
+            ...rotation(textControl.editing),
+            groupIds: textControl.editing?.groupIds ?? [],
         }
 
         const position = scene.panels[index].shapes.indexOf(textControl.editing)

@@ -1,7 +1,7 @@
 import {rotatePoint} from './rotation'
-import GenShape from "./gen_shape"
-import GenDragger from "./gen_dragger"
-import {config} from "../config/config"
+import GenShape from './gen_shape'
+import GenDragger from './gen_dragger'
+import {config} from '../config/config'
 
 const cursors = ['ew-resize', 'nwse-resize', 'ns-resize', 'nesw-resize']
 
@@ -46,7 +46,8 @@ export default class GenBox extends GenShape {
                 const cx = x + w / 2, cy = y + h / 2
                 return (nx, ny, shift, alt) => {
                     const delta = rotatePoint(nx - px, ny - py, 0, 0, -angle)
-                    const dx = right ? 1 : -1, dy = bottom ? 1 : -1
+                    const dx = right ? 1 : -1
+                    const dy = bottom ? 1 : -1
                     const scale = alt ? 2 : 1
                     let width = w + delta.x * dx * scale
                     let height = h + delta.y * dy * scale

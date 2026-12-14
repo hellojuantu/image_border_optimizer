@@ -16,7 +16,8 @@ function bidiSegments(line) {
     }
 
     const direction = document.createElement('bdi')
-    const ltr = '\u200e', rtl = '\u200f'
+    const ltr = '\u200e'
+    const rtl = '\u200f'
     for (let i = 1; i < parts.length; i += 2) {
         // Auto direction uses the first strong character. Look backwards for the last one.
         direction.textContent = [...parts[i - 1]].reverse().join('')
@@ -131,7 +132,10 @@ export function renderSvg(panel, images = new WeakMap()) {
         }
 
         if (shape.angle) {
-            const rotation = `rotate(${shape.angle * 180 / Math.PI} ${shape.x + shape.w / 2} ${shape.y + shape.h / 2})`
+            const degrees = shape.angle * 180 / Math.PI
+            const centerX = shape.x + shape.w / 2
+            const centerY = shape.y + shape.h / 2
+            const rotation = `rotate(${degrees} ${centerX} ${centerY})`
             root.append(svg('g', {transform: rotation}, node))
         } else {
             root.append(node)

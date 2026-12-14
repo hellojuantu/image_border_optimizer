@@ -1,7 +1,7 @@
 import {genRandomString, newId} from '../gen_optimizer/gen_utils'
 import {cloneLayers} from '../scene/draft'
 import {config} from '../config/config'
-import {layerId, layers} from '../scene/layers'
+import {layerName} from '../scene/layers'
 import {shapeBounds} from './selection'
 import {copyStyle, pasteStyle} from './layer_style'
 import GenText from '../gen_optimizer/gen_text'
@@ -68,7 +68,7 @@ export function bindClipboard(page) {
         }
 
         const selected = shapeControl.selectedLayers()
-        const text = selected.map(shape => shape.text || shape.label?.text || shape.image?.dataset.name || layers[layerId(shape)].name)
+        const text = selected.map(layerName)
         copied = {id: newId(), shapes: shapeControl.copySelection()}
         event.clipboardData.setData(layerFormat, copied.id)
         event.clipboardData.setData('text/plain', text.join('\n'))
@@ -112,10 +112,11 @@ export function bindClipboard(page) {
         return true
     }
 
-    async function readClipboard(position, imagesOnly = false) {
+    async function readClipboard({position, imagesOnly}) {
         const visit = page.canvasVisit
         const images = []
-        let text, id
+        let text
+        let id
         try {
             const items = await navigator.clipboard.read()
             for (const item of items) {
@@ -178,7 +179,7 @@ export function bindClipboard(page) {
         copyStyle: copySelectionStyle,
         pasteStyle: pasteSelectionStyle,
         pasteLayers,
-        paste: readClipboard,
-        pasteImage: () => readClipboard(null, true),
+        paste: position => readClipboard({position}),
+        pasteImage: () => readClipboard({imagesOnly: true}),
     }
 }

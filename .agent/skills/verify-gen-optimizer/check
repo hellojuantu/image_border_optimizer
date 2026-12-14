@@ -30,7 +30,7 @@ case "${1:-}" in
         roots=$(mktemp -d .cache/type-roots-XXXXXXXX)
         trap 'rmdir "$roots"' EXIT
         check_types() {
-            "${TSC:-tsc}" --strict --noEmit --target ES2022 --jsx react-jsx --jsxImportSource @inktack/gen-optimizer \
+            "${TSC:-./node_modules/.bin/tsc}" --strict --noEmit --target ES2022 --jsx react-jsx --jsxImportSource @inktack/gen-optimizer \
                 --typeRoots "$roots" "$@" "$dir/consumer.tsx"
         }
         check_types --module ESNext --moduleResolution bundler

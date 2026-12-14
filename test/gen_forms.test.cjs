@@ -11,7 +11,7 @@ test('uncontrolled fields keep edits across renders and reset to their initial d
             h('input', {defaultValue: text}),
             h('input', {type: 'checkbox', defaultChecked: checked}),
             h('textarea', {defaultValue: text}),
-            h('select', {defaultValue: value}, h('option', {value: 1}, 'One'), h('option', {value: 2}, 'Two')),
+            h('select', {defaultValue: value}, h('option', {value: 1}, 'One'), h('option', {value: 2}, 'Two'))
         ))
 
         render('a', 'Draft', true, 2)
@@ -67,8 +67,11 @@ test('multiple selections restore controlled options and preserve uncontrolled e
     })
 
     assert.deepEqual(result, {
-        initial: [['1', '3'], ['1', '3']], edited: [['1', '3'], ['2']], reset: ['1', '3'],
-        changed: [['2', '4']], cleared: [[]],
+        initial: [['1', '3'], ['1', '3']],
+        edited: [['1', '3'], ['2']],
+        reset: ['1', '3'],
+        changed: [['2', '4']],
+        cleared: [[]],
     })
 })
 

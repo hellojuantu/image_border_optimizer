@@ -277,7 +277,7 @@ export default class GenOptimizer {
             try {
                 this.destroy()
             } catch (cleanup) {
-                throw new AggregateError([error, cleanup], 'Scene startup and cleanup failed')
+                throw new AggregateError([error, cleanup], 'Scene startup and cleanup failed', {cause: cleanup})
             }
 
             throw error

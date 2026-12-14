@@ -11,7 +11,11 @@ export default {
         link('prototype', 'ready', '', stroke),
         link('ready', 'publish', 'Yes', {...stroke, ink: palette.green.color}),
         link('ready', 'prototype', 'No, revise', {
-            route: 'Loopback', tone: 'red', border: 3, size: 18, ink: palette.red.color,
+            route: 'Loopback',
+            tone: 'red',
+            border: 3,
+            size: 18,
+            ink: palette.red.color,
         }),
         text(319, 188, 'Release flow', 34, stroke),
         pen([[322, 240], [360, 237], [397, 235], [430, 235], [466, 237], [513, 242]], {tone: 'blue', border: 3}),

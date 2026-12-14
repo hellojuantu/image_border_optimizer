@@ -1,5 +1,7 @@
 import {GenComponent} from '@inktack/gen-optimizer'
+
 import {inks} from '../config/config'
+
 import '../public/css/color_picker.css'
 
 const fills = {Clear: 'none', Rose: '#ffe2e1', Sand: '#ffedc1', Mint: '#d6f4e4', Sky: '#dceaff', Lilac: '#ebe2ff'}
@@ -73,7 +75,7 @@ class ColorPicker extends GenComponent {
             }
         }
 
-        this.listen(document, 'pointerdown', dismiss, true)
+        this.listen(document, 'pointerdown', dismiss, {capture: true})
         this.listen(document, 'focusin', dismiss)
         this.popup.showPopover()
         this.place()

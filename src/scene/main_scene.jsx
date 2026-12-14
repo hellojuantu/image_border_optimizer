@@ -1,14 +1,15 @@
+import {GenScene} from '@inktack/gen-optimizer'
+
 import {config} from '../config/config'
 import {bindExamples} from '../components/examples.jsx'
 import Welcome from '../components/welcome'
-import {GenScene} from '@inktack/gen-optimizer'
 import GenMessage from '../gen_optimizer/gen_message'
-import {restoreDraft} from "./draft"
-import TextControls from "../controls/text_controls"
+import {restoreDraft} from './draft'
+import TextControls from '../controls/text_controls'
 import {prepareBoard} from '../controls/board'
 import {newId} from '../gen_optimizer/gen_utils'
-import ShapeControls from "../controls/shape_controls"
-import PageConfigControls from "../controls/page_config_controls"
+import ShapeControls from '../controls/shape_controls'
+import PageConfigControls from '../controls/page_config_controls'
 
 export default class MainScene extends GenScene {
     constructor(optimizer, run) {
@@ -37,7 +38,9 @@ export default class MainScene extends GenScene {
 
     createPanel(name = this.nextCanvasName(), id = newId()) {
         return {
-            id, name, shapes: [],
+            id,
+            name,
+            shapes: [],
             view: {x: 0, y: 0, zoom: 100},
             paper: {color: '#ffffff', grid: false},
         }

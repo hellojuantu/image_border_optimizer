@@ -1,4 +1,5 @@
 import {GenComponent} from '@inktack/gen-optimizer'
+
 import '../public/css/choice.css'
 
 let serial = 0
@@ -27,7 +28,7 @@ class ChoiceList extends GenComponent {
             if (!button.contains(event.target) && !list.contains(event.target)) {
                 onClose()
             }
-        }, true)
+        }, {capture: true})
 
         this.listen(window, 'resize', onClose)
         this.listen(window, 'blur', onClose)
@@ -41,7 +42,7 @@ class ChoiceList extends GenComponent {
                     place(list, button)
                 }
             }
-        }, true)
+        }, {capture: true})
     }
 
     componentDidUpdate(previous) {

@@ -143,3 +143,45 @@ test('teardown stops sibling elements and cancels a pointer press during focus',
     await page.locator('canvas').click()
     assert.equal(await page.locator('output').textContent(), 'false')
 })
+
+test('scene listeners honor capture, once and lifetime for both options and boolean callers', async t => {
+    const page = await openRuntime(t)
+    const events = await page.evaluate(async () => {
+        const {GenOptimizer, GenScene} = await import('/index.js')
+        const canvas = document.querySelector('canvas')
+        const engine = new GenOptimizer(canvas)
+        const scene = new GenScene(engine)
+        const calls = []
+        scene.listen(document, 'ping', () => calls.push('bubble'), {capture: false, once: true})
+        scene.listen(document, 'ping', () => calls.push('capture'), true)
+        scene.listen(canvas, 'ping', () => calls.push('target'))
+        const ping = () => canvas.dispatchEvent(new Event('ping', {bubbles: true}))
+        ping()
+        ping()
+        scene.unmount()
+        ping()
+        engine.destroy()
+        return calls
+    })
+
+    assert.deepEqual(events, ['capture', 'target', 'bubble', 'capture', 'target'])
+})
+
+test('listeners stop when either the caller or the owner aborts', () => {
+    const {GenScene, GenComponent} = require('@inktack/gen-optimizer')
+    for (const owner of [new GenScene({}), new GenComponent().buildWith()]) {
+        const target = new EventTarget()
+        const first = new AbortController()
+        const second = new AbortController()
+        const seen = []
+        owner.listen(target, 'ping', () => seen.push(1), {signal: first.signal})
+        owner.listen(target, 'ping', () => seen.push(2), {signal: second.signal})
+        target.dispatchEvent(new Event('ping'))
+        first.abort()
+        target.dispatchEvent(new Event('ping'))
+        owner.unmount()
+        target.dispatchEvent(new Event('ping'))
+        assert.deepEqual(seen, [1, 2, 2])
+        assert.equal(second.signal.aborted, false)
+    }
+})

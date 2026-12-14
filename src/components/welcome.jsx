@@ -1,6 +1,8 @@
 import {GenComponent} from '@inktack/gen-optimizer'
+
 import {shortcutLabel} from '../controls/shortcuts'
 import {icon} from './icons'
+
 import '../public/css/welcome.css'
 
 function contrast(color) {
