@@ -45,6 +45,7 @@ async function navigateBack(page, releasePointer = false) {
     if (releasePointer) {
         await page.mouse.up()
     }
+
     await page.goBack({waitUntil: 'commit'})
     await page.locator('#app[aria-busy=false]').waitFor({state: 'attached'})
     const {events, reasons} = await page.evaluate(() => ({
@@ -115,6 +116,7 @@ test('Back after leaving a resize mid-gesture keeps the last completed bounds', 
     await page.mouse.move(280, 110, {steps: 4})
     await page.waitForFunction(() => document.querySelector('#id-canvas').getContext('2d')
         .getImageData(320, 110, 1, 1).data[3] > 0)
+
     await navigateBack(page, true)
     await page.mouse.move(520, 290)
     const [rect] = await savedLayers(page)

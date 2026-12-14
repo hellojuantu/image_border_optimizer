@@ -167,19 +167,30 @@ test('SVG keeps the trailing glyph at its canvas position after control characte
 test('PNG and SVG frame imported pen ink outside its nominal box', async t => {
     const page = await editor(t)
     const pen = {
-        type: 'pen', x: 0, y: 0, w: 100, h: 100, vertices: [[50, 0], [51, 1]],
-        color: '#245dd1', border: 10, groupIds: [],
+        type: 'pen',
+        x: 0,
+        y: 0,
+        w: 100,
+        h: 100,
+        vertices: [[50, 0], [51, 1]],
+        color: '#245dd1',
+        border: 10,
+        groupIds: [],
     }
 
     const header = Buffer.from(JSON.stringify({
-        format: 'inktack', version: 4, index: 0,
+        format: 'inktack',
+        version: 4,
+        index: 0,
         panels: [{name: 'Stroke', layers: [pen], paper: {color: '#ffffff', grid: false}}],
     }))
 
     const size = Buffer.alloc(4)
     size.writeUInt32BE(header.length)
     await page.locator('#board-upload').setInputFiles({
-        name: 'stroke.board', mimeType: 'application/octet-stream', buffer: Buffer.concat([size, header]),
+        name: 'stroke.board',
+        mimeType: 'application/octet-stream',
+        buffer: Buffer.concat([size, header]),
     })
 
     await page.locator('.layer-label').waitFor()

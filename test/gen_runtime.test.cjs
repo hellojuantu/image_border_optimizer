@@ -15,7 +15,7 @@ test('a standalone canvas handles pointer and keyboard input, then releases the 
             }
         }
         scene.bindComponent('status', new Status(scene)).buildWith()
-        engine.registerPointer((event, action, {x, y}) => {
+        engine.registerPointer((_event, action, {x, y}) => {
             if (action === 'down') {
                 output.append(x + ',' + y + ' ')
             }
@@ -97,7 +97,8 @@ test('explicit keys retain nodes across object replacement and reject duplicate 
         }
 
         return {
-            retained: parent.lastChild === original, error,
+            retained: parent.lastChild === original,
+            error,
             names: Array.from(parent.children, node => node.textContent),
         }
     })
@@ -120,7 +121,7 @@ test('input, resize and frame requests wait for the scene to restore', async t =
         scene.draw = () => output.append('draw' + engine.ratio + ' ')
         scene.afterFrame = () => output.append('frame ')
         engine.registerAction('k', status => output.append(status + ' '))
-        engine.registerPointer((event, action) => {
+        engine.registerPointer((_event, action) => {
             if (action === 'down') {
                 output.append('click ')
             }

@@ -289,6 +289,7 @@ async function verify(page, scheme, output, steps) {
         page.waitForEvent('download'),
         dialog.getByRole('button', {name: 'Save PNG'}).click(),
     ])
+
     const file = path.join(output, 'selection.png')
     await download.saveAs(file)
     const samples = await page.evaluate(async bytes => {
@@ -297,6 +298,7 @@ async function verify(page, scheme, output, steps) {
         ctx.drawImage(image, 0, 0)
         return [image.width, image.height, ...[0, 42, 60].map(x => [...ctx.getImageData(x, 80, 1, 1).data])]
     }, [...await readFile(file)])
+
     assert.deepEqual(samples, [460, 248, [0, 0, 0, 0], [22, 131, 91, 255], [214, 244, 228, 255]], file)
     console.log('Verified', file, 'transparent 2× selection')
     await dialog.waitFor({state: 'hidden'})
@@ -354,6 +356,7 @@ async function main(mode) {
             '  list                   Print feature groups and test files as JSON\n' +
             '  run GROUP...           Run the union of named groups, for example run history import\n' +
             '  proof                  Capture both themes and run every editor group\n\n' + help)
+
         return
     }
 

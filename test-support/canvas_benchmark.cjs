@@ -8,8 +8,18 @@ function imageBoard(count) {
     const source = {name: 'tile.png', file: {id: 0, size: image.length, type: 'image/png'}}
     const side = Math.sqrt(count)
     const layers = Array.from({length: count}, (_, i) => ({
-        type: 'image', source, groupIds: [], w: 320, h: 180, border: 4, opacity: 100, color: '#057b83',
-        x: i % side * 480, y: Math.floor(i / side) * 320, rounded: true, angle: (i % 7 - 3) / 32,
+        type: 'image',
+        source,
+        groupIds: [],
+        w: 320,
+        h: 180,
+        border: 4,
+        opacity: 100,
+        color: '#057b83',
+        x: i % side * 480,
+        y: Math.floor(i / side) * 320,
+        rounded: true,
+        angle: (i % 7 - 3) / 32,
     }))
 
     const panel = {name: 'Sheet.png', paper: {color: '#ffffff', grid: false}, layers}
@@ -69,7 +79,13 @@ async function replay({pen, frames}) {
         const x = pen ? 630 + 240 * Math.sin(i / 113) : 500 + 4 * (i % 79)
         const y = pen ? 350 + 170 * Math.sin(i / 47) : 350 + 2 * (i % 61)
         target.dispatchEvent(new PointerEvent('pointermove', {
-            pointerId: 1, pointerType: 'mouse', isPrimary: true, bubbles: true, clientX: x, clientY: y, buttons: pen ? 1 : 4,
+            pointerId: 1,
+            pointerType: 'mouse',
+            isPrimary: true,
+            bubbles: true,
+            clientX: x,
+            clientY: y,
+            buttons: pen ? 1 : 4,
         }))
     }
 

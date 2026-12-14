@@ -41,6 +41,7 @@ const journeys = {
 function suites() {
     const all = Object.fromEntries(Object.entries(groups).map(([name, tests]) =>
         [name, tests.map(test => 'test/' + test + '.test.cjs')]))
+
     const skill = '.agent/skills/verify-inktack/'
     all.layout = ['.agent/skills/editor-ui/layout.test.cjs']
     for (const [group, tests] of Object.entries(journeys)) {
@@ -51,6 +52,7 @@ function suites() {
     const missing = ['test/', skill, '.agent/skills/editor-ui/'].flatMap(dir =>
         readdirSync(dir).filter(file => file.endsWith('.test.cjs')).map(file => dir + file))
         .filter(file => !file.startsWith('test/gen_') && file !== 'test/block_spacing.test.cjs' && !mapped.has(file))
+
     if (missing.length) {
         throw new Error('Add the unmapped editor suites to suites.cjs and the feature map: ' + missing.join(', '))
     }

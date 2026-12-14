@@ -87,14 +87,15 @@ test('pen ink from imported vertices outside nominal frame stays visible and sel
     const [file] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Control+s')])
     const bytes = await readFile(await file.path())
     const board = JSON.parse(bytes.subarray(4))
-    board.panels[0].layers.push({type: 'pen', x: 0, y: 0, w: 100, h: 100,
-        vertices: [[50, 0], [51, 1]], color: '#245dd1', border: 10, groupIds: []})
+    board.panels[0].layers.push({type: 'pen', x: 0, y: 0, w: 100, h: 100, vertices: [[50, 0], [51, 1]], color: '#245dd1', border: 10, groupIds: []})
 
     const header = Buffer.from(JSON.stringify(board))
     const size = Buffer.alloc(4)
     size.writeUInt32BE(header.length)
     await page.locator('#board-upload').setInputFiles({
-        name: 'legacy.board', mimeType: 'application/octet-stream', buffer: Buffer.concat([size, header]),
+        name: 'legacy.board',
+        mimeType: 'application/octet-stream',
+        buffer: Buffer.concat([size, header]),
     })
 
     await page.locator('.layer-label').waitFor()

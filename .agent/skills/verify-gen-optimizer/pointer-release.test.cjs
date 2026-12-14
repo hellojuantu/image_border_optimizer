@@ -8,6 +8,7 @@ test('release over a neighboring canvas uses the origin and stops on destruction
         <style>canvas { position: absolute; left: 50px; top: 30px } #b { left: 450px }</style>
         <canvas id="a"></canvas><canvas id="b"></canvas>
     `)
+
     await page.evaluate(async () => {
         const {GenOptimizer, GenScene} = await import('/index.js')
         window.events = []
@@ -18,6 +19,7 @@ test('release over a neighboring canvas uses the origin and stops on destruction
                     window.events.push([canvas.id, event.target.id, event.type, point.x, point.y])
                 }
             })
+
             await engine.runWithScene(new GenScene(engine))
             if (canvas.id === 'a') {
                 canvas.addEventListener('pointermove', event => canvas.releasePointerCapture(event.pointerId), {once: true})
@@ -52,11 +54,13 @@ test('a missing pointerup falls back to mouseup or cancels once if both are lost
                 event.stopImmediatePropagation()
             }
         }, true)
+
         window.addEventListener('mouseup', event => {
             if (releases === 2) {
                 event.stopImmediatePropagation()
             }
         }, true)
+
         const engine = new GenOptimizer(document.querySelector('canvas'))
         window.ends = []
         engine.registerPointer((event, action) => {
@@ -64,6 +68,7 @@ test('a missing pointerup falls back to mouseup or cancels once if both are lost
                 window.ends.push(event.type)
             }
         })
+
         await engine.runWithScene(new GenScene(engine))
     })
 
@@ -74,5 +79,6 @@ test('a missing pointerup falls back to mouseup or cancels once if both are lost
         await page.mouse.up()
         await page.waitForFunction(n => window.ends.length >= n, count, {timeout: 2000})
     }
+
     assert.deepEqual(await page.evaluate(() => window.ends), ['mouseup', 'lostpointercapture', 'pointerup'])
 })

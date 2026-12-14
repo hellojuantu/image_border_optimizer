@@ -67,6 +67,7 @@ test('clicking Export canvas with Find open at 701 × 600 opens the canvas previ
     await page.getByRole('searchbox', {name: 'Find on canvas'}).waitFor()
     await page.getByRole('group', {name: 'Canvases', exact: true})
         .getByRole('button', {name: 'Export canvas'}).click()
+
     const dialog = page.getByRole('dialog', {name: 'Export image'})
     const preview = dialog.getByLabel('PNG preview')
     await preview.waitFor()
@@ -74,5 +75,6 @@ test('clicking Export canvas with Find open at 701 × 600 opens the canvas previ
         const {data} = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height)
         return data.some((value, i) => i % 4 === 3 && value > 100 && data[i - 1] < 100)
     }))
+
     assert.equal(await dialog.getByRole('button', {name: 'Canvas', exact: true}).getAttribute('aria-pressed'), 'true')
 })

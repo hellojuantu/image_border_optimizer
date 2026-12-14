@@ -8,7 +8,10 @@ function featureMap(skill, suites) {
         const path = join(dir, name)
         const source = readFileSync(path, 'utf8')
         for (const [, link] of source.matchAll(/\]\(([^)]+)\)/g)) {
-            if (/^https?:/.test(link)) continue
+            if (/^https?:/.test(link)) {
+                continue
+            }
+
             const [file, anchor] = link.split('#')
             const target = file ? join(dir, file) : path
             assert.ok(existsSync(target), path + ' has a broken link to ' + link)
@@ -18,6 +21,7 @@ function featureMap(skill, suites) {
                 assert.ok(ids.includes(anchor), path + ' has a missing heading in ' + link)
             }
         }
+
         return source
     }
 
@@ -43,6 +47,7 @@ function featureMap(skill, suites) {
                 assert.ok(existsSync(command.split(' ')[0]), path + ' has an unknown command ' + command)
             }
         }
+
         return {path, commands}
     })
 

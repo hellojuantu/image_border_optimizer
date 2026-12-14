@@ -98,7 +98,9 @@ test('Getting started inserts image layers and reopens them as an editable board
     const board = await openFromWelcome(page, 'Open board', '.board')
     assert.equal(board.isMultiple(), false)
     await board.setFiles({
-        name: download.suggestedFilename(), mimeType: 'application/octet-stream', buffer: await readFile(await download.path()),
+        name: download.suggestedFilename(),
+        mimeType: 'application/octet-stream',
+        buffer: await readFile(await download.path()),
     })
 
     await page.locator('.layer-label').getByText('tile.png', {exact: true}).waitFor()

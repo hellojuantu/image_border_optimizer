@@ -11,7 +11,9 @@ test('retrying a failed second folder write keeps the first SVG and numbers both
                 async getFileHandle(name, options) {
                     const file = await dir.getFileHandle(name, options)
                     if (options?.create && ++writes === 2) {
-                        file.createWritable = () => new WritableStream({write() { throw new Error('Disk full') }})
+                        file.createWritable = () => new WritableStream({write() {
+                            throw new Error('Disk full')
+                        }})
                     }
 
                     return file

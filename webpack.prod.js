@@ -1,8 +1,8 @@
 const path = require('path')
-const HtmlWebpackPlugin = require("html-webpack-plugin")
-const {CleanWebpackPlugin} = require("clean-webpack-plugin")
-const MiniCssExtractPlugin = require("mini-css-extract-plugin")
-const CssMinimizerPlugin = require("css-minimizer-webpack-plugin")
+const HtmlWebpackPlugin = require('html-webpack-plugin')
+const {CleanWebpackPlugin} = require('clean-webpack-plugin')
+const MiniCssExtractPlugin = require('mini-css-extract-plugin')
+const CssMinimizerPlugin = require('css-minimizer-webpack-plugin')
 const TerserJSPlugin = require('terser-webpack-plugin')
 
 module.exports = {
@@ -19,19 +19,19 @@ module.exports = {
     },
     output: {
         path: path.resolve(__dirname, 'dist'),
-        filename: '[name].bundle.js'
+        filename: '[name].bundle.js',
     },
     optimization: {
         minimize: true,
         minimizer: [
             new TerserJSPlugin({
-                extractComments: false
+                extractComments: false,
             }),
             new CssMinimizerPlugin({
                 minimizerOptions: {
                     parallel: true,
                     preset: [
-                        "default",
+                        'default',
                         {
                             discardComments: {removeAll: true},
                         },
@@ -40,7 +40,7 @@ module.exports = {
             }),
         ],
         splitChunks: {
-            chunks: "all",
+            chunks: 'all',
             minSize: 1024 * 300,
             maxSize: 1024 * 600,
             cacheGroups: {
@@ -50,8 +50,8 @@ module.exports = {
                     chunks: 'all',
                     enforce: true,
                 },
-            }
-        }
+            },
+        },
     },
     devServer: {
         open: true,
@@ -66,42 +66,43 @@ module.exports = {
         new HtmlWebpackPlugin({
             template: path.resolve(__dirname, './src/index.html'),
             filename: 'index.html',
-            favicon: path.resolve('./src/public/img/inktack-small.svg')
+            favicon: path.resolve('./src/public/img/inktack-small.svg'),
         }),
         new CleanWebpackPlugin(),
         new MiniCssExtractPlugin({
             filename: '[name].bundle.css',
-            chunkFilename: '[name].chunk.css'
+            chunkFilename: '[name].chunk.css',
         }),
         new CssMinimizerPlugin(),
     ],
     module: {
         rules: [
             {
-                test: /\.css$/, use: [MiniCssExtractPlugin.loader, 'css-loader'],
+                test: /\.css$/,
+                use: [MiniCssExtractPlugin.loader, 'css-loader'],
                 exclude: /node_modules/,
             },
             {
                 test: /\.(htm|html)$/,
-                loader: 'html-withimg-loader'
+                loader: 'html-withimg-loader',
             },
             {
                 test: /\.svg$/,
-                type: 'asset/inline'
+                type: 'asset/inline',
             },
             {
                 test: /\.(png|jpg|gif|jpeg)$/,
-                type: "asset/resource",
+                type: 'asset/resource',
                 generator: {
-                    filename: "images/[name]_[hash:8][ext]"
-                }
+                    filename: 'images/[name]_[hash:8][ext]',
+                },
             },
             {
                 test: /\.jsx?$/,
                 use: 'babel-loader',
-                exclude: /node_modules/
+                exclude: /node_modules/,
             },
-        ]
+        ],
     },
     resolve: {
         extensions: ['.jsx', '...'],
@@ -115,7 +116,7 @@ module.exports = {
             url: false,
             buffer: false,
             process: false,
-        }
+        },
     },
     performance: {
         hints: false,

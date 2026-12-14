@@ -36,7 +36,9 @@ async function fixture(t) {
         const size = Buffer.alloc(4)
         size.writeUInt32BE(header.length)
         await target.locator('#board-upload').setInputFiles({
-            name: 'image.board', mimeType: 'application/octet-stream', buffer: Buffer.concat([size, header, assets]),
+            name: 'image.board',
+            mimeType: 'application/octet-stream',
+            buffer: Buffer.concat([size, header, assets]),
         })
     }
 }
@@ -46,7 +48,14 @@ test('crop precedes mirroring and rounded borders have the same opacity as the p
     const page = await editor(t)
     const crop = {x: 0, y: 0, w: 0.5, h: 1}
     await open(page, {
-        crop, w: 100, flipX: true, opacity: 50, color: '#000000', border: 6, rounded: true, link: 'HTTPS://EXAMPLE.ORG',
+        crop,
+        w: 100,
+        flipX: true,
+        opacity: 50,
+        color: '#000000',
+        border: 6,
+        rounded: true,
+        link: 'HTTPS://EXAMPLE.ORG',
     })
 
     await page.locator('.layer-label').waitFor()

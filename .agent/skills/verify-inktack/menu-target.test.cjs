@@ -22,6 +22,7 @@ test('a late image insert keeps keyboard Unlock on the original group and restor
             await new Promise(resolve => window.finishDecode = resolve)
         }
     })
+
     await page.locator('#layer-upload').setInputFiles('test/fixtures/tile.png')
     await page.waitForFunction(() => !!window.finishDecode)
 

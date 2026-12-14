@@ -243,7 +243,8 @@ test('canvas paste places editable layers at the click and distinguishes copied 
         const data = new DataTransfer()
         document.activeElement.dispatchEvent(new ClipboardEvent('copy', {bubbles: true, cancelable: true, clipboardData: data}))
         navigator.clipboard.read = async () => [{
-            types: ['text/plain'], getType: async () => new Blob(['System text']),
+            types: ['text/plain'],
+            getType: async () => new Blob(['System text']),
         }]
     })
 

@@ -6,7 +6,7 @@ const { chromium } = require('playwright-core')
 
 let browser
 before(async () => {
-    browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || 'chrome' })
+    browser = await chromium.launch({channel: process.env.BROWSER_CHANNEL || 'chrome'})
 })
 
 after(() => browser?.close())
@@ -28,7 +28,7 @@ async function editor(t, init, {platform, ...options} = {}) {
         }
 
         const file = url.pathname === '/' ? 'index.html' : url.pathname
-        return route.fulfill({ path: path.join(__dirname, '../dist', file) })
+        return route.fulfill({path: path.join(__dirname, '../dist', file)})
     })
 
     if (platform) {
@@ -57,7 +57,12 @@ async function dragOnCanvas(page, from, to, steps = 5) {
 async function mouseInput(page) {
     const client = await page.context().newCDPSession(page)
     return (type, x, y) => client.send('Input.dispatchMouseEvent', {
-        type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1,
+        type,
+        x,
+        y,
+        button: 'left',
+        buttons: type === 'mouseReleased' ? 0 : 1,
+        clickCount: 1,
     })
 }
 
@@ -125,7 +130,10 @@ async function setZoom(page, percent) {
     const deltaY = -200 * Math.log(percent / Number(await zoomPercent(page)))
     if (deltaY) {
         await page.locator('#id-canvas').dispatchEvent('wheel', {
-            ctrlKey: true, deltaY, clientX: x + width / 2, clientY: y + height / 2,
+            ctrlKey: true,
+            deltaY,
+            clientX: x + width / 2,
+            clientY: y + height / 2,
         })
     }
 

@@ -5,14 +5,18 @@ const {editor, choose} = require('../test-support/editor.cjs')
 async function comparePreviews(t, layers) {
     const page = await editor(t)
     const header = Buffer.from(JSON.stringify({
-        format: 'inktack', version: 4, index: 0,
+        format: 'inktack',
+        version: 4,
+        index: 0,
         panels: [{name: 'Drawing', layers, paper: {color: '#ffffff', grid: false}}],
     }))
 
     const size = Buffer.alloc(4)
     size.writeUInt32BE(header.length)
     await page.locator('#board-upload').setInputFiles({
-        name: 'drawing.board', mimeType: 'application/octet-stream', buffer: Buffer.concat([size, header]),
+        name: 'drawing.board',
+        mimeType: 'application/octet-stream',
+        buffer: Buffer.concat([size, header]),
     })
 
     await page.locator('.layer-label').first().waitFor()

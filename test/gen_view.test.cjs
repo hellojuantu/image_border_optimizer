@@ -64,7 +64,11 @@ test('selection and locking only write to changed layer fields', async t => {
     })
 
     assert.deepEqual(result, {
-        repeatedSelection: [], unrelatedWrites: [], changes: [], locked: true, focused: true,
+        repeatedSelection: [],
+        unrelatedWrites: [],
+        changes: [],
+        locked: true,
+        focused: true,
     })
 })
 

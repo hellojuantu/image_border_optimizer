@@ -47,7 +47,7 @@ async function compare() {
                     }
                 })
             } else if (name === 'receiver') {
-                a.setState(function (state, props) {
+                a.setState(function (_state, props) {
                     return {n: this === a ? props.step : -1}
                 }, done)
             } else if (name === 'skipped parent') {

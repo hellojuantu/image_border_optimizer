@@ -58,8 +58,10 @@ async function colors(page, png) {
         return [[x, y], [x + 50, y], [x, y + 40], [x + 50, y + 40]].map(([x, y]) => {
             const pixel = context.getImageData(x, y, 1, 1).data.join(',')
             return {
-                '255,0,0,255': 'red', '0,255,0,255': 'green',
-                '0,0,255,255': 'blue', '255,255,0,255': 'yellow',
+                '255,0,0,255': 'red',
+                '0,255,0,255': 'green',
+                '0,0,255,255': 'blue',
+                '255,255,0,255': 'yellow',
             }[pixel] ?? pixel
         })
     }, png && [...png])
@@ -98,7 +100,9 @@ test('PNG and board files preserve mirrored pixels and reject invalid orientatio
     const board = await download(source, () => source.keyboard.press('Control+s'))
     const page = await editor(t)
     const open = buffer => page.locator('#board-upload').setInputFiles({
-        name: 'mirror.board', mimeType: 'application/octet-stream', buffer,
+        name: 'mirror.board',
+        mimeType: 'application/octet-stream',
+        buffer,
     })
 
     await open(board)

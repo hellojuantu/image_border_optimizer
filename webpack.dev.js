@@ -1,13 +1,13 @@
 const path = require('path')
-const HtmlWebpackPlugin = require("html-webpack-plugin")
-const MiniCssExtractPlugin = require("mini-css-extract-plugin")
+const HtmlWebpackPlugin = require('html-webpack-plugin')
+const MiniCssExtractPlugin = require('mini-css-extract-plugin')
 
 module.exports = {
     mode: 'development',
     entry: './src/main.jsx',
     output: {
         path: path.resolve(__dirname, '.cache/dev'),
-        filename: '[name].bundle.js'
+        filename: '[name].bundle.js',
     },
     devServer: {
         open: true,
@@ -22,40 +22,41 @@ module.exports = {
         new HtmlWebpackPlugin({
             template: path.resolve(__dirname, './src/index.html'),
             filename: 'index.html',
-            favicon: path.resolve('./src/public/img/inktack-small.svg')
+            favicon: path.resolve('./src/public/img/inktack-small.svg'),
         }),
         new MiniCssExtractPlugin({
             filename: '[name].bundle.css',
-            chunkFilename: '[name].chunk.css'
+            chunkFilename: '[name].chunk.css',
         }),
     ],
     module: {
         rules: [
             {
-                test: /\.css$/, use: [MiniCssExtractPlugin.loader, 'css-loader'],
+                test: /\.css$/,
+                use: [MiniCssExtractPlugin.loader, 'css-loader'],
                 exclude: /node_modules/,
             },
             {
                 test: /\.(htm|html)$/,
-                loader: 'html-withimg-loader'
+                loader: 'html-withimg-loader',
             },
             {
                 test: /\.svg$/,
-                type: 'asset/inline'
+                type: 'asset/inline',
             },
             {
                 test: /\.(png|jpg|gif|jpeg)$/,
-                type: "asset/resource",
+                type: 'asset/resource',
                 generator: {
-                    filename: "images/[name]_[hash:8][ext]"
-                }
+                    filename: 'images/[name]_[hash:8][ext]',
+                },
             },
             {
                 test: /\.jsx?$/,
                 use: 'babel-loader',
-                exclude: /node_modules/
+                exclude: /node_modules/,
             },
-        ]
+        ],
     },
     resolve: {
         extensions: ['.jsx', '...'],
@@ -69,7 +70,7 @@ module.exports = {
             url: false,
             buffer: false,
             process: false,
-        }
+        },
     },
     performance: {
         hints: false,

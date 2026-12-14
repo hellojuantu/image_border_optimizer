@@ -8,11 +8,11 @@ test('multiline handlers are separated while adjacent single-line listeners stay
 })
 this.listen(this.menu, 'click', event => {
     this.returnToTrigger(event)
-}, true)
+}, {capture: true})
 const dismissOutside = event => {
     this.close(event)
 }
-this.listen(document, 'pointerdown', dismissOutside, true)
+this.listen(document, 'pointerdown', dismissOutside, {capture: true})
 this.listen(document, 'focusin', dismissOutside)
 `
 
@@ -20,7 +20,7 @@ this.listen(document, 'focusin', dismissOutside)
     const [report] = await new ESLint().lintText(source, options)
     assert.deepEqual(report.messages.map(message => message.line), [4, 7, 10])
     const [fixed] = await new ESLint({fix: true}).lintText(source, options)
-    assert.equal(fixed.output, source.replaceAll(/^(?:\}\)|\}, true\)|\})$/gm, '$&\n'))
+    assert.equal(fixed.output, source.replaceAll(/^(?:\}\)|\}, \{capture: true\}\)|\})$/gm, '$&\n'))
     assert.deepEqual(fixed.messages, [])
 })
 
@@ -52,7 +52,7 @@ test('only simple single-line choices are allowed in source, tests and verificat
         "locked ? 'Unlock' : 'Lock'",
         "a?.name ?? 'default'",
         "a ? '&&' : '??'",
-        "a < b ? c : d",
+        'a < b ? c : d',
         `a ? '${'x'.repeat(80)}' : d`,
     ]
 

@@ -39,10 +39,12 @@ test('grouping nonadjacent layers keeps selection controls aligned and undo rest
                 label: node.querySelector('.layer-label').getBoundingClientRect().left,
             }
         }))
+
         assert.equal(rows[0].stripe, '0px', colorScheme)
         assert.deepEqual(rows[0], rows[2], colorScheme)
         assert.deepEqual(rows[1], rows[2], colorScheme)
     }
+
     await button('Undo').click()
     assert.deepEqual(await labels.allInnerTexts(), original)
 })
@@ -238,6 +240,7 @@ test('the Route heading leaves the arrow unchanged and its options match layer a
         assert.deepEqual([first.height, next.height, next.y - first.y - first.height], [32, 32, 2], String(rows))
         await page.keyboard.press('Escape')
     }
+
     await route.click()
     await checkRows(page.getByRole('option'))
     await page.locator('.layer-label').click({button: 'right'})
@@ -270,6 +273,7 @@ test('the opacity value lines up with its heading and the slider stays inside th
                 bottom: getComputedStyle(row).marginBottom,
             }
         })
+
         assert.deepEqual(box, {gaps: [12, 12, 12, 12], left: 0, right: 0, baseline: 0, bottom: '0px'}, String(width))
     }
 })

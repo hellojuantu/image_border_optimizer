@@ -220,7 +220,7 @@ test('pending and failed clipboard writes keep Delete inside the dialog', async 
     await page.keyboard.press('r')
     await drag(page, [330, 240], [450, 320])
     await page.evaluate(() => {
-        navigator.clipboard.write = () => new Promise((resolve, reject) => {
+        navigator.clipboard.write = () => new Promise((_resolve, reject) => {
             window.denyWrite = () => reject(new DOMException('Denied', 'NotAllowedError'))
         })
     })
@@ -404,7 +404,7 @@ test('display resolution uses the exact multiplier shown in the scale list', asy
 
 test('a failed clipboard write reports an error after the preview closes', async t => {
     const page = await editor(t, () => {
-        navigator.clipboard.writeText = () => new Promise((resolve, reject) => {
+        navigator.clipboard.writeText = () => new Promise((_resolve, reject) => {
             window.denyWrite = () => reject(new Error('Permission denied'))
         })
     })

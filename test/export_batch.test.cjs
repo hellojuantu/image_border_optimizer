@@ -121,7 +121,7 @@ for (const save of ['Save ZIP', 'Save files']) {
         await page.evaluate(() => {
             const file = {
                 createWritable: () => new WritableStream({
-                    close: () => new Promise((resolve, reject) => {
+                    close: () => new Promise((_resolve, reject) => {
                         window.failWrite = () => reject(new Error('Disk full'))
                     }),
                 }),
@@ -159,8 +159,21 @@ test('the preview and other canvases use the same relative font size in download
 
     const label = {text: 'ABC', font: '3em Arial', color: '#000000'}
     const layers = [
-        {type: 'rect', x: 0, y: 0, w: 350, h: 160, color: '#000000', fill: 'none',
-            pattern: 'Solid', opacity: 100, nodeId: 'box', border: 2, groupIds: [], label},
+        {
+            type: 'rect',
+            x: 0,
+            y: 0,
+            w: 350,
+            h: 160,
+            color: '#000000',
+            fill: 'none',
+            pattern: 'Solid',
+            opacity: 100,
+            nodeId: 'box',
+            border: 2,
+            groupIds: [],
+            label,
+        },
         {type: 'text', x: 30, y: 175, groupIds: [], ...label},
     ]
 
@@ -169,7 +182,9 @@ test('the preview and other canvases use the same relative font size in download
     const length = Buffer.alloc(4)
     length.writeUInt32BE(header.length)
     await page.locator('#board-upload').setInputFiles({
-        name: 'labels.board', mimeType: 'application/octet-stream', buffer: Buffer.concat([length, header]),
+        name: 'labels.board',
+        mimeType: 'application/octet-stream',
+        buffer: Buffer.concat([length, header]),
     })
 
     await page.getByLabel('Export canvas').first().click()

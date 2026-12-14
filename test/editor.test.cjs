@@ -418,7 +418,6 @@ test('a failed settings save rolls back earlier changes and leaves the dialog op
     assert.equal(await mode.getAttribute('value'), 'zip')
 })
 
-
 test('releasing a lower layer over another keeps the dragged layer selected', async t => {
     const page = await editor(t)
     await overlapImages(page)
