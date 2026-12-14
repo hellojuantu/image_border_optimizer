@@ -3,7 +3,13 @@ import {fontMetrics} from '../gen_optimizer/gen_text'
 
 function geometry(shape) {
     const {x, y, w, h, fromX, fromY, toX, toY, fromBinding, toBinding} = shape
-    const data = shape.segments ? {fromX, fromY, toX, toY, fromBinding, toBinding} : {x, y, w, h, angle: shape.angle}
+    let data
+    if (shape.segments) {
+        data = {fromX, fromY, toX, toY, fromBinding, toBinding}
+    } else {
+        data = {x, y, w, h, angle: shape.angle}
+    }
+
     if (shape.isText) {
         data.font = shape.font
     }
@@ -60,6 +66,9 @@ function resize(before, anchorX, anchorY, sx, sy, proportional) {
     const mapX = x => x + (x - anchorX) * (sx - 1)
     const mapY = y => y + (y - anchorY) * (sy - 1)
     const fontScale = proportional ? Math.abs(sx) : 1
+    const flipX = sx < 0
+    const flipY = sy < 0
+    const reflected = flipX !== flipY
     for (const [shape, original] of before) {
         if (original.label) {
             shape.label = {...original.label, font: scaleFont(shape.context, original.label.font, fontScale)}
@@ -75,8 +84,8 @@ function resize(before, anchorX, anchorY, sx, sy, proportional) {
                 if (binding && before.has(binding.target)) {
                     shape[key] = {
                         ...binding,
-                        x: sx < 0 ? 1 - binding.x : binding.x,
-                        y: sy < 0 ? 1 - binding.y : binding.y,
+                        x: flipX ? 1 - binding.x : binding.x,
+                        y: flipY ? 1 - binding.y : binding.y,
                     }
                 }
             }
@@ -84,9 +93,9 @@ function resize(before, anchorX, anchorY, sx, sy, proportional) {
             continue
         }
 
-        shape.angle = (sx < 0) !== (sy < 0) ? -original.angle : original.angle
-        shape.x = mapX(original.x + (sx < 0 ? original.w : 0))
-        shape.y = mapY(original.y + (sy < 0 ? original.h : 0))
+        shape.angle = reflected ? -original.angle : original.angle
+        shape.x = mapX(original.x + (flipX ? original.w : 0))
+        shape.y = mapY(original.y + (flipY ? original.h : 0))
         if (shape.isText) {
             shape.font = scaleFont(shape.context, original.font, fontScale)
         } else {
@@ -95,14 +104,16 @@ function resize(before, anchorX, anchorY, sx, sy, proportional) {
         }
 
         if (shape.image) {
-            shape.flipX = original.flipX !== (sx < 0)
-            shape.flipY = original.flipY !== (sy < 0)
+            shape.flipX = original.flipX !== flipX
+            shape.flipY = original.flipY !== flipY
         }
 
         if (original.vertices) {
-            shape.vertices = sx < 0 || sy < 0
-                ? original.vertices.map(([u, v]) => [sx < 0 ? 1 - u : u, sy < 0 ? 1 - v : v])
-                : original.vertices
+            if (flipX || flipY) {
+                shape.vertices = original.vertices.map(([u, v]) => [flipX ? 1 - u : u, flipY ? 1 - v : v])
+            } else {
+                shape.vertices = original.vertices
+            }
         }
     }
 
@@ -120,8 +131,10 @@ export function resizeHandles({x, y, w, h}) {
                 const anchorX = x + (alt ? 0.5 : 1 - right) * w
                 const anchorY = y + (alt ? 0.5 : 1 - bottom) * h
                 const multiplier = alt ? 2 : 1
-                let sx = w ? 1 + (nx - px) * (right ? 1 : -1) * multiplier / w : 1
-                let sy = h ? 1 + (ny - py) * (bottom ? 1 : -1) * multiplier / h : 1
+                const dx = right ? nx - px : px - nx
+                const dy = bottom ? ny - py : py - ny
+                let sx = w ? 1 + dx * multiplier / w : 1
+                let sy = h ? 1 + dy * multiplier / h : 1
                 const proportional = fixedRatio || shift
                 if (proportional) {
                     const scale = Math.max(Math.abs(sx), Math.abs(sy))

@@ -10,7 +10,8 @@ function rotate(before, cx, cy, delta) {
                 const point = rotatePoint(original[end + 'X'], original[end + 'Y'], cx, cy, delta)
                 shape[end + 'X'] = point.x
                 shape[end + 'Y'] = point.y
-                shape[end + 'Binding'] = !delta || before.has(binding?.target) ? binding : null
+                const staysBound = !delta || before.has(binding?.target)
+                shape[end + 'Binding'] = staysBound ? binding : null
             }
 
             continue
