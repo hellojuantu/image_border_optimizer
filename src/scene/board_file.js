@@ -1,9 +1,12 @@
 import {config, uploadConfig} from '../config/config'
+import {anchorRadius} from '../gen_optimizer/connector'
+import {layers as layerTypes} from './layers'
 import {parseImageLink} from './image_link'
 
 const format = 'inktack'
-const version = 3
+const version = 4
 const headerLimit = 32 * 1024 * 1024
+const nodeTypes = ['rect', 'circle', 'diamond']
 
 function check(valid) {
     if (!valid) {
@@ -12,7 +15,11 @@ function check(valid) {
 }
 
 export function writeBoard({panels: snapshots, index}) {
-    const panels = snapshots.map(({name, paper, layers}) => ({name, paper, layers}))
+    const panels = snapshots.map(({name, paper, layers}) => {
+        checkBindings(layers)
+        return {name, paper, layers}
+    })
+
     const assets = new Map()
     const data = JSON.stringify({format, version, index, panels}, (key, value) => {
         if (key === 'file' && value) {
@@ -56,15 +63,49 @@ function textStyle({text, font, color: ink, textAlign, verticalAlign}, type) {
     }
 
     if (verticalAlign !== undefined) {
-        check(['rect', 'circle', 'diamond'].includes(type) && ['top', 'middle', 'bottom'].includes(verticalAlign))
+        check(nodeTypes.includes(type) && ['top', 'middle', 'bottom'].includes(verticalAlign))
         style.verticalAlign = verticalAlign
     }
 
     return style
 }
 
+export function checkBindings(layers) {
+    const nodes = new Map()
+    for (const {type, nodeId} of layers) {
+        if (nodeTypes.includes(type)) {
+            check(!nodes.has(string(nodeId)))
+            nodes.set(nodeId, layerTypes[type].type)
+        }
+    }
+
+    for (const layer of layers) {
+        check(!('fromId' in layer || 'toId' in layer || 'inside' in layer))
+        if (layer.type !== 'arrow') {
+            check(!('fromBinding' in layer || 'toBinding' in layer))
+            continue
+        }
+
+        for (const binding of [layer.fromBinding, layer.toBinding]) {
+            if (binding == null) {
+                continue
+            }
+
+            const {nodeId, mode, x, y} = binding
+            check(Object.keys(binding).length === 4 && nodes.has(nodeId))
+            check(['orbit', 'inside', 'auto'].includes(mode))
+            number(x, 0, 1)
+            number(y, 0, 1)
+            const radius = anchorRadius(nodes.get(nodeId), 2 * x - 1, 2 * y - 1)
+            check(radius <= 1 + 1e-8)
+            check(mode !== 'auto' || radius === 0)
+            check(mode !== 'orbit' || radius >= 1 - 1e-8)
+        }
+    }
+}
+
 function readLayer(layer, source) {
-    const {type, groupIds, locked, nodeId, vertices, fill, label, route, fromId, toId, inside} = layer
+    const {type, groupIds, locked, nodeId, vertices, fill, label, route, fromBinding, toBinding} = layer
     const record = {type, color: color(layer.color)}
     check(Array.isArray(groupIds) && new Set(groupIds).size === groupIds.length)
     record.groupIds = groupIds.map(string)
@@ -141,28 +182,19 @@ function readLayer(layer, source) {
         if (type === 'arrow') {
             check(config.route.options.includes(route))
             record.route = route
-            if (fromId != null) {
-                record.fromId = string(fromId)
-            }
-
-            if (toId != null) {
-                record.toId = string(toId)
-            }
-
-            if (inside) {
-                check(fromId && fromId === toId)
-                record.inside = {x1: number(inside.x1), y1: number(inside.y1), x2: number(inside.x2), y2: number(inside.y2)}
-            }
+            record.fromBinding = fromBinding
+            record.toBinding = toBinding
         }
 
         return record
     }
 
-    check(['rect', 'circle', 'diamond'].includes(type))
+    check(nodeTypes.includes(type))
     return {...record, nodeId: string(nodeId), fill: fill === 'none' ? fill : color(fill)}
 }
 
 function readPanel(panel, source) {
+    checkBindings(panel.layers)
     const layers = panel.layers.map(layer => readLayer(layer, source))
     const groupLocks = new Map()
     for (const layer of layers) {
@@ -173,9 +205,6 @@ function readPanel(panel, source) {
         }
     }
 
-    const ids = layers.filter(layer => layer.nodeId).map(layer => layer.nodeId)
-    const nodes = new Set(ids)
-    check(nodes.size === ids.length && layers.every(({fromId, toId}) => (!fromId || nodes.has(fromId)) && (!toId || nodes.has(toId))))
     check(typeof panel.paper.grid === 'boolean')
     return {
         name: string(panel.name), layers,

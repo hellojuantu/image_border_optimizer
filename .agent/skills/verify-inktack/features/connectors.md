@@ -18,7 +18,7 @@ At 100% zoom draw two rectangles from (300, 160) to (400, 240) and (700, 160) to
 6. Select both boxes and their arrow. Alt-drag the selection down, then move one copied box alone. Only its copied arrow should follow. Reload and move an original box to check the reverse.
 
 ```sh
-node --test test/connectors.test.cjs test/arrow_modifier.test.cjs test/arrow_gestures.test.cjs test/rotated_bindings.test.cjs test/alt_drag.test.cjs test/arrow_labels.test.cjs test/arrow_label_gap.test.cjs
+node --test test/arrow_anchors.test.cjs test/arrow_route.test.cjs test/connectors.test.cjs test/arrow_modifier.test.cjs test/arrow_gestures.test.cjs test/rotated_bindings.test.cjs test/alt_drag.test.cjs test/arrow_labels.test.cjs test/arrow_label_gap.test.cjs
 node --test .agent/skills/verify-inktack/geometry.test.cjs .agent/skills/verify-inktack/label-position.test.cjs
 ```
 

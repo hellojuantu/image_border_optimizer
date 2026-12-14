@@ -7,7 +7,7 @@ const groups = {
     history: ['history', 'history_navigation', 'width_commit', 'pending_paste', 'commit'],
     navigation: ['viewport', 'minimap', 'zoom_menu', 'edges', 'find', 'focus', 'file_menu', 'pending_paste'],
     drawing: ['drawing', 'tool_lifecycle', 'canvas_frames', 'eraser', 'alt_drag', 'transform'],
-    guides: ['smart_guides', 'guide_drag', 'arrow_gestures', 'arrow_modifier', 'connectors'],
+    guides: ['smart_guides', 'guide_drag', 'arrow_gestures', 'arrow_modifier', 'arrow_anchors', 'arrow_route', 'connectors'],
     text: ['text_editing', 'typography', 'text_alignment', 'shape_label', 'arrow_labels', 'arrow_label_gap'],
     properties: ['selection_style', 'style_clipboard', 'color_focus', 'width_commit', 'board'],
     layers: ['keyed_layers', 'lock', 'alignment', 'group_editing', 'group_resize', 'nested_groups', 'context_menu', 'pending_paste'],

@@ -1,5 +1,6 @@
 import {newId} from '../gen_optimizer/gen_utils'
 import {config} from '../config/config'
+import {checkBindings} from './board_file'
 import {pruneGroups} from './groups'
 import {setupHistory} from './history'
 import {decodeImage} from './images'
@@ -25,9 +26,16 @@ function rotation(shape) {
     return angle && Number.isFinite(angle) ? {angle} : {}
 }
 
+function bindingData(binding) {
+    if (binding) {
+        const {target, mode, x, y} = binding
+        return {nodeId: target.nodeId, mode, x, y}
+    }
+}
+
 function layerData(shape, textControl) {
     const type = layerId(shape)
-    if (shape.fromTarget || shape.toTarget) {
+    if (shape.fromBinding || shape.toBinding) {
         shape.update()
     }
 
@@ -46,10 +54,14 @@ function layerData(shape, textControl) {
     }
 
     if (type === 'line' || type === 'arrow') {
-        return {
-            type, fromX, fromY, toX, toY, route: shape.route, ...style,
-            fromId: shape.fromTarget?.nodeId, toId: shape.toTarget?.nodeId, inside: shape.inside,
+        const line = {type, fromX, fromY, toX, toY, ...style}
+        if (type === 'arrow') {
+            line.route = shape.route
+            line.fromBinding = bindingData(shape.fromBinding)
+            line.toBinding = bindingData(shape.toBinding)
         }
+
+        return line
     }
 
     const layer = {type, x, y, w, h, ...rotation(shape), ...style, fill, vertices: shape.vertices, nodeId: shape.nodeId}
@@ -69,7 +81,7 @@ function layerData(shape, textControl) {
     return layer
 }
 
-function restoreLayer(scene, {type, source, label, fromId, toId, ...data}) {
+function restoreLayer(scene, {type, source, label, fromBinding, toBinding, ...data}) {
     const Shape = layers[type].type
     let shape
     if (type === 'image') {
@@ -94,17 +106,25 @@ function restoreLayer(scene, {type, source, label, fromId, toId, ...data}) {
     return shape
 }
 
+function restoreBinding(binding, nodes) {
+    const target = binding && nodes.get(binding.nodeId)
+    if (target) {
+        const {mode, x, y} = binding
+        return {target, mode, x, y}
+    }
+}
+
 export function restoreLayers(scene, records) {
     const shapes = records.map(record => restoreLayer(scene, record))
     const nodes = new Map(shapes.filter(shape => shape.nodeId).map(shape => [shape.nodeId, shape]))
-    records.forEach(({fromId, toId}, index) => {
-        if (fromId || toId) {
-            const arrow = shapes[index]
-            arrow.fromTarget = nodes.get(fromId)
-            arrow.toTarget = nodes.get(toId)
+    records.forEach(({type, fromBinding, toBinding}, index) => {
+        const shape = shapes[index]
+        if (type === 'arrow') {
+            shape.fromBinding = restoreBinding(fromBinding, nodes)
+            shape.toBinding = restoreBinding(toBinding, nodes)
         }
 
-        shapes[index].update()
+        shape.update()
     })
 
     return shapes
@@ -204,7 +224,7 @@ export async function decodePanels(scene, panels) {
 
 async function openDraft(scene, example) {
     const key = example ? 'demo/' + example.slug : 'current'
-    const request = indexedDB.open('image-border-optimizer', 5)
+    const request = indexedDB.open('image-border-optimizer', 6)
     request.onupgradeneeded = () => {
         const db = request.result
         if (db.objectStoreNames.contains('workspace')) {
@@ -229,6 +249,10 @@ async function openDraft(scene, example) {
     const emptyDemo = example && saved?.panels.length === 1 && saved.panels[0].layers.length === 0
     const draft = emptyDemo ? undefined : saved
     if (draft) {
+        for (const panel of draft.panels) {
+            checkBindings(panel.layers)
+        }
+
         const panels = await decodePanels(scene, draft.panels)
         scene.panels.splice(0, scene.panels.length, ...panels)
         config.index.value = draft.index

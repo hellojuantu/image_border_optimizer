@@ -2,7 +2,7 @@ import RotationHandle from './rotation_handle'
 import ImageCrop from './image_crop'
 import {localPoint, withRotation} from '../gen_optimizer/rotation'
 import {startErasing} from './eraser'
-import {drawTarget, findTarget} from '../gen_optimizer/connector'
+import {drawTarget, pickBinding} from '../gen_optimizer/connector'
 import {pruneGroups} from '../scene/groups'
 import {cloneLayers} from '../scene/draft'
 import Selection, {shapeBounds} from './selection'
@@ -185,8 +185,8 @@ export default class ShapeControls extends GenControls {
         return shape && {shape, target: shape}
     }
 
-    previewConnection(x, y, skipBinding) {
-        const target = findTarget(this.shapes, x, y, skipBinding)
+    previewConnection(x, y, modifiers) {
+        const target = pickBinding(this.shapes, x, y, config.route.value, modifiers)
         if (this.hoverTarget !== target) {
             this.hoverTarget = target
             this.optimizer.requestDraw()
@@ -204,7 +204,7 @@ export default class ShapeControls extends GenControls {
         const targets = []
         for (const shape of this.shapes) {
             if (items.has(shape) || shape.isDeleted() || shape.editing || shape.outside?.(view)
-                || items.has(shape.fromTarget) || items.has(shape.toTarget)) {
+                || items.has(shape.fromBinding?.target) || items.has(shape.toBinding?.target)) {
                 continue
             }
 
@@ -308,7 +308,7 @@ export default class ShapeControls extends GenControls {
                 return this.dragSelection(x, y)
             }
 
-            return {shape: this.single, ...startTransform(this.selection, hit.target, x, y)}
+            return {shape: this.single, endpoint: !!this.single?.beginConnection, ...startTransform(this.selection, hit.target, x, y)}
         }
 
         if (tool === 'text') {
@@ -343,16 +343,13 @@ export default class ShapeControls extends GenControls {
         this.selection.clear()
         const Shape = layers[tool].type
         const shape = Shape.new(this.scene, x, y)
-        shape.beginConnection?.(skipBinding)
+        shape.beginConnection?.({skip: skipBinding, fixed: altKey, constrained: additive})
         this.addLayer(shape)
         return {
             shape,
             move: (nx, ny, shift = additive, alt, skipBinding) => {
-                if (shift && tool !== 'pen') {
-                    shape.creating(...constrainedEnd(shape, x, y, nx, ny), skipBinding)
-                } else {
-                    shape.creating(nx, ny, skipBinding)
-                }
+                const end = shift && tool !== 'pen' ? constrainedEnd(shape, x, y, nx, ny) : [nx, ny]
+                shape.creating(...end, {skip: skipBinding, fixed: alt, constrained: shift})
             },
         }
     }

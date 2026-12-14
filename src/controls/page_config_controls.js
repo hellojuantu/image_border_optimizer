@@ -350,13 +350,13 @@ export default class PageConfigControls extends GenControls {
                 gesture.move?.(x, y, event.shiftKey, event.altKey, modified)
             } else if (this.scene.tool === 'arrow') {
                 modifierPoint = point
-                this.shapeControl.previewConnection(x, y, modified)
+                this.shapeControl.previewConnection(x, y, {skip: modified, fixed: event.altKey, constrained: event.shiftKey})
             }
         }
 
-        for (const key of ['Control', 'Meta']) {
+        for (const key of ['Control', 'Meta', 'Alt']) {
             this.optimizer.registerAction(key, (status, event) => {
-                if (modifierPoint && !event.repeat) {
+                if (modifierPoint && !event.repeat && (key !== 'Alt' || !gesture?.moving)) {
                     move(modifierPoint, event)
                 }
             })
@@ -382,7 +382,7 @@ export default class PageConfigControls extends GenControls {
             }
 
             const type = event.type === 'mouseup' ? 'pointerup' : event.type
-            if (type === 'pointerup' && gesture?.shape?.isCreating() && (x !== lastPoint.x || y !== lastPoint.y)) {
+            if (type === 'pointerup' && (gesture?.shape?.isCreating() || gesture?.endpoint) && (x !== lastPoint.x || y !== lastPoint.y)) {
                 move(point, event)
             }
 

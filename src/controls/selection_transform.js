@@ -2,8 +2,8 @@ import GenDragger from '../gen_optimizer/gen_dragger'
 import {fontMetrics} from '../gen_optimizer/gen_text'
 
 function geometry(shape) {
-    const {x, y, w, h, fromX, fromY, toX, toY, fromTarget, toTarget, inside} = shape
-    const data = shape.segments ? {fromX, fromY, toX, toY, fromTarget, toTarget, inside} : {x, y, w, h, angle: shape.angle}
+    const {x, y, w, h, fromX, fromY, toX, toY, fromBinding, toBinding} = shape
+    const data = shape.segments ? {fromX, fromY, toX, toY, fromBinding, toBinding} : {x, y, w, h, angle: shape.angle}
     if (shape.isText) {
         data.font = shape.font
     }
@@ -70,12 +70,15 @@ function resize(before, anchorX, anchorY, sx, sy, proportional) {
             shape.fromY = mapY(original.fromY)
             shape.toX = mapX(original.toX)
             shape.toY = mapY(original.toY)
-            if (original.inside && before.has(shape.fromTarget)) {
-                const {x1, y1, x2, y2} = original.inside
-                shape.inside = sx < 0 || sy < 0 ? {
-                    x1: sx < 0 ? 1 - x1 : x1, y1: sy < 0 ? 1 - y1 : y1,
-                    x2: sx < 0 ? 1 - x2 : x2, y2: sy < 0 ? 1 - y2 : y2,
-                } : original.inside
+            for (const key of ['fromBinding', 'toBinding']) {
+                const binding = original[key]
+                if (binding && before.has(binding.target)) {
+                    shape[key] = {
+                        ...binding,
+                        x: sx < 0 ? 1 - binding.x : binding.x,
+                        y: sy < 0 ? 1 - binding.y : binding.y,
+                    }
+                }
             }
 
             continue

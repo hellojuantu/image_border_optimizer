@@ -173,7 +173,7 @@ test('PNG and SVG frame imported pen ink outside its nominal box', async t => {
     }
 
     const header = Buffer.from(JSON.stringify({
-        format: 'inktack', version: 3, index: 0,
+        format: 'inktack', version: 4, index: 0,
         panels: [{name: 'Stroke', layers: [pen], paper: {color: '#ffffff', grid: false}}],
     }))
 

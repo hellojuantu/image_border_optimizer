@@ -6,14 +6,13 @@ function rotate(before, cx, cy, delta) {
     for (const [shape, original] of before) {
         if (shape.segments) {
             for (const end of ['from', 'to']) {
-                const target = original[end + 'Target']
+                const binding = original[end + 'Binding']
                 const point = rotatePoint(original[end + 'X'], original[end + 'Y'], cx, cy, delta)
                 shape[end + 'X'] = point.x
                 shape[end + 'Y'] = point.y
-                shape[end + 'Target'] = !delta || before.has(target) ? target : null
+                shape[end + 'Binding'] = !delta || before.has(binding?.target) ? binding : null
             }
 
-            shape.inside = original.inside
             continue
         }
 
