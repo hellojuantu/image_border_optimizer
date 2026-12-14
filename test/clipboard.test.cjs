@@ -1,6 +1,6 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
-const {boardPanel, editor, command, drag} = require('../test-support/editor.cjs')
+const {boardPanel, editor, openEmptyBoard, command, drag} = require('../test-support/editor.cjs')
 
 async function clipboard(page, type, text) {
     return page.evaluate(({type, text}) => {
@@ -18,7 +18,7 @@ async function clipboard(page, type, text) {
     }, {type, text})
 }
 
-test('cut and paste a group across boards without flattening labels or mixing history', async t => {
+test('cut and paste a group after clearing the board without flattening labels or mixing history', async t => {
     const page = await editor(t)
     await page.keyboard.press('r')
     await drag(page, [300, 180], [460, 240])
@@ -31,33 +31,33 @@ test('cut and paste a group across boards without flattening labels or mixing hi
     await drag(page, [380, 210], [740, 210])
     await page.keyboard.press('Control+a')
     await page.keyboard.press('Control+g')
-    const rows = page.locator('.layer-label')
+    const rows = page.locator('.canvas-objects button')
     assert.ok(await clipboard(page, 'cut'))
     await rows.first().waitFor({state: 'detached'})
     await page.keyboard.press('Control+z')
     await rows.nth(2).waitFor()
-    await command(page, 'New canvas')
+    await command(page, 'Clear')
     assert.ok(await clipboard(page, 'paste'))
     assert.deepEqual(await rows.allInnerTexts(), ['Arrow', 'Ellipse', 'Node'])
-    await rows.last().click()
-    assert.equal(await page.locator('.layer-label[aria-pressed=true]').count(), 3)
+    await rows.last().press('Space')
+    assert.equal(await page.locator('.canvas-objects button[aria-pressed=true]').count(), 3)
     await page.keyboard.press('Control+z')
     await rows.first().waitFor({state: 'detached'})
-    await page.locator('.image-name').first().click()
+    await page.keyboard.press('Control+z')
     assert.deepEqual(await rows.allInnerTexts(), ['Arrow', 'Ellipse', 'Node'])
 })
 
 test('plain text paste creates an editable layer while inputs retain native clipboard handling', async t => {
     const page = await editor(t)
     assert.ok(await clipboard(page, 'paste', 'Roadmap'))
-    assert.deepEqual(await page.locator('.layer-label').allInnerTexts(), ['Roadmap'])
+    assert.deepEqual(await page.locator('.canvas-objects button').allInnerTexts(), ['Roadmap'])
     await page.keyboard.press('Enter')
     assert.equal(await page.locator('#id-text').innerText(), 'Roadmap')
     await page.keyboard.press('Escape')
     await page.getByLabel('Font size', {exact: true}).focus()
     assert.equal(await clipboard(page, 'paste', '24px Arial'), false)
     assert.equal(await clipboard(page, 'cut'), false)
-    assert.equal(await page.locator('.layer-label').count(), 1)
+    assert.equal(await page.locator('.canvas-objects button').count(), 1)
 })
 
 test('Insert image and an image paste add editable layers to the current canvas', async t => {
@@ -69,7 +69,7 @@ test('Insert image and an image paste add editable layers to the current canvas'
 
     assert.ok(picker.isMultiple())
     await picker.setFiles('test/fixtures/tile.png')
-    const rows = page.locator('.layer-label')
+    const rows = page.locator('.canvas-objects button')
     await rows.first().waitFor()
     const {x, y, w, h} = (await boardPanel(page)).layers[0]
     await drag(page, [x + w / 2, y + h / 2], [x + w / 2 + 60, y + h / 2])
@@ -84,7 +84,6 @@ test('Insert image and an image paste add editable layers to the current canvas'
     })
 
     await rows.nth(1).waitFor()
-    assert.equal(await page.locator('.image-block').count(), 1)
     assert.deepEqual(await rows.allInnerTexts(), ['pasted.png', 'tile.png'])
     await page.keyboard.press('Control+z')
     await rows.nth(1).waitFor({state: 'detached'})
@@ -114,7 +113,7 @@ test('undo while an image decodes keeps the import on the same canvas as a new u
     await page.keyboard.press('r')
     await drag(page, [300, 180], [460, 240])
     await startImageDecode(page)
-    const rows = page.locator('.layer-label')
+    const rows = page.locator('.canvas-objects button')
     await page.keyboard.press('Control+z')
     await rows.first().waitFor({state: 'detached'})
     await page.evaluate(() => window.finishDecode())
@@ -125,20 +124,17 @@ test('undo while an image decodes keeps the import on the same canvas as a new u
     await rows.first().waitFor({state: 'detached'})
 })
 
-test('switching canvases while an image decodes cancels the import', async t => {
+test('opening a board while an image decodes cancels the import', async t => {
     const page = await editor(t)
-    await command(page, 'New canvas')
+    await page.keyboard.press('r')
+    await drag(page, [320, 140], [520, 230])
     await startImageDecode(page)
-    const canvases = page.locator('.image-name')
-    await canvases.first().press('Space')
-    assert.equal(await canvases.first().getAttribute('aria-current'), 'true')
+    await openEmptyBoard(t, page)
     await page.evaluate(() => window.finishDecode())
     await page.locator('#app[aria-busy=false]').waitFor({state: 'attached'})
-    const layers = page.locator('.layer-label')
+    const layers = page.locator('.canvas-objects button')
     assert.equal(await layers.count(), 0)
     await page.getByText('Canvas changed. Try importing again.').waitFor()
-    await canvases.last().click()
-    assert.equal(await layers.count(), 0)
 })
 
 test('context paste uses the plain text of copied layers from another tab', async t => {
@@ -159,7 +155,7 @@ test('context paste uses the plain text of copied layers from another tab', asyn
 
     await page.locator('#id-canvas').click({position: {x: 350, y: 180}, button: 'right'})
     await page.getByRole('menuitem', {name: 'Paste', exact: true}).click()
-    const layer = page.locator('.layer-label')
+    const layer = page.locator('.canvas-objects button')
     await layer.or(page.getByText('Nothing to paste.')).waitFor()
     assert.deepEqual(await layer.allInnerTexts(), ['Roadmap'])
 })
@@ -178,7 +174,7 @@ test('only canvas Paste falls back to text when the advertised image is unavaila
         }]
     })
 
-    const rows = page.locator('.layer-label')
+    const rows = page.locator('.canvas-objects button')
     await command(page, 'Paste image')
     await page.getByText('The clipboard contains no images.').waitFor()
     assert.equal(await rows.count(), 0)
@@ -189,17 +185,4 @@ test('only canvas Paste falls back to text when the advertised image is unavaila
     assert.deepEqual(await rows.allInnerTexts(), ['Roadmap'])
     await page.keyboard.press('Enter')
     assert.equal(await page.locator('#id-text').innerText(), 'Roadmap')
-})
-
-test('returning to the original canvas during image decoding still cancels the import', async t => {
-    const page = await editor(t)
-    await command(page, 'New canvas')
-    await startImageDecode(page)
-    const canvases = page.locator('.image-name')
-    await canvases.first().press('Space')
-    await canvases.last().press('Space')
-    assert.equal(await canvases.last().getAttribute('aria-current'), 'true')
-    await page.evaluate(() => window.finishDecode())
-    await page.getByText('Canvas changed. Try importing again.').waitFor()
-    assert.equal(await page.locator('.layer-label').count(), 0)
 })

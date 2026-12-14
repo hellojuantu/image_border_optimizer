@@ -18,7 +18,7 @@ async function fixture(t) {
         canvas.dispatchEvent(new DragEvent('drop', {dataTransfer, clientX: 440, clientY: 220}))
     })
 
-    await page.locator('.layer-label').waitFor()
+    await page.locator('.canvas-objects button').waitFor()
     await page.keyboard.press('r')
     await drag(page, [410, 190], [570, 330])
     await page.keyboard.press('Control+a')
@@ -83,7 +83,7 @@ test('group flips mirror image pixels on each axis, cancel cleanly and survive u
     await page.keyboard.press('Control+y')
     assert.deepEqual(await colors(page), both)
     await page.reload()
-    await page.locator('.layer-label').last().waitFor()
+    await page.locator('.canvas-objects button').last().waitFor()
     assert.deepEqual(await colors(page), both)
 })
 
@@ -106,7 +106,7 @@ test('PNG and board files preserve mirrored pixels and reject invalid orientatio
     })
 
     await open(board)
-    await page.locator('.layer-label').last().waitFor()
+    await page.locator('.canvas-objects button').last().waitFor()
     assert.deepEqual(await png(page), exported)
 
     const header = board.subarray(4, 4 + board.readUInt32BE(0))
@@ -115,6 +115,5 @@ test('PNG and board files preserve mirrored pixels and reject invalid orientatio
     header.write('"flipX":null', flag)
     await open(board)
     await page.getByText('Could not open this board.', {exact: false}).waitFor()
-    assert.equal(await page.locator('.image-block').count(), 1)
     assert.deepEqual(await png(page), exported)
 })

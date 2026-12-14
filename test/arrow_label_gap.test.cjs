@@ -1,8 +1,6 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
-const {readFile} = require('node:fs/promises')
-const JSZip = require('jszip')
-const {editor, drag, command, saveAllCanvases} = require('../test-support/editor.cjs')
+const {editor, drag} = require('../test-support/editor.cjs')
 
 async function center(canvas, offset = 0) {
     return canvas.evaluate(async (element, dx) => {
@@ -48,30 +46,4 @@ test('only the arrow stroke is clipped under a label during editing and in the d
     await page.getByTitle('Minimap').click()
     const map = page.locator('.minimap canvas')
     assert.deepEqual(await center(map), await center(map, 60))
-})
-
-test('batch export leaves a non-active board’s paper visible between label glyphs', async t => {
-    const page = await editor(t, () => {
-        window.showSaveFilePicker = undefined
-    })
-
-    const input = await labelArrow(page)
-    await input.fill('I            I')
-    await input.press('Escape')
-    await command(page, 'New canvas')
-    const [file] = await Promise.all([
-        page.waitForEvent('download'),
-        saveAllCanvases(page),
-    ])
-
-    const zip = await JSZip.loadAsync(await readFile(await file.path()))
-    const bytes = await zip.file('Whiteboard.png').async('uint8array')
-    const pixel = await page.evaluate(async data => {
-        const bitmap = await createImageBitmap(new Blob([data]))
-        const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d')
-        context.drawImage(bitmap, 0, 0)
-        return Array.from(context.getImageData(bitmap.width / 2, bitmap.height / 2, 1, 1).data)
-    }, bytes)
-
-    assert.deepEqual(pixel, [170, 221, 204, 255])
 })

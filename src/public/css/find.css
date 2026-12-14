@@ -23,7 +23,8 @@
     top: var(--viewport-top);
 }
 
-.home:has(#canvas-find[data-cramped]:popover-open) :is(.left, .right, footer, .toolbar > :not(#canvas-find)) {
+.home:has(#canvas-find[data-keep-clear]) #properties,
+.home:has(#canvas-find[data-cramped]:popover-open) :is(#properties, footer, .toolbar > :not(#canvas-find)) {
     visibility: hidden;
 }
 

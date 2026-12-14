@@ -63,7 +63,7 @@
     background-color: var(--paper);
 }
 
-[data-theme=dark] :is(.tools, .canvas-panel, .attr-container, .layers h2, .minimap),
+[data-theme=dark] :is(.tools, .attr-container, .minimap),
 [data-theme=dark] #zoom-options:not([hidden]) {
     background-color: var(--surface);
 }
@@ -99,12 +99,10 @@
     background: var(--active-bg);
 }
 
-[data-theme=dark] .layer-row button:disabled,
 [data-theme=dark] .layer-menu button:disabled {
     color: #838390;
 }
 
-[data-theme=dark] .layer-row:not(.locked) .layer-lock,
 [data-theme=dark] .tools [data-key]:not([aria-pressed=true])::after {
     color: #a4a4b5;
 }
@@ -128,9 +126,6 @@
     background: var(--hover-bg);
 }
 
-[data-theme=dark] .left.file-drop {
-    background: #403e6ab3;
-}
 
 [data-theme=dark] .minimap-viewport {
     background: #a8a5ff24;

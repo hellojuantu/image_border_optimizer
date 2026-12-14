@@ -10,7 +10,7 @@ async function arrow(page, from, to) {
 }
 
 async function label(page) {
-    await page.locator('.layer-label').click()
+    await page.locator('.canvas-objects button').press('Space')
     await page.keyboard.press('Enter')
     const input = page.locator('#id-text')
     await input.fill('Yes')
@@ -58,7 +58,7 @@ test('short vertical arrows keep their labels beside the shaft', async t => {
     const {x, y} = await label(page)
     assert.ok(x > 440 && Math.abs(y - 320) < 1)
     await page.mouse.click(x, y)
-    assert.equal(await page.locator('.layer-label').getAttribute('aria-pressed'), 'true')
+    assert.equal(await page.locator('.canvas-objects button').getAttribute('aria-pressed'), 'true')
 })
 
 test('a longer arrow keeps the label centered on its shaft', async t => {

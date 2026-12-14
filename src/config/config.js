@@ -9,13 +9,6 @@ export const inks = {
 const ink = label => ({label, value: inks.Graphite, default: inks.Graphite, type: 'color'})
 
 export const config = {
-    index: {
-        label: 'Canvas index',
-        value: 0,
-        default: 0,
-        min: 0,
-        type: 'number',
-    },
     penWeight: {
         label: 'Pen width',
         value: 2,
@@ -60,16 +53,6 @@ export const uploadConfig = {
 }
 
 export const persistedConfig = {
-    EXPORT_MODE: {
-        label: 'Export mode',
-        value: 'zip',
-        choices: {zip: 'ZIP archive', separate: 'Separate files'},
-    },
-    EXPORT_IMAGE_RULE: {
-        label: 'File names',
-        value: 'original',
-        choices: {original: 'Canvas names', number: 'Numbered (1, 2, …)'},
-    },
     HIDPI_CANVAS_ENABLED: {
         label: 'Resolution',
         value: 'true',

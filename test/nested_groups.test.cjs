@@ -17,16 +17,16 @@ async function nestedGroup(t) {
     return page
 }
 
-const selected = page => page.locator('.layer-label[aria-pressed=true]').count()
+const selected = page => page.locator('.canvas-objects button[aria-pressed=true]').count()
 
 async function checkInnerGroup(page) {
     await page.keyboard.press('Control+Shift+g')
     await page.keyboard.press('Escape')
-    await page.locator('.layer-label').last().click()
+    await page.locator('.canvas-objects button').last().press('Space')
     assert.equal(await selected(page), 2)
     await page.keyboard.press('Control+Shift+g')
     await page.keyboard.press('Escape')
-    await page.locator('.layer-label').last().click()
+    await page.locator('.canvas-objects button').last().press('Space')
     assert.equal(await selected(page), 1)
 }
 
@@ -35,7 +35,7 @@ test('ungroup removes one level at a time after undo, reload and board import', 
     await page.keyboard.press('Control+Shift+g')
     await page.keyboard.press('Control+z')
     await page.reload()
-    await page.locator('.layer-label').nth(2).waitFor()
+    await page.locator('.canvas-objects button').nth(2).waitFor()
     await page.mouse.click(300, 280)
     assert.equal(await selected(page), 3)
     const [download] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Control+s')])
@@ -43,8 +43,8 @@ test('ungroup removes one level at a time after undo, reload and board import', 
     await checkInnerGroup(page)
     const reopened = await editor(t)
     await reopened.locator('#board-upload').setInputFiles({name: 'nested.board', mimeType: 'application/octet-stream', buffer})
-    await reopened.locator('.layer-label').nth(2).waitFor()
-    await reopened.locator('.layer-label').last().click()
+    await reopened.locator('.canvas-objects button').nth(2).waitFor()
+    await reopened.locator('.canvas-objects button').last().press('Space')
     assert.equal(await selected(reopened), 3)
     await checkInnerGroup(reopened)
 })
@@ -62,6 +62,6 @@ test('duplicated subgroups have independent selection and membership', async t =
     await page.mouse.click(316, 460)
     assert.equal(await selected(page), 2)
     await page.keyboard.press('Delete')
-    await page.locator('.layer-label').nth(4).waitFor({state: 'detached'})
-    assert.equal(await page.locator('.layer-label').count(), 4)
+    await page.locator('.canvas-objects button').nth(4).waitFor({state: 'detached'})
+    assert.equal(await page.locator('.canvas-objects button').count(), 4)
 })

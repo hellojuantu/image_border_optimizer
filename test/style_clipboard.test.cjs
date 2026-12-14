@@ -8,7 +8,7 @@ const button = (page, name) => page.getByRole('button', {name, exact: true})
 async function layers(page) {
     const [download] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Control+s')])
     const bytes = await readFile(await download.path())
-    return JSON.parse(bytes.subarray(4, 4 + bytes.readUInt32BE(0))).panels[0].layers
+    return JSON.parse(bytes.subarray(4, 4 + bytes.readUInt32BE(0))).layers
 }
 
 test('paste a style snapshot onto a mixed group as one edit, respecting locks and input focus', async t => {
@@ -29,7 +29,7 @@ test('paste a style snapshot onto a mixed group as one edit, respecting locks an
     const [{color, fill, border, pattern, opacity}] = await layers(page)
     await page.keyboard.press('Control+Alt+c')
     await button(page, 'Blue').click()
-    await page.locator('.layer-label').last().click()
+    await page.locator('.canvas-objects button').last().press('Space')
     await page.keyboard.press('Control+Shift+l')
     const locked = await layers(page)
     await page.keyboard.press('Control+Alt+v')
@@ -83,7 +83,7 @@ test('copy the first selected label style to existing text without changing cont
     await page.keyboard.press('Escape')
     await page.keyboard.press('Control+a')
     await page.keyboard.press('Meta+Alt+c')
-    await page.locator('.layer-label').last().click()
+    await page.locator('.canvas-objects button').last().press('Space')
     const [source, ellipse, arrow, heading] = await layers(page)
     await page.keyboard.press('Meta+Alt+v')
     const style = {color: source.label.color, font: source.label.font, textAlign: 'right'}
@@ -105,10 +105,10 @@ test('a borderless image can supply color without hiding strokes on other layers
     ])
 
     await picker.setFiles('test/fixtures/tile.png')
-    await page.locator('.layer-label').first().getByText('tile.png').waitFor()
+    await page.locator('.canvas-objects button').first().getByText('tile.png').waitFor()
     await button(page, 'Blue').click()
     await page.keyboard.press('Control+Alt+c')
-    await page.locator('.layer-label').last().click()
+    await page.locator('.canvas-objects button').last().press('Space')
     const [image, line] = await layers(page)
     await page.keyboard.press('Control+Alt+v')
     assert.deepEqual(await layers(page), [image, {...line, color: image.color}])

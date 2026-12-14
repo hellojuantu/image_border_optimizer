@@ -40,7 +40,7 @@ test('zoom to selection centers the selection, respects input focus and leaves e
     const center = await page.locator('.center').boundingBox()
     await page.keyboard.press('Escape')
     await page.mouse.click(center.x + center.width / 2, center.y + center.height / 2)
-    assert.equal(await page.locator('.layer-label').getAttribute('aria-pressed'), 'true')
+    assert.equal(await page.locator('.canvas-objects button').getAttribute('aria-pressed'), 'true')
     await page.keyboard.press('Shift+1')
     assert.equal(await zoomPercent(page), '100')
     await page.keyboard.press('Shift+2')
@@ -50,7 +50,7 @@ test('zoom to selection centers the selection, respects input focus and leaves e
     await page.keyboard.press('Escape')
     assert.equal(await zoomPercent(page), enlarged)
     await page.getByTitle('Undo').click()
-    assert.equal(await page.locator('.layer-label').count(), 0)
+    assert.equal(await page.locator('.canvas-objects button').count(), 0)
 })
 
 test('the zoom menu closes on outside clicks and switches to inline controls on phones', async t => {

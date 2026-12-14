@@ -1,19 +1,13 @@
 import FileSaver from 'file-saver'
 
 import {showExportImage} from '../components/export_image'
-import {snapshot, decodePanels} from '../scene/draft'
+import {snapshot, decodeBoard} from '../scene/draft'
 import {readBoard, writeBoard} from '../scene/board_file'
-
-function isStarter(page) {
-    const {name, shapes, paper} = page.panel
-    return page.panels.length === 1 && name === 'Whiteboard.png'
-        && !shapes.length && !paper.grid && paper.color === '#ffffff'
-}
 
 export function bindBoardFiles(page) {
     const {scene} = page
     let opening = false
-    const busy = () => !page.canvasVisit || page.exporting || page.optimizer.drawing
+    const busy = () => !scene.saveDraft || page.optimizer.drawing
         || page.viewport.pan || document.querySelector('dialog[open]')
 
     async function open(file) {
@@ -24,7 +18,7 @@ export function bindBoardFiles(page) {
         opening = true
         try {
             const data = await readBoard(file)
-            const panels = await decodePanels(scene, data.panels)
+            const board = await decodeBoard(scene, data)
             if (scene.lifetime.signal.aborted) {
                 return
             }
@@ -34,13 +28,9 @@ export function bindBoardFiles(page) {
                 return
             }
 
-            page.savePanel()
+            page.finishEditing()
             scene.saveDraft()
-            if (isStarter(page)) {
-                page.panels.length = 0
-            }
-
-            page.addPanels(panels, page.panels.length + data.index)
+            page.showBoard(board)
             scene.saveDraft()
         } catch {
             scene.message.error('Could not open this board. Check the file and try again.')
@@ -62,17 +52,17 @@ export function bindBoardFiles(page) {
         }
     }
 
-    function exportImage(event, target) {
+    function exportImage(event) {
         if (opening || busy()) {
             return
         }
 
-        page.prepareExport()
+        page.finishEditing()
         if (event?.detail) {
             page.canvas.focus({preventScroll: true})
         }
 
-        showExportImage(page, target)
+        showExportImage(page)
     }
 
     const chooseBoard = () => page.pickers.board.current.click()

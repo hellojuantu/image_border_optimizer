@@ -49,7 +49,7 @@ export default class TextControls extends GenControls {
                 return
             }
 
-            if (!event.target.matches('body, #id-canvas, .layer-label[aria-pressed=true]')
+            if (!event.target.matches('body, #id-canvas')
                 || (shape.image && (event.repeat || event.ctrlKey || event.metaKey || event.altKey))) {
                 return
             }

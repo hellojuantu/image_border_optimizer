@@ -18,7 +18,7 @@ async function pixel(page, bytes, x, y) {
     }, {data: Array.from(bytes), x, y})
 }
 
-test('pan, zoom and sidebar changes affect the viewport without cropping exports or displacing hits', async t => {
+test('pan and zoom affect the viewport without cropping exports or displacing hits', async t => {
     const page = await editor(t)
     const canvas = page.locator('#id-canvas')
     await setGrid(page, 'Dots')
@@ -27,23 +27,21 @@ test('pan, zoom and sidebar changes affect the viewport without cropping exports
     await drag(page, [340, 120], [1010, 420])
     await page.keyboard.up('Space')
     await drag(page, [340, 160], [480, 240])
-    assert.equal(await page.locator('.layer-label').count(), 1)
+    assert.equal(await page.locator('.canvas-objects button').count(), 1)
     assert.equal((await boardPanel(page)).layers[0].x, -330)
     const first = await png(page)
     assert.equal(first.readUInt32BE(16), 180)
     assert.equal(first.readUInt32BE(20), 120)
     assert.deepEqual(await pixel(page, first, 30, 21), [30, 30, 30, 255])
-    await page.getByRole('button', {name: 'Canvases and layers'}).click()
     await zoomAction(page, 'Zoom in')
     await page.keyboard.press('h')
     await drag(page, [310, 130], [950, 390])
-    await page.getByRole('button', {name: 'Canvases and layers'}).click()
     assert.deepEqual(await png(page), first)
     await zoomAction(page, 'Zoom to fit')
     await page.keyboard.press('v')
     const {width, height} = await canvas.boundingBox()
     await canvas.click({position: {x: width / 2, y: height / 2 - 40}})
-    assert.equal(await page.locator('.layer-label[aria-pressed=true]').innerText(), 'Rectangle')
+    assert.equal(await page.locator('.canvas-objects button[aria-pressed=true]').innerText(), 'Rectangle')
     assert.equal((await boardPanel(page)).layers[0].x, -330)
     assert.equal(await page.locator('[data-board-mode]').count(), 0)
     assert.deepEqual(await png(page), first)
@@ -67,7 +65,7 @@ test('ink choices follow drawing tools and pen width starts at 2 px', async t =>
     await page.keyboard.press('t')
     assert.equal(await page.getByLabel('Text color').getAttribute('value'), '#e03131')
     await page.reload()
-    await page.locator('.layer-label').click()
+    await page.locator('.canvas-objects button').press('Space')
     assert.equal(await page.getByLabel('Stroke color').getAttribute('value'), '#e03131')
 })
 
@@ -89,7 +87,7 @@ test('an edited text position and dark paper survive reload in both the minimap 
     const box = await canvas.boundingBox()
     assert.ok(Math.abs(input.x - box.x - 430) <= 1)
     await page.reload()
-    await page.locator('.layer-label').click()
+    await page.locator('.canvas-objects button').press('Space')
     assert.equal((await boardPanel(page)).layers[0].x, 430)
     await page.getByRole('button', {name: 'Minimap', exact: true}).click()
     const background = await page.locator('.minimap canvas').evaluate(canvas => {
@@ -110,9 +108,9 @@ test('Ctrl-wheel zoom holds the object under the pointer and a line still hits a
     assert.equal(await zoomPercent(page), '149')
     await page.keyboard.press('v')
     await page.reload()
-    await page.locator('.layer-label').waitFor()
+    await page.locator('.canvas-objects button').waitFor()
     await canvas.click({position: {x: 380, y: 160}})
-    assert.deepEqual(await page.locator('.layer-label[aria-pressed=true]').allInnerTexts(), ['Line'])
+    assert.deepEqual(await page.locator('.canvas-objects button[aria-pressed=true]').allInnerTexts(), ['Line'])
 })
 
 test('custom colors, independent fill, line style and opacity survive a draft round trip', async t => {
@@ -139,7 +137,7 @@ test('custom colors, independent fill, line style and opacity survive a draft ro
     const [red, green, blue, alpha] = await pixel(page, file, 70, 55)
     assert.ok(red >= 209 && red <= 211 && green >= 234 && green <= 236 && blue === 255 && alpha === 255)
     await page.reload()
-    await page.locator('.layer-label').click()
+    await page.locator('.canvas-objects button').press('Space')
     assert.equal(await button('Stroke color').getAttribute('value'), '#112233')
     assert.equal(await button('Fill Sky').getAttribute('aria-pressed'), 'true')
     assert.equal(await button('Dashed').getAttribute('aria-pressed'), 'true')
@@ -184,13 +182,13 @@ test('picker preview follows a single click and closes on toggle, focus change o
 
 test('the editable example saves separately from the primary board', async t => {
     const page = await editor(t)
-    const rows = page.locator('.layer-label')
+    const rows = page.locator('.canvas-objects button')
     await page.keyboard.press('o')
     await drag(page, [340, 160], [540, 260])
     await page.goto('https://editor.test/?demo=release')
     await rows.nth(7).waitFor()
     assert.equal(await rows.count(), 8)
-    assert.equal(await page.locator('.layer-label[aria-pressed=true]').innerText(), 'Prototype')
+    assert.equal(await page.locator('.canvas-objects button[aria-pressed=true]').innerText(), 'Prototype')
     assert.equal(await page.getByRole('button', {name: 'Fill', exact: true}).getAttribute('value'), '#dceaff')
     await page.keyboard.press('Delete')
     await rows.nth(7).waitFor({state: 'detached'})
@@ -219,7 +217,7 @@ test('clicking the board commits a valid color before the menu closes', async t 
     assert.equal(await trigger.getAttribute('value'), '#2a3b4c')
 })
 
-test('board settings preserve selection, follow each canvas and support keyboard undo', async t => {
+test('board settings preserve selection, and support keyboard undo', async t => {
     const page = await editor(t)
     const menu = page.getByRole('button', {name: 'Main menu'})
     const background = page.getByRole('button', {name: 'Background', exact: true})
@@ -244,7 +242,7 @@ test('board settings preserve selection, follow each canvas and support keyboard
     await page.keyboard.press('Tab')
     await page.keyboard.press('Space')
     assert.equal(await grid.getAttribute('aria-checked'), 'true')
-    assert.equal(await page.locator('.layer-label[aria-pressed=true]').innerText(), 'Rectangle')
+    assert.equal(await page.locator('.canvas-objects button[aria-pressed=true]').innerText(), 'Rectangle')
     assert.equal(await inspector.getByLabel('Stroke color').getAttribute('value'), '#1e1e1e')
     await page.keyboard.press('Control+z')
     assert.ok(await page.locator('#file-menu').isHidden())
@@ -260,7 +258,6 @@ test('board settings preserve selection, follow each canvas and support keyboard
     await page.locator('#id-canvas-wrapper.grid').waitFor()
     await page.locator('#layer-upload').setInputFiles('test/fixtures/tile.png')
     await inspector.getByRole('button', {name: 'Crop image', exact: true}).waitFor()
-    assert.equal(await page.locator('.image-block').count(), 1)
     await menu.click()
     assert.equal(await grid.getAttribute('aria-checked'), 'true')
     assert.equal(await background.getAttribute('value'), '#123456')

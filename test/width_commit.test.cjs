@@ -47,9 +47,9 @@ test('undoing open board retains the width entered before the file picker', asyn
     await setWidth(page, 4)
     const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.keyboard.press('Control+o')])
     await chooser.setFiles(await file.path())
-    await page.locator('.image-block').nth(1).waitFor()
+    await page.locator('.canvas-objects button[aria-pressed=false]').waitFor()
+    assert.equal((await boardPanel(page)).layers[0].border, 2)
     await page.keyboard.press('Control+z')
-    assert.equal(await page.locator('.image-block').count(), 1)
     assert.equal((await boardPanel(page)).layers[0].border, 4)
 })
 
@@ -57,7 +57,7 @@ test('an immediate reload keeps the selected preset', async t => {
     const page = await rectangle(t)
     await setWidth(page, 4)
     await page.reload()
-    await page.locator('.layer-label').click()
+    await page.locator('.canvas-objects button').press('Space')
     assert.equal((await boardPanel(page)).layers[0].border, 4)
 })
 
@@ -68,7 +68,7 @@ for (const [action, value] of [['Home', 0], ['End', 100], ['click', 50]]) {
         await opacity.fill('45')
         await ellipse(page)
         await opacity.fill(String(value))
-        await page.locator('.layer-label').last().click({modifiers: ['Shift']})
+        await page.locator('.canvas-objects button').last().press('Shift+Space')
         assert.equal(await opacity.getAttribute('aria-valuetext'), 'Mixed')
         if (action === 'click') {
             await opacity.click()

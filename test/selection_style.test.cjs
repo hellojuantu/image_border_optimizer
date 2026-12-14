@@ -8,7 +8,7 @@ const button = (page, name) => page.getByRole('button', {name, exact: true})
 async function layers(page) {
     const [download] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Control+s')])
     const file = await readFile(await download.path())
-    return JSON.parse(file.subarray(4, 4 + file.readUInt32BE(0))).panels[0].layers
+    return JSON.parse(file.subarray(4, 4 + file.readUInt32BE(0))).layers
 }
 
 async function pair(page) {
@@ -27,7 +27,7 @@ test('mixed selection styles show differences and apply each change in one undo 
     await setWidth(page, 4)
     await button(page, 'Dashed').click()
     await opacity.fill('50')
-    await page.locator('.layer-label').last().click({modifiers: ['Shift']})
+    await page.locator('.canvas-objects button').last().press('Shift+Space')
     const original = await layers(page)
     const color = button(page, 'Stroke color')
     assert.equal(await color.getAttribute('aria-description'), 'Mixed')
@@ -82,7 +82,7 @@ test('group styles preserve free text and affect only supported shape and line f
     }))
 
     await page.reload()
-    await page.locator('.layer-label').first().click()
+    await page.locator('.canvas-objects button').first().press('Space')
     assert.equal(await button(page, 'Fill Sky').getAttribute('aria-pressed'), 'true')
     assert.equal(await page.getByRole('button', {name: '4 px'}).getAttribute('aria-pressed'), 'true')
     assert.equal(await page.getByLabel('Opacity').getAttribute('aria-valuetext'), '61%')
@@ -130,7 +130,7 @@ for (const method of ['click', 'keyboard', 'tap']) {
             await thick[method]()
         }
 
-        assert.equal(await page.locator('.layer-label[aria-pressed=true]').count(), 2)
+        assert.equal(await page.locator('.canvas-objects button[aria-pressed=true]').count(), 2)
         assert.deepEqual((await layers(page)).map(layer => layer.border), [4, 4])
         assert.equal(await thick.getAttribute('aria-pressed'), 'true')
         await button(page, 'Undo').click()
@@ -152,7 +152,7 @@ test('inspector layer and action icons operate on the selected shapes as a unit'
     const page = await editor(t)
     await pair(page)
     const press = name => page.locator('.selection-bar').getByRole('button', {name, exact: true}).click()
-    const order = () => page.locator('.layer-label').allInnerTexts()
+    const order = () => page.locator('.canvas-objects button').allInnerTexts()
     await press('Send to back')
     assert.deepEqual(await order(), ['Rectangle', 'Ellipse'])
     await press('Bring forward')

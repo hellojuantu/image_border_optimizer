@@ -39,9 +39,9 @@ for (const action of ['Escape', 'pointercancel', 'lostpointercapture']) {
         assert.ok(await hasInk(page, 550))
         await cancel(page, action)
         assert.equal(await hasInk(page, 550), false)
-        assert.deepEqual(await page.locator('.layer-label').allInnerTexts(), ['Rectangle', 'Rectangle'])
+        assert.deepEqual(await page.locator('.canvas-objects button').allInnerTexts(), ['Rectangle', 'Rectangle'])
         await page.keyboard.press('Control+z')
-        assert.deepEqual(await page.locator('.layer-label').allInnerTexts(), ['Rectangle'])
+        assert.deepEqual(await page.locator('.canvas-objects button').allInnerTexts(), ['Rectangle'])
     })
 
     test(action + ' restores a dragged arrow endpoint and its binding', async t => {
@@ -58,6 +58,6 @@ for (const action of ['Escape', 'pointercancel', 'lostpointercapture']) {
         await page.keyboard.press('Control+z')
         assert.equal(await hasInk(page, 745), false)
         await page.keyboard.press('Control+z')
-        assert.deepEqual(await page.locator('.layer-label').allInnerTexts(), ['Rectangle', 'Rectangle'])
+        assert.deepEqual(await page.locator('.canvas-objects button').allInnerTexts(), ['Rectangle', 'Rectangle'])
     })
 }

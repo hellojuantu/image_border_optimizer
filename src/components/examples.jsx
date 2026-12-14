@@ -65,9 +65,8 @@ function Gallery({scene, examples}) {
                 }
 
                 previews.unobserve(target)
-                const panel = scene.createPanel()
-                panel.shapes = restoreLayers(scene, examples[target.dataset.index].layers)
-                renderPanel(panel, .75, target.firstElementChild)
+                const shapes = restoreLayers(scene, examples[target.dataset.index].layers)
+                renderPanel({shapes, paper: {color: '#ffffff'}}, .75, target.firstElementChild)
             }
         }, {root: grid.current, rootMargin: '240px'})
 

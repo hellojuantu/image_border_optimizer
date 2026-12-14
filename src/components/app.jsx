@@ -4,7 +4,7 @@ import ThemePicker from './theme_picker'
 import CommandMenu from './command_menu'
 import Find from './find'
 import BoardSettings from './board_settings'
-import MobilePanels, {compact} from './mobile'
+import MobilePanels from './mobile'
 import Footer from './footer'
 import {UnlockButton} from './selection_bar'
 import {icon} from './icons'
@@ -38,9 +38,6 @@ class FileMenu extends CommandMenu {
                 <button type="button" className="menu-trigger" data-icon="menu" aria-label="Main menu" title="Main menu" aria-controls="file-menu" {...this.triggerProps}>{icon('menu')}</button>
                 <div className="file-menu" id="file-menu" role="group" aria-labelledby="file-menu-heading" {...this.menuProps}>
                     <div className="menu-heading" id="file-menu-heading"><span className="ink-logo">InkTack</span></div>
-                    <button type="button" data-value="action.newBlank" onClick={() => page.newCanvas()} className="command" aria-label="New canvas" title="New canvas">
-                        <i data-icon="plus">{icon('plus')}</i><span>New canvas</span>
-                    </button>
                     <button type="button" data-value="action.loadFromClipboard" onClick={() => page.clipboard.pasteImage()} className="command" aria-label="Paste image" title="Paste image">
                         <i data-icon="paste">{icon('paste')}</i><span>Paste image</span>
                     </button>
@@ -128,65 +125,32 @@ export function App({surface}) {
         <>
             <header className="toolbar"/>
             <main>
-                <section className="left" id="canvases">
-                    <div className="canvas-panel">
-                        <h2 className="title">Canvases</h2>
-                        <div className="image-list" role="group" aria-label="Canvases"></div>
-                        <section className="layers" aria-label="Layers" hidden>
-                            <h2>Layers</h2>
-                            <div className="layer-list"></div>
-                        </section>
-                    </div>
-                </section>
                 <section className="center">
                     <div className="content" id="id-canvas-area" ref={surface.area}>
                         <div id="id-canvas-wrapper" ref={surface.wrapper}>
                             <canvas ref={surface.canvas} tabIndex={0} aria-label="Drawing canvas" aria-haspopup="menu" className="editor edit canvas-area" id="id-canvas" width="1000" height="800"></canvas>
                             <div id="text-overlay"/>
                             <div id="selection-overlay"/>
+                            <div className="canvas-objects" role="group" aria-label="Canvas objects"/>
                         </div>
                     </div>
                     <div id="onboarding"/>
                 </section>
+                <section id="properties"/>
                 <footer/>
-                <section className="right" id="properties"/>
             </main>
         </>
     )
 }
 
 class Toolbar extends MobilePanels {
-    get hasPanels() {
-        return this.scene.panels.length > 1 || this.scene.panel.shapes.some(shape => shape.isIdle())
-    }
-
-    componentDidUpdate() {
-        const {collapsed, open} = this.state
-        if (!this.hasPanels && (collapsed || open === 'canvases')) {
-            this.setState({collapsed: false, open: open === 'canvases' ? null : open})
-        }
-    }
-
     render({page}) {
-        const {open, collapsed} = this.state
-        const hasPanels = this.hasPanels
-        const sidebarVisible = !collapsed && hasPanels
-        const expanded = compact.matches ? open === 'canvases' : sidebarVisible
-
+        const {open} = this.state
         return (
             <>
                 <FileMenu page={page} panel={page.panel}/>
-                <Find page={page} onOpen={this.closePanels} onCrampedClose={() => {
-                    if (!compact.matches) {
-                        this.setState({collapsed: true})
-                    }
-                }}/>
-                <div className={compact.matches ? 'mobile-panels' : 'mobile-panels sidebar-toggle'} role="group" aria-label="Panels">
-                    <button type="button" data-panel="canvases" hidden={!hasPanels} aria-controls="canvases" aria-expanded={expanded} aria-label="Canvases and layers" title="Canvases and layers">
-                        <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">
-                            <path d="M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/>
-                        </svg>
-                    </button>
+                <Find page={page} onOpen={this.closePanels}/>
+                <div className="mobile-panels">
                     <button type="button" data-panel="properties" data-icon="settings" aria-controls="properties" aria-expanded={open === 'properties'} aria-label="Properties" title="Properties">{icon('settings')}</button>
                 </div>
                 <div className="tools" role="group" aria-label="Drawing tools">

@@ -16,7 +16,7 @@ async function connect(page, from = [405, 200], to = [695, 200], route) {
     }
 
     await drag(page, from, to)
-    assert.deepEqual(await page.locator('.layer-label').allInnerTexts(), ['Arrow', 'Rectangle', 'Rectangle'])
+    assert.deepEqual(await page.locator('.canvas-objects button').allInnerTexts(), ['Arrow', 'Rectangle', 'Rectangle'])
 }
 
 async function verifyInk(page, ink, blank) {
@@ -33,7 +33,7 @@ async function verifyInk(page, ink, blank) {
 
 async function pickArrow(page, x, y) {
     await page.locator('#id-canvas').click({position: {x, y}})
-    assert.deepEqual(await page.locator('.layer-label[aria-pressed=true]').allInnerTexts(), ['Arrow'])
+    assert.deepEqual(await page.locator('.canvas-objects button[aria-pressed=true]').allInnerTexts(), ['Arrow'])
 }
 
 test('arrows meet the outlines and track moves, resizes, undo and reload', async t => {
@@ -49,7 +49,7 @@ test('arrows meet the outlines and track moves, resizes, undo and reload', async
     await page.keyboard.press('Control+z')
     await verifyInk(page, [[665, 200]], [[440, 200]])
     await page.reload()
-    await page.locator('.layer-label').nth(2).waitFor()
+    await page.locator('.canvas-objects button').nth(2).waitFor()
     await drag(page, [750, 160], [850, 160])
     await verifyInk(page, [[740, 200]], [[440, 200], [820, 200]])
     await pickArrow(page, 740, 200)
@@ -67,10 +67,10 @@ test('a dragged endpoint detaches, rebinds, and stays fixed when its target is d
     await verifyInk(page, [[680, 200]], [[735, 200]])
     await page.locator('#id-canvas').click({position: {x: 750, y: 160}})
     await page.keyboard.press('Delete')
-    await page.locator('.layer-label').nth(2).waitFor({state: 'detached'})
+    await page.locator('.canvas-objects button').nth(2).waitFor({state: 'detached'})
     await verifyInk(page, [[690, 200]], [[710, 200]])
     await page.keyboard.press('Control+z')
-    assert.equal(await page.locator('.layer-label').count(), 3)
+    assert.equal(await page.locator('.canvas-objects button').count(), 3)
     await drag(page, [750, 160], [850, 160])
     await verifyInk(page, [[730, 200]], [[820, 200]])
     await drag(page, [550, 200], [550, 330])
@@ -89,7 +89,7 @@ test('moving a copied diagram remaps both arrow ends independently of the origin
     await drag(page, [350, 160], [430, 160])
     await verifyInk(page, [[740, 410], [440, 410], [550, 200]], [[740, 200], [440, 200]])
     await page.reload()
-    await page.locator('.layer-label').nth(5).waitFor()
+    await page.locator('.canvas-objects button').nth(5).waitFor()
     await drag(page, [350, 370], [440, 370])
     await verifyInk(page, [[510, 410], [490, 200]], [[490, 410]])
 })
@@ -113,7 +113,7 @@ test('an arrow drawn inside one shape keeps both endpoints inside that shape', a
     await verifyInk(page, [[370, 205], [410, 225], [450, 245]], [[480, 258], [515, 272]])
     await pickArrow(page, 410, 225)
     await page.reload()
-    await page.locator('.layer-label').nth(1).waitFor()
+    await page.locator('.canvas-objects button').nth(1).waitFor()
     await pickArrow(page, 410, 225)
     await drag(page, [300, 260], [400, 320])
     await verifyInk(page, [[510, 285]], [[410, 225]])
@@ -130,7 +130,7 @@ test('a grouped nudge is one edit and preserves bindings after ungrouping', asyn
     await verifyInk(page, [[550, 200]], [[550, 210]])
     await page.keyboard.press('Control+y')
     await page.locator('#id-canvas').click({position: {x: 550, y: 210}})
-    assert.equal(await page.locator('.layer-label[aria-pressed=true]').count(), 3)
+    assert.equal(await page.locator('.canvas-objects button[aria-pressed=true]').count(), 3)
     await page.keyboard.press('Control+Shift+g')
     await page.keyboard.press('Escape')
     await drag(page, [750, 170], [850, 170])
@@ -144,7 +144,7 @@ test('elbow and loopback shafts stay selectable and follow the nodes after a rel
     await drag(page, [750, 160], [850, 240])
     await verifyInk(page, [[850, 350], [550, 416]], [[550, 336]])
     await page.reload()
-    await page.locator('.layer-label').nth(2).waitFor()
+    await page.locator('.canvas-objects button').nth(2).waitFor()
     await pickArrow(page, 550, 416)
     await choose(page, 'Route', 'Elbow')
     await verifyInk(page, [[500, 200], [600, 242], [720, 280]], [[550, 416]])
@@ -157,7 +157,7 @@ test('dashed and dotted arrows retain two full solid wings at a normal stroke wi
     const page = await editor(t)
     await draw(page, 'a', [350, 200], [750, 200])
     for (const name of ['Solid', 'Dashed', 'Dotted']) {
-        await page.locator('.layer-label').click()
+        await page.locator('.canvas-objects button').press('Space')
         await page.getByTitle(name, {exact: true}).click()
         await verifyInk(page, [[722, 187], [722, 212], [735, 193], [735, 206]], [[716, 185], [716, 215]])
     }

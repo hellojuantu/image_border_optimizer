@@ -28,7 +28,7 @@ test('a cached page keeps its editor while final teardown releases shortcuts, pa
     assert.deepEqual(handled, [false, false])
     await page.reload()
     await page.getByText('Keep this edit', {exact: true}).waitFor()
-    assert.equal(await page.locator('.layer-label').count(), 1)
+    assert.equal(await page.locator('.canvas-objects button').count(), 1)
 })
 
 test('leaving mid-drag releases the pointer and restores the last completed geometry', async t => {
@@ -49,7 +49,7 @@ test('leaving mid-drag releases the pointer and restores the last completed geom
     assert.ok(!await captured())
     await page.mouse.up()
     await page.reload()
-    await page.locator('.layer-label').waitFor()
+    await page.locator('.canvas-objects button').waitFor()
     const [{x, y, w, h}] = (await boardPanel(page)).layers
     assert.deepEqual([x, y, w, h], [340, 160, 120, 110])
 })

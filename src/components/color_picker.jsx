@@ -103,7 +103,7 @@ class ColorPicker extends GenComponent {
         this.popup.style.maxHeight = view.height - 16 + 'px'
         this.popup.style.maxWidth = view.width - 16 + 'px'
         const {offsetWidth: width, offsetHeight: height} = this.popup
-        const left = menu ? bounds.right + 12 : bounds.left - width - 12
+        const left = bounds.right + 12
         const fits = left >= x + 8 && left + width <= right - 8
         let top = rect.top
         if (!fits) {

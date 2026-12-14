@@ -73,8 +73,7 @@ test('phone colors are only in Properties and the area above the footer stays dr
     assert.equal(shape.color, '#e03131')
     assert.equal(shape.fill, '#a5d8ff')
     await tap(page, 'Undo')
-    await tap(page, 'Canvases and layers')
-    await page.getByRole('region', {name: 'Layers'}).getByRole('button', {name: 'Rectangle', exact: true}).tap()
+    await page.touchscreen.tap(110, 650)
     await tap(page, 'Properties')
     assert.equal(await page.getByLabel('Fill', {exact: true}).getAttribute('value'), 'none')
     assert.equal(await page.getByLabel('Stroke color').getAttribute('value'), '#e03131')
@@ -243,11 +242,11 @@ test('landscape controls clear the safe area and leave the hidden inspector draw
     for (const width of [550, 568, 700]) {
         await page.setViewportSize({width, height: 320})
         await page.waitForFunction(() => document.getElementById('id-canvas').clientWidth === innerWidth)
-        const panels = await page.getByRole('group', {name: 'Panels'}).boundingBox()
+        const menu = await page.getByRole('button', {name: 'Main menu'}).boundingBox()
         const zoom = await page.getByRole('group', {name: 'Zoom', exact: true}).boundingBox()
         const history = await page.getByRole('group', {name: 'History'}).boundingBox()
         const exportButton = await page.getByRole('button', {name: 'Export', exact: true}).boundingBox()
-        assert.ok(panels.x + panels.width < zoom.x)
+        assert.ok(menu.x + menu.width < zoom.x)
         assert.ok(history.x + history.width < exportButton.x)
         const tools = await page.getByRole('group', {name: 'Drawing tools'}).boundingBox()
         assert.equal(await page.evaluate(y => document.elementFromPoint(innerWidth / 2, y).id, tools.y - 30), 'id-canvas')
@@ -255,30 +254,16 @@ test('landscape controls clear the safe area and leave the hidden inspector draw
     }
 })
 
-async function checkPanelButton(page, visible) {
-    const canvases = page.getByRole('button', {name: 'Canvases and layers'})
-    assert.equal(await canvases.count(), visible ? 1 : 0)
-}
-
 test('a single empty canvas keeps tool properties available without a layers button', async t => {
     const page = await phone(t)
-    await tap(page, 'Main menu')
-    await tap(page, 'New canvas')
-    await checkPanelButton(page, true)
-    await tap(page, 'Canvases and layers')
-    await page.getByRole('button', {name: 'Delete canvas'}).first().tap()
-    await tap(page, 'Delete')
-    assert.ok(await page.locator('.canvas-panel').isHidden())
-    await checkPanelButton(page, false)
-
+    assert.equal(await page.getByRole('button', {name: 'Canvases and layers'}).count(), 0)
     await tap(page, 'Rectangle')
-    await checkPanelButton(page, false)
     assert.ok(await page.getByRole('button', {name: 'Properties'}).isVisible())
     await drag(page, [80, 160], [220, 240])
-    await checkPanelButton(page, true)
+    assert.ok(await page.getByRole('button', {name: 'Properties'}).isVisible())
     await tap(page, 'Main menu')
     await tap(page, 'Clear')
-    await checkPanelButton(page, false)
+    assert.ok(await page.getByRole('button', {name: 'Properties'}).isHidden())
 })
 
 test('phone and landscape layouts leave the entire workspace drawable between the controls', async t => {
@@ -304,7 +289,7 @@ test('phone and landscape layouts leave the entire workspace drawable between th
         assert.ok(await page.locator('[data-minimap]').isHidden())
         assert.ok(await page.locator('[data-zoom-menu]').isHidden())
         assert.ok(await page.getByLabel('Zoom percentage').isVisible())
-        await checkPanelButton(page, false)
+        assert.equal(await page.locator('[data-panel=canvases]').count(), 0)
         await tap(page, 'Main menu')
         const link = page.locator('#file-menu').getByRole('link', {name: 'GitHub', exact: true})
         await link.scrollIntoViewIfNeeded()
@@ -343,7 +328,7 @@ test('touch settings actions match the height of the fields', async t => {
     await tap(page, 'Main menu')
     await tap(page, 'Settings')
     const dialog = page.getByRole('dialog', {name: 'Settings'})
-    const field = await dialog.getByRole('combobox', {name: 'Export mode'}).boundingBox()
+    const field = await dialog.getByRole('combobox', {name: 'Resolution'}).boundingBox()
     for (const name of ['Cancel', 'Save']) {
         const button = await dialog.getByRole('button', {name}).boundingBox()
         assert.equal(button.height, field.height)
@@ -357,34 +342,30 @@ test('the compact toolbar draws, edits and navigates layers without using the ke
     await drag(page, [60, 240], [240, 340])
     await tap(page, 'Properties')
     await tap(page, 'Red')
-    await tap(page, 'Canvases and layers')
+    await tap(page, 'Properties')
     assert.ok(await page.locator('.attr-container').isHidden())
-    assert.equal(await page.locator('.layer-label').innerText(), 'Ellipse')
-    await page.locator('.layer-label').tap()
+    assert.equal(await page.locator('.canvas-objects button').innerText(), 'Ellipse')
+    await page.touchscreen.tap(150, 240)
     await tap(page, 'Properties')
     assert.equal(await page.getByLabel('Stroke color').getAttribute('value'), '#e03131')
     await tap(page, 'Undo')
     assert.ok(await page.locator('.attr-container').isHidden())
     await tap(page, 'Undo')
-    assert.equal(await page.locator('.layer-label').count(), 0)
+    assert.equal(await page.locator('.canvas-objects button').count(), 0)
     await tap(page, 'Redo')
-    assert.equal(await page.locator('.layer-label').count(), 1)
+    assert.equal(await page.locator('.canvas-objects button').count(), 1)
     await tap(page, 'Zoom in')
     assert.equal(await page.getByLabel('Zoom percentage').inputValue(), '125')
     await tap(page, 'Fit')
     assert.equal(await page.getByLabel('Zoom percentage').inputValue(), '100')
-    await tap(page, 'Canvases and layers')
-    assert.ok(await page.locator('.canvas-panel').isVisible())
     assert.ok(await page.getByRole('button', {name: 'Undo'}).isVisible())
     assert.ok(await page.getByRole('button', {name: 'Zoom in'}).isVisible())
-    await tap(page, 'Canvases and layers')
-    assert.ok(await page.locator('.canvas-panel').isHidden())
 })
 
 test('an image can be resized on the canvas before and after rotating the phone', async t => {
     const page = await phone(t)
     await page.locator('#layer-upload').setInputFiles('test/fixtures/tile.png')
-    await page.locator('.layer-label').waitFor({state: 'attached'})
+    await page.locator('.canvas-objects button').waitFor({state: 'attached'})
     const [{x, y, w, h}] = (await boardPanel(page)).layers
     await drag(page, [x, y], [x - 100, y - 60])
     const [portrait] = (await boardPanel(page)).layers
@@ -402,55 +383,48 @@ test('an image can be resized on the canvas before and after rotating the phone'
 
 test('tapping the canvas dismisses mobile panels before drawing or editing text', async t => {
     const page = await phone(t)
-    await tap(page, 'Main menu')
-    await tap(page, 'New canvas')
     await tap(page, 'Pen')
-    for (const name of ['Properties', 'Canvases and layers', 'More tools', 'Main menu']) {
+    for (const name of ['Properties', 'More tools', 'Main menu']) {
         await tap(page, name)
         await page.touchscreen.tap(40, 650)
         const button = page.getByRole('button', {name, exact: true})
         assert.equal(await button.getAttribute('aria-expanded'), 'false')
-        assert.equal(await page.locator('.layer-label').count(), 0)
+        assert.equal(await page.locator('.canvas-objects button').count(), 0)
     }
 
     await page.touchscreen.tap(90, 470)
-    assert.equal(await page.locator('.layer-label').count(), 1)
+    assert.equal(await page.locator('.canvas-objects button').count(), 1)
     await tap(page, 'Text')
     await tap(page, 'Properties')
-    await page.touchscreen.tap(40, 370)
+    await page.touchscreen.tap(359, 370)
     assert.equal(await page.locator('#id-text').count(), 0)
     await page.touchscreen.tap(120, 400)
     assert.ok(await page.locator('#id-text').isVisible())
 })
 
-test('touch users can duplicate, lock and delete a single layer from its actions menu', async t => {
+test('touch users can duplicate, lock and delete a single layer from Properties', async t => {
     const page = await phone(t)
     await page.setViewportSize({width: 320, height: 568})
     await tap(page, 'Rectangle')
     await drag(page, [48, 130], [215, 210])
-    await tap(page, 'Canvases and layers')
-    const rows = page.locator('.layer-row')
-    const actions = rows.first().getByRole('button', {name: 'Layer actions'})
-    const menu = page.getByRole('menu', {name: 'Layer actions'})
+    const rows = page.locator('.canvas-objects button')
+    const properties = page.getByRole('button', {name: 'Properties'})
     const choose = async name => {
-        await actions.tap()
-        const box = await menu.boundingBox()
-        assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.width <= 320 && box.y + box.height <= 568)
-        await menu.getByRole('menuitem', {name, exact: true}).tap()
-        assert.ok(await menu.isHidden())
+        if (await properties.getAttribute('aria-expanded') !== 'true') {
+            await properties.tap()
+        }
+
+        await tap(page, name)
     }
 
     await choose('Duplicate')
     assert.equal(await rows.count(), 2)
     await choose('Lock')
-    await actions.tap()
-    assert.deepEqual(await menu.getByRole('menuitem').allInnerTexts(), ['Unlock'])
-    await menu.getByRole('menuitem', {name: 'Unlock'}).tap()
+    assert.equal(await page.locator('[aria-description="Locked"]').count(), 1)
+    await choose('Unlock')
     await choose('Delete')
     await rows.nth(1).waitFor({state: 'detached'})
     assert.ok(await rows.first().isVisible())
-    await page.setViewportSize({width: 1024, height: 768})
-    assert.ok(await actions.isVisible())
 })
 
 test('Escape from font size returns to visible text on a small phone', async t => {

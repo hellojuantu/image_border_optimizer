@@ -23,12 +23,10 @@
     "clean-webpack-plugin": "^4.0.0",
     "css-loader": "^6.9.1",
     "css-minimizer-webpack-plugin": "^6.0.0",
-    "fflate": "^0.8.3",
     "file-saver": "^2.0.5",
     "html-webpack-plugin": "^5.6.0",
     "html-withimg-loader": "^0.1.16",
     "mini-css-extract-plugin": "^2.7.7",
-    "sortablejs": "^1.15.2",
     "terser-webpack-plugin": "^5.3.10",
     "url-loader": "^4.1.1",
     "webpack": "^5.89.0",
@@ -40,7 +38,6 @@
     "@stylistic/eslint-plugin": "6.1.0",
     "eslint": "10.17.0",
     "globals": "17.15.0",
-    "jszip": "^3.10.1",
     "playwright-core": "1.66.0",
     "typescript": "5.9.3"
   }

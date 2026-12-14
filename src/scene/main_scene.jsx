@@ -16,34 +16,17 @@ export default class MainScene extends GenScene {
         super(optimizer)
         this.run = run
         this.message = new GenMessage()
-        this.panels = [this.createPanel('Whiteboard.png')]
-        const shapeControl = ShapeControls.new(this).addElement()
-        const textControl = TextControls.new(this, shapeControl).addElement()
-        this.page = PageConfigControls.new(this, textControl, shapeControl)
-    }
-
-    get panel() {
-        return this.panels[config.index.value]
-    }
-
-    nextCanvasName() {
-        const names = new Set(this.panels.map(panel => panel.name.toLowerCase()))
-        let index = this.panels.length + 1
-        while (names.has(`canvas ${index}.png`)) {
-            index++
-        }
-
-        return `Canvas ${index}.png`
-    }
-
-    createPanel(name = this.nextCanvasName(), id = newId()) {
-        return {
-            id,
-            name,
+        this.panel = {
+            id: newId(),
+            name: 'Whiteboard.png',
             shapes: [],
             view: {x: 0, y: 0, zoom: 100},
             paper: {color: '#ffffff', grid: false},
         }
+
+        const shapeControl = ShapeControls.new(this).addElement()
+        const textControl = TextControls.new(this, shapeControl).addElement()
+        this.page = PageConfigControls.new(this, textControl, shapeControl)
     }
 
     draw() {
@@ -67,7 +50,7 @@ export default class MainScene extends GenScene {
     }
 
     syncWelcome() {
-        const empty = this.panels.length === 1 && !this.panel.shapes.length
+        const empty = !this.panel.shapes.length
         if (!empty || this.tool !== 'select' || this.page.textControl.inputOpen) {
             this.unbindComponent('welcome')
         } else if (this.page.viewport.pan) {
@@ -95,17 +78,14 @@ export default class MainScene extends GenScene {
 
     async restore() {
         const example = await bindExamples(this)
-        const restored = await restoreDraft(this, example)
+        const saveDraft = await restoreDraft(this, example)
         if (this.lifetime.signal.aborted) {
             return
         }
 
-        this.saveDraft = restored.saveDraft
-        this.page.switchPanel(restored.index)
+        this.saveDraft = saveDraft
+        this.page.showBoard(this.panel, this.initialSelection)
+        delete this.initialSelection
         this.page.bindFileInput()
-        if (this.initialSelection) {
-            this.page.shapeControl.select(this.initialSelection)
-            delete this.initialSelection
-        }
     }
 }

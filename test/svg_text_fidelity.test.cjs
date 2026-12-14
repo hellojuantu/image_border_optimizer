@@ -6,9 +6,10 @@ async function comparePreviews(t, layers) {
     const page = await editor(t)
     const header = Buffer.from(JSON.stringify({
         format: 'inktack',
-        version: 4,
-        index: 0,
-        panels: [{name: 'Drawing', layers, paper: {color: '#ffffff', grid: false}}],
+        version: 5,
+        name: 'Drawing',
+        layers,
+        paper: {color: '#ffffff', grid: false},
     }))
 
     const size = Buffer.alloc(4)
@@ -19,7 +20,7 @@ async function comparePreviews(t, layers) {
         buffer: Buffer.concat([size, header]),
     })
 
-    await page.locator('.layer-label').first().waitFor()
+    await page.locator('.canvas-objects button').first().waitFor()
     await page.keyboard.press('Control+Shift+e')
     const dialog = page.getByRole('dialog', {name: 'Export image'})
     await dialog.getByRole('button', {name: 'Transparent'}).click()

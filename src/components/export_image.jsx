@@ -1,9 +1,9 @@
+import FileSaver from 'file-saver'
 import {useLayoutEffect, useMemo, useRef, useState} from '@inktack/gen-optimizer'
 
 import {cloneLayers} from '../scene/draft'
 import {drawingBounds, exportSize, renderPanel} from '../scene/render'
 import {renderSvg} from '../scene/svg'
-import {svgSizeError} from '../scene/svg_image'
 import {createDialog} from './dialog'
 
 import '../public/css/export_image.css'
@@ -38,57 +38,23 @@ function pngSizeError({tooLarge}) {
     return tooLarge ? 'Image too large. Reduce the scale or select fewer objects.' : null
 }
 
-function batchError(panels, preview, vector, scale) {
-    for (const panel of panels) {
-        if (panel === preview) {
-            continue
-        }
-
-        let problem
-        if (vector) {
-            problem = svgSizeError(panel)
-        } else {
-            const size = exportSize(drawingBounds(panel), scale)
-            problem = pngSizeError(size)
-        }
-
-        if (problem) {
-            return problem
-        }
-    }
-}
-
-function ExportImage({page, panels, index, selection, initialArea, displayScale}) {
-    const panel = panels[index]
+function ExportImage({page, panel, selection, displayScale}) {
     const preview = useRef(null)
     const [format, setFormat] = useState('PNG')
-    const [area, setArea] = useState(initialArea)
+    const [area, setArea] = useState(selection.length ? 'selection' : 'canvas')
     const [background, setBackground] = useState(true)
     const [scale, setScale] = useState(displayScale)
     const scales = [...new Set([1, 2, 3, displayScale])].sort((a, b) => a - b)
     const [pending, setPending] = useState(false)
     const [error, setError] = useState('')
     const areas = [['canvas', 'Canvas'], ['selection', 'Selection', !selection.length]]
-    if (panels.length > 1) {
-        areas.push(['all', 'All'])
-    }
-
-    const all = area === 'all'
-    const showName = panels.length > 1 && area !== 'selection'
-    let destination = format
-    if (all) {
-        destination = page.separateFiles ? 'files' : 'ZIP'
-    }
-
     const shapes = area === 'selection' ? selection : panel.shapes
-    const drawingFor = (target, layers = target.shapes) => ({shapes: layers, paper: {color: background ? target.paper.color : null}})
-    const drawing = drawingFor(panel, shapes)
+    const drawing = {shapes, paper: {color: background ? panel.paper.color : null}}
     const bounds = drawingBounds(drawing)
     const images = useMemo(() => new WeakMap(), [])
     const vector = useMemo(() => format === 'SVG' ? previewVector(drawing, images) : null, [format, shapes, background])
     const size = exportSize(bounds, vector ? 1 : scale)
-    const previewError = vector ? vector.error : pngSizeError(size)
-    const blocked = previewError || (all && batchError(panels, panel, vector, scale))
+    const blocked = vector ? vector.error : pngSizeError(size)
     const canCopyPng = navigator.clipboard?.write && window.ClipboardItem
     const canCopy = vector ? navigator.clipboard?.writeText : canCopyPng
 
@@ -102,15 +68,6 @@ function ExportImage({page, panels, index, selection, initialArea, displayScale}
             return () => URL.revokeObjectURL(url)
         }
     }, [vector, shapes, area, background, scale])
-
-    function encode(target) {
-        const content = target === panel ? drawing : drawingFor(target)
-        if (vector) {
-            return target === panel ? vector.blob : vectorFile(content).blob
-        }
-
-        return page.canvasBlob(content, scale)
-    }
 
     async function finish(copy) {
         if (pending || blocked) {
@@ -129,14 +86,10 @@ function ExportImage({page, panels, index, selection, initialArea, displayScale}
                 }
 
                 page.scene.message.success(vector ? 'SVG code copied' : 'Image copied')
-            } else if (all) {
-                if (!await page.saveAll(panels, format, encode)) {
-                    setPending(false)
-                    return
-                }
             } else {
-                const name = page.exportName(panel, index, format)
-                page.saveDrawing(await encode(panel), name)
+                const name = panel.name.replace(/\.png$/i, '').replace(/[\\/]/g, '_')
+                const blob = vector ? vector.blob : await page.canvasBlob(drawing, scale)
+                FileSaver.saveAs(blob, name + '.' + format.toLowerCase())
             }
 
             dialog.close()
@@ -158,10 +111,7 @@ function ExportImage({page, panels, index, selection, initialArea, displayScale}
                     {!vector && <canvas ref={preview} aria-label="PNG preview"/>}
                     {vector?.blob && <img ref={preview} alt="SVG preview"/>}
                 </div>
-                <output>
-                    {showName && <span className="export-name">{panel.name.replace(/\.png$/i, '')}</span>}
-                    <span>{showName && ' · '}{size.width} × {size.height} px</span>
-                </output>
+                <output>{size.width} × {size.height} px</output>
                 <Options label="Format" choices={[['PNG', 'PNG'], ['SVG', 'SVG']]} value={format} change={setFormat}/>
                 <Options label="Area" choices={areas} value={area} change={setArea}/>
                 <Options label="Background" choices={[[true, 'Paper'], [false, 'Transparent']]}
@@ -171,35 +121,24 @@ function ExportImage({page, panels, index, selection, initialArea, displayScale}
             </div>
             <div className="actions" aria-busy={pending}>
                 <p role="alert">{blocked || error}</p>
-                {all && <span>{panels.length} canvases</span>}
-                {!all && <button type="button" aria-disabled={pending || null} disabled={!!blocked || !canCopy}
-                    onClick={() => finish(true)}>{vector ? 'Copy SVG code' : 'Copy PNG'}</button>}
+                <button type="button" aria-disabled={pending || null} disabled={!!blocked || !canCopy}
+                    onClick={() => finish(true)}>{vector ? 'Copy SVG code' : 'Copy PNG'}</button>
                 <button type="button" className="primary" aria-disabled={pending || null} disabled={!!blocked}
-                    onClick={() => finish(false)}>Save {destination}</button>
+                    onClick={() => finish(false)}>Save {format}</button>
             </div>
         </>
     )
 }
 
-export function showExportImage(page, target) {
-    const index = page.panels.indexOf(target ?? page.panel)
-    let selection = []
-    const panels = page.panels.map((panel, i) => {
-        const originals = panel.shapes.filter(shape => shape.isIdle())
-        const shapes = cloneLayers(page.scene, originals)
-        if (i === index) {
-            selection = shapes.filter((_, j) => page.shapeControl.selection.items.has(originals[j]))
-        }
-
-        return {name: panel.name, paper: {...panel.paper}, shapes}
-    })
-
-    const exportSelection = !target && selection.length > 0
-    const initialArea = exportSelection ? 'selection' : 'canvas'
-
+export function showExportImage(page) {
+    const {name, paper} = page.panel
+    const originals = page.panel.shapes.filter(shape => shape.isIdle())
+    const shapes = cloneLayers(page.scene, originals)
+    const selection = shapes.filter((_, index) => page.shapeControl.selection.items.has(originals[index]))
+    const panel = {name, shapes, paper: {...paper}}
     createDialog('Export image', 'export-image', {
         signal: page.scene.lifetime.signal,
-        children: <ExportImage page={page} panels={panels} index={index} selection={selection}
-            initialArea={initialArea} displayScale={Number(page.ratio.toFixed(3))}/>,
+        children: <ExportImage page={page} panel={panel} selection={selection}
+            displayScale={Number(page.ratio.toFixed(3))}/>,
     }).show()
 }

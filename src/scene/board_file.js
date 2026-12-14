@@ -3,7 +3,7 @@ import {anchorRadius} from '../gen_optimizer/anchor'
 import {parseImageLink} from './image_link'
 
 const format = 'inktack'
-const version = 4
+const version = 5
 const headerLimit = 32 * 1024 * 1024
 const nodeTypes = ['rect', 'circle', 'diamond']
 
@@ -17,14 +17,10 @@ function check(valid) {
     }
 }
 
-export function writeBoard({panels: snapshots, index}) {
-    const panels = snapshots.map(({name, paper, layers}) => {
-        checkBindings(layers)
-        return {name, paper, layers}
-    })
-
+export function writeBoard({name, paper, layers}) {
+    checkBindings(layers)
     const assets = new Map()
-    const data = JSON.stringify({format, version, index, panels}, (key, value) => {
+    const data = JSON.stringify({format, version, name, paper, layers}, (key, value) => {
         if (key === 'file' && value) {
             if (!assets.has(value)) {
                 assets.set(value, {id: assets.size, size: value.size, type: value.type.startsWith('image/') ? value.type : 'application/octet-stream'})
@@ -232,8 +228,7 @@ export async function readBoard(file) {
     let offset = 4 + size
     check(size <= headerLimit && offset <= file.size)
     const data = JSON.parse(await file.slice(4, offset).text())
-    check(data.format === format && data.version === version && Array.isArray(data.panels))
-    check(Number.isInteger(data.index) && data.index >= 0 && data.index < data.panels.length)
+    check(data.format === format && data.version === version && Array.isArray(data.layers))
 
     const assets = []
     function source({name, file: asset}) {
@@ -251,7 +246,7 @@ export async function readBoard(file) {
         return {name, file: assets[id]}
     }
 
-    const panels = data.panels.map(panel => readPanel(panel, source))
+    const board = readPanel(data, source)
     check(offset === file.size)
-    return {index: data.index, panels}
+    return board
 }

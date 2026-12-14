@@ -22,7 +22,7 @@ test('find cycles through matching layers, including shape and arrow labels, wit
     await label(page, 'r', 'Café review')
     await label(page, 'a', 'café 完成')
     const input = page.getByRole('searchbox', {name: 'Find on canvas'})
-    const selected = page.locator('.layer-label[aria-pressed=true]')
+    const selected = page.locator('.canvas-objects button[aria-pressed=true]')
     const count = page.getByRole('search').getByRole('status')
     await page.keyboard.press('Control+f')
     await input.waitFor()
@@ -47,10 +47,10 @@ test('find cycles through matching layers, including shape and arrow labels, wit
     await input.press('Escape')
     assert.ok(await input.isHidden())
     assert.ok(await page.locator('#id-canvas:focus').isVisible())
-    assert.deepEqual(await page.locator('.layer-label').allInnerTexts(), ['café 完成', 'Café review', 'CAFÉ café'])
+    assert.deepEqual(await page.locator('.canvas-objects button').allInnerTexts(), ['café 完成', 'Café review', 'CAFÉ café'])
 })
 
-test('find reveals an offscreen result, respects locked groups and searches only the current canvas', async t => {
+test('find reveals an offscreen result, respects locked groups', async t => {
     const page = await editor(t)
     await label(page, 't', '目标')
     await label(page, 'r', 'Other')
@@ -63,14 +63,13 @@ test('find reveals an offscreen result, respects locked groups and searches only
     const input = page.getByRole('searchbox')
     await input.fill('目标')
     await page.getByRole('button', {name: 'Unlock selection'}).waitFor()
-    assert.equal(await page.locator('.layer-label[aria-pressed=true]').count(), 2)
+    assert.equal(await page.locator('.canvas-objects button[aria-pressed=true]').count(), 2)
     await input.press('Escape')
     await page.keyboard.press('Delete')
-    assert.equal(await page.getByTitle('Unlock layer').count(), 2)
-    await command(page, 'New canvas')
+    assert.equal(await page.locator('[aria-description="Locked"]').count(), 2)
     await page.setViewportSize({width: 320, height: 600})
     await command(page, 'Find on canvas')
-    await input.fill('目标')
+    await input.fill('missing')
     const bar = page.getByRole('search')
     assert.equal(await bar.getByRole('status').innerText(), 'No results')
     const box = await bar.boundingBox()
@@ -97,8 +96,8 @@ test('dropping an empty board dismisses matches from the previous canvas', async
     }
 
     await page.locator('#id-canvas').drop({files: file})
-    await page.locator('.image-block').nth(1).and(page.locator('.image-active')).waitFor()
-    assert.equal(await page.locator('.layer-label').count(), 0)
+    await page.locator('.canvas-objects button').first().waitFor({state: 'detached'})
+    assert.equal(await page.locator('.canvas-objects button').count(), 0)
     assert.ok(await search.isHidden())
     await page.keyboard.press('Control+f')
     await search.fill('Review')
@@ -121,7 +120,7 @@ test('find leaves text editing alone and keeps canvas keys out of the search box
     await page.keyboard.press('Control+f')
     await page.keyboard.press('Delete')
     assert.equal(await page.getByRole('searchbox').inputValue(), '')
-    assert.equal(await page.locator('.layer-label').innerText(), 'Draft')
+    assert.equal(await page.locator('.canvas-objects button').innerText(), 'Draft')
     assert.equal(await page.getByTitle('Select', {exact: true}).getAttribute('aria-pressed'), 'true')
 })
 
@@ -142,21 +141,7 @@ test('tabbing to search buttons keeps cut, copy and paste off the canvas', async
     })
 
     assert.deepEqual(handled, [])
-    assert.deepEqual(await page.locator('.layer-label[aria-pressed=true]').allInnerTexts(), ['Orange'])
-})
-
-test('opening find on a phone closes the canvas panel before navigating to a match', async t => {
-    const page = await editor(t)
-    await label(page, 't', 'Orange')
-    await page.setViewportSize({width: 390, height: 720})
-    const panels = page.getByRole('button', {name: 'Canvases and layers'})
-    await panels.click()
-    assert.ok(await page.locator('.canvas-panel').isVisible())
-    await page.keyboard.press('Control+f')
-    await page.getByRole('searchbox').fill('Orange')
-    assert.equal(await panels.getAttribute('aria-expanded'), 'false')
-    assert.ok(await page.locator('.canvas-panel').isHidden())
-    assert.equal(await page.getByRole('search').getByRole('status').innerText(), '1 of 1')
+    assert.deepEqual(await page.locator('.canvas-objects button[aria-pressed=true]').allInnerTexts(), ['Orange'])
 })
 
 test('find matches Greek sigma at word and query boundaries in text and labels', async t => {
@@ -297,11 +282,11 @@ test('find keeps matching text visible through magnification and rotation', asyn
     await page.setViewportSize({width: 720, height: 390})
     await waitForVisibleText(page)
     await page.getByRole('searchbox').fill('missing')
-    await page.locator('.canvas-panel').waitFor()
+    await page.getByText('No results').waitFor()
     await page.getByRole('searchbox').fill('hello')
     await waitForVisibleText(page)
     await session.send('Emulation.setPageScaleFactor', {pageScaleFactor: 1})
-    await page.locator('.canvas-panel').waitFor()
+    await page.locator('.attr-container').waitFor()
     await waitForVisibleText(page)
 })
 
@@ -322,31 +307,8 @@ test('find folds ligatures and equivalent Greek forms and keeps the match after 
     for (const text of ['ni', '']) {
         await session.send('Input.imeSetComposition', {text, selectionStart: text.length, selectionEnd: text.length})
         assert.equal(await count.innerText(), '2 of 2')
-        assert.match(await page.locator('.layer-label[aria-pressed=true]').innerText(), /^abc1/)
+        assert.match(await page.locator('.canvas-objects button[aria-pressed=true]').innerText(), /^abc1/)
     }
 
     assert.equal(await search.inputValue(), 'abc')
-})
-
-test('find leaves canvas export accessible and its result visible after closing at high magnification', async t => {
-    const page = await editor(t)
-    await label(page, 't', 'hello')
-    await page.keyboard.press('Escape')
-    await page.setViewportSize({width: 701, height: 600})
-    await page.keyboard.press('Control+f')
-    await page.getByRole('searchbox').waitFor()
-    await page.getByRole('button', {name: 'Export canvas'}).first().click({trial: true})
-    await page.keyboard.press('Escape')
-    await page.setViewportSize({width: 720, height: 390})
-    const session = await page.context().newCDPSession(page)
-    await session.send('Emulation.setPageScaleFactor', {pageScaleFactor: 3})
-    await page.keyboard.press('Control+f')
-    await page.getByRole('searchbox').fill('hello')
-    await waitForVisibleText(page)
-    for (let i = 0; i < 4; i++) {
-        await page.keyboard.press('Tab')
-    }
-
-    await page.getByRole('searchbox').waitFor({state: 'hidden'})
-    await waitForVisibleText(page)
 })

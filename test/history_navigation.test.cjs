@@ -12,7 +12,7 @@ test('continuous zoom shares draft writes and pending views yield to undo and pa
         const put = IDBObjectStore.prototype.put
         window.writes = []
         IDBObjectStore.prototype.put = function (data, key) {
-            const panel = data.panels[data.index]
+            const panel = data
             window.writes.push([panel.view.zoom, panel.layers.length])
             return put.call(this, data, key)
         }

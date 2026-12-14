@@ -300,9 +300,9 @@ export default class Attribute extends GenComponent {
         if (selection) {
             return (
                 <>
-                    <SelectionBar control={shapeControl}/>
                     {!selection.hasLocked && <section className="selection-style">{this.fields(selectionFields(selection))}</section>}
                     <SelectionTypography selection={selection} onChange={this.refresh}/>
+                    <SelectionBar control={shapeControl}/>
                 </>
             )
         }

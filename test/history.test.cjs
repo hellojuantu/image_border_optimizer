@@ -5,12 +5,12 @@ const {zoomPercent, editor, zoomAction, drag, command} = require('../test-suppor
 async function rectangle(page) {
     await page.getByTitle('Rectangle', {exact: true}).click()
     await drag(page, [350, 180], [460, 260])
-    await page.locator('.layer-label').first().waitFor()
+    await page.locator('.canvas-objects button').first().waitFor()
 }
 
 test('one gesture is one edit, zoom stays put and branching discards redo', async t => {
     const page = await editor(t)
-    const layers = page.locator('.layer-label')
+    const layers = page.locator('.canvas-objects button')
     const undo = page.getByTitle('Undo')
     const redo = page.getByTitle('Redo')
     assert.ok(await undo.isDisabled())
@@ -47,9 +47,9 @@ test('text entry and property typing each produce one history entry', async t =>
     await page.locator('#id-canvas').click({position: {x: 340, y: 170}})
     await page.locator('#id-text').pressSequentially('Caption')
     await page.getByTitle('Select', {exact: true}).click()
-    const layers = page.locator('.layer-label')
+    const layers = page.locator('.canvas-objects button')
     assert.deepEqual(await layers.allInnerTexts(), ['Caption'])
-    await layers.first().click()
+    await layers.first().press('Space')
     const size = page.getByLabel('Font size', {exact: true})
     const original = await size.inputValue()
     await size.selectText()
@@ -59,7 +59,7 @@ test('text entry and property typing each produce one history entry', async t =>
     assert.equal(await layers.count(), 1)
     await size.fill('36')
     await page.getByTitle('Undo').click()
-    await layers.first().click()
+    await layers.first().press('Space')
     assert.equal(await size.inputValue(), original)
     await page.keyboard.press('Control+z')
     assert.equal(await layers.count(), 0)
@@ -67,14 +67,11 @@ test('text entry and property typing each produce one history entry', async t =>
     assert.deepEqual(await layers.allInnerTexts(), ['Caption'])
 })
 
-test('rapid undo and redo reuse decoded images and preserve panel navigation', async t => {
+test('rapid undo and redo reuse decoded images and preserve layer order', async t => {
     const page = await editor(t)
     await rectangle(page)
-    await command(page, 'New canvas')
     await page.locator('#layer-upload').setInputFiles('test/fixtures/tile.png')
-    await page.locator('.layer-label').waitFor()
-    const panels = page.locator('.image-name')
-    await panels.nth(1).waitFor()
+    await page.locator('.canvas-objects button').nth(1).waitFor()
     await page.evaluate(() => {
         HTMLImageElement.prototype.decode = () => {
             throw new Error('History should reuse the original decoded image')
@@ -85,25 +82,20 @@ test('rapid undo and redo reuse decoded images and preserve panel navigation', a
         }
     })
 
-    assert.equal(await panels.count(), 2)
-    await panels.last().click()
-    assert.deepEqual(await page.locator('.layer-label').allInnerTexts(), ['tile.png'])
-    await panels.first().click()
-    assert.deepEqual(await page.locator('.layer-label').allInnerTexts(), ['Rectangle'])
+    assert.deepEqual(await page.locator('.canvas-objects button').allInnerTexts(), ['tile.png', 'Rectangle'])
     await page.keyboard.press('Control+z')
-    assert.deepEqual(await page.locator('.layer-label').allInnerTexts(), ['Rectangle'])
+    assert.deepEqual(await page.locator('.canvas-objects button').allInnerTexts(), ['Rectangle'])
     await page.keyboard.press('Control+z')
-    assert.equal(await panels.count(), 1)
-    assert.deepEqual(await page.locator('.layer-label').allInnerTexts(), ['Rectangle'])
+    assert.equal(await page.locator('.canvas-objects button').count(), 0)
 })
 
 test('history works in memory when browser storage is unavailable', async t => {
     const page = await editor(t, () => Object.defineProperty(window, 'indexedDB', {value: undefined}))
     await rectangle(page)
     await page.getByTitle('Undo').click()
-    assert.equal(await page.locator('.layer-label').count(), 0)
+    assert.equal(await page.locator('.canvas-objects button').count(), 0)
     await page.getByTitle('Redo').click()
-    assert.deepEqual(await page.locator('.layer-label').allInnerTexts(), ['Rectangle'])
+    assert.deepEqual(await page.locator('.canvas-objects button').allInnerTexts(), ['Rectangle'])
 })
 
 test('panning is independent of undo and keeps the hand tool active', async t => {
@@ -114,7 +106,7 @@ test('panning is independent of undo and keeps the hand tool active', async t =>
     await drag(page, [380, 200], [460, 280])
     await page.getByTitle('Undo').click()
     assert.equal(await hand.getAttribute('aria-pressed'), 'true')
-    assert.equal(await page.locator('.layer-label').count(), 0)
+    assert.equal(await page.locator('.canvas-objects button').count(), 0)
     await page.getByTitle('Redo').click()
     await page.waitForFunction(() => {
         const ctx = document.querySelector('#id-canvas').getContext('2d')

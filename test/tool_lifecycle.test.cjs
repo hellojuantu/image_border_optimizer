@@ -7,7 +7,7 @@ const pressed = async (page, tool) => {
     assert.equal(await button.getAttribute('aria-pressed'), 'true')
 }
 
-const selected = page => page.locator('.layer-label[aria-pressed=true]').allInnerTexts()
+const selected = page => page.locator('.canvas-objects button[aria-pressed=true]').allInnerTexts()
 
 test('fast toolbar drags use the release point even when Chrome skips the last move', async t => {
     const page = await editor(t, null, {colorScheme: 'dark', deviceScaleFactor: 2})
@@ -44,7 +44,7 @@ test('fast toolbar drags use the release point even when Chrome skips the last m
         }
 
         await page.keyboard.press('Control+z')
-        assert.equal(await page.locator('.layer-label').count(), 0)
+        assert.equal(await page.locator('.canvas-objects button').count(), 0)
         assert.ok(await page.getByTitle('Undo', {exact: true}).isDisabled())
     }
 })
@@ -69,7 +69,7 @@ test('a visible preview survives a blocked pointerup when Chrome still delivers 
     await pressed(page, 'Select')
     assert.deepEqual(await selected(page), ['Rectangle'])
     await page.reload()
-    await page.locator('.layer-label').waitFor()
+    await page.locator('.canvas-objects button').waitFor()
     assert.equal((await boardPanel(page)).layers[0].w, 190)
 })
 
@@ -85,11 +85,11 @@ test('capture loss on release over Properties preserves canvas coordinates', asy
     await send('mousePressed', 340, 200)
     await send('mouseMoved', 530, 355)
     await page.locator('#id-canvas').evaluate(canvas => canvas.releasePointerCapture(1))
-    await send('mouseReleased', 1100, 250)
+    await send('mouseReleased', 110, 250)
     assert.equal(await page.evaluate(() => window.overProperties), true)
     assert.deepEqual(await selected(page), ['Rectangle'])
     const [rect] = (await boardPanel(page)).layers
-    assert.deepEqual([rect.x, rect.y, rect.w, rect.h], [340, 200, 760, 50])
+    assert.deepEqual([rect.x, rect.y, rect.w, rect.h], [110, 200, 230, 50])
 })
 
 test('crossing the starting axis keeps the last nonempty box preview', async t => {
@@ -140,7 +140,7 @@ test('one drag selects each new shape for immediate repositioning', async t => {
 
         assert.deepEqual(await selected(page), [name])
         await page.keyboard.press('Delete')
-        await page.locator('.layer-label').waitFor({state: 'detached'})
+        await page.locator('.canvas-objects button').waitFor({state: 'detached'})
     }
 })
 
@@ -167,12 +167,12 @@ test('locked tools create repeated shapes without selecting or resizing the prev
     await drag(page, [580, 280], [650, 280])
     await pressed(page, 'Arrow')
     assert.deepEqual(await selected(page), [])
-    assert.deepEqual(await page.locator('.layer-label').allInnerTexts(), ['Arrow', 'Rectangle', 'Rectangle', 'Diamond'])
+    assert.deepEqual(await page.locator('.canvas-objects button').allInnerTexts(), ['Arrow', 'Rectangle', 'Rectangle', 'Diamond'])
     await lock.click()
     assert.equal(await lock.getAttribute('aria-pressed'), 'false')
     await pressed(page, 'Select')
     await page.locator('#id-canvas').click({position: {x: 320, y: 165}})
-    assert.equal(await page.locator('.layer-label').nth(2).getAttribute('aria-pressed'), 'true')
+    assert.equal(await page.locator('.canvas-objects button').nth(2).getAttribute('aria-pressed'), 'true')
     assert.equal((await boardPanel(page)).layers[2].w, 100)
 })
 
@@ -183,7 +183,7 @@ test('a zero-size click and a cancelled drag keep the tool and leave no undo ste
     await canvas.click({position: {x: 340, y: 170}})
     await pressed(page, 'Rectangle')
     assert.ok(await page.getByRole('button', {name: '4 px'}).isVisible())
-    await page.locator('.layer-label').waitFor({state: 'detached'})
+    await page.locator('.canvas-objects button').waitFor({state: 'detached'})
     const box = await canvas.boundingBox()
     await page.mouse.move(box.x + 340, box.y + 170)
     await page.mouse.down()
@@ -191,7 +191,7 @@ test('a zero-size click and a cancelled drag keep the tool and leave no undo ste
     await canvas.dispatchEvent('pointercancel', {pointerId: 1, isPrimary: true, pointerType: 'mouse'})
     await page.mouse.up()
     await pressed(page, 'Rectangle')
-    await page.locator('.layer-label').waitFor({state: 'detached'})
+    await page.locator('.canvas-objects button').waitFor({state: 'detached'})
     assert.ok(await page.getByTitle('Undo', {exact: true}).isDisabled())
     await drag(page, [340, 170], [480, 240])
     assert.deepEqual(await selected(page), ['Rectangle'])
@@ -209,7 +209,7 @@ test('pen and eraser keep working across consecutive strokes without a tool lock
     await canvas.click({position: {x: 390, y: 170}})
     await canvas.click({position: {x: 390, y: 260}})
     await pressed(page, 'Eraser')
-    await page.locator('.layer-label').waitFor({state: 'detached'})
+    await page.locator('.canvas-objects button').waitFor({state: 'detached'})
 })
 
 test('holding Shift during an arrow drag snaps to the nearest fifteen degrees', async t => {

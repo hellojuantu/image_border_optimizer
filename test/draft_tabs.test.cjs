@@ -1,7 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const path = require('node:path')
-const {getBrowser, drag, zoomAction, editor} = require('../test-support/editor.cjs')
+const {boardPanel, getBrowser, drag, zoomAction, editor} = require('../test-support/editor.cjs')
 
 async function tabs(t) {
     const context = await getBrowser().newContext()
@@ -40,7 +40,7 @@ async function draw(page, key) {
 async function reload(page) {
     await page.reload()
     await page.locator('#app[aria-busy=false]').waitFor({state: 'attached'})
-    return page.locator('.layer-label').allInnerTexts()
+    return page.locator('.canvas-objects button').allInnerTexts()
 }
 
 test('zooming in another tab neither blocks an edit nor replaces a newer draft', async t => {
@@ -64,7 +64,7 @@ test('conflicting edits warn once, keep local undo and Save board, and leave the
     await draw(other, 'd')
     await other.getByRole('alert').filter({hasText: 'Save board'}).waitFor()
     await other.keyboard.press('Control+z')
-    assert.equal(await other.locator('.layer-label').count(), 0)
+    assert.equal(await other.locator('.canvas-objects button').count(), 0)
     await other.keyboard.press('Control+y')
     assert.equal(await other.getByRole('alert').count(), 1)
     await other.clock.fastForward(15000)
@@ -73,8 +73,8 @@ test('conflicting edits warn once, keep local undo and Save board, and leave the
     const [board] = await Promise.all([other.waitForEvent('download'), save.click()])
     const fresh = await editor(t)
     await fresh.locator('#board-upload').setInputFiles(await board.path())
-    await fresh.locator('.layer-label').waitFor()
-    assert.deepEqual(await fresh.locator('.layer-label').allInnerTexts(), ['Diamond'])
+    await fresh.locator('.canvas-objects button').waitFor()
+    assert.deepEqual(await fresh.locator('.canvas-objects button').allInnerTexts(), ['Diamond'])
     assert.deepEqual(await reload(other), ['Rectangle'])
 })
 
@@ -86,5 +86,5 @@ test('draft saving and grouping also work when randomUUID is unavailable', async
     await page.keyboard.press('Control+g')
     await page.keyboard.press('Control+d')
     assert.deepEqual(await reload(page), ['Diamond', 'Rectangle', 'Diamond', 'Rectangle'])
-    assert.equal(await page.locator('.layer-row.grouped').count(), 4)
+    assert.equal((await boardPanel(page)).layers.filter(layer => layer.groupIds.length).length, 4)
 })

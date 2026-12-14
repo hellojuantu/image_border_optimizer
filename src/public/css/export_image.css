@@ -25,11 +25,6 @@
     color: var(--muted);
 }
 
-.export-name {
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
 .export-options {
     display: flex;
     align-items: center;

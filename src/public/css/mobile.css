@@ -11,6 +11,10 @@
         grid-template-columns: minmax(0, 1fr);
     }
 
+    .home .center {
+        grid-area: 1 / 1;
+    }
+
     .home .toolbar {
         grid-template-columns: auto 1fr auto;
         height: var(--top);
@@ -134,7 +138,7 @@
         justify-content: space-between;
     }
 
-    .home .left, .home .right {
+    .home #properties {
         --panel-top: max(var(--top), var(--viewport-top, 0px));
         --panel-bottom: calc(100dvh - var(--bottom) - 50px);
         position: fixed;
@@ -142,21 +146,13 @@
         padding: 0;
         width: min(304px, 100vw - 2 * var(--side));
         max-height: calc(min(var(--panel-bottom), var(--viewport-bottom, 100dvh)) - var(--panel-top));
-    }
-
-    .home .left {
         left: var(--side);
     }
 
-    .home .right {
-        right: var(--side);
-    }
-
-    .home .left, .home .attr-container {
+    .home .attr-container {
         display: none;
     }
 
-    .home:has([data-panel=canvases][aria-expanded=true]) .left,
     .home:has([data-panel=properties][aria-expanded=true]) .attr-container {
         display: flex;
     }
@@ -184,29 +180,6 @@
         width: min(36px, (100% - 10px) / 5);
     }
 
-    .home .canvas-panel {
-        overflow-y: auto;
-        overscroll-behavior: contain;
-    }
-
-    .home .image-list {
-        flex: none;
-        max-height: 32dvh;
-    }
-
-    .home .panel-row > i {
-        padding: 12px 6px;
-    }
-
-    .home .panel-row button {
-        min-width: 36px;
-        min-height: 40px;
-    }
-
-    .home .layers {
-        flex: none;
-        max-height: none;
-    }
 }
 
 @media (max-width: 549px) {
@@ -261,7 +234,7 @@
         transform: translateX(-50%);
     }
 
-    .home .left, .home .right {
+    .home #properties {
         --panel-bottom: calc(100dvh - var(--bottom));
     }
 }

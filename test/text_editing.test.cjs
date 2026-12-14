@@ -43,7 +43,7 @@ test('the editing hint describes the active text field and leaves with it', asyn
 test('double-click replaces all text, preserves blank lines and commits a single undo step', async t => {
     const page = await editor(t)
     const text = page.getByRole('textbox', {name: 'Text', exact: true})
-    const row = page.locator('.layer-label')
+    const row = page.locator('.canvas-objects button')
     await page.mouse.dblclick(440, 210)
     await text.fill('Initial text')
     await text.press('Escape')
@@ -56,8 +56,7 @@ test('double-click replaces all text, preserves blank lines and commits a single
     await text.press('Enter')
     await text.press('Control+Enter')
     assert.equal(await row.getAttribute('aria-pressed'), 'true')
-    await row.hover()
-    assert.equal(await row.getAttribute('title'), 'First\n\nLast\n')
+    assert.equal(await row.textContent(), 'First\n\nLast\n')
     await page.keyboard.press('Control+z')
     assert.equal(await row.textContent(), 'Initial text')
     await page.keyboard.press('Control+Shift+z')
@@ -67,26 +66,23 @@ test('double-click replaces all text, preserves blank lines and commits a single
     assert.equal(await row.textContent(), 'First\n\nLast\n')
 })
 
-test('a hovered layer updates its multiline title without moving the pointer', async t => {
+test('editing a multiline label updates the keyboard target', async t => {
     const page = await editor(t)
     const text = page.getByRole('textbox', {name: 'Text', exact: true})
-    const row = page.locator('.layer-label')
+    const row = page.locator('.canvas-objects button')
     await page.mouse.dblclick(440, 210)
     await text.fill('Old\nName')
     await text.press('Escape')
-    await row.hover()
-    assert.equal(await row.getAttribute('title'), 'Old\nName')
+    assert.equal(await row.textContent(), 'Old\nName')
     await page.keyboard.press('Enter')
     await text.fill('New\nName')
     await text.press('Escape')
-    assert.ok(await row.evaluate(node => node.matches(':hover')))
     assert.equal(await row.textContent(), 'New\nName')
-    assert.equal(await row.getAttribute('title'), 'New\nName')
 })
 
 test('the text tool edits a bound label while Alt-click creates separate text', async t => {
     const page = await editor(t)
-    const rows = page.locator('.layer-label')
+    const rows = page.locator('.canvas-objects button')
     const label = page.getByRole('textbox', {name: 'Shape label'})
     await page.keyboard.press('r')
     await drag(page, [350, 180], [570, 320])
@@ -105,7 +101,7 @@ test('the text tool edits a bound label while Alt-click creates separate text', 
     await text.fill('Separate')
     await page.mouse.click(670, 290)
     assert.deepEqual(await rows.allInnerTexts(), ['Separate', 'Done'])
-    assert.equal(await page.locator('.layer-label[aria-pressed=true]').count(), 0)
+    assert.equal(await page.locator('.canvas-objects button[aria-pressed=true]').count(), 0)
 })
 
 test('composition keys leave the editor open until the user submits', async t => {
@@ -125,7 +121,7 @@ test('composition keys leave the editor open until the user submits', async t =>
 
     await client.send('Input.insertText', {text: 'かな'})
     await field.press('Control+Enter')
-    assert.deepEqual(await page.locator('.layer-label').allInnerTexts(), ['かな'])
+    assert.deepEqual(await page.locator('.canvas-objects button').allInnerTexts(), ['かな'])
 })
 
 test('zoomed multiline ink stays in place on commit and re-entry without selection chrome', async t => {

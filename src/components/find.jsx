@@ -22,9 +22,12 @@ export default class Find extends GenComponent {
             this.listen(window.visualViewport, 'scroll', this.reveal)
         }
 
+        const restoreInspector = () => this.bar.removeAttribute('data-keep-clear')
+        this.listen(window, 'pointerdown', restoreInspector, {capture: true})
         this.listen(window, 'keydown', event => {
+            restoreInspector()
             if (!isFindShortcut(event) || event.target.closest?.('input:not([type=radio]), textarea, select, dialog, [contenteditable]')
-                || page.shapeControl.crop || page.optimizer.drawing || page.viewport.pan || page.exporting) {
+                || page.shapeControl.crop || page.optimizer.drawing || page.viewport.pan) {
                 return
             }
 
@@ -72,9 +75,7 @@ export default class Find extends GenComponent {
         const view = window.visualViewport
             ?? {width: innerWidth, height: innerHeight, offsetLeft: 0, offsetTop: 0}
 
-        const sidebar = document.querySelector('.canvas-panel').getBoundingClientRect()
-        const left = view.width >= 600 ? Math.max(view.offsetLeft, sidebar.right) : view.offsetLeft
-        const width = view.offsetLeft + view.width - left
+        const {width, offsetLeft: left} = view
         this.bar.style.setProperty('--viewport-width', width + 'px')
         this.bar.style.setProperty('--viewport-center', left + width / 2 + 'px')
         this.bar.style.setProperty('--viewport-top', view.offsetTop + 'px')
@@ -83,6 +84,10 @@ export default class Find extends GenComponent {
     }
 
     reveal = () => {
+        if (window.visualViewport && window.visualViewport.width >= 320) {
+            this.bar.removeAttribute('data-keep-clear')
+        }
+
         if (!this.bar.matches(':popover-open')) {
             return
         }
@@ -154,16 +159,14 @@ export default class Find extends GenComponent {
     beforeToggle = event => {
         const {page, onOpen} = this.props
         if (event.newState === 'closed') {
-            if (this.match && this.bar.hasAttribute('data-cramped')) {
-                this.props.onCrampedClose()
-            }
-
+            this.bar.toggleAttribute('data-keep-clear', !!this.match && this.bar.hasAttribute('data-cramped'))
             this.query = ''
             this.input.value = ''
             this.clearMatch(null)
             return
         }
 
+        this.bar.removeAttribute('data-keep-clear')
         onOpen()
         this.positionBar()
         if (page.textControl.inputOpen) {

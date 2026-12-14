@@ -1,7 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
-const {boardPanel, saveCanvasPng, zoomPercent, editor, zoomAction, drag, command, setZoom} = require('../test-support/editor.cjs')
+const {boardPanel, saveCanvasPng, zoomPercent, editor, zoomAction, drag, setZoom} = require('../test-support/editor.cjs')
 
 async function exportPng(page) {
     const download = await saveCanvasPng(page)
@@ -57,7 +57,7 @@ test('an outline larger than the minimum zoom extent opens on its stroke', async
     await drag(page, [320, 180], [520, 380])
     const panel = await boardPanel(page)
     panel.layers[0].w = panel.layers[0].h = 200000
-    const header = Buffer.from(JSON.stringify({format: 'inktack', version: 4, index: 0, panels: [panel]}))
+    const header = Buffer.from(JSON.stringify({format: 'inktack', version: 5, ...panel}))
     const size = Buffer.alloc(4)
     size.writeUInt32BE(header.length)
     await page.locator('#board-upload').setInputFiles({
@@ -66,7 +66,7 @@ test('an outline larger than the minimum zoom extent opens on its stroke', async
         buffer: Buffer.concat([size, header]),
     })
 
-    await page.locator('.image-block').nth(1).waitFor()
+    await page.locator('.canvas-objects button').first().waitFor()
     assert.ok(await hasInk(page))
     await page.locator('#id-canvas').dispatchEvent('wheel', {deltaY: 100000})
     await page.getByRole('button', {name: 'Return to content'}).click()
@@ -112,9 +112,9 @@ test('return to content fits distant group members only on request, including th
     await back.click()
     await back.waitFor({state: 'hidden'})
     assert.ok(Number(await zoomPercent(page)) < 100)
-    assert.equal(await page.locator('.layer-row.grouped').count(), 2)
+    assert.equal((await boardPanel(page)).layers.filter(layer => layer.groupIds.length).length, 2)
     await page.getByTitle('Undo').click()
-    assert.equal(await page.locator('.layer-row.grouped').count(), 0)
+    assert.ok((await boardPanel(page)).layers.every(layer => !layer.groupIds.length))
 })
 
 test('return to content accounts for the visible panels without treating the entire side columns as covered', async t => {
@@ -123,31 +123,19 @@ test('return to content accounts for the visible panels without treating the ent
     const pan = (deltaX, deltaY = 0) => page.locator('#id-canvas').dispatchEvent('wheel', {deltaX, deltaY})
     await page.keyboard.press('r')
     await drag(page, [400, 110], [460, 170])
-    await page.keyboard.press('Escape')
     await pan(350)
     await back.waitFor()
-    await pan(0, -120)
-    await back.waitFor({state: 'hidden'})
-    await pan(0, 120)
-    await back.waitFor()
-    await page.getByRole('button', {name: 'Canvases and layers'}).click()
-    await back.waitFor({state: 'hidden'})
-    await page.getByRole('button', {name: 'Canvases and layers'}).click()
-    await back.waitFor()
-    await page.locator('.layer-label').click()
-    await pan(-950)
-    await back.waitFor({state: 'hidden'})
-    await pan(-100)
-    await back.waitFor()
     await page.keyboard.press('Escape')
+    await back.waitFor({state: 'hidden'})
+    await page.keyboard.press('r')
+    await back.waitFor()
+    await pan(-1050)
     await back.waitFor({state: 'hidden'})
 })
 
-test('an image fits on import and keeps independent zoom and PNG bounds after navigation', async t => {
+test('an image fits on import and keeps zoom and PNG bounds after navigation', async t => {
     const page = await editor(t)
     const canvas = page.locator('#id-canvas')
-    await zoomAction(page, 'Zoom in')
-    await command(page, 'New canvas')
     const pixels = await page.evaluate(async () => {
         const tile = document.createElement('canvas')
         tile.width = 1600
@@ -164,7 +152,7 @@ test('an image fits on import and keeps independent zoom and PNG bounds after na
         buffer: Buffer.from(pixels, 'base64'),
     })
 
-    await page.locator('.layer-label').waitFor()
+    await page.locator('.canvas-objects button').waitFor()
     const fit = Number(await zoomPercent(page))
     assert.ok(fit > 0 && fit < 100)
     const [x, y] = await page.evaluate(() => {
@@ -185,18 +173,29 @@ test('an image fits on import and keeps independent zoom and PNG bounds after na
     await drag(page, [x, y], [x + 80, y + 40])
     await zoomAction(page, 'Zoom in')
     const after = await zoomPercent(page)
-    await page.locator('.image-name').first().click()
-    assert.equal(await zoomPercent(page), '125')
-    await page.locator('.image-name').last().click()
+    const point = await canvas.evaluate(async canvas => {
+        await new Promise(requestAnimationFrame)
+        await new Promise(requestAnimationFrame)
+        const context = canvas.getContext('2d')
+        const {width, height} = canvas
+        const {data} = context.getImageData(0, 0, width, height)
+        for (let i = 0; i < data.length; i += 4) {
+            if (data[i] === 165 && data[i + 1] === 216 && data[i + 2] === 255) {
+                return {x: i / 4 % width + 5, y: Math.floor(i / 4 / width) + 5}
+            }
+        }
+    })
+
+    assert.ok(point)
     await page.reload()
-    await page.locator('.image-block').nth(1).waitFor()
+    await page.locator('.canvas-objects button').nth(1).waitFor()
     assert.equal(await zoomPercent(page), after)
-    await canvas.click({position: {x: x + 120, y: y + 70}})
-    assert.deepEqual(await page.locator('.layer-label[aria-pressed=true]').allInnerTexts(), ['Rectangle'])
+    await canvas.click({position: point})
+    assert.deepEqual(await page.locator('.canvas-objects button[aria-pressed=true]').allInnerTexts(), ['Rectangle'])
     assert.deepEqual(await exportPng(page), png)
 })
 
-test('the old workspace resets once and new whiteboard edits survive reload', async t => {
+test('old drafts stay isolated and new whiteboard edits survive reload', async t => {
     const page = await editor(t, () => {
         if (sessionStorage.seeded) {
             return
@@ -225,7 +224,7 @@ test('the old workspace resets once and new whiteboard edits survive reload', as
         request.onsuccess = () => request.result.close()
     })
 
-    const layers = page.locator('.layer-label')
+    const layers = page.locator('.canvas-objects button')
     assert.equal(await layers.count(), 0)
     assert.ok(await page.locator('.canvas-panel').isHidden())
     assert.ok(await page.getByLabel('Canvas width').isHidden())
@@ -245,11 +244,11 @@ test('the old workspace resets once and new whiteboard edits survive reload', as
         }
     }))
 
-    assert.deepEqual(result, {version: 6, removed: true})
+    assert.deepEqual(result, {version: 5, removed: false})
     await page.keyboard.press('r')
     await drag(page, [350, 220], [450, 280])
     await layers.waitFor()
-    assert.equal(await page.locator('.image-name').innerText(), 'Whiteboard.png')
+    assert.equal((await boardPanel(page)).name, 'Whiteboard.png')
     const png = await exportPng(page)
     assert.equal(png.readUInt32BE(16), 140)
     assert.equal(png.readUInt32BE(20), 100)
@@ -257,13 +256,13 @@ test('the old workspace resets once and new whiteboard edits survive reload', as
     await layers.waitFor()
     assert.deepEqual(await layers.allInnerTexts(), ['Rectangle'])
     const keys = await page.evaluate(() => new Promise((resolve, reject) => {
-        const request = indexedDB.open('image-border-optimizer')
+        const request = indexedDB.open('inktack')
         request.onerror = () => reject(request.error)
         request.onsuccess = () => {
             const db = request.result
             const draft = db.transaction('workspace').objectStore('workspace').get('current')
             draft.onerror = () => reject(draft.error)
-            draft.onsuccess = () => resolve(Object.keys(draft.result.panels[0]).sort())
+            draft.onsuccess = () => resolve(Object.keys(draft.result).sort())
             db.close()
         }
     }))
@@ -275,7 +274,7 @@ test('the old workspace resets once and new whiteboard edits survive reload', as
 test('dragging the image corner resizes the layer and exports its padded bounds', async t => {
     const page = await editor(t)
     await page.locator('#layer-upload').setInputFiles('test/fixtures/tile.png')
-    await page.locator('.layer-label').waitFor()
+    await page.locator('.canvas-objects button').waitFor()
     const {x, y, w, h} = (await boardPanel(page)).layers[0]
     await drag(page, [x + w, y + h], [x + 340, y + 180])
     const png = await exportPng(page)
@@ -287,7 +286,7 @@ test('resizing a fitted desktop board keeps the drawing visible without overridi
     const page = await editor(t)
     await page.setViewportSize({width: 1440, height: 900})
     await page.goto('https://editor.test/?demo=release')
-    await page.locator('.layer-label').nth(7).waitFor()
+    await page.locator('.canvas-objects button').nth(7).waitFor()
     assert.equal(await zoomPercent(page), '100')
     await page.setViewportSize({width: 701, height: 610})
     const settled = () => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
@@ -341,7 +340,7 @@ test('transparent layers do not hide the return to content action after reload',
     await page.getByLabel('Opacity').fill('0')
     await page.keyboard.press('Escape')
     await page.reload()
-    await page.locator('.layer-label').first().waitFor()
+    await page.locator('.canvas-objects button').first().waitFor()
     await back.waitFor({timeout: 1500})
     await back.click()
     await back.waitFor({state: 'hidden'})

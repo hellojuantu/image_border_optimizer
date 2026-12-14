@@ -165,21 +165,14 @@ export function cloneLayers(scene, shapes) {
 
 export function snapshot(scene) {
     const {textControl} = scene.page
-    const panels = scene.panels.map(({id, name, shapes, view, paper}) => ({
-        id,
-        name,
-        view: {...view},
-        paper: {...paper},
-        layers: shapes.filter(shape => !shape.isDeleted() && !shape.isCreating()).map(shape => ({
-            ...layerData(shape, textControl),
-            groupIds: shape.groupIds,
-            locked: shape.locked || undefined,
-        })),
+    const {id, name, shapes, view, paper} = scene.panel
+    const layers = shapes.filter(shape => !shape.isDeleted() && !shape.isCreating()).map(shape => ({
+        ...layerData(shape, textControl),
+        groupIds: shape.groupIds,
+        locked: shape.locked || undefined,
     }))
 
-    const index = config.index.value
     if (textControl.inputOpen && !textControl.container) {
-        const layers = panels[index].layers
         const input = document.getElementById(textControl.inputId)
         const {x, y, value, font} = input.dataset
         const layer = {
@@ -194,7 +187,7 @@ export function snapshot(scene) {
             groupIds: textControl.editing?.groupIds ?? [],
         }
 
-        const position = scene.panels[index].shapes.indexOf(textControl.editing)
+        const position = shapes.indexOf(textControl.editing)
         if (position >= 0) {
             layers.splice(position, 1)
         }
@@ -206,53 +199,41 @@ export function snapshot(scene) {
         }
     }
 
-    return {panels, index}
+    return {id, name, layers, view: {...view}, paper: {...paper}}
 }
 
-function restorePanel(scene, {id, name, layers, view, paper}) {
-    const panel = scene.createPanel(name, id)
-    panel.view = {...view}
-    panel.paper = {...paper}
-    panel.shapes = restoreLayers(scene, layers)
-    return panel
+function restoreBoard(scene, {id = newId(), name, layers, view, paper}) {
+    return {id, name, shapes: restoreLayers(scene, layers), view: {...view}, paper: {...paper}}
 }
 
 function restoreHistory(scene, data) {
     scene.page.textControl.closeInput()
-    const {tool} = scene
-    const active = scene.page.panel.id
-    const views = new Map(scene.panels.map(panel => [panel.id, panel.view]))
-    const panels = data.panels.map(panel => restorePanel(scene, panel))
-    for (const panel of panels) {
-        panel.view = views.get(panel.id) ?? panel.view
+    const {tool, panel} = scene
+    const board = restoreBoard(scene, data)
+    if (panel.id === board.id) {
+        board.view = panel.view
     }
 
-    const index = panels.findIndex(panel => panel.id === active)
-    scene.panels.splice(0, scene.panels.length, ...panels)
-    scene.page.switchPanel(index < 0 ? data.index : index)
+    scene.page.showBoard(board)
     if (tool !== 'select') {
         scene.page.setTool(tool)
     }
 }
 
-export async function decodePanels(scene, panels) {
-    const sources = panels.flatMap(panel => panel.layers.filter(layer => layer.type === 'image').map(layer => layer.source))
+export async function decodeBoard(scene, data) {
+    const sources = data.layers.filter(layer => layer.type === 'image').map(layer => layer.source)
     await Promise.all(sources.map(async source => {
         images.set(source, await decodeImage(source.file, source.name))
     }))
 
-    return panels.map(panel => restorePanel(scene, panel))
+    return restoreBoard(scene, data)
 }
 
 async function openDraft(scene, example) {
     const key = example ? 'demo/' + example.slug : 'current'
-    const request = indexedDB.open('image-border-optimizer', 6)
+    const request = indexedDB.open('inktack', 1)
     request.onupgradeneeded = () => {
         const db = request.result
-        if (db.objectStoreNames.contains('workspace')) {
-            db.deleteObjectStore('workspace')
-        }
-
         const workspace = db.createObjectStore('workspace')
         workspace.createIndex('revisionOf', 'revisionOf', {unique: true})
     }
@@ -268,16 +249,11 @@ async function openDraft(scene, example) {
     const workspace = db.transaction('workspace').objectStore('workspace')
     const [saved, initialRevision] = await Promise.all([read(workspace.get(key)), read(workspace.index('revisionOf').getKey(key))])
     let revision = initialRevision ?? [key, 0]
-    const emptyDemo = example && saved?.panels.length === 1 && saved.panels[0].layers.length === 0
-    const draft = emptyDemo ? undefined : saved
+    const emptyExample = example && saved?.layers.length === 0
+    const draft = emptyExample ? undefined : saved
     if (draft) {
-        for (const panel of draft.panels) {
-            checkBindings(panel.layers)
-        }
-
-        const panels = await decodePanels(scene, draft.panels)
-        scene.panels.splice(0, scene.panels.length, ...panels)
-        config.index.value = draft.index
+        checkBindings(draft.layers)
+        scene.panel = await decodeBoard(scene, draft)
     }
 
     let failed = false
@@ -338,7 +314,7 @@ export async function restoreDraft(scene, example) {
     }
 
     if (example && !storage?.draft) {
-        const panel = scene.panels[0]
+        const {panel} = scene
         panel.shapes = restoreLayers(scene, example.layers)
         panel.name = example.title + '.png'
         panel.paper.grid = !!example.grid
@@ -348,6 +324,5 @@ export async function restoreDraft(scene, example) {
         }
     }
 
-    const saveDraft = setupHistory(scene, () => snapshot(scene), data => restoreHistory(scene, data), storage?.persist)
-    return {index: config.index.value, saveDraft}
+    return setupHistory(scene, () => snapshot(scene), data => restoreHistory(scene, data), storage?.persist)
 }

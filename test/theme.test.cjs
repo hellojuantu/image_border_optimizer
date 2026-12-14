@@ -73,7 +73,7 @@ test('dark ink and map preserve inserted pixels, board data, PNG bytes and undo 
         element.dispatchEvent(new DragEvent('drop', {dataTransfer, clientX: 420, clientY: 260}))
     })
 
-    await page.locator('.layer-label').waitFor()
+    await page.locator('.canvas-objects button').waitFor()
     await page.keyboard.press('r')
     await drag(page, [340, 140], [565, 345])
     await page.keyboard.press('Escape')
@@ -98,14 +98,14 @@ test('dark ink and map preserve inserted pixels, board data, PNG bytes and undo 
     assert.deepEqual(await png(), original)
     assert.deepEqual(await board(), data)
     await page.keyboard.press('Control+z')
-    assert.equal(await page.locator('.layer-label').count(), 1)
+    assert.equal(await page.locator('.canvas-objects button').count(), 1)
 })
 
 test('an image layer keeps its pixels when the surrounding workspace goes dark', async t => {
     const page = await editor(t)
     await page.emulateMedia({colorScheme: 'light'})
     await page.locator('#layer-upload').setInputFiles('test/fixtures/tile.png')
-    await page.locator('.layer-label').waitFor()
+    await page.locator('.canvas-objects button').waitFor()
     await page.keyboard.press('Escape')
     const frame = () => page.locator('#id-canvas').evaluate(async canvas => {
         await new Promise(requestAnimationFrame)
@@ -119,48 +119,6 @@ test('an image layer keeps its pixels when the surrounding workspace goes dark',
     await appearance(page, 'dark')
     assert.equal(await frame(), before)
     assert.notEqual(await surface(), light)
-})
-
-test('scrollable panels share a slim thumb without covering layer actions', async t => {
-    const page = await editor(t)
-    await page.goto('https://editor.test/?demo=sprint-retrospective')
-    const layers = page.locator('.layers')
-    await layers.waitFor()
-    const thumbs = []
-    for (const colorScheme of ['light', 'dark']) {
-        await page.emulateMedia({colorScheme})
-        await appearance(page, colorScheme)
-        const result = await layers.evaluate(panel => {
-            const bar = getComputedStyle(panel, '::-webkit-scrollbar')
-            const thumb = getComputedStyle(panel, '::-webkit-scrollbar-thumb')
-            panel.scrollTop = panel.scrollHeight
-            const last = panel.querySelector('.layer-row:nth-last-child(2) [aria-label="Move down"]')
-            const bounds = last.getBoundingClientRect()
-            return {
-                width: bar.width,
-                height: bar.height,
-                ink: thumb.backgroundColor,
-                scroll: panel.scrollTop,
-                fits: panel.scrollWidth === panel.clientWidth && bounds.width > 0
-                    && bounds.right <= panel.getBoundingClientRect().left + panel.clientWidth,
-                reachable: last.contains(document.elementFromPoint(bounds.right - 2, bounds.y + bounds.height / 2)),
-            }
-        })
-
-        assert.equal(result.width, '4px')
-        assert.equal(result.height, '3px')
-        assert.ok(result.scroll > 0 && result.fits && result.reachable)
-        thumbs.push(result.ink)
-    }
-
-    assert.notEqual(thumbs[0], thumbs[1])
-    await page.goto('https://editor.test/?examples')
-    const grid = page.locator('.example-grid')
-    await grid.waitFor()
-    const width = () => grid.evaluate(el => getComputedStyle(el, '::-webkit-scrollbar').width)
-    assert.equal(await width(), '4px')
-    await page.emulateMedia({forcedColors: 'active'})
-    assert.equal(await width(), 'auto')
 })
 
 test('theme and background share the same column and control size across menu layouts', async t => {

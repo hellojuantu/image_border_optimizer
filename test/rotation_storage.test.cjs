@@ -9,7 +9,7 @@ async function save(page) {
 }
 
 function layers(board) {
-    return JSON.parse(board.subarray(4, 4 + board.readUInt32BE(0))).panels[0].layers
+    return JSON.parse(board.subarray(4, 4 + board.readUInt32BE(0))).layers
 }
 
 async function open(page, board) {
@@ -19,7 +19,7 @@ async function open(page, board) {
 function withAngles(board, angles) {
     const offset = 4 + board.readUInt32BE(0)
     const header = JSON.parse(board.subarray(4, offset))
-    for (const layer of header.panels[0].layers) {
+    for (const layer of header.layers) {
         layer.angle = angles[layer.type]
     }
 
@@ -43,9 +43,9 @@ test('one undo reverses a rotation and redo restores the angle across reload and
     assert.deepEqual(layers(await save(page)), before)
     await page.keyboard.press('Control+y')
     await page.reload()
-    await page.locator('.layer-label').waitFor()
+    await page.locator('.canvas-objects button').waitFor()
     assert.deepEqual(layers(await save(page)), rotated)
-    await page.locator('.layer-label').click()
+    await page.locator('.canvas-objects button').press('Space')
     await page.keyboard.press('Control+d')
     await page.keyboard.press('Control+a')
     await page.keyboard.press('Control+g')
@@ -73,7 +73,7 @@ test('board files preserve signed rotations and live text without rotating line 
     }
 
     await source.locator('#layer-upload').setInputFiles('test/fixtures/tile.png')
-    await source.locator('.layer-label').nth(6).waitFor()
+    await source.locator('.canvas-objects button').nth(6).waitFor()
     await source.keyboard.press('t')
     await source.mouse.click(360, 380)
     await source.locator('#id-text').fill('Original')
@@ -90,9 +90,9 @@ test('board files preserve signed rotations and live text without rotating line 
 
     const page = await editor(t)
     await open(page, withAngles(board, {...angles, arrow: 0.75, line: 0.9}))
-    await page.locator('.layer-label').nth(7).waitFor()
+    await page.locator('.canvas-objects button').nth(7).waitFor()
     assert.deepEqual(layers(await save(page)), expected)
-    await page.locator('.layer-label').first().click()
+    await page.locator('.canvas-objects button').first().press('Space')
     await page.keyboard.press('Enter')
     await page.locator('#id-text').fill('Pending')
     expected[0].text = 'Pending'
@@ -100,10 +100,10 @@ test('board files preserve signed rotations and live text without rotating line 
     assert.deepEqual(layers(pending), expected)
     const reopened = await editor(t)
     await open(reopened, pending)
-    await reopened.locator('.layer-label').nth(7).waitFor()
+    await reopened.locator('.canvas-objects button').nth(7).waitFor()
     assert.deepEqual(layers(await save(reopened)), expected)
     await page.reload()
-    await page.locator('.layer-label').first().waitFor()
+    await page.locator('.canvas-objects button').first().waitFor()
     assert.deepEqual(layers(await save(page)), expected)
 })
 

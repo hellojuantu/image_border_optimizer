@@ -28,7 +28,7 @@ test('three straight arrows retain distinct edge positions, gaps and hit targets
     }
 
     await page.reload()
-    const rows = page.locator('.layer-label')
+    const rows = page.locator('.canvas-objects button')
     await rows.nth(4).waitFor()
     const {layers} = await boardPanel(page)
     assert.deepEqual(layers.slice(0, 3).map(endpoints), [[406, 230, 694, 230], [406, 200, 694, 200], [406, 170, 694, 170]])
@@ -74,7 +74,7 @@ test('rebinding one tip survives cancellation and undo of a Ctrl detach', async 
     await page.keyboard.press('Escape')
     await page.mouse.up()
     assert.deepEqual((await boardPanel(page)).layers[0], edited)
-    await page.locator('.layer-label').first().click()
+    await page.locator('.canvas-objects button').first().press('Space')
     await page.mouse.move(725, 220)
     await page.mouse.down()
     await page.mouse.move(700, 230)
@@ -106,7 +106,7 @@ test('an elbow retains the chosen edge offset and snaps a nearby point to the mi
 test('duplicating one box with the arrow remaps its anchor and releases the omitted end', async t => {
     const page = await boxes(t)
     await connect(page, [375, 180], [725, 220])
-    await page.locator('.layer-label').last().click({modifiers: ['Shift']})
+    await page.locator('.canvas-objects button').last().press('Shift+Space')
     await page.keyboard.press('Control+d')
     const [copy, box, original, right, left] = (await boardPanel(page)).layers
     assert.deepEqual(endpoints(copy), [391, 196, 741, 236])
@@ -125,11 +125,11 @@ test('a click without a drag on a center or an edge creates no arrow or undo ent
         await page.mouse.down()
         await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
         await page.mouse.up()
-        assert.deepEqual(await page.locator('.layer-label').allInnerTexts(), ['Rectangle', 'Rectangle'])
+        assert.deepEqual(await page.locator('.canvas-objects button').allInnerTexts(), ['Rectangle', 'Rectangle'])
     }
 
     await page.keyboard.press('Control+z')
-    assert.deepEqual(await page.locator('.layer-label').allInnerTexts(), ['Rectangle'])
+    assert.deepEqual(await page.locator('.canvas-objects button').allInnerTexts(), ['Rectangle'])
 })
 
 test('Alt pins a center at either end and works without a further pointer move', async t => {
@@ -164,10 +164,10 @@ test('a diamond slope and a wide ellipse keep distinct edge points through resiz
     assert.deepEqual([arrow.fromBinding.x, arrow.fromBinding.y], [0.75, 0.25])
     assert.ok(Math.abs(arrow.toBinding.x - 0.2) < 0.005)
     assert.ok(Math.abs(arrow.toBinding.y - 0.1) < 0.005)
-    await page.locator('.layer-label').last().click()
+    await page.locator('.canvas-objects button').last().press('Space')
     await drag(page, [400, 240], [500, 320])
     await page.reload()
-    await page.locator('.layer-label').nth(2).waitFor()
+    await page.locator('.canvas-objects button').nth(2).waitFor()
     const [resized] = (await boardPanel(page)).layers
     assert.deepEqual(resized.fromBinding, arrow.fromBinding)
     assert.deepEqual(resized.toBinding, arrow.toBinding)
@@ -228,9 +228,9 @@ test('dragging the endpoint across a border reveals a separate focus handle that
     assert.deepEqual(await latest(), placed)
     await keyboard.press('Control+y')
     await page.reload()
-    await page.locator('.layer-label').nth(2).waitFor()
+    await page.locator('.canvas-objects button').nth(2).waitFor()
     assert.deepEqual(await latest(), adjusted)
-    await page.locator('.layer-label').first().click()
+    await page.locator('.canvas-objects button').first().press('Space')
     await drag(page, [405, 242], [555, 325])
     const detached = await latest()
     assert.equal(detached.fromBinding, undefined)

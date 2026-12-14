@@ -1,6 +1,6 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
-const {editor, command, drag, boardPanel, setWidth} = require('../test-support/editor.cjs')
+const {editor, openEmptyBoard, drag, boardPanel, setWidth} = require('../test-support/editor.cjs')
 
 async function paste(page) {
     await page.mouse.click(350, 430, {button: 'right'})
@@ -32,7 +32,7 @@ test('late paste preserves the target of an open layer menu', async t => {
     await remove.waitFor()
     await finishPaste(page)
     await remove.click()
-    assert.deepEqual(await page.locator('.layer-label').allInnerTexts(), ['Late paste'])
+    assert.deepEqual(await page.locator('.canvas-objects button').allInnerTexts(), ['Late paste'])
 })
 
 test('late paste preserves text input and focus', async t => {
@@ -46,14 +46,14 @@ test('late paste preserves text input and focus', async t => {
     await page.keyboard.press('Escape')
     await page.getByRole('button', {name: 'parttwo', exact: true}).waitFor()
     await page.keyboard.press('Control+z')
-    assert.deepEqual(await page.locator('.layer-label').allInnerTexts(), ['part', 'Late paste', 'Rectangle'])
+    assert.deepEqual(await page.locator('.canvas-objects button').allInnerTexts(), ['part', 'Late paste', 'Rectangle'])
     await page.keyboard.press('Control+z')
-    assert.deepEqual(await page.locator('.layer-label').allInnerTexts(), ['part', 'Rectangle'])
+    assert.deepEqual(await page.locator('.canvas-objects button').allInnerTexts(), ['part', 'Rectangle'])
 })
 
 test('late paste keeps the chosen width on its original shape', async t => {
     const page = await pendingPaste(t)
-    await page.locator('.layer-label').click()
+    await page.locator('.canvas-objects button').press('Space')
     await setWidth(page, 4)
     await finishPaste(page)
     assert.equal((await boardPanel(page)).layers.at(-1).border, 4)
@@ -77,16 +77,16 @@ test('late paste reports cancellation while drawing and leaves the gesture intac
     await page.evaluate(() => window.finishPaste())
     await page.getByText('Finish the current action and try again.').waitFor()
     await page.mouse.up()
-    assert.deepEqual(await page.locator('.layer-label').allInnerTexts(), ['Rectangle', 'Rectangle'])
+    assert.deepEqual(await page.locator('.canvas-objects button').allInnerTexts(), ['Rectangle', 'Rectangle'])
 })
 
 test('returning to the same canvas cannot revive a cancelled paste', async t => {
     const page = await pendingPaste(t)
-    await command(page, 'New canvas')
-    await page.locator('.image-name').first().click()
+    await openEmptyBoard(t, page)
+    await page.keyboard.press('Control+z')
     await page.evaluate(() => window.finishPaste())
     await page.getByText('Canvas changed. Try importing again.').waitFor()
-    assert.deepEqual(await page.locator('.layer-label').allInnerTexts(), ['Rectangle'])
+    assert.deepEqual(await page.locator('.canvas-objects button').allInnerTexts(), ['Rectangle'])
 })
 
 test('paste falls back to a readable PNG on the same clipboard item before plain text', async t => {
@@ -109,15 +109,13 @@ test('paste falls back to a readable PNG on the same clipboard item before plain
 
     await paste(page)
     await page.getByText('Image imported', {exact: true}).waitFor()
-    const rows = page.locator('.layer-label')
+    const rows = page.locator('.canvas-objects button')
     assert.equal(await rows.count(), 1)
     assert.match(await rows.innerText(), /^clipboard_.*\.png$/)
 })
 
-test('dropping an image at the left edge respects the pointer with the sidebar collapsed', async t => {
+test('dropping an image at the left edge respects the pointer', async t => {
     const page = await editor(t)
-    await command(page, 'New canvas')
-    await page.locator('[data-panel=canvases]').click()
     await page.evaluate(async () => {
         const target = document.elementFromPoint(8, 200)
         const dataTransfer = new DataTransfer()
@@ -134,30 +132,6 @@ test('dropping an image at the left edge respects the pointer with the sidebar c
     assert.deepEqual([x, y], [8, 200])
 })
 
-test('reordering during a delayed paste moves the dragged layer and persists its order', async t => {
-    const page = await pendingPaste(t)
-    await page.keyboard.press('o')
-    await drag(page, [620, 160], [710, 240])
-    const rows = page.locator('.layer-row')
-    const handle = await rows.last().locator('.layer-handle').boundingBox()
-    await page.mouse.move(handle.x + 5, handle.y + 10)
-    await page.mouse.down()
-    await page.mouse.move(handle.x + 35, handle.y + 10, {steps: 3})
-    await page.locator('.layer-row.sortable-ghost').waitFor()
-    await finishPaste(page)
-    const target = await rows.nth(1).boundingBox()
-    await page.mouse.move(target.x + 30, target.y + 3, {steps: 5})
-    await rows.nth(1).filter({hasText: 'Rectangle'}).waitFor()
-    await page.mouse.up()
-    const labels = page.locator('.layer-label')
-    const expected = ['Late paste', 'Rectangle', 'Ellipse']
-    assert.deepEqual(await labels.allInnerTexts(), expected)
-    assert.equal(await page.locator('.layer-label[aria-pressed=true]').innerText(), 'Rectangle')
-    await page.reload()
-    await labels.nth(2).waitFor()
-    assert.deepEqual(await labels.allInnerTexts(), expected)
-})
-
 test('an immediate paste from a property button selects the inserted text for Delete', async t => {
     const page = await editor(t)
     await page.keyboard.press('r')
@@ -169,10 +143,10 @@ test('an immediate paste from a property button selects the inserted text for De
         document.activeElement.dispatchEvent(new ClipboardEvent('paste', {clipboardData, bubbles: true, cancelable: true}))
     })
 
-    assert.equal(await page.locator('.layer-label[aria-pressed=true]').innerText(), 'New')
+    assert.equal(await page.locator('.canvas-objects button[aria-pressed=true]').innerText(), 'New')
     await page.keyboard.press('Delete')
-    await page.locator('.layer-label').nth(1).waitFor({state: 'detached'})
-    assert.deepEqual(await page.locator('.layer-label').allInnerTexts(), ['Rectangle'])
+    await page.locator('.canvas-objects button').nth(1).waitFor({state: 'detached'})
+    assert.deepEqual(await page.locator('.canvas-objects button').allInnerTexts(), ['Rectangle'])
 })
 
 test('a paste while changing image opacity refreshes stacking actions and undoes separately', async t => {

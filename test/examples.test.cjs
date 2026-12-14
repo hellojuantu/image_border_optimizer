@@ -5,9 +5,9 @@ const {boardPanel, command, editor, drag, setGrid, zoomAction, zoomPercent} = re
 test('clearing an example allows undo and reloading the empty canvas restores the example', async t => {
     const page = await editor(t)
     await page.goto('https://editor.test/?demo=release')
-    const selected = page.locator('.layer-label[aria-pressed=true]')
+    const selected = page.locator('.canvas-objects button[aria-pressed=true]')
     await selected.waitFor()
-    const layers = page.locator('.layer-label')
+    const layers = page.locator('.canvas-objects button')
     const original = await layers.allInnerTexts()
     const zoom = await zoomPercent(page)
     await setGrid(page, 'None')
@@ -32,27 +32,12 @@ test('clearing an example allows undo and reloading the empty canvas restores th
     assert.equal(await layers.count(), original.length - 1)
 })
 
-test('reopening an example keeps multiple empty canvases', async t => {
-    const page = await editor(t)
-    await page.goto('https://editor.test/?demo=release')
-    await page.locator('.layer-label[aria-pressed=true]').waitFor()
-    await command(page, 'Clear')
-    await command(page, 'New canvas')
-    await page.reload()
-    await page.locator('#app[aria-busy=false]').waitFor({state: 'attached'})
-    const canvases = page.locator('.image-name')
-    assert.deepEqual(await canvases.allInnerTexts(), ['Release flow.png', 'Canvas 2.png'])
-    assert.equal(await page.locator('.layer-label').count(), 0)
-    await canvases.first().click()
-    assert.equal(await page.locator('.layer-label').count(), 0)
-})
-
 test('browsing examples and closing with Escape preserves the active demo and undo', async t => {
     const page = await editor(t)
     await page.goto('https://editor.test/?demo=release')
-    await page.locator('.layer-label[aria-pressed=true]').waitFor()
+    await page.locator('.canvas-objects button[aria-pressed=true]').waitFor()
     await page.keyboard.press('Delete')
-    const layers = page.locator('.layer-label')
+    const layers = page.locator('.canvas-objects button')
     await layers.nth(7).waitFor({state: 'detached'})
     await page.getByRole('button', {name: 'Main menu'}).click()
     await page.getByRole('link', {name: 'Examples', exact: true}).click()
@@ -129,7 +114,7 @@ test('switching examples preserves edits separately and My board returns to the 
     await page.keyboard.press('r')
     await drag(page, [340, 160], [540, 260])
     const menu = page.getByRole('button', {name: 'Main menu'})
-    const rows = page.locator('.layer-label')
+    const rows = page.locator('.canvas-objects button')
     const open = async slug => {
         await menu.click()
         await page.getByRole('link', {name: 'Examples', exact: true}).click()
@@ -164,26 +149,28 @@ test('example links still open when the browser cannot start preview observation
     await dialog.locator('canvas').first().waitFor({state: 'detached'})
     await dialog.getByRole('link', {name: 'Release flow'}).click()
     await page.waitForURL('https://editor.test/?demo=release')
-    await page.locator('.layer-label').nth(7).waitFor()
+    await page.locator('.canvas-objects button').nth(7).waitFor()
 })
 
 test('selecting Yes in Release flow keeps both node labels free of focus guides', async t => {
     const page = await editor(t, null, {viewport: {width: 1440, height: 800}, colorScheme: 'dark'})
     await page.goto('https://editor.test/?demo=release')
-    const row = page.locator('.layer-label', {hasText: /^Yes$/})
+    const row = page.locator('.canvas-objects button', {hasText: /^Yes$/})
     await row.waitFor()
+    const area = await page.locator('.center').boundingBox()
+    const center = area.x + area.width / 2
     await page.keyboard.press('Escape')
-    const interiors = () => page.locator('#id-canvas').evaluate(async canvas => {
+    const interiors = () => page.locator('#id-canvas').evaluate(async (canvas, x) => {
         await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
-        const {data, width} = canvas.getContext('2d').getImageData(630, 389, 409, 28)
+        const {data, width} = canvas.getContext('2d').getImageData(x - 62, 389, 409, 28)
         return [0, 285].map(x => Array.from({length: 28}, (_, y) => {
             const start = (width * y + x) * 4
             return [...data.subarray(start, start + 124 * 4)]
         }).flat())
-    })
+    }, center)
 
     const before = await interiors()
-    await row.click()
+    await row.press('Space')
     assert.equal(await row.getAttribute('aria-pressed'), 'true')
     const selected = await interiors()
     for (const [i, name] of ['Ready?', 'Publish'].entries()) {

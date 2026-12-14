@@ -1,7 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {childSlot, GenComponent} = require('@inktack/gen-optimizer')
-const {editor, command, setGrid} = require('../test-support/editor.cjs')
+const {editor, setGrid} = require('../test-support/editor.cjs')
 
 test('a parent reuses its child for the same key and releases it before replacement', async () => {
     const target = new EventTarget()
@@ -68,18 +68,12 @@ test('teardown cancels a child render and stale callbacks cannot repopulate a re
     assert.deepEqual(events, ['active', 'cleanup'])
 })
 
-test('board settings follow the active paper and survive image insertion and disappear on teardown', async t => {
+test('board settings survive image insertion and disappear on teardown', async t => {
     const page = await editor(t)
     const grid = page.locator('#board-grid')
     await setGrid(page, 'Dots')
-    const old = await grid.elementHandle()
-    await command(page, 'New canvas')
-    assert.equal(await grid.getAttribute('aria-checked'), 'false')
-    await old.evaluate(button => button.click())
     await page.locator('#layer-upload').setInputFiles('test/fixtures/tile.png')
-    await page.locator('.layer-label').waitFor()
-    assert.equal(await grid.getAttribute('aria-checked'), 'false')
-    await page.locator('.image-name').first().click()
+    await page.locator('.canvas-objects button').waitFor()
     assert.equal(await grid.getAttribute('aria-checked'), 'true')
     await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide')))
     assert.equal(await grid.count(), 0)

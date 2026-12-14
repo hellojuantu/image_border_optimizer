@@ -41,7 +41,7 @@ async function editor(t, init, {platform, ...options} = {}) {
 
     await page.goto('https://editor.test/')
     await page.locator('#app[aria-busy=false]').waitFor({state: 'attached'})
-    await page.locator('.image-block').waitFor({state: 'attached'})
+    await page.locator('#id-canvas').waitFor()
     return page
 }
 
@@ -71,18 +71,14 @@ async function command(page, name) {
     await page.locator('#file-menu').getByRole('button', {name, exact: true}).click()
 }
 
-async function saveAllCanvases(page, name = 'Save ZIP') {
-    await page.getByRole('button', {name: 'Export', exact: true}).click()
-    const dialog = page.getByRole('dialog', {name: 'Export image'})
-    await dialog.getByRole('button', {name: 'All', exact: true}).click()
-    await dialog.getByRole('button', {name, exact: true}).click()
+async function openEmptyBoard(t, page) {
+    const blank = await editor(t)
+    const [file] = await Promise.all([blank.waitForEvent('download'), blank.keyboard.press('Control+s')])
+    await page.locator('#board-upload').setInputFiles(await file.path())
+    await page.locator('.canvas-objects button').first().waitFor({state: 'detached'})
 }
 
-async function saveCanvasPng(page, index) {
-    if (index !== undefined) {
-        await page.locator('.image-name').nth(index).click()
-    }
-
+async function saveCanvasPng(page) {
     await page.getByRole('button', {name: 'Export', exact: true}).click()
     const dialog = page.getByRole('dialog', {name: 'Export image'})
     await dialog.getByRole('button', {name: 'Canvas', exact: true}).click()
@@ -103,7 +99,7 @@ async function boardPanel(page) {
     const [download] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Control+s')])
     const file = await readFile(await download.path())
     const data = JSON.parse(file.subarray(4, 4 + file.readUInt32BE(0)))
-    return data.panels[data.index]
+    return data
 }
 
 async function zoomAction(page, name) {
@@ -148,4 +144,4 @@ async function setGrid(page, value) {
     await page.keyboard.press('Escape')
 }
 
-module.exports = {editor, setWidth, saveCanvasPng, saveAllCanvases, boardPanel, command, choose, setGrid, zoomAction, zoomPercent, setZoom, drag: dragOnCanvas, mouseInput, getBrowser: () => browser}
+module.exports = {editor, openEmptyBoard, setWidth, saveCanvasPng, boardPanel, command, choose, setGrid, zoomAction, zoomPercent, setZoom, drag: dragOnCanvas, mouseInput, getBrowser: () => browser}

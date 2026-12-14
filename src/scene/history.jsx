@@ -6,8 +6,8 @@ const historyLimit = 50
 const assetIds = new WeakMap()
 let nextAssetId = 0
 
-function documentKey({panels}) {
-    return JSON.stringify(panels, (key, value) => {
+function documentKey(board) {
+    return JSON.stringify(board, (key, value) => {
         if (key === 'view') {
             return undefined
         }
@@ -24,8 +24,8 @@ function documentKey({panels}) {
     })
 }
 
-function navigationKey({index, panels}) {
-    return JSON.stringify([index, panels.map(panel => panel.view)])
+function navigationKey({view}) {
+    return JSON.stringify(view)
 }
 
 function HistoryButtons({canUndo, canRedo, onUndo, onRedo}) {
@@ -50,7 +50,7 @@ export function setupHistory(scene, capture, restore, persist) {
     let editing
     let navigation
     let pendingView
-    const busy = () => scene.optimizer.drawing || scene.page.exporting || scene.page.viewport.pan
+    const busy = () => scene.optimizer.drawing || scene.page.viewport.pan
 
     function update() {
         root.render(<HistoryButtons canUndo={past.length > 0} canRedo={future.length > 0} onUndo={undo} onRedo={redo}/>)
@@ -89,7 +89,7 @@ export function setupHistory(scene, capture, restore, persist) {
             update()
         }
 
-        const viewOnly = !edited && navigation !== undefined && data.index === current.index
+        const viewOnly = !edited && navigation !== undefined
         current = data
         key = next
         navigation = view

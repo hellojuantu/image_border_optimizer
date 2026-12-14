@@ -19,31 +19,11 @@ export function loadSettings() {
 }
 
 export function saveSettings(data) {
-    const changes = []
-    try {
-        for (const [key, field] of Object.entries(persistedConfig)) {
-            const value = data.get(key)
-            if (!Object.hasOwn(field.choices, value) || value === field.value) {
-                continue
-            }
-
-            const previous = localStorage.getItem(key)
+    for (const [key, field] of Object.entries(persistedConfig)) {
+        const value = data.get(key)
+        if (Object.hasOwn(field.choices, value) && value !== field.value) {
             localStorage.setItem(key, JSON.stringify({value}))
-            changes.push({key, previous, field, value})
+            field.value = value
         }
-    } catch (error) {
-        for (const {key, previous} of changes.reverse()) {
-            if (previous === null) {
-                localStorage.removeItem(key)
-            } else {
-                localStorage.setItem(key, previous)
-            }
-        }
-
-        throw error
-    }
-
-    for (const {field, value} of changes) {
-        field.value = value
     }
 }

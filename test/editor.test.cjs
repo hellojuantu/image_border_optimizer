@@ -12,46 +12,19 @@ const {
     command,
     choose,
     saveCanvasPng,
-    saveAllCanvases,
     setGrid,
     drag: dragOnCanvas,
     getBrowser,
 } = require('../test-support/editor.cjs')
 
-const JSZip = require('jszip')
-
 async function importTile(page) {
     await page.locator('#layer-upload').setInputFiles('test/fixtures/tile.png')
-    await page.locator('.layer-label[aria-pressed=true]').getByText('tile.png', {exact: true}).waitFor()
+    await page.locator('.canvas-objects button[aria-pressed=true]').filter({hasText: 'tile.png'}).waitFor()
 }
 
-async function addTileCanvas(page, name) {
-    await command(page, 'New canvas')
-    await importTile(page)
-    await page.locator('.image-active .image-name').press('F2')
-    const input = page.getByRole('textbox', {name: 'File name'})
-    await input.fill(name)
-    await input.press('Enter')
-    await page.getByRole('dialog').waitFor({state: 'hidden'})
-}
-
-async function exportPanel(page, index) {
-    const download = await saveCanvasPng(page, index)
+async function exportPanel(page) {
+    const download = await saveCanvasPng(page)
     return readFile(await download.path())
-}
-
-async function downloadZip(page) {
-    await page.evaluate(() => {
-        window.showSaveFilePicker = undefined
-    })
-
-    const [download] = await Promise.all([
-        page.waitForEvent('download'),
-        saveAllCanvases(page),
-    ])
-
-    assert.match(download.suggestedFilename(), /\.zip$/)
-    return JSZip.loadAsync(await readFile(await download.path()))
 }
 
 async function readPixels(page, png, points) {
@@ -101,31 +74,27 @@ test('selecting a lower layer keeps the top image visible and hit-testable', asy
     await canvas.click({position: {x: 332, y: 220}})
     await page.waitForFunction(() => document.querySelector('#id-canvas').getContext('2d').getImageData(320, 170, 1, 1).data[2] > 150)
     assert.deepEqual(await overlapPixel(page), [0, 128, 0, 255])
-    const selected = page.locator('.layer-list [aria-pressed=true]')
+    const selected = page.locator('.canvas-objects [aria-pressed=true]')
     assert.equal(await selected.innerText(), 'blue.png')
     await canvas.click({position: {x: 370, y: 220}})
     await page.getByRole('button', {name: 'green.png', pressed: true}).waitFor()
 })
 
-test('layer controls change the exported order and keep it on its own canvas', async t => {
+test('layer controls change the exported order', async t => {
     const page = await editor(t)
     await overlapImages(page)
-    const layers = page.locator('.layer-label')
+    const layers = page.locator('.canvas-objects button')
     assert.deepEqual(await layers.allInnerTexts(), ['green.png', 'blue.png'])
-    await layers.last().click()
-    await page.locator('.layer-row').last().getByTitle('Move up').click()
+    await layers.last().press('Space')
+    await page.getByRole('button', {name: 'Bring forward'}).click()
     assert.deepEqual(await layers.allInnerTexts(), ['blue.png', 'green.png'])
-    assert.equal(await page.locator('.layer-row').first().getByTitle('Move up').isDisabled(), true)
-    await command(page, 'New canvas')
-    assert.equal(await layers.count(), 0)
-    await page.locator('.image-name').first().click()
-    assert.deepEqual(await layers.allInnerTexts(), ['blue.png', 'green.png'])
+    assert.ok(await page.getByRole('button', {name: 'Bring forward'}).isDisabled())
     const [pixel] = await readPixels(page, await exportPanel(page), [[70, 70]])
     assert.deepEqual(pixel, [0, 0, 255, 255])
-    await page.locator('.layer-row').first().getByTitle('Move down').click()
+    await page.getByRole('button', {name: 'Send backward'}).click()
     assert.deepEqual(await layers.allInnerTexts(), ['green.png', 'blue.png'])
     await command(page, 'Clear')
-    assert.equal(await page.locator('.layers').isVisible(), false)
+    assert.equal(await layers.count(), 0)
 })
 
 test('editing text keeps its position behind a newer shape', async t => {
@@ -138,7 +107,7 @@ test('editing text keeps its position behind a newer shape', async t => {
     await canvas.click({position: {x: 500, y: 350}})
     await page.getByTitle('Rectangle', {exact: true}).click()
     await dragOnCanvas(page, [590, 230], [640, 290])
-    const layers = page.locator('.layer-label')
+    const layers = page.locator('.canvas-objects button')
     assert.deepEqual(await layers.allInnerTexts(), ['Rectangle', 'Original'])
     await page.getByTitle('Select', {exact: true}).click()
     await canvas.dblclick({position: {x: 412, y: 220}})
@@ -150,7 +119,7 @@ test('editing text keeps its position behind a newer shape', async t => {
 async function drawShape(page, tool, from, to) {
     await page.getByRole('group', {name: 'Drawing tools'}).getByRole('button', {name: tool, exact: true}).click()
     await dragOnCanvas(page, from, to, 8)
-    await page.locator('.layer-label[aria-pressed=true]').waitFor()
+    await page.locator('.canvas-objects button[aria-pressed=true]').waitFor()
 }
 
 test('reverse drags normalize rectangle and ellipse bounds before moving and resizing', async t => {
@@ -173,17 +142,14 @@ async function resizeTile(page, width, height) {
     await dragOnCanvas(page, [x + w, y + h], [x + width, y + height])
 }
 
-test('a resized image layer survives switching canvases and deletion of a neighbor', async t => {
+test('a resized image layer survives deleting and restoring a neighbor', async t => {
     const page = await editor(t)
     await resizeTile(page, 360, 240)
     await zoomAction(page, 'Zoom to fit')
     await drawShape(page, 'Rectangle', [560, 290], [670, 340])
-    await command(page, 'New canvas')
-    await page.locator('.image-name').first().click()
-    await page.locator('.image-block').last().hover()
-    await page.getByRole('button', {name: 'Delete canvas', exact: true}).last().click()
-    await page.locator('.gen-pop-tips [data-value="action.confirm"]').click()
-    assert.deepEqual(await page.locator('.layer-label').allInnerTexts(), ['Rectangle', 'tile.png'])
+    await page.keyboard.press('Delete')
+    await page.keyboard.press('Control+z')
+    assert.deepEqual(await page.locator('.canvas-objects button').allInnerTexts(), ['Rectangle', 'tile.png'])
     const [, image] = (await boardPanel(page)).layers
     assert.deepEqual([image.w, image.h], [360, 240])
 })
@@ -274,7 +240,7 @@ test('switching tools keeps image style and text scales with the canvas', async 
     assert.ok(Math.abs(text.y + text.height / 2 - (230 + y) / 2) <= 1)
     await page.locator('#id-canvas').click({position: {x: 740, y: 470}})
     await page.getByRole('button', {name: 'Select', exact: true}).click()
-    await page.locator('.layer-label').getByText('tile.png').click()
+    await page.locator('.canvas-objects button').filter({hasText: 'tile.png'}).press('Space')
     assert.equal(await page.getByLabel('Opacity').inputValue(), '42')
     assert.equal(await page.locator('.tools [aria-pressed=true]').count(), 1)
 })
@@ -287,7 +253,7 @@ test('HiDPI export defaults to the display scale and respects the saved setting'
         if (scale === 1) {
             await page.evaluate(() => localStorage.setItem('HIDPI_CANVAS_ENABLED', JSON.stringify({value: 'false'})))
             await page.reload()
-            await page.locator('.image-block').waitFor()
+            await page.locator('#app[aria-busy=false]').waitFor({state: 'attached'})
             await command(page, 'Clear')
         }
 
@@ -300,32 +266,33 @@ test('HiDPI export defaults to the display scale and respects the saved setting'
     }
 })
 
-test('a drop over the empty sidebar and the picker produce independently styled image layers', async t => {
+test('a drop on the board and the picker produce independently styled image layers', async t => {
     const page = await editor(t)
     await importTile(page)
     const buffer = await readFile('test/fixtures/tile.png')
     const width = buffer.readUInt32BE(16)
     const original = await exportPanel(page)
     assert.equal(original.readUInt32BE(16), width + 40)
-    await page.locator('.left').evaluate((sidebar, data) => {
+    await page.locator('#id-canvas').evaluate((canvas, data) => {
         const bytes = Uint8Array.from(atob(data), value => value.charCodeAt(0))
         const dataTransfer = new DataTransfer()
         dataTransfer.items.add(new File([bytes], 'dropped.png', {type: 'image/png'}))
-        const box = sidebar.getBoundingClientRect()
-        const target = document.elementFromPoint(box.x + 10, box.bottom - 30)
-        target.dispatchEvent(new DragEvent('drop', {dataTransfer, bubbles: true, clientX: box.x + 10, clientY: box.bottom - 30}))
+        const box = canvas.getBoundingClientRect()
+        canvas.dispatchEvent(new DragEvent('drop', {dataTransfer, bubbles: true, clientX: box.x + box.width / 2, clientY: box.y + box.height / 2}))
     }, buffer.toString('base64'))
 
-    const rows = page.locator('.layer-label')
+    const rows = page.locator('.canvas-objects button')
     await rows.nth(1).waitFor()
     assert.deepEqual(await rows.allInnerTexts(), ['dropped.png', 'tile.png'])
-    assert.equal(await page.locator('.image-block').count(), 1)
     assert.equal(await page.getByLabel('Line widths').locator('[aria-pressed=true]').count(), 0)
-    assert.equal((await exportPanel(page)).readUInt32BE(16), width + 40)
+    const {layers: [dropped, picked]} = await boardPanel(page)
+    assert.deepEqual([dropped.x, dropped.y], [640, 360])
+    assert.notDeepEqual([dropped.x, dropped.y], [picked.x, picked.y])
+    assert.equal((await exportPanel(page)).readUInt32BE(16), width + 40 + Math.abs(picked.x - dropped.x))
     await setWidth(page, 4)
-    await rows.last().click()
+    await rows.last().press('Space')
     assert.equal(await page.getByLabel('Line widths').locator('[aria-pressed=true]').count(), 0)
-    await rows.first().click()
+    await rows.first().press('Space')
     assert.equal(await page.getByRole('button', {name: '4 px'}).getAttribute('aria-pressed'), 'true')
     await page.keyboard.press('Delete')
     await rows.nth(1).waitFor({state: 'detached'})
@@ -342,62 +309,36 @@ test('reload restores editable layers, pen strokes and grid without prompting', 
 
     await setGrid(page, 'Dots')
     await overlapImages(page)
-    await page.locator('.layer-row').last().getByTitle('Move up').click()
+    await page.locator('.canvas-objects button').last().press('Space')
+    await page.getByRole('button', {name: 'Bring forward'}).click()
     await drawShape(page, 'Rectangle', [560, 230], [645, 300])
     await page.getByTitle('Pen', {exact: true}).click()
     await dragOnCanvas(page, [480, 335], [535, 335], 10)
-    await addTileCanvas(page, 'Reference')
-    await page.locator('.image-name').first().click()
     await page.getByTitle('Text', {exact: true}).click()
     await page.locator('#id-canvas').click({position: {x: 455, y: 385}})
     await page.locator('#id-text').fill('Draft')
     await page.reload()
-    await page.locator('.image-block').first().waitFor()
+    await page.locator('.canvas-objects button').nth(4).waitFor()
     assert.deepEqual(dialogs, [])
-    assert.equal(await page.locator('.image-block').count(), 2)
-    assert.equal(await page.locator('.image-name').last().innerText(), 'Reference.png')
     await page.getByRole('button', {name: 'Main menu'}).click()
     assert.equal(await page.getByRole('switch', {name: 'Grid'}).getAttribute('aria-checked'), 'true')
     await page.keyboard.press('Escape')
-    assert.deepEqual(await page.locator('.layer-label').allInnerTexts(), ['Draft', 'Pen stroke', 'Rectangle', 'blue.png', 'green.png'])
+    assert.deepEqual(await page.locator('.canvas-objects button').allInnerTexts(), ['Draft', 'Pen stroke', 'Rectangle', 'blue.png', 'green.png'])
     assert.deepEqual(await overlapPixel(page), [0, 0, 255, 255])
     const ink = await page.locator('#id-canvas').evaluate(canvas => canvas.getContext('2d').getImageData(512, 335, 1, 1).data[3])
     assert.ok(ink > 0)
     assert.equal((await boardPanel(page)).layers[2].w, 85)
     await command(page, 'Clear')
     await page.reload()
-    await page.locator('.image-block').first().waitFor()
-    assert.equal(await page.locator('.layer-label').count(), 0)
-    await page.locator('.image-name').last().click()
-    assert.deepEqual(await page.locator('.layer-label').allInnerTexts(), ['tile.png'])
-})
-
-test('renaming preserves the extension and deletion starts on Cancel', async t => {
-    const page = await editor(t)
-    const name = page.locator('.image-name').last()
-    await command(page, 'New canvas')
-    await name.click()
-    await page.keyboard.press('F2')
-    const field = page.getByRole('textbox', {name: 'File name'})
-    assert.equal(await field.evaluate(input => input.value.slice(input.selectionEnd)), '.png')
-    await field.fill('   ')
-    assert.equal(await page.getByRole('button', {name: 'Rename', exact: true}).isDisabled(), true)
-    await field.fill('Review')
-    await field.press('Enter')
-    assert.equal(await name.textContent(), 'Review.png')
-    await page.getByRole('button', {name: 'Delete canvas'}).last().click()
-    const confirm = page.getByRole('dialog', {name: 'Delete this canvas?'})
-    assert.equal(await confirm.getByText('Review.png').isVisible(), true)
-    assert.equal(await confirm.getByRole('button', {name: 'Cancel'}).evaluate(el => document.activeElement === el), true)
-    await page.keyboard.press('Escape')
-    assert.equal(await page.locator('.image-block').count(), 2)
+    await page.locator('#app[aria-busy=false]').waitFor({state: 'attached'})
+    assert.equal(await page.locator('.canvas-objects button').count(), 0)
 })
 
 test('settings keep actions visible and only offer local export preferences', async t => {
     const page = await editor(t)
     await command(page, 'Settings')
     const dialog = page.getByRole('dialog', {name: 'Settings'})
-    assert.deepEqual(await dialog.locator('.setting-row label').allTextContents(), ['Export mode', 'File names', 'Resolution'])
+    assert.deepEqual(await dialog.locator('.setting-row label').allTextContents(), ['Resolution'])
     for (const [width, height] of [[760, 280], [320, 570]]) {
         await page.setViewportSize({width, height})
         const box = await dialog.getByRole('button', {name: 'Save'}).boundingBox()
@@ -408,16 +349,15 @@ test('settings keep actions visible and only offer local export preferences', as
     await dialog.waitFor({state: 'detached'})
 })
 
-test('a failed settings save rolls back earlier changes and leaves the dialog open', async t => {
+test('a failed settings save preserves the previous resolution and leaves the dialog open', async t => {
     const page = await editor(t)
     await command(page, 'Settings')
-    const mode = page.getByRole('combobox', {name: 'Export mode'})
-    await choose(page, 'Export mode', 'separate')
-    await choose(page, 'File names', 'number')
+    const mode = page.getByRole('combobox', {name: 'Resolution'})
+    await choose(page, 'Resolution', 'false')
     await page.evaluate(() => {
         const set = Storage.prototype.setItem
         Storage.prototype.setItem = function (key, value) {
-            if (key === 'EXPORT_IMAGE_RULE') {
+            if (key === 'HIDPI_CANVAS_ENABLED') {
                 throw new DOMException('Quota reached', 'QuotaExceededError')
             }
 
@@ -427,10 +367,10 @@ test('a failed settings save rolls back earlier changes and leaves the dialog op
 
     await page.getByRole('button', {name: 'Save'}).click()
     await page.getByRole('alert').waitFor()
-    assert.equal(await page.evaluate(() => localStorage.getItem('EXPORT_MODE')), null)
+    assert.equal(await page.evaluate(() => localStorage.getItem('HIDPI_CANVAS_ENABLED')), null)
     await page.getByRole('button', {name: 'Close'}).click()
     await command(page, 'Settings')
-    assert.equal(await mode.getAttribute('value'), 'zip')
+    assert.equal(await mode.getAttribute('value'), 'true')
 })
 
 test('releasing a lower layer over another keeps the dragged layer selected', async t => {
@@ -438,11 +378,11 @@ test('releasing a lower layer over another keeps the dragged layer selected', as
     await overlapImages(page)
     await dragOnCanvas(page, [332, 220], [370, 220])
     assert.deepEqual(await overlapPixel(page), [0, 128, 0, 255])
-    assert.equal(await page.locator('.layer-label[aria-pressed=true]').innerText(), 'blue.png')
+    assert.equal(await page.locator('.canvas-objects button[aria-pressed=true]').innerText(), 'blue.png')
     assert.equal((await boardPanel(page)).layers[1].x, 358)
     await page.keyboard.press('Delete')
     await page.getByRole('button', {name: 'blue.png'}).waitFor({state: 'detached'})
-    assert.deepEqual(await page.locator('.layer-label').allInnerTexts(), ['green.png'])
+    assert.deepEqual(await page.locator('.canvas-objects button').allInnerTexts(), ['green.png'])
 })
 
 test('a rectangle handle keeps its original anchor across both axes', async t => {
@@ -451,7 +391,7 @@ test('a rectangle handle keeps its original anchor across both axes', async t =>
     await dragOnCanvas(page, [400, 250], [560, 360])
     const [{x, y, w, h}] = (await boardPanel(page)).layers
     assert.deepEqual([x, y, w, h], [500, 310, 60, 50])
-    assert.deepEqual(await page.locator('.layer-label').allInnerTexts(), ['Rectangle'])
+    assert.deepEqual(await page.locator('.canvas-objects button').allInnerTexts(), ['Rectangle'])
 })
 
 test('single clicks and two-point pen strokes leave separate marks', async t => {
@@ -478,7 +418,7 @@ test('long strokes have precise hit targets and independent endpoints', async t 
         await dragOnCanvas(page, [760, 250], [760, 350])
         await page.getByTitle('Select', {exact: true}).click()
         await canvas.click({position: {x: 560, y: 308}})
-        assert.equal(await page.locator('.layer-label[aria-pressed=true]').count(), 0)
+        assert.equal(await page.locator('.canvas-objects button[aria-pressed=true]').count(), 0)
         await canvas.click({position: {x: 560, y: 300}})
         await page.getByRole('button', {name: tool, exact: true, pressed: true}).waitFor()
         await command(page, 'Clear')
@@ -491,7 +431,7 @@ test('marquee selection groups layers, moves them together and restores the grou
     await drawShape(page, 'Ellipse', [510, 220], [590, 270])
     await drawShape(page, 'Line', [670, 240], [750, 250])
     await page.getByRole('button', {name: 'Select', exact: true}).click()
-    const selected = page.locator('.layer-label[aria-pressed=true]')
+    const selected = page.locator('.canvas-objects button[aria-pressed=true]')
     const canvas = page.locator('#id-canvas')
     await dragOnCanvas(page, [620, 300], [360, 195])
     assert.deepEqual(await selected.allInnerTexts(), ['Ellipse', 'Rectangle'])
@@ -500,17 +440,17 @@ test('marquee selection groups layers, moves them together and restores the grou
     assert.ok(await ungroup.isEnabled())
     await dragOnCanvas(page, [400, 235], [440, 265])
     await page.reload()
-    await page.locator('.layer-label').first().waitFor()
+    await page.locator('.canvas-objects button').first().waitFor()
     await canvas.click({position: {x: 420, y: 265}})
     assert.deepEqual(await selected.allInnerTexts(), ['Ellipse', 'Rectangle'])
     await ungroup.click()
     await canvas.click({position: {x: 770, y: 370}})
-    const row = name => page.locator('.layer-list').getByRole('button', {name, exact: true})
+    const row = name => page.locator('.canvas-objects').getByRole('button', {name, exact: true})
     const [, ellipse, rectangle] = (await boardPanel(page)).layers
     assert.deepEqual([ellipse.x, ellipse.y], [550, 250])
     assert.deepEqual([rectangle.x, rectangle.y], [420, 250])
-    await row('Rectangle').click()
-    await row('Ellipse').click({modifiers: ['Shift']})
+    await row('Rectangle').press('Space')
+    await row('Ellipse').press('Shift+Space')
     assert.equal(await selected.count(), 2)
     await page.getByRole('button', {name: 'Group', exact: true}).click()
     await page.keyboard.press('Control+Shift+g')
@@ -518,8 +458,8 @@ test('marquee selection groups layers, moves them together and restores the grou
     assert.deepEqual(await selected.allInnerTexts(), ['Ellipse'])
     await canvas.click({position: {x: 420, y: 265}, modifiers: ['Shift']})
     await page.keyboard.press('Delete')
-    await page.locator('.layer-label').nth(1).waitFor({state: 'detached'})
-    assert.deepEqual(await page.locator('.layer-label').allInnerTexts(), ['Line'])
+    await page.locator('.canvas-objects button').nth(1).waitFor({state: 'detached'})
+    assert.deepEqual(await page.locator('.canvas-objects button').allInnerTexts(), ['Line'])
 })
 
 test('saving resolution updates the current canvas and the PNG preview scale without a reload', async t => {
@@ -528,7 +468,7 @@ test('saving resolution updates the current canvas and the PNG preview scale wit
     await page.goto('file://' + path.resolve('dist/index.html'))
     await page.locator('#app[aria-busy=false]').waitFor({state: 'attached'})
     await drawShape(page, 'Rectangle', [360, 200], [470, 275])
-    await page.locator('.image-block').waitFor()
+    await page.locator('#app[aria-busy=false]').waitFor({state: 'attached'})
     await setZoom(page, 80)
     let navigations = 0
     page.on('framenavigated', () => navigations++)
@@ -542,37 +482,10 @@ test('saving resolution updates the current canvas and the PNG preview scale wit
         assert.equal(png.readUInt32BE(16), 150 * scale)
         assert.equal(png.readUInt32BE(20), 115 * scale)
         assert.equal(await zoomPercent(page), '80')
-        assert.equal(await page.locator('.layer-label[aria-pressed=true]').count(), 1)
+        assert.equal(await page.locator('.canvas-objects button[aria-pressed=true]').count(), 1)
     }
 
     assert.equal(navigations, 0)
-})
-
-test('English settings retain a saved export rule', async t => {
-    const page = await editor(t)
-    await page.evaluate(() => localStorage.setItem('EXPORT_IMAGE_RULE', JSON.stringify({value: 'number'})))
-    await page.reload()
-    await command(page, 'Settings')
-    assert.equal(await page.getByRole('combobox', {name: 'File names'}).getAttribute('value'), 'number')
-    assert.doesNotMatch(await page.locator('body').innerText(), /\p{Script=Han}/u)
-})
-
-test('a ZIP preserves canvas order and keeps both copies of a repeated canvas name', async t => {
-    const page = await editor(t)
-    for (const name of ['map', 'A & B', 'map']) {
-        await addTileCanvas(page, name)
-    }
-
-    const names = await page.locator('.image-name').allTextContents()
-    assert.deepEqual(names.slice(1), ['map.png', 'A & B.png', 'map.png'])
-    const zip = await downloadZip(page)
-    assert.deepEqual(Object.keys(zip.files), [...names.slice(0, 3), 'map (2).png'])
-    for (const file of Object.values(zip.files)) {
-        const png = await file.async('nodebuffer')
-        assert.equal(png.toString('ascii', 1, 4), 'PNG')
-    }
-
-    assert.equal(await page.locator('.image-active').getAttribute('data-index'), '3')
 })
 
 test('a bad drop leaves the editor usable and keeps the valid image', async t => {
@@ -587,10 +500,9 @@ test('a bad drop leaves the editor usable and keeps the valid image', async t =>
     })
 
     await page.locator('#app[aria-busy=true]').waitFor({state: 'hidden'})
-    assert.deepEqual(await page.locator('.layer-label').allInnerTexts(), ['photo.png'])
-    assert.equal(await page.locator('.image-block').count(), 1)
-    await command(page, 'New canvas')
-    assert.equal(await page.locator('.image-block').count(), 2)
+    assert.deepEqual(await page.locator('.canvas-objects button').allInnerTexts(), ['photo.png'])
+    await page.keyboard.press('Control+z')
+    assert.equal(await page.locator('.canvas-objects button').count(), 0)
 })
 
 test('a high-resolution minimap keeps its size across frames without a second overview', async t => {
@@ -599,10 +511,7 @@ test('a high-resolution minimap keeps its size across frames without a second ov
     await page.goto('file://' + path.resolve('dist/index.html'))
     await page.locator('#app[aria-busy=false]').waitFor({state: 'attached'})
     await drawShape(page, 'Rectangle', [360, 200], [470, 275])
-    assert.equal(await page.locator('.left canvas').count(), 0)
-    const panel = await page.locator('.canvas-panel').boundingBox()
-    const layers = await page.locator('.layers').boundingBox()
-    assert.ok(layers.y - panel.y <= 52)
+    assert.equal(await page.locator('.canvas-panel').count(), 0)
     await page.getByRole('button', {name: 'Minimap', exact: true}).click()
     const size = await page.locator('.minimap canvas').evaluate(async canvas => {
         for (let i = 0; i < 8; i++) {
@@ -625,9 +534,8 @@ test('clipboard import accepts an image followed by a text item', async t => {
     })
 
     await command(page, 'Paste image')
-    await page.locator('.layer-label').waitFor()
-    assert.equal(await page.locator('.image-block').count(), 1)
-    assert.match(await page.locator('.layer-label').innerText(), /^clipboard_.+\.png$/)
+    await page.locator('.canvas-objects button').waitFor()
+    assert.match(await page.locator('.canvas-objects button').innerText(), /^clipboard_.+\.png$/)
     assert.equal(await page.locator('#app[aria-busy=true]').isVisible(), false)
 })
 
@@ -650,43 +558,10 @@ test('copy reports a rejected clipboard write and releases the editor', async t 
     assert.equal(await page.locator('#app[aria-busy=true]').isVisible(), false)
     assert.equal(await page.getByText('Image copied').count(), 0)
     await page.keyboard.press('Delete')
-    await page.locator('.layer-label').waitFor({state: 'detached'})
+    await page.locator('.canvas-objects button').waitFor({state: 'detached'})
 })
 
-test('PNG and ZIP exports stay local and contain the same image', async t => {
-    const page = await editor(t)
-    await addTileCanvas(page, 'Review')
-    const requests = []
-    page.on('request', request => {
-        if (request.url().startsWith('http')) {
-            requests.push(request.url())
-        }
-    })
-
-    const row = page.locator('.image-active')
-    await row.hover()
-    assert.equal(await row.getByRole('button', {name: /Export PNG|Copy image/}).count(), 0)
-    const png = await exportPanel(page, 1)
-    const zip = await downloadZip(page)
-    assert.deepEqual(await zip.file('Review.png').async('nodebuffer'), png)
-    assert.deepEqual(requests, [])
-})
-
-test('failed PNG encoding restores the selected canvas', async t => {
-    const page = await editor(t)
-    await command(page, 'New canvas')
-    await page.evaluate(() => {
-        window.showSaveFilePicker = undefined
-        HTMLCanvasElement.prototype.toBlob = callback => callback(null)
-    })
-
-    await saveAllCanvases(page)
-    await page.getByText('Could not create a PNG.').waitFor()
-    assert.equal(await page.locator('.image-active').getAttribute('data-index'), '1')
-    assert.equal(await page.locator('#app[aria-busy=true]').isVisible(), false)
-})
-
-test('a canvas drop and a drawn rectangle survive renaming and PNG export', async t => {
+test('a canvas drop and a drawn rectangle survive PNG export', async t => {
     const page = await editor(t)
     const canvas = page.locator('#id-canvas')
     await canvas.evaluate(async target => {
@@ -703,151 +578,10 @@ test('a canvas drop and a drawn rectangle survive renaming and PNG export', asyn
     })
 
     await page.getByText('Image imported').waitFor()
-    assert.equal(await page.locator('.image-block').count(), 1)
     await page.click('[data-shape=rect]')
     await dragOnCanvas(page, [400, 210], [480, 270], 8)
-    await page.locator('.image-name').dblclick()
-    await page.locator('#pop-tips-input').fill('Review')
-    await page.locator('[data-value="action.updateConfig"]').click()
     const download = await saveCanvasPng(page)
-    assert.equal(download.suggestedFilename(), 'Review.png')
+    assert.equal(download.suggestedFilename(), 'Whiteboard.png')
     const pixels = await readPixels(page, await readFile(await download.path()), [[40, 40], [140, 60]])
     assert.deepEqual(pixels, [[0, 136, 255, 255], [30, 30, 30, 255]])
-})
-
-test('the export mode changes only on Save and survives a reload', async t => {
-    const page = await editor(t)
-    const mode = page.getByRole('combobox', {name: 'Export mode'})
-    await command(page, 'Settings')
-    assert.equal(await mode.getAttribute('value'), 'zip')
-    await choose(page, 'Export mode', 'separate')
-    await page.getByRole('button', {name: 'Cancel'}).click()
-    await page.locator('.dialog').waitFor({state: 'detached'})
-    await command(page, 'Settings')
-    assert.equal(await mode.getAttribute('value'), 'zip')
-    await choose(page, 'Export mode', 'separate')
-    await page.getByRole('button', {name: 'Save'}).click()
-    await page.reload()
-    await command(page, 'Settings')
-    assert.equal(await mode.getAttribute('value'), 'separate')
-})
-
-test('folder export preserves existing files and writes duplicate PNGs in order', async t => {
-    const page = await editor(t)
-    await page.evaluate(() => localStorage.setItem('EXPORT_MODE', JSON.stringify({value: 'separate'})))
-    await page.reload()
-    await page.evaluate(async () => {
-        const dir = await navigator.storage.getDirectory()
-        const existing = await dir.getFileHandle('map.png', {create: true})
-        const stream = await existing.createWritable()
-        await stream.write('original')
-        await stream.close()
-        window.showDirectoryPicker = async options => {
-            window.pickerMode = options.mode
-            return dir
-        }
-    })
-
-    await addTileCanvas(page, 'map')
-    await addTileCanvas(page, 'map')
-    await saveAllCanvases(page, 'Save files')
-    await page.getByText('Export complete').waitFor()
-    const saved = await page.evaluate(async () => {
-        const dir = await navigator.storage.getDirectory()
-        const read = async name => (await dir.getFileHandle(name)).getFile()
-        return [
-            window.pickerMode,
-            await (await read('map.png')).text(),
-            await (await read('map (2).png')).slice(1, 4).text(),
-            await (await read('map (3).png')).slice(1, 4).text(),
-        ]
-    })
-
-    assert.deepEqual(saved, ['readwrite', 'original', 'PNG', 'PNG'])
-    assert.equal(await page.locator('.image-active').getAttribute('data-index'), '2')
-})
-
-test('ZIP export opens the picker before rendering and saves a readable archive', async t => {
-    const page = await editor(t)
-    await page.evaluate(() => {
-        window.showSaveFilePicker = async options => {
-            window.suggestedName = options.suggestedName
-            window.activeAtPicker = document.querySelector('.image-active').dataset.index
-            const dir = await navigator.storage.getDirectory()
-            return dir.getFileHandle('export.zip', {create: true})
-        }
-    })
-
-    await command(page, 'New canvas')
-    const names = await page.locator('.image-name').allTextContents()
-    await saveAllCanvases(page)
-    await page.getByText('Export complete').waitFor()
-    const result = await page.evaluate(async () => {
-        const dir = await navigator.storage.getDirectory()
-        const file = await (await dir.getFileHandle('export.zip')).getFile()
-        return [window.suggestedName, window.activeAtPicker, Array.from(new Uint8Array(await file.arrayBuffer()))]
-    })
-
-    assert.match(result[0], /\.zip$/)
-    assert.equal(result[1], '1')
-    const archive = Buffer.from(result[2])
-    const zip = await JSZip.loadAsync(archive, {checkCRC32: true})
-    assert.deepEqual(Object.keys(zip.files), names)
-    assert.equal(archive.readUInt16LE(6) & 8, 0, 'streaming readers need the size in each stored entry header')
-    assert.equal(archive.readUInt32LE(18), (await zip.file(names[0]).async('nodebuffer')).length)
-})
-
-test('cancelling the picker does not start a download or change the canvas', async t => {
-    const page = await editor(t)
-    const downloads = []
-    page.on('download', file => downloads.push(file.suggestedFilename()))
-    await page.evaluate(() => {
-        window.showSaveFilePicker = async () => {
-            window.pickerOpened = true
-            throw new DOMException('Cancelled', 'AbortError')
-        }
-    })
-
-    await command(page, 'New canvas')
-    await saveAllCanvases(page)
-    await page.locator('#app[aria-busy=true]').waitFor({state: 'hidden'})
-    assert.equal(await page.evaluate(() => window.pickerOpened), true)
-    assert.deepEqual(downloads, [])
-    assert.equal(await page.locator('.ui-message-error').count(), 0)
-    assert.equal(await page.getByText('Export complete').count(), 0)
-    assert.equal(await page.locator('.image-active').getAttribute('data-index'), '1')
-})
-
-test('a failed write restores the editor and does not report success', async t => {
-    const page = await editor(t)
-    await page.evaluate(() => {
-        window.showSaveFilePicker = async () => ({
-            createWritable: async () => new WritableStream({
-                close() {
-                    throw new Error('Disk full')
-                },
-            }),
-        })
-    })
-
-    await command(page, 'New canvas')
-    await saveAllCanvases(page)
-    await page.getByText(/Disk full/).waitFor()
-    assert.equal(await page.getByText('Export complete').count(), 0)
-    assert.equal(await page.locator('#app[aria-busy=true]').isVisible(), false)
-    assert.equal(await page.locator('.image-active').getAttribute('data-index'), '1')
-})
-
-test('browsers without folder access fall back to a ZIP download', async t => {
-    const page = await editor(t)
-    await page.evaluate(() => localStorage.setItem('EXPORT_MODE', JSON.stringify({value: 'separate'})))
-    await page.reload()
-    await page.evaluate(() => {
-        window.showDirectoryPicker = undefined
-    })
-
-    await command(page, 'New canvas')
-    const zip = await downloadZip(page)
-    assert.deepEqual(Object.keys(zip.files), ['Whiteboard.png', 'Canvas 2.png'])
-    await page.getByText(/Folder access is unavailable/).waitFor()
 })

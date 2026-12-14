@@ -6,7 +6,7 @@
     background: white;
 }
 
-.home:has(.board) :is(.toolbar, .left, .right, footer) {
+.home:has(.board) :is(.toolbar, :where(#properties), footer) {
     pointer-events: none;
     z-index: 1;
 }
@@ -15,7 +15,7 @@
     z-index: 2;
 }
 
-.home:has(.board) :is(.file-actions, .tools, .commands button, .canvas-panel, .attr-container, .canvas-zoom, .history) {
+.home:has(.board) :is(.file-actions, .tools, .commands button, .attr-container, .canvas-zoom, .history) {
     pointer-events: auto;
 }
 
@@ -58,7 +58,7 @@ footer [hidden] {
     background: var(--active-bg);
 }
 
-.home:has(.toolbar [aria-expanded=true]:not(.sidebar-toggle button)) .return-to-content {
+.home:has(.toolbar [aria-expanded=true]) .return-to-content {
     display: none;
 }
 

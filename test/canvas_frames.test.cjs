@@ -56,7 +56,7 @@ test('pen previews extend each quadratic once and match a full redraw through th
 test('panning skips offscreen image draws and returns to identical pixels', async t => {
     const page = await editor(t)
     await page.locator('#layer-upload').setInputFiles('test/fixtures/tile.png')
-    await page.locator('.layer-label').waitFor()
+    await page.locator('.canvas-objects button').waitFor()
     await page.keyboard.press('Escape')
     await frame(page)
     const canvas = page.locator('#id-canvas')
@@ -87,7 +87,7 @@ test('pen ink from imported vertices outside nominal frame stays visible and sel
     const [file] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Control+s')])
     const bytes = await readFile(await file.path())
     const board = JSON.parse(bytes.subarray(4))
-    board.panels[0].layers.push({type: 'pen', x: 0, y: 0, w: 100, h: 100, vertices: [[50, 0], [51, 1]], color: '#245dd1', border: 10, groupIds: []})
+    board.layers.push({type: 'pen', x: 0, y: 0, w: 100, h: 100, vertices: [[50, 0], [51, 1]], color: '#245dd1', border: 10, groupIds: []})
 
     const header = Buffer.from(JSON.stringify(board))
     const size = Buffer.alloc(4)
@@ -98,7 +98,7 @@ test('pen ink from imported vertices outside nominal frame stays visible and sel
         buffer: Buffer.concat([size, header]),
     })
 
-    await page.locator('.layer-label').waitFor()
+    await page.locator('.canvas-objects button').waitFor()
     const canvas = page.locator('#id-canvas')
     const hasInk = () => canvas.evaluate(c =>
         c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some(n => n))
@@ -114,5 +114,5 @@ test('pen ink from imported vertices outside nominal frame stays visible and sel
     const center = await page.locator('.center').boundingBox()
     await page.mouse.click(center.x + center.width / 2, center.y + center.height / 2, {button: 'right'})
     assert.ok(await page.getByRole('menu', {name: 'Layer actions'}).isVisible())
-    assert.equal(await page.locator('.layer-label').getAttribute('aria-pressed'), 'true')
+    assert.equal(await page.locator('.canvas-objects button').getAttribute('aria-pressed'), 'true')
 })

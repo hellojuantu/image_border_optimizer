@@ -10,7 +10,6 @@ module.exports = {
     entry: {
         shared: [
             'file-saver',
-            'sortablejs',
         ],
         main: {
             import: './src/main.jsx',

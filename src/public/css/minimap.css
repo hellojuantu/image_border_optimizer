@@ -42,7 +42,7 @@
 }
 
 @media (min-width: 701px) and (min-height: 500px) {
-    .home main:has(.minimap:not([hidden])) .left {
+    .home main:has(.minimap:not([hidden])) #properties {
         padding-bottom: 152px;
     }
 }

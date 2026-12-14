@@ -70,7 +70,7 @@ test('Escape clears the active guide and restores the original position without 
     await page.keyboard.up('Control')
     assert.deepEqual(await position(page), [350, 370])
     await page.keyboard.press('Control+z')
-    assert.deepEqual(await page.locator('.layer-label').allInnerTexts(), ['Arrow'])
+    assert.deepEqual(await page.locator('.canvas-objects button').allInnerTexts(), ['Arrow'])
 })
 
 test('snapping a group on both axes preserves the offset between members', async t => {

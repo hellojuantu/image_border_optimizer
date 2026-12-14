@@ -24,7 +24,7 @@ async function fixture(t) {
 async function layer(page) {
     const [file] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Control+s')])
     const bytes = await readFile(await file.path())
-    return JSON.parse(bytes.subarray(4, 4 + bytes.readUInt32BE(0))).panels[0].layers.find(item => item.type === 'image')
+    return JSON.parse(bytes.subarray(4, 4 + bytes.readUInt32BE(0))).layers.find(item => item.type === 'image')
 }
 
 test('compact crop actions stay reachable with Properties closed and survive a return to content', async t => {

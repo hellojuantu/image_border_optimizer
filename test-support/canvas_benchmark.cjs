@@ -23,7 +23,7 @@ function imageBoard(count) {
     }))
 
     const panel = {name: 'Sheet.png', paper: {color: '#ffffff', grid: false}, layers}
-    const header = Buffer.from(JSON.stringify({format: 'inktack', version: 4, panels: [panel], index: 0}))
+    const header = Buffer.from(JSON.stringify({format: 'inktack', version: 5, ...panel}))
     const size = Buffer.alloc(4)
     size.writeUInt32BE(header.length)
     return {name: 'Sheet.board', mimeType: 'application/octet-stream', buffer: Buffer.concat([size, header, image])}
@@ -46,7 +46,7 @@ async function setup(browser, dist, {pen, images}, errors) {
     await page.locator('#app[aria-busy=false], #id-loading-area.hide').waitFor({state: 'attached'})
     if (images) {
         await page.locator('#board-upload').setInputFiles(imageBoard(images))
-        await page.locator('.layer-label').nth(images - 1).waitFor({state: 'attached'})
+        await page.locator('.canvas-objects button').nth(images - 1).waitFor({state: 'attached'})
         await page.keyboard.press('Shift+0')
         assert.equal(await page.locator('[data-zoom-menu]').innerText(), '100%')
     } else {

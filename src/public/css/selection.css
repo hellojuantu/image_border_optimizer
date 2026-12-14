@@ -54,37 +54,9 @@
     color: var(--accent);
 }
 
-.layer-row .layer-lock {
-    color: #78808d;
-}
-
-.layer-row.locked .layer-lock {
-    color: var(--accent);
-}
-
-@media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
-    .panel-row button:not(.layer-label, .image-name) {
-        min-width: 24px;
-        height: 24px;
-    }
-
-    .layer-row:not(:hover, :focus-within) .layer-move {
-        opacity: 0;
-    }
-
-    .layer-row:not(.locked, :hover, :focus-within) .layer-lock {
-        display: none;
-    }
-}
-
-.layer-row:not(:has(.layer-move:enabled)) .layer-move,
-.layer-row .layer-actions {
-    display: none;
-}
-
 @media (any-pointer: coarse) {
-    .layer-row .layer-actions {
-        display: grid;
+    .selection-bar {
+        --control-height: 40px;
     }
 
     .layer-menu[role=menu] kbd {

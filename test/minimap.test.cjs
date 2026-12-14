@@ -1,7 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
-const {saveCanvasPng, boardPanel, editor, drag, zoomAction, command} = require('../test-support/editor.cjs')
+const {saveCanvasPng, boardPanel, editor, drag, zoomAction} = require('../test-support/editor.cjs')
 
 const toggle = page => page.getByRole('button', {name: 'Minimap', exact: true})
 const viewport = page => page.locator('.minimap-viewport')
@@ -50,10 +50,9 @@ test('the map sits above zoom, reserves space for layers and yields Escape to an
         await page.setViewportSize({width, height: 600})
         const box = await map.boundingBox()
         const tools = await page.locator('.view-controls').boundingBox()
-        const panel = await page.locator('.canvas-panel').boundingBox()
         assert.equal(box.x, tools.x)
         assert.ok(box.y + box.height < tools.y)
-        assert.ok(panel.y + panel.height < box.y)
+        assert.equal(await page.locator('.canvas-panel').count(), 0)
     }
 
     await page.locator('[data-zoom-menu]').click()
@@ -72,24 +71,6 @@ test('the map sits above zoom, reserves space for layers and yields Escape to an
     assert.ok(await toggle(page).isHidden())
 })
 
-test('a long canvas list leaves the first layer reachable above the minimap', async t => {
-    const page = await editor(t)
-    await rectangle(page)
-    await page.setViewportSize({width: 701, height: 500})
-    await toggle(page).click()
-    for (let i = 0; i < 8; i++) {
-        await command(page, 'New canvas')
-    }
-
-    await page.locator('.image-name').nth(8).waitFor()
-    await page.getByRole('button', {name: 'Whiteboard.png'}).click()
-    const layer = page.locator('.layer-label')
-    await layer.click()
-    assert.equal(await layer.getAttribute('aria-pressed'), 'true')
-    const box = await layer.boundingBox()
-    assert.ok(box.y + box.height < (await page.locator('.minimap').boundingBox()).y)
-})
-
 test('clicking distant content recenters the canvas without editing layers, exports or undo history', async t => {
     const page = await editor(t)
     await rectangle(page)
@@ -104,14 +85,14 @@ test('clicking distant content recenters the canvas without editing layers, expo
     assert.ok(away.width < full.width / 2 && ink.x + map.x < away.x)
     await page.mouse.click(map.x + ink.x, map.y + ink.y)
     await page.mouse.click(640, 360)
-    assert.equal(await page.locator('.layer-label').getAttribute('aria-pressed'), 'true')
+    assert.equal(await page.locator('.canvas-objects button').getAttribute('aria-pressed'), 'true')
     assert.equal((await boardPanel(page)).layers[0].x, 630)
     await zoomAction(page, 'Zoom in')
     assert.equal(await page.locator('[data-zoom-menu]').innerText(), '125%')
     assert.ok(await viewport(page).isVisible())
     assert.deepEqual(await png(page), original)
     await page.keyboard.press('Control+z')
-    await page.locator('.layer-label').waitFor({state: 'detached'})
+    await page.locator('.canvas-objects button').waitFor({state: 'detached'})
     assert.equal(await boardInk(page), null)
 })
 
@@ -129,7 +110,7 @@ test('dragging the viewport tracks pointer movement and idle hover leaves the ov
     assert.ok(Math.abs(moved.x - box.x - 24) < 1)
     await page.mouse.up()
     await page.mouse.click(520, 280)
-    assert.equal(await page.locator('.layer-label').getAttribute('aria-pressed'), 'true')
+    assert.equal(await page.locator('.canvas-objects button').getAttribute('aria-pressed'), 'true')
     assert.equal((await boardPanel(page)).layers[0].x, 630)
     const canvas = page.locator('.minimap canvas')
     await canvas.evaluate(async element => {
@@ -147,11 +128,10 @@ test('the overview follows the active board and its image layers and is released
     const page = await editor(t)
     await toggle(page).click()
     assert.equal(await boardInk(page), null)
-    await command(page, 'New canvas')
     await page.locator('#layer-upload').setInputFiles('test/fixtures/tile.png')
-    await page.locator('.layer-label').waitFor()
+    await page.locator('.canvas-objects button').waitFor()
     assert.ok(await boardInk(page))
-    await page.locator('.image-name').first().click()
+    await page.keyboard.press('Control+z')
     assert.equal(await boardInk(page), null)
     await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide', {persisted: false})))
     assert.equal(await page.locator('.minimap').count(), 0)

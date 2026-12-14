@@ -4,7 +4,6 @@ export default class GenControls {
         this.canvasArea = this.optimizer.canvasArea
         this.canvas = this.optimizer.canvas
         this.context = this.optimizer.context
-        this.panels = scene.panels
         this.scene = scene
     }
 

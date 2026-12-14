@@ -111,7 +111,7 @@ export default class Viewport {
     observeSize() {
         let previous
         const controls = Array.from(document.querySelectorAll(
-            '.canvas-panel, .attr-container, .tools, .menu-trigger, .commands button, .mobile-panels button, .canvas-zoom, .history, .minimap'
+            '.attr-container, .tools, .menu-trigger, .commands button, .mobile-panels button, .canvas-zoom, .history, .minimap'
         ))
 
         const observer = new ResizeObserver(() => {
@@ -128,28 +128,21 @@ export default class Viewport {
             }
 
             if (previous && width === previous.width && height === previous.height) {
+                previous.area = this.visibleArea()
                 this.page.scene.getComponent('footer').updateVisibility()
                 return
             }
 
             const area = this.visibleArea()
-            if (previous && !this.pan && !this.page.optimizer.drawing) {
-                for (const panel of this.page.panels) {
-                    const {view} = panel
-                    if (!view.zoom || !panel.shapes.length) {
-                        continue
-                    }
-
-                    const fitted = fitContent(panel.shapes, previous.area)
-                    if (fitted && view.x === fitted.x && view.y === fitted.y && view.zoom === fitted.zoom) {
-                        Object.assign(view, fitContent(panel.shapes, area))
-                        if (panel === this.page.panel) {
-                            this.page.setZoom(view.zoom)
-                        }
-                    } else {
-                        view.x += (previous.width - width) * 50 / view.zoom
-                        view.y += (previous.height - height) * 50 / view.zoom
-                    }
+            const {view, shapes} = this.page.panel
+            if (previous && !this.pan && !this.page.optimizer.drawing && view.zoom && shapes.length) {
+                const fitted = fitContent(shapes, previous.area)
+                if (fitted && view.x === fitted.x && view.y === fitted.y && view.zoom === fitted.zoom) {
+                    Object.assign(view, fitContent(shapes, area))
+                    this.page.setZoom(view.zoom)
+                } else {
+                    view.x += (previous.width - width) * 50 / view.zoom
+                    view.y += (previous.height - height) * 50 / view.zoom
                 }
             }
 

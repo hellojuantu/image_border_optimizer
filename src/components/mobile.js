@@ -41,9 +41,7 @@ export default class MobilePanels extends GenComponent {
         this.listen(matchMedia('(max-width: 549px)'), 'change', this.closePanels)
         this.listen(this.toolbar, 'click', event => {
             const panel = event.target.closest('[data-panel]')?.dataset.panel ?? null
-            if (panel === 'canvases' && !compact.matches) {
-                this.setState(({collapsed}) => ({collapsed: !collapsed}))
-            } else if (panel === 'properties' && this.state.open === panel) {
+            if (panel === 'properties' && this.state.open === panel) {
                 this.closePanels()
                 this.props.page.textControl.focusInput()
             } else if (panel || this.state.open) {
@@ -52,7 +50,7 @@ export default class MobilePanels extends GenComponent {
         })
 
         this.listen(document, 'pointerdown', event => {
-            if (this.state.open && !event.target.closest('[data-panel], .tools, .left, .right, .color-picker, .layer-menu, dialog')) {
+            if (this.state.open && !event.target.closest('[data-panel], .tools, #properties, .color-picker, .layer-menu, dialog')) {
                 this.closePanels()
             }
         }, {capture: true})

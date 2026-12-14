@@ -10,35 +10,18 @@ async function style(locator) {
 }
 
 for (const colorScheme of ['light', 'dark']) {
-    test(colorScheme + ' keeps the panel button selected while hovered and after a toolbar update', async t => {
+    test(colorScheme + ' keeps the board clear until a tool or selection needs the left inspector', async t => {
         const page = await editor(t)
         await page.emulateMedia({colorScheme})
+        const inspector = page.locator('.attr-container')
+        assert.ok(await inspector.isHidden())
         await page.keyboard.press('r')
         await drag(page, [330, 210], [450, 320])
-        const button = page.getByRole('button', {name: 'Canvases and layers'})
-        const properties = page.locator('.attr-container')
-        const panel = page.locator('.canvas-panel')
-        const center = page.locator('.center')
-        const {x, width} = await center.boundingBox()
-        assert.equal(await button.getAttribute('aria-expanded'), 'true')
-        const expanded = await style(button)
-        await button.hover()
-        assert.deepEqual(await style(button), expanded)
-        await button.click()
-        assert.equal(await button.getAttribute('aria-expanded'), 'false')
-        assert.notEqual((await style(button)).backgroundColor, expanded.backgroundColor)
-        assert.ok(await panel.isHidden())
-        assert.ok(await properties.isVisible())
-        assert.equal((await center.boundingBox()).width, width + x)
-        await page.keyboard.press('r')
-        assert.equal(await button.getAttribute('aria-expanded'), 'false')
-        assert.ok(await properties.isVisible())
-        await button.click()
-        assert.equal(await button.getAttribute('aria-expanded'), 'true')
-        assert.ok(await panel.isVisible())
-        assert.deepEqual(await style(button), expanded)
-        await page.mouse.move(550, 330)
-        assert.deepEqual(await style(button), expanded)
+        const box = await inspector.boundingBox()
+        assert.ok(box.x < 25 && box.x + box.width < 300)
+        assert.equal(await page.locator('[data-panel=canvases], .canvas-panel').count(), 0)
+        await page.keyboard.press('Escape')
+        assert.ok(await inspector.isHidden())
     })
 
     test(colorScheme + ' returns focus after Escape without outlining zoom, history, menus or fields', async t => {

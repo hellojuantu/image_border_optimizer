@@ -6,7 +6,7 @@ const {zoomPercent, editor, drag} = require('../test-support/editor.cjs')
 async function layers(page) {
     const [download] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Control+s')])
     const bytes = await readFile(await download.path())
-    return JSON.parse(bytes.subarray(4, 4 + bytes.readUInt32BE(0))).panels[0].layers.reverse()
+    return JSON.parse(bytes.subarray(4, 4 + bytes.readUInt32BE(0))).layers.reverse()
 }
 
 async function draw(page, tool, from, to) {
@@ -35,12 +35,12 @@ test('corner handles resize multiple shapes from the initial bounds in one undo 
     await drag(page, [642, 322], [762, 442])
     const resized = await layers(page)
     assert.deepEqual(geometry(resized), [[400, 200, 120, 80], [640, 320, 120, 120]])
-    assert.equal(await page.locator('.layer-label[aria-pressed=true]').count(), 2)
+    assert.equal(await page.locator('.canvas-objects button[aria-pressed=true]').count(), 2)
     await page.keyboard.press('Control+z')
     assert.deepEqual(await layers(page), original)
     await page.keyboard.press('Control+y')
     await page.reload()
-    await page.locator('.layer-label').last().waitFor()
+    await page.locator('.canvas-objects button').last().waitFor()
     assert.deepEqual(await layers(page), resized)
 })
 
@@ -153,6 +153,6 @@ test('mirroring ink around the center refreshes the path even when the stroke bo
     await page.keyboard.up('Alt')
     assert.deepEqual(await ink(), [false, true])
     await page.reload()
-    await page.locator('.layer-label').last().waitFor()
+    await page.locator('.canvas-objects button').last().waitFor()
     assert.deepEqual(await ink(), [false, true])
 })

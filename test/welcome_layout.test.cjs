@@ -1,6 +1,6 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
-const {editor, command} = require('../test-support/editor.cjs')
+const {editor} = require('../test-support/editor.cjs')
 
 test('welcome actions stay clear of zoom and drawing tools in short windows', async t => {
     const page = await editor(t)
@@ -17,37 +17,6 @@ test('welcome actions stay clear of zoom and drawing tools in short windows', as
             }
         }
     }
-})
-
-test('only a single empty canvas shows a centered guide, even after deleting another canvas', async t => {
-    const page = await editor(t)
-    await page.setViewportSize({width: 701, height: 390})
-    const guide = page.locator('.welcome')
-    await command(page, 'New canvas')
-    const panel = page.getByRole('button', {name: 'Canvases and layers'})
-    assert.ok(await guide.isHidden())
-    await panel.click()
-    assert.ok(await guide.isHidden())
-    await page.reload()
-    await panel.waitFor()
-    assert.ok(await guide.isHidden())
-    await page.getByRole('button', {name: 'Delete canvas'}).first().click()
-    await page.getByRole('button', {name: 'Delete', exact: true}).click()
-    await guide.waitFor()
-    const logo = await guide.locator('.ink-logo').boundingBox()
-    assert.ok(Math.abs(logo.x + logo.width / 2 - 701 / 2) < 1)
-    await page.keyboard.press('Control+z')
-    await panel.waitFor()
-    assert.ok(await guide.isHidden())
-    const names = page.locator('.image-name')
-    assert.deepEqual(await names.allInnerTexts(), ['Whiteboard.png', 'Canvas 2.png'])
-    assert.equal(await names.last().getAttribute('aria-current'), 'true')
-    await page.keyboard.press('Control+Shift+z')
-    await guide.waitFor()
-    assert.ok(await panel.isHidden())
-    await page.reload()
-    await guide.waitFor()
-    assert.deepEqual(await names.allInnerTexts(), ['Canvas 2.png'])
 })
 
 test('empty board guidance stays centered and clear of the toolbar', async t => {

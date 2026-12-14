@@ -1,4 +1,4 @@
-.home:has(.sidebar-toggle) .welcome {
+.home .welcome {
     position: fixed;
     inset: 72px 8px 64px;
 }
@@ -83,10 +83,6 @@
 }
 
 @media (max-width: 700px), (pointer: coarse) and (max-height: 500px) and (max-width: 960px) {
-    .welcome {
-        bottom: 0;
-    }
-
     .welcome-desktop, .welcome kbd {
         display: none;
     }
@@ -104,7 +100,7 @@
     }
 
     .welcome-content {
-        transform: translateY(44px);
+        transform: translateY(clamp(12px, 100dvh - 544px, 44px));
     }
 
     .welcome-actions {

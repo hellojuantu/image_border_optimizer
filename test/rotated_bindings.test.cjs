@@ -54,7 +54,7 @@ test('a rotated node highlights and binds on its visible edge for straight and l
     await drag(page, [430, 300], [800, 300])
     await verifyInk(page, [[430, 411], [615, 496], [800, 411]], [[430, 380], [800, 380]])
     await page.reload()
-    await page.locator('.layer-label').nth(2).waitFor()
+    await page.locator('.canvas-objects button').nth(2).waitFor()
     await verifyInk(page, [[615, 496]], [[615, 436]])
 })
 
@@ -72,7 +72,7 @@ test('rotating a group routes its loopback beside the stacked boxes without cros
     const blank = [[648, 148], [648, 348], [648, 548], [691, 548]]
     await verifyInk(page, ink, blank)
     await page.reload()
-    await page.locator('.layer-label').nth(2).waitFor()
+    await page.locator('.canvas-objects button').nth(2).waitFor()
     await verifyInk(page, ink, blank)
 })
 
@@ -90,7 +90,7 @@ test('an arrow within a rotated box follows the box while its label stays horizo
     assert.ok(box.width > box.height)
     await label.press('Escape')
     await page.reload()
-    await page.locator('.layer-label').nth(1).waitFor()
+    await page.locator('.canvas-objects button').nth(1).waitFor()
     await verifyInk(page, [[500, 220], [500, 360]], [[450, 300], [550, 300]])
     await draw(page, 'a', [545, 190], [545, 410])
     await verifyInk(page, [[545, 200], [545, 380]], [[465, 345], [565, 345]])

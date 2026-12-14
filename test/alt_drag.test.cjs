@@ -6,7 +6,7 @@ const {editor, drag} = require('../test-support/editor.cjs')
 async function layers(page) {
     const [download] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Control+s')])
     const bytes = await readFile(await download.path())
-    return JSON.parse(bytes.subarray(4, 4 + bytes.readUInt32BE(0))).panels[0].layers
+    return JSON.parse(bytes.subarray(4, 4 + bytes.readUInt32BE(0))).layers
 }
 
 async function rectangle(t) {
@@ -22,7 +22,7 @@ test('Alt-drag leaves the original in place, selects one copy and ignores clicks
     await page.mouse.click(350, 200)
     await drag(page, [350, 200], [351, 200])
     await drag(page, [400, 240], [410, 250])
-    assert.equal(await page.locator('.layer-label').count(), 1)
+    assert.equal(await page.locator('.canvas-objects button').count(), 1)
     await drag(page, [350, 200], [540, 320])
     await page.keyboard.up('Alt')
     await page.keyboard.press('ArrowRight')
@@ -70,7 +70,7 @@ for (const action of ['Escape', 'pointercancel', 'lostpointercapture']) {
         await page.mouse.move(350, 200)
         await page.mouse.down()
         await page.mouse.move(550, 200)
-        assert.equal(await page.locator('.layer-label').count(), 2)
+        assert.equal(await page.locator('.canvas-objects button').count(), 2)
         await page.keyboard.up('Alt')
         if (action === 'Escape') {
             await page.keyboard.press(action)
@@ -79,9 +79,9 @@ for (const action of ['Escape', 'pointercancel', 'lostpointercapture']) {
         }
 
         await page.mouse.up()
-        await page.locator('.layer-label').nth(1).waitFor({state: 'detached'})
-        assert.equal(await page.locator('.layer-label[aria-pressed=true]').count(), 1)
+        await page.locator('.canvas-objects button').nth(1).waitFor({state: 'detached'})
+        assert.equal(await page.locator('.canvas-objects button[aria-pressed=true]').count(), 1)
         await page.keyboard.press('Control+z')
-        assert.equal(await page.locator('.layer-label').count(), 0)
+        assert.equal(await page.locator('.canvas-objects button').count(), 0)
     })
 }

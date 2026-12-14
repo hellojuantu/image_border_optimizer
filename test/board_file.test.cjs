@@ -1,15 +1,15 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
-const {saveCanvasPng, boardPanel, editor, command, setGrid, drag, zoomAction, zoomPercent} = require('../test-support/editor.cjs')
+const {saveCanvasPng, boardPanel, editor, command, setGrid, drag} = require('../test-support/editor.cjs')
 
 async function download(page, action) {
     const [file] = await Promise.all([page.waitForEvent('download'), action()])
     return {name: file.suggestedFilename(), buffer: await readFile(await file.path())}
 }
 
-async function png(page, index = 0) {
-    const file = await saveCanvasPng(page, index)
+async function png(page) {
+    const file = await saveCanvasPng(page)
     return {name: file.suggestedFilename(), buffer: await readFile(await file.path())}
 }
 
@@ -62,67 +62,54 @@ test('the menu saves and reopens editable grouped connectors and image layers in
     await source.keyboard.press('Control+a')
     await source.keyboard.press('Control+g')
     await source.keyboard.press('Control+Shift+l')
-    assert.equal(await source.getByTitle('Unlock layer').count(), 3)
-    await command(source, 'New canvas')
+    assert.equal(await source.locator('[aria-description="Locked"]').count(), 3)
     await source.locator('#layer-upload').setInputFiles({
         name: 'map.png',
         buffer: await readFile('test/fixtures/tile.png'),
         mimeType: 'image/png',
     })
 
-    await source.locator('.layer-label').waitFor()
+    await source.getByRole('button', {name: 'map.png'}).waitFor()
     await source.getByLabel('Opacity').fill('42')
-    await source.locator('.image-name').first().click()
     const first = await png(source)
-    const second = await png(source, 1)
-    await source.locator('.image-name').first().click()
     const board = await save(source)
     assert.equal(board.name, 'Whiteboard.board')
     const data = JSON.parse(board.buffer.subarray(4, 4 + board.buffer.readUInt32BE(0)))
     assert.equal(data.format, 'inktack')
-    assert.equal(data.version, 4)
-    for (const panel of data.panels) {
-        assert.deepEqual(Object.keys(panel).sort(), ['layers', 'name', 'paper'])
-    }
-
-    const [connector, endNode, startNode] = data.panels[0].layers
+    assert.equal(data.version, 5)
+    assert.deepEqual(Object.keys(data).sort(), ['format', 'layers', 'name', 'paper', 'version'])
+    const [image, connector, endNode, startNode] = data.layers
     assert.deepEqual(connector.fromBinding, {nodeId: startNode.nodeId, mode: 'inside', x: 0.5, y: 0.5})
     assert.deepEqual(connector.toBinding, {nodeId: endNode.nodeId, mode: 'inside', x: 0.5, y: 0.5})
-    assert.equal(data.panels[1].layers[0].source.name, 'map.png')
+    assert.equal(image.source.name, 'map.png')
 
     const page = await editor(t)
     await open(page, board)
-    await page.locator('.image-block').nth(1).waitFor()
-    assert.deepEqual(await page.locator('.image-name').allInnerTexts(), ['Whiteboard.png', 'Canvas 2.png'])
-    assert.equal(await page.locator('.image-active').getAttribute('data-index'), '0')
+    await page.locator('.canvas-objects button').nth(3).waitFor()
     await page.getByRole('button', {name: 'Main menu'}).click()
     assert.equal(await page.getByRole('switch', {name: 'Grid'}).getAttribute('aria-checked'), 'true')
     await page.keyboard.press('Escape')
     assert.deepEqual(await png(page), first)
-    assert.deepEqual(await png(page, 1), second)
-    await page.locator('.image-name').last().click()
-    await page.locator('.layer-label').click()
+    const labels = page.locator('.canvas-objects button')
+    await labels.first().press('Space')
     assert.equal(await page.getByLabel('Opacity').inputValue(), '42')
-    await page.locator('.image-name').first().click()
-    const labels = page.locator('.layer-label')
-    assert.deepEqual(await labels.allInnerTexts(), ['Next', 'End', 'Start'])
-    const unlock = page.getByTitle('Unlock layer')
-    assert.equal(await unlock.count(), 3)
-    await unlock.first().click()
-    assert.equal(await page.locator('.layer-label[aria-pressed=true]').count(), 3)
+    assert.deepEqual(await labels.allInnerTexts(), ['map.png', 'Next', 'End', 'Start'])
+    await labels.nth(1).press('Space')
+    await page.getByRole('button', {name: 'Unlock', exact: true}).click()
+    assert.equal(await page.locator('.canvas-objects button[aria-pressed=true]').count(), 3)
     await page.getByRole('button', {name: 'Ungroup', exact: true}).click()
-    await labels.last().click()
+    await labels.last().press('Space')
     await page.keyboard.press('Shift+ArrowRight')
-    const [arrow, , start] = (await boardPanel(page)).layers
+    const [, arrow, , start] = (await boardPanel(page)).layers
     assert.equal(start.x, 310)
     assert.equal(arrow.fromX, connector.fromX + 10)
     assert.equal(arrow.toX, connector.toX)
-    await labels.first().click()
+    await labels.nth(1).press('Space')
     await page.keyboard.press('Enter')
     assert.equal(await page.locator('#id-text').innerText(), 'Next')
     await page.locator('#id-text').fill('Proceed')
     await page.keyboard.press('Escape')
-    assert.equal(await labels.first().innerText(), 'Proceed')
+    assert.equal(await labels.nth(1).innerText(), 'Proceed')
 })
 
 test('a labeled line survives opening, saving and reopening a board', async t => {
@@ -141,16 +128,16 @@ test('a labeled line survives opening, saving and reopening a board', async t =>
     }
 
     const panel = {name: 'Review.png', paper: {color: '#ffffff', grid: false}, layers: [line]}
-    const header = Buffer.from(JSON.stringify({format: 'inktack', version: 4, index: 0, panels: [panel]}))
+    const header = Buffer.from(JSON.stringify({format: 'inktack', version: 5, ...panel}))
     const size = Buffer.alloc(4)
     size.writeUInt32BE(header.length)
     const page = await editor(t)
     await open(page, {name: 'Review.board', mimeType: 'application/octet-stream', buffer: Buffer.concat([size, header])})
-    assert.equal(await page.locator('.layer-label').innerText(), line.label.text)
+    assert.equal(await page.locator('.canvas-objects button').innerText(), line.label.text)
     const saved = await save(page)
     const target = await editor(t)
     await open(target, saved)
-    const label = target.locator('.layer-label')
+    const label = target.locator('.canvas-objects button')
     await label.or(target.getByRole('alert')).waitFor()
     assert.deepEqual(await target.getByRole('alert').allInnerTexts(), [])
     assert.equal(await label.innerText(), line.label.text)
@@ -163,7 +150,7 @@ test('board import and draft reload preserve independent inside and outline anch
     await draw(source, 'r', [700, 160], [800, 240])
     await draw(source, 'a', [375, 180], [700, 220])
     const file = await save(source)
-    const [arrow, right, left] = JSON.parse(file.buffer.subarray(4)).panels[0].layers
+    const [arrow, right, left] = JSON.parse(file.buffer.subarray(4)).layers
     assert.deepEqual(arrow.fromBinding, {nodeId: left.nodeId, mode: 'inside', x: 0.75, y: 0.25})
     assert.equal(arrow.toBinding.nodeId, right.nodeId)
     assert.equal(arrow.toBinding.mode, 'orbit')
@@ -175,17 +162,17 @@ test('board import and draft reload preserve independent inside and outline anch
 
     const page = await editor(t)
     await open(page, file)
-    await page.locator('.layer-label').nth(2).waitFor()
+    await page.locator('.canvas-objects button').nth(2).waitFor()
     assert.deepEqual((await boardPanel(page)).layers[0], arrow)
     await page.reload()
-    await page.locator('.layer-label').nth(2).waitFor()
+    await page.locator('.canvas-objects button').nth(2).waitFor()
     assert.deepEqual((await boardPanel(page)).layers[0], arrow)
 })
 
-test('Ctrl+S captures live text and image layers, Ctrl+O appends and one undo restores existing work', async t => {
+test('Ctrl+S captures live text and image layers, Ctrl+O replaces the drawing and one undo restores existing work', async t => {
     const source = await editor(t)
     await source.locator('#layer-upload').setInputFiles('test/fixtures/tile.png')
-    await source.locator('.layer-label').waitFor()
+    await source.locator('.canvas-objects button').waitFor()
     await source.keyboard.press('Control+d')
     await draw(source, 'p', [380, 200], [520, 320])
     await source.keyboard.press('t')
@@ -199,51 +186,31 @@ test('Ctrl+S captures live text and image layers, Ctrl+O appends and one undo re
     await draw(page, 'o', [300, 160], [480, 240], 'Keep')
     const original = await png(page)
     await open(page, board, true)
-    const panels = page.locator('.image-block')
-    await panels.nth(1).waitFor()
-    assert.equal(await page.locator('.image-active').getAttribute('data-index'), '1')
-    assert.deepEqual(await page.locator('.layer-label').allInnerTexts(), ['Draft', 'Pen stroke', 'tile.png', 'tile.png'])
-    assert.deepEqual(await png(page, 1), expected)
+    const objects = page.locator('.canvas-objects button')
+    await objects.nth(3).waitFor()
+    assert.deepEqual(await page.locator('.canvas-objects button').allInnerTexts(), ['Draft', 'Pen stroke', 'tile.png', 'tile.png'])
+    assert.deepEqual(await png(page), expected)
     await page.keyboard.press('Control+z')
-    assert.equal(await panels.count(), 1)
-    assert.deepEqual(await page.locator('.layer-label').allInnerTexts(), ['Keep'])
+    assert.deepEqual(await page.locator('.canvas-objects button').allInnerTexts(), ['Keep'])
     assert.deepEqual(await png(page), original)
     await page.keyboard.press('Control+Shift+z')
-    await panels.nth(1).waitFor()
-    assert.deepEqual(await png(page, 1), expected)
+    await objects.nth(3).waitFor()
+    assert.deepEqual(await png(page), expected)
 })
 
-test('undo keeps the active canvas and its zoom when reopening a copy with the same name', async t => {
-    const page = await editor(t)
-    await draw(page, 'r', [320, 200], [500, 300])
-    await open(page, await save(page))
-    await page.locator('.image-block').nth(1).waitFor()
-    assert.deepEqual(await page.locator('.image-name').allInnerTexts(), ['Whiteboard.png', 'Whiteboard.png'])
-    await draw(page, 'o', [350, 200], [510, 300])
-    await zoomAction(page, 'Zoom in')
-    await page.keyboard.press('Control+z')
-    assert.equal(await page.locator('.image-active').getAttribute('data-index'), '1')
-    assert.deepEqual(await page.locator('.layer-label').allInnerTexts(), ['Rectangle'])
-    assert.equal(await zoomPercent(page), '125')
-    await page.locator('.image-name').first().click()
-    assert.equal(await zoomPercent(page), '100')
-})
-
-test('dropping a board restores its active canvas and both canvases survive a reload', async t => {
+test('dropping a board restores its layers in order across a reload', async t => {
     const source = await editor(t)
     await draw(source, 'r', [320, 200], [500, 300], 'One')
-    await command(source, 'New canvas')
     await draw(source, 'o', [350, 200], [510, 300], 'Two')
     const board = await save(source)
     const page = await editor(t)
     await drop(page.locator('#id-canvas'), board)
-    await page.locator('.image-block').nth(1).waitFor()
-    assert.deepEqual(await page.locator('.layer-label').allInnerTexts(), ['Two'])
+    const labels = page.locator('.canvas-objects button')
+    await labels.nth(1).waitFor()
+    assert.deepEqual(await labels.allInnerTexts(), ['Two', 'One'])
     await page.reload()
-    await page.locator('.image-block').nth(1).waitFor()
-    assert.equal(await page.locator('.image-active').getAttribute('data-index'), '1')
-    await page.locator('.image-name').first().click()
-    assert.deepEqual(await page.locator('.layer-label').allInnerTexts(), ['One'])
+    await labels.nth(1).waitFor()
+    assert.deepEqual(await labels.allInnerTexts(), ['Two', 'One'])
 })
 
 test('malformed board files cannot replace a drawing or add an undo step', async t => {
@@ -254,16 +221,15 @@ test('malformed board files cannot replace a drawing or add an undo step', async
     await page.getByText('Could not open this board.', {exact: false}).waitFor()
     assert.deepEqual(await save(page), before)
     await page.keyboard.press('Control+z')
-    assert.deepEqual(await page.locator('.layer-label').allInnerTexts(), ['Rectangle'])
+    assert.deepEqual(await page.locator('.canvas-objects button').allInnerTexts(), ['Rectangle'])
 })
 
-test('an unreadable image in a board rejects all panels before touching the current drawing', async t => {
+test('an unreadable image in a board rejects all layers before touching the current drawing', async t => {
     const source = await editor(t)
     const tile = await readFile('test/fixtures/tile.png')
     await draw(source, 'r', [300, 160], [460, 240], 'Imported')
-    await command(source, 'New canvas')
     await source.locator('#layer-upload').setInputFiles({name: 'tile.png', mimeType: 'image/png', buffer: tile})
-    await source.locator('.layer-label').waitFor()
+    await source.getByRole('button', {name: 'tile.png'}).waitFor()
     const board = await save(source)
     const offset = board.buffer.indexOf(tile)
     assert.ok(offset >= 0)
@@ -275,7 +241,6 @@ test('an unreadable image in a board rejects all panels before touching the curr
     await open(page, board)
     await page.getByText('Could not open this board.', {exact: false}).waitFor()
     assert.deepEqual(await save(page), before)
-    assert.equal(await page.locator('.image-block').count(), 1)
 })
 
 test('a cleared font and a decodable image with a generic MIME type can round-trip', async t => {
@@ -284,27 +249,27 @@ test('a cleared font and a decodable image with a generic MIME type can round-tr
     await source.keyboard.press('Enter')
     await source.getByLabel('Font size', {exact: true}).fill('')
     await source.locator('#id-text').press('Escape')
-    await command(source, 'New canvas')
     await source.locator('#layer-upload').setInputFiles({
         name: 'tile.bin',
         mimeType: 'application/octet-stream',
         buffer: await readFile('test/fixtures/tile.png'),
     })
 
-    await source.locator('.layer-label').waitFor()
-    const image = await png(source, 1)
+    await source.getByRole('button', {name: 'tile.png'}).waitFor()
+    const image = await png(source)
     const page = await editor(t)
     await open(page, await save(source))
-    await page.locator('.image-block').nth(1).waitFor()
-    assert.deepEqual(await png(page, 1), image)
-    await page.locator('.image-name').first().click()
-    assert.equal(await page.locator('.layer-label').innerText(), 'Review')
-    await page.locator('.layer-label').click()
+    await page.locator('.canvas-objects button').nth(1).waitFor()
+    assert.deepEqual(await png(page), image)
+    const label = page.locator('.canvas-objects button').last()
+    assert.equal(await label.innerText(), 'Review')
+    await label.press('Space')
     await page.keyboard.press('Enter')
     assert.equal(await page.getByLabel('Font size', {exact: true}).inputValue(), '20')
 })
 
 for (const [name, change] of [
+    ['version 4', ({board}) => board.version = 4],
     ['version 2', ({board}) => board.version = 2],
     ['version 3', ({board}) => board.version = 3],
     ['conflicting group locks', ({arrow}) => arrow.locked = true],
@@ -329,8 +294,8 @@ for (const [name, change] of [
         await page.keyboard.press('Control+g')
         const before = await save(page)
         const data = JSON.parse(before.buffer.subarray(4))
-        assert.equal(data.panels[0].layers[0].groupIds.length, 1)
-        const [arrow, end, start] = data.panels[0].layers
+        assert.equal(data.layers[0].groupIds.length, 1)
+        const [arrow, end, start] = data.layers
         change({board: data, arrow, end, start})
         const header = Buffer.from(JSON.stringify(data))
         const buffer = Buffer.alloc(header.length + 4)
@@ -363,9 +328,9 @@ test('round edges persist on rectangles and diamonds through undo, board files a
     assert.deepEqual((await png(page)).buffer, rounded.buffer)
     const other = await editor(t)
     await open(other, saved)
-    await other.locator('.layer-label').nth(2).waitFor()
+    await other.locator('.canvas-objects button').nth(2).waitFor()
     await other.reload()
-    await other.locator('.layer-label').nth(2).waitFor()
+    await other.locator('.canvas-objects button').nth(2).waitFor()
     const {layers} = await boardPanel(other)
     assert.deepEqual(layers.map(layer => [layer.type, layer.rounded]), [['circle', undefined], ['diamond', true], ['rect', true]])
     assert.deepEqual((await png(other)).buffer, rounded.buffer)

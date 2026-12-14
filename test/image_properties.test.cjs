@@ -7,7 +7,7 @@ async function insert(page, names) {
     const buffer = await readFile('test/fixtures/tile.png')
     for (const name of names) {
         await page.locator('#layer-upload').setInputFiles({name, mimeType: 'image/png', buffer})
-        await page.locator('.layer-label').getByText(name, {exact: true}).waitFor()
+        await page.locator('.canvas-objects button').getByText(name, {exact: true}).waitFor()
     }
 
     await page.locator('.image-actions').waitFor()
@@ -18,7 +18,7 @@ async function insert(page, names) {
 test('image actions use the same stacking order as the layer list', async t => {
     const page = await editor(t)
     const action = await insert(page, ['a.png', 'b.png', 'c.png'])
-    const order = () => page.locator('.layer-label span').allTextContents()
+    const order = () => page.locator('.canvas-objects button').allTextContents()
     assert.deepEqual(await order(), ['c.png', 'b.png', 'a.png'])
     assert.ok(await action('Bring to front').isDisabled())
     await action('Send to back').click()
@@ -30,7 +30,7 @@ test('image actions use the same stacking order as the layer list', async t => {
     assert.deepEqual(await order(), ['b.png', 'a.png', 'c.png'])
     await action('Bring to front').click()
     assert.deepEqual(await order(), ['c.png', 'b.png', 'a.png'])
-    await page.locator('.layer-row').first().getByTitle('Move down').click()
+    await page.getByRole('button', {name: 'Send backward'}).click()
     assert.ok(await action('Bring to front').isEnabled())
 })
 
@@ -54,7 +54,7 @@ test('rounded edges, opacity and a web link follow a duplicated image', async t 
     await action('Remove link').click()
     await action('Sharp').click()
     await action('Delete').click()
-    await page.locator('.layer-label').click()
+    await page.locator('.canvas-objects button').press('Space')
     assert.equal(await href.getAttribute('href'), 'https://example.org/notes')
     assert.equal(await action('Round').getAttribute('aria-pressed'), 'true')
 })
@@ -71,7 +71,7 @@ async function insertScreenshot(page, width, height) {
     const area = await page.locator('.center').boundingBox()
     const [file] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Control+s')])
     const bytes = await readFile(await file.path())
-    const [image] = JSON.parse(bytes.subarray(4, 4 + bytes.readUInt32BE(0))).panels[0].layers
+    const [image] = JSON.parse(bytes.subarray(4, 4 + bytes.readUInt32BE(0))).layers
     return {image, area}
 }
 

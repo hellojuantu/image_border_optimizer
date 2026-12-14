@@ -12,21 +12,21 @@ test('pen strokes remain separate, editable layers after a resize and reload', a
     await setWidth(page, 4)
     await drag(page, [360, 180], [440, 260])
     await drag(page, [360, 260], [440, 180])
-    const rows = page.locator('.layer-label')
+    const rows = page.locator('.canvas-objects button')
     assert.deepEqual(await rows.allInnerTexts(), ['Pen stroke', 'Pen stroke'])
     await tool(page, 'Select')
     const canvas = page.locator('#id-canvas')
     await canvas.click({position: {x: 375, y: 220}})
-    assert.equal(await page.locator('.layer-label[aria-pressed=true]').count(), 0)
+    assert.equal(await page.locator('.canvas-objects button[aria-pressed=true]').count(), 0)
     await canvas.click({position: {x: 375, y: 195}})
     assert.equal(await rows.last().getAttribute('aria-pressed'), 'true')
     await drag(page, [440, 260], [520, 260])
     await setWidth(page, 1)
     await page.reload()
-    await rows.last().click()
+    await rows.last().press('Space')
     assert.deepEqual((await boardPanel(page)).layers.map(layer => layer.w), [80, 160])
     assert.equal(await page.getByRole('button', {name: '1 px'}).getAttribute('aria-pressed'), 'true')
-    await rows.first().click()
+    await rows.first().press('Space')
     assert.equal(await page.getByRole('button', {name: '4 px'}).getAttribute('aria-pressed'), 'true')
 })
 
@@ -38,7 +38,7 @@ test('diamond corners miss and a continuous eraser gesture removes crossed layer
     await drag(page, [490, 140], [490, 240])
     await tool(page, 'Eraser')
     await page.locator('#id-canvas').click({position: {x: 325, y: 145}})
-    const rows = page.locator('.layer-label')
+    const rows = page.locator('.canvas-objects button')
     assert.deepEqual(await rows.allInnerTexts(), ['Pen stroke', 'Diamond'])
     await drag(page, [300, 180], [540, 180], 1)
     await rows.first().waitFor({state: 'detached'})
@@ -58,10 +58,10 @@ test('duplicate preserves grouping and arrow keys nudge only the copies', async 
     await page.keyboard.press('Control+d')
     await page.keyboard.press('Shift+ArrowRight')
     await page.keyboard.press('ArrowLeft')
-    const rows = page.locator('.layer-label')
+    const rows = page.locator('.canvas-objects button')
     assert.deepEqual(await rows.allInnerTexts(), ['Pen stroke', 'Diamond', 'Pen stroke', 'Diamond'])
-    await rows.first().click()
-    assert.equal(await page.locator('.layer-label[aria-pressed=true]').count(), 2)
+    await rows.first().press('Space')
+    assert.equal(await page.locator('.canvas-objects button[aria-pressed=true]').count(), 2)
     const [penCopy, diamondCopy, pen, diamond] = (await boardPanel(page)).layers
     assert.deepEqual([pen.x, diamond.x], [410, 310])
     assert.deepEqual([penCopy.x, diamondCopy.x], [pen.x + 25, diamond.x + 25])
@@ -79,13 +79,13 @@ test('a pen tap is selectable and can be dragged as a single mark', async t => {
     await canvas.click({position: {x: 340, y: 170}})
     await tool(page, 'Select')
     await canvas.click({position: {x: 340, y: 170}})
-    assert.equal(await page.locator('.layer-label[aria-pressed=true]').innerText(), 'Pen stroke')
+    assert.equal(await page.locator('.canvas-objects button[aria-pressed=true]').innerText(), 'Pen stroke')
     const [mark] = (await boardPanel(page)).layers
     await drag(page, [340, 170], [410, 170])
     assert.equal((await boardPanel(page)).layers[0].x, mark.x + 70)
     await tool(page, 'Eraser')
     await canvas.click({position: {x: 410, y: 170}})
-    await page.locator('.layer-label').waitFor({state: 'detached'})
+    await page.locator('.canvas-objects button').waitFor({state: 'detached'})
 })
 
 test('Shift draws squares and snaps a near-horizontal line onto its axis', async t => {
@@ -102,14 +102,14 @@ test('Shift draws squares and snaps a near-horizontal line onto its axis', async
     await page.keyboard.up('Shift')
     await page.keyboard.press('Escape')
     await page.locator('#id-canvas').click({position: {x: 435, y: 310}})
-    assert.deepEqual(await page.locator('.layer-label[aria-pressed=true]').allInnerTexts(), ['Line'])
+    assert.deepEqual(await page.locator('.canvas-objects button[aria-pressed=true]').allInnerTexts(), ['Line'])
 })
 
 for (const name of ['Rectangle', 'Ellipse', 'Diamond']) {
     test(name + ' picks the outline until selected, filled or labeled', async t => {
         const page = await editor(t)
         const canvas = page.locator('#id-canvas')
-        const selected = page.locator('.layer-label[aria-pressed=true]')
+        const selected = page.locator('.canvas-objects button[aria-pressed=true]')
         const cursor = async (x, y) => {
             await canvas.hover({position: {x, y}})
             return canvas.evaluate(node => getComputedStyle(node).cursor)
@@ -160,7 +160,7 @@ test('an arrow behind a hollow ellipse can be picked through its empty interior'
     await drag(page, [430, 200], [710, 400])
     await page.keyboard.press('Escape')
     await page.locator('#id-canvas').click({position: {x: 550, y: 300}})
-    assert.deepEqual(await page.locator('.layer-label[aria-pressed=true]').allInnerTexts(), ['Arrow'])
+    assert.deepEqual(await page.locator('.canvas-objects button[aria-pressed=true]').allInnerTexts(), ['Arrow'])
 })
 
 test('the stroke hit area stays in screen pixels across zoom and fill changes', async t => {
@@ -170,7 +170,7 @@ test('the stroke hit area stays in screen pixels across zoom and fill changes', 
         await setZoom(page, zoom)
         await tool(page, 'Rectangle')
         await drag(page, [400, 200], [640, 400])
-        const layer = page.locator('.layer-label')
+        const layer = page.locator('.canvas-objects button')
         for (const name of ['Fill Clear', 'Fill Sky']) {
             await page.getByRole('button', {name}).click()
             await page.keyboard.press('Escape')
@@ -179,7 +179,7 @@ test('the stroke hit area stays in screen pixels across zoom and fill changes', 
                 assert.equal(await canvas.evaluate(node => getComputedStyle(node).cursor), expected)
             }
 
-            await layer.click()
+            await layer.press('Space')
         }
 
         await page.keyboard.press('Delete')

@@ -30,7 +30,7 @@ async function sweep(page) {
 test('a fast sweep previews the whole stroke and commits on release as one undo step', async t => {
     const page = await board(t)
     const canvas = page.locator('#id-canvas')
-    const rows = page.locator('.layer-label')
+    const rows = page.locator('.canvas-objects button')
     assert.match(await canvas.evaluate(el => getComputedStyle(el).cursor), /url\(/)
     await sweep(page)
     assert.equal(await rows.count(), 2)
@@ -61,16 +61,16 @@ test('Escape and pointer cancellation clear the preview without creating history
 
         assert.equal(await alpha(page, 380, 200), 255)
         await page.mouse.up()
-        assert.equal(await page.locator('.layer-label').count(), 2)
+        assert.equal(await page.locator('.canvas-objects button').count(), 2)
     }
 
     await page.keyboard.press('Control+z')
-    assert.equal(await page.locator('.layer-label').count(), 1)
+    assert.equal(await page.locator('.canvas-objects button').count(), 1)
 })
 
 test('Alt recovers only retraced objects and erasing one grouped object includes its siblings', async t => {
     const page = await board(t)
-    const rows = page.locator('.layer-label')
+    const rows = page.locator('.canvas-objects button')
     await sweep(page)
     await page.keyboard.down('Alt')
     await page.mouse.move(480, 240)

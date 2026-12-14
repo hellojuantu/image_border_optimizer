@@ -16,7 +16,7 @@ async function exported(page) {
 test('double-click and Enter edit a single label on each container type', async t => {
     const page = await editor(t)
     const input = page.locator('#id-text')
-    const row = page.locator('.layer-label')
+    const row = page.locator('.canvas-objects button')
     for (const [key, name] of Object.entries({r: 'Rectangle', d: 'Diamond', o: 'Ellipse', a: 'Arrow'})) {
         await draw(page, key)
         await page.mouse.dblclick(450, 270)
@@ -42,7 +42,7 @@ test('double-click and Enter edit a single label on each container type', async 
 test('a label survives reload while editing, moves with its shape and renders in PNG', async t => {
     const page = await editor(t)
     const input = page.locator('#id-text')
-    const row = page.locator('.layer-label')
+    const row = page.locator('.canvas-objects button')
     await draw(page)
     const blank = await exported(page)
     await page.keyboard.press('Enter')
@@ -51,7 +51,7 @@ test('a label survives reload while editing, moves with its shape and renders in
     await page.reload()
     await row.waitFor()
     assert.deepEqual(await row.allInnerTexts(), ['Review'])
-    await row.click()
+    await row.press('Space')
     assert.equal(await page.getByLabel('Stroke color').getAttribute('value'), '#1e1e1e')
     const labeled = await exported(page)
     assert.notDeepEqual(labeled, blank)
@@ -77,7 +77,7 @@ test('a label survives reload while editing, moves with its shape and renders in
 test('editing a duplicate label leaves the original independent through undo and redo', async t => {
     const page = await editor(t)
     const input = page.locator('#id-text')
-    const rows = page.locator('.layer-label')
+    const rows = page.locator('.canvas-objects button')
     await draw(page)
     await page.keyboard.press('Enter')
     await input.fill('First')

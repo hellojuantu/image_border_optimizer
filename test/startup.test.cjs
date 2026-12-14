@@ -5,7 +5,7 @@ const {editor, boardPanel} = require('../test-support/editor.cjs')
 test('slow startup shows the loading line and defers file and clipboard controls until restoration finishes', async t => {
     const page = await editor(t)
     await page.locator('#layer-upload').setInputFiles('test/fixtures/tile.png')
-    await page.locator('.layer-label').waitFor()
+    await page.locator('.canvas-objects button').waitFor()
 
     await page.addInitScript(() => {
         const decode = Image.prototype.decode
@@ -55,7 +55,7 @@ test('slow startup shows the loading line and defers file and clipboard controls
     assert.ok(await page.evaluate(lineVisible))
     assert.equal(await page.getByRole('button', {name: 'Main menu'}).count(), 0)
 
-    const layers = page.locator('.layer-label')
+    const layers = page.locator('.canvas-objects button')
     const downloads = []
     let pickerCount = 0
     page.on('download', download => downloads.push(download.suggestedFilename()))

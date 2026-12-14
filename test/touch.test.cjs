@@ -27,7 +27,7 @@ async function touchscreen(t, mobile = false) {
         return client.send('Input.dispatchTouchEvent', {type: 'touch' + action, touchPoints})
     }
 
-    return {page, touch, client, rows: page.locator('.layer-label')}
+    return {page, touch, client, rows: page.locator('.canvas-objects button')}
 }
 
 async function waitForInk(page, x, y) {
@@ -170,7 +170,7 @@ test('a fitted drawing stays in view when rotating a phone to portrait', async t
     await page.setViewportSize({width: 844, height: 390})
     await page.getByRole('link', {name: 'Browse examples'}).click()
     await page.getByRole('link', {name: 'Release flow'}).click()
-    await page.locator('.layer-label').nth(7).waitFor({state: 'attached'})
+    await page.locator('.canvas-objects button').nth(7).waitFor({state: 'attached'})
     const before = Number(await zoomPercent(page))
     await page.setViewportSize({width: 390, height: 844})
     await page.waitForFunction(() => document.getElementById('id-canvas').width === 390)

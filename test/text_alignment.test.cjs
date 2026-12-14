@@ -9,7 +9,7 @@ const align = (page, position) => page.getByRole('button', {name: 'Align text ' 
 async function saved(page) {
     const [file] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Control+s')])
     const bytes = await readFile(await file.path())
-    return {file, layers: JSON.parse(bytes.subarray(4, 4 + bytes.readUInt32BE(0))).panels[0].layers}
+    return {file, layers: JSON.parse(bytes.subarray(4, 4 + bytes.readUInt32BE(0))).layers}
 }
 
 test('free text aligns short lines, keeps its caret and survives a board round trip', async t => {
@@ -34,7 +34,7 @@ test('free text aligns short lines, keeps its caret and survives a board round t
     assert.equal(layers[0].text, 'Longer line\nMM')
     const restored = await editor(t)
     await restored.locator('#board-upload').setInputFiles(await file.path())
-    await restored.locator('.layer-label').click()
+    await restored.locator('.canvas-objects button').press('Space')
     assert.equal(await align(restored, 'right').getAttribute('aria-pressed'), 'true')
 })
 
@@ -60,7 +60,7 @@ test('bound text uses its interior edges and rotates about the container while e
     const drawn = await inkBounds(page, clip)
     assert.ok(drawn.every((value, i) => Math.abs(value - editing[i]) <= 2), JSON.stringify({editing, drawn}))
     await page.reload()
-    await page.locator('.layer-label').click()
+    await page.locator('.canvas-objects button').press('Space')
     assert.equal(await align(page, 'bottom').getAttribute('aria-pressed'), 'true')
     assert.equal(await align(page, 'right').getAttribute('aria-pressed'), 'true')
 })

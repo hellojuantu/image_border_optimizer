@@ -27,11 +27,11 @@ async function fixture(t) {
     }))
 
     await page.locator('#layer-upload').setInputFiles({name: 'bands.png', mimeType: 'image/png', buffer})
-    await page.locator('.layer-label').waitFor()
+    await page.locator('.canvas-objects button').waitFor()
     const {data, assets} = await save(page)
     return async (target, changes) => {
         const board = structuredClone(data)
-        Object.assign(board.panels[0].layers[0], changes)
+        Object.assign(board.layers[0], changes)
         const header = Buffer.from(JSON.stringify(board))
         const size = Buffer.alloc(4)
         size.writeUInt32BE(header.length)
@@ -58,10 +58,10 @@ test('crop precedes mirroring and rounded borders have the same opacity as the p
         link: 'HTTPS://EXAMPLE.ORG',
     })
 
-    await page.locator('.layer-label').waitFor()
+    await page.locator('.canvas-objects button').waitFor()
     await page.reload()
-    await page.locator('.layer-label').waitFor()
-    const [image] = (await save(page)).data.panels[0].layers
+    await page.locator('.canvas-objects button').waitFor()
+    const [image] = (await save(page)).data.layers
     assert.deepEqual(image.crop, crop)
     assert.equal(image.link, 'https://example.org/')
     const file = await saveCanvasPng(page)
@@ -94,7 +94,7 @@ test('invalid image fields reject the entire board', async t => {
         const page = await editor(t)
         await open(page, changes)
         await page.getByText('Could not open this board.', {exact: false}).waitFor()
-        assert.equal(await page.locator('.layer-label').count(), 0)
+        assert.equal(await page.locator('.canvas-objects button').count(), 0)
     }
 })
 
@@ -104,17 +104,17 @@ test('pasting a transparent image style keeps non-image strokes visible', async 
     await drag(page, [330, 150], [470, 230])
     for (let i = 0; i < 2; i++) {
         await page.locator('#layer-upload').setInputFiles('test/fixtures/tile.png')
-        await page.locator('.layer-label').nth(i + 1).waitFor()
+        await page.locator('.canvas-objects button').nth(i + 1).waitFor()
     }
 
     await page.getByRole('button', {name: 'Round', exact: true}).click()
     await page.getByLabel('Opacity').fill('0')
     await page.locator('#id-canvas').focus()
     await page.keyboard.press('Control+Alt+c')
-    const [, image, rect] = (await save(page)).data.panels[0].layers
+    const [, image, rect] = (await save(page)).data.layers
     await page.keyboard.press('Control+a')
     await page.keyboard.press('Control+Alt+v')
-    const [, pasted, roundedRect] = (await save(page)).data.panels[0].layers
+    const [, pasted, roundedRect] = (await save(page)).data.layers
     assert.deepEqual(pasted, {...image, rounded: true, opacity: 0})
     assert.deepEqual(roundedRect, {...rect, rounded: true})
 })

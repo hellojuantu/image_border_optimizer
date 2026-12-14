@@ -48,7 +48,6 @@ const paths = {
     crop: 'M6 3v13a2 2 0 0 0 2 2h13M3 6h13a2 2 0 0 1 2 2v13',
     delete: 'M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7',
     image: 'M3 4h18v16H3zM3 16l5-5 6 6 3-3 4 4M15 9h1',
-    grip: 'M9 6h.1M15 6h.1M9 12h.1M15 12h.1M9 18h.1M15 18h.1',
     up: 'M6 15l6-6 6 6',
     down: 'M6 9l6 6 6-6',
 }

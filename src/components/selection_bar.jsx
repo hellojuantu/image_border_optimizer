@@ -112,13 +112,13 @@ export function SelectionBar({control, children}) {
 
     return (
         <section className="selection-bar">
+            {!locked && <Layers control={control}/>}
             {!locked && groups > 1 && (
                 <div role="group" aria-label="Align">
                     Align
                     {['x', 'y'].map(axis => <Arrangement key={axis} axis={axis} count={groups} arrange={arrange}/>)}
                 </div>
             )}
-            {!locked && <Layers control={control}/>}
             <div role="group" aria-label="Actions">
                 Actions
                 <div className="image-buttons">
