@@ -8,7 +8,7 @@
 
 1. [Run InkTack locally](README.md#run-locally) and start a branch from `dev`.
 2. For a bug fix, add a regression test that fails before the fix. Use a small synthetic image or board if a fixture is needed.
-3. Run `npm test`. It checks style, builds the site and runs the Node and Chrome tests.
+3. Run `npm test`.
 4. Open a pull request against `dev`. Include the behavior change, how you tested it and screenshots for visible changes.
 
 ## Check your change

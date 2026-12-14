@@ -36,3 +36,75 @@ dialog.insertAdjacentHTML('beforeend', '<footer></footer>')
     const [component] = await eslint.lintText('export const Dialog = () => <dialog><form/></dialog>\n', options)
     assert.deepEqual(component.messages, [])
 })
+
+test('only simple single-line choices are allowed in source, tests and verification scripts', async () => {
+    const eslint = new ESLint()
+    const snap = `const snap = !constrained && midpoints(w, h).find(m => straight
+    ? radius > 1 + 1e-9 && Math.hypot(m.x - dx, m.y - dy) <= near
+    : Math.abs(m.x - edge.x) <= Math.min(near, Math.max(5, w / 20))
+        && Math.abs(m.y - edge.y) <= Math.min(near, Math.max(5, h / 20)))
+`
+
+    const [old] = await eslint.lintText(snap, {filePath: 'src/gen_optimizer/connector.js'})
+    assert.equal(old.messages.filter(m => m.ruleId === 'inktack/simple-ternary').length, 1)
+
+    const accepted = [
+        "locked ? 'Unlock' : 'Lock'",
+        "a?.name ?? 'default'",
+        "a ? '&&' : '??'",
+        "a < b ? c : d",
+        `a ? '${'x'.repeat(80)}' : d`,
+    ]
+
+    const rejected = [
+        'a ? b : c ? d : e',
+        'a ? b\n    : c',
+        '(a && b) ? c : d',
+        'a ? b : c ?? d',
+        'a ? f(b ? c : d) : e',
+        '!(a && b) ? c : d',
+        'a ? f(b || c) : d',
+        `a ? '${'x'.repeat(81)}' : d`,
+        '(sx < 0) !== (sy < 0) ? -angle : angle',
+        '(a ??= b) ? c : d',
+        '(a, b) ? c : d',
+        'a ? b++ : c',
+    ]
+
+    const filePaths = [
+        'src/components/app.jsx',
+        'packages/gen-optimizer/dom.js',
+        'test/board.test.cjs',
+        'test-support/editor.cjs',
+        '.agent/skills/verify-inktack/check.cjs',
+    ]
+
+    for (const filePath of filePaths) {
+        for (const expression of [...accepted, ...rejected]) {
+            const [result] = await eslint.lintText(`use(${expression})\n`, {filePath})
+            const found = result.messages.some(m => m.ruleId === 'inktack/simple-ternary')
+            assert.equal(result.fatalErrorCount, 0, expression)
+            assert.equal(found, rejected.includes(expression), filePath + ' ' + expression)
+        }
+    }
+})
+
+test('fallbacks and mixed conditions cannot hide unusable values or operator precedence', async () => {
+    const eslint = new ESLint()
+    const source = `use((shape?.frame).width)
+use(width / scale ?? 1)
+use(locked ? true : false)
+use(hits < fewest || hits === fewest && cost < shortest)
+use(shape?.frame?.width ?? 1)
+use(hits < fewest || (hits === fewest && cost < shortest))
+`
+
+    const [report] = await eslint.lintText(source, {filePath: 'src/gen_optimizer/arrow_route.js'})
+    assert.deepEqual(report.messages.filter(m => m.ruleId !== 'no-undef').map(m => m.ruleId), [
+        'no-unsafe-optional-chaining',
+        'no-constant-binary-expression',
+        'no-unneeded-ternary',
+        '@stylistic/no-mixed-operators',
+        '@stylistic/no-mixed-operators',
+    ])
+})
