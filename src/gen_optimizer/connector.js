@@ -1,17 +1,15 @@
 import {config} from '../config/config'
+import {anchorRadius} from './anchor'
 import GenCircle from './gen_circle'
 import GenDiamond from './gen_diamond'
 import {localPoint, rotatePoint, withRotation, worldPoint} from './rotation'
 
-const gap = 6
+const bindingRange = () => Math.min(30, Math.max(15, 1000 / config.zoom.value))
 const clamp = x => Math.max(0, Math.min(1, x))
 
-export function anchorRadius(Shape, x, y) {
-    if (Shape === GenCircle) {
-        return Math.hypot(x, y)
-    }
-
-    return Shape === GenDiamond ? Math.abs(x) + Math.abs(y) : Math.max(Math.abs(x), Math.abs(y))
+export function radiusAt(target, x, y) {
+    const type = target instanceof GenCircle ? 'circle' : target instanceof GenDiamond ? 'diamond' : 'rect'
+    return anchorRadius(type, x, y)
 }
 
 // Work in the unrotated box, with its center at (0, 0).
@@ -51,51 +49,103 @@ function outlinePoint(shape, x, y) {
     return rx - dx < ry - dy ? {x: x < 0 ? -rx : rx, y} : {x, y: y < 0 ? -ry : ry}
 }
 
-export function pickBinding(shapes, x, y, route, {skip, fixed, constrained} = {}) {
+function projectFocus(target, x, y, other) {
+    const {w, h} = target
+    const point = localPoint(target, other.x, other.y)
+    const ox = point.x - target.x - w / 2, oy = point.y - target.y - h / 2
+    const dx = x - ox, dy = y - oy
+    const rectangular = !(target instanceof GenCircle || target instanceof GenDiamond)
+    const limit = rectangular ? Math.max(0, 1 - 30 / Math.hypot(w, h)) : 1
+    let closest = Infinity
+    for (const sign of [-1, 1]) {
+        const u = rectangular ? w : sign < 0 ? w : 0
+        const v = rectangular ? sign * h : sign > 0 ? h : 0
+        const det = dx * v - dy * u
+        if (!det) {
+            continue
+        }
+
+        const t = (oy * u - ox * v) / det
+        const along = (oy * dx - ox * dy) / det
+        if (t >= 0 && Math.abs(along) * 2 <= limit) {
+            closest = Math.min(closest, t)
+        }
+    }
+
+    return Number.isFinite(closest) ? {x: ox + closest * dx, y: oy + closest * dy} : null
+}
+
+function midpoints(w, h) {
+    return [{x: w / 2, y: 0}, {x: 0, y: h / 2}, {x: -w / 2, y: 0}, {x: 0, y: -h / 2}]
+}
+
+export function pickBinding(shapes, x, y, route, {skip, fixed, constrained, other, focus} = {}) {
     if (skip || x == null) {
         return null
     }
 
-    const pixel = 100 / config.zoom.value
+    const range = bindingRange()
+    let best = null
+    let closest = Infinity
     for (const target of shapes) {
-        if (!target.nodeId || target.isDeleted() || !target.w || !target.h) {
+        if (!target.nodeId || target.locked || target.isDeleted() || !target.w || !target.h) {
             continue
         }
 
         const point = localPoint(target, x, y)
         const {w, h} = target
         const dx = point.x - target.x - w / 2, dy = point.y - target.y - h / 2
-        if (Math.abs(dx) > w / 2 + 10 * pixel || Math.abs(dy) > h / 2 + 10 * pixel) {
+        if (Math.abs(dx) >= w / 2 + range || Math.abs(dy) >= h / 2 + range) {
             continue
         }
 
-        const inside = anchorRadius(target.constructor, dx * 2 / w, dy * 2 / h) < 1 - 1e-9
+        const radius = radiusAt(target, dx * 2 / w, dy * 2 / h)
         const edge = outlinePoint(target, dx, dy)
-        if (!inside && Math.hypot(edge.x - dx, edge.y - dy) > 10 * pixel + 1e-8) {
+        const distance = Math.hypot(edge.x - dx, edge.y - dy)
+        if (radius > 1 && distance >= range || distance >= closest) {
             continue
         }
 
-        const snap = constrained ? 0 : Math.min(5 * pixel, w / 8, h / 8)
-        if (!fixed && Math.hypot(dx, dy) <= snap) {
-            return {target, mode: 'auto', x: 0.5, y: 0.5}
+        closest = distance
+        best = {target, dx, dy, radius, edge}
+        if (radius <= 1 && target.fill !== 'none' && target.opacity) {
+            break
         }
-
-        const mode = fixed || (inside && route === 'Straight') ? 'inside' : 'orbit'
-        const p = mode === 'inside' && inside ? {x: dx, y: dy} : edge
-        if (mode === 'orbit' && (Math.abs(p.x) <= snap || Math.abs(p.y) <= snap)) {
-            if (Math.abs(p.x) <= snap) {
-                p.x = 0
-                p.y = Math.sign(p.y) * h / 2
-            } else {
-                p.x = Math.sign(p.x) * w / 2
-                p.y = 0
-            }
-        }
-
-        return {target, mode, x: clamp(0.5 + p.x / w), y: clamp(0.5 + p.y / h)}
     }
 
-    return null
+    if (!best) {
+        return null
+    }
+
+    const {target, dx, dy, radius, edge} = best
+    const {w, h} = target
+    const straight = route === 'Straight'
+    const inside = radius < 1 - 1e-9
+    if (!straight && !fixed && !dx && !dy) {
+        return {target, mode: 'auto', x: 0.5, y: 0.5}
+    }
+
+    const mode = fixed || (inside && straight && !focus) ? 'inside' : 'orbit'
+    let p = inside && (mode === 'inside' || focus) ? {x: dx, y: dy} : edge
+    if (mode === 'orbit' && !focus) {
+        const near = bindingRange() + target.border / 2
+        const snap = !constrained && midpoints(w, h).find(m => straight
+            ? radius > 1 + 1e-9 && Math.hypot(m.x - dx, m.y - dy) <= near
+            : Math.abs(m.x - edge.x) <= Math.min(near, Math.max(5, w / 20))
+                && Math.abs(m.y - edge.y) <= Math.min(near, Math.max(5, h / 20)))
+
+        if (straight && !snap) {
+            p = other && projectFocus(target, dx, dy, other)
+            if (!p) {
+                const limit = value => Math.min(10, Math.max(-9, value))
+                return {target, mode, x: limit(0.5 + dx / w), y: limit(0.5 + dy / h)}
+            }
+        } else {
+            p = snap || edge
+        }
+    }
+
+    return {target, mode, x: clamp(0.5 + p.x / w), y: clamp(0.5 + p.y / h)}
 }
 
 export function focusPoint({target, x, y}) {
@@ -127,7 +177,7 @@ function exitDistance(shape, x, y, dx, dy) {
     if (shape instanceof GenCircle) {
         const a = dx * dx + dy * dy
         const b = x * dx + y * dy
-        return (Math.sqrt(Math.max(0, b * b + a * (1 - x * x - y * y))) - b) / a
+        return Math.max(0, (Math.sqrt(Math.max(0, b * b + a * (1 - x * x - y * y))) - b) / a)
     }
 
     const exit = (p, d) => d ? (Math.sign(d) - p) / d : Infinity
@@ -144,11 +194,14 @@ export function resolveEndpoint(binding, point, other, route, loopbackOnRight, s
     }
 
     const {target, mode} = binding
+    const gap = 5 + target.border / 2
     const x = binding.x * 2 - 1, y = binding.y * 2 - 1
     let dx = other.x - point.x, dy = other.y - point.y
     if (mode === 'orbit' && (route !== 'Straight' || (!dx && !dy))) {
-        const direction = normal(target, x, y)
-        return {x: point.x + direction.x * gap, y: point.y + direction.y * gap, direction, target}
+        const edge = outlinePoint(target, x * target.w / 2, y * target.h / 2)
+        const direction = normal(target, edge.x / target.w, edge.y / target.h)
+        const q = worldPoint(target, target.x + target.w / 2 + edge.x, target.y + target.h / 2 + edge.y)
+        return {x: q.x + direction.x * gap, y: q.y + direction.y * gap, direction, target}
     }
 
     if (route === 'Loopback') {
@@ -165,32 +218,49 @@ export function resolveEndpoint(binding, point, other, route, loopbackOnRight, s
     const length = Math.hypot(dx, dy)
     const direction = length ? {x: dx / length, y: dy / length} : {x: 1, y: 0}
     const local = rotatePoint(direction.x, direction.y, 0, 0, -target.angle)
-    const distance = exitDistance(target, x, y, local.x * 2 / target.w, local.y * 2 / target.h) + gap
+    const rx = target.w / 2 + gap, ry = target.h / 2 + gap
+    const distance = exitDistance(target, x * target.w / (2 * rx), y * target.h / (2 * ry), local.x / rx, local.y / ry)
     return {x: point.x + direction.x * distance, y: point.y + direction.y * distance, direction, target}
 }
 
-export function drawTarget(context, binding) {
-    if (!binding) {
+export function drawTarget(context, candidate) {
+    if (!candidate) {
         return
     }
 
-    const {target, mode} = binding
+    const {binding, x, y, route, constrained} = candidate
+    const {target} = binding
+    const {w, h} = target
     const pixel = 100 / config.zoom.value
     const path = new Path2D()
-    target.outline(path, -4 * pixel)
+    target.outline(path, target.border / 2)
     context.save()
     context.lineJoin = 'round'
     context.setLineDash([])
-    context.lineWidth = 3 * pixel
-    context.strokeStyle = '#245dd18c'
+    context.lineWidth = Math.min(4, Math.max(2.5, target.border)) * Math.min(4, pixel)
+    context.strokeStyle = '#6abdfc'
     withRotation(context, target, () => context.stroke(path))
-    const {x, y} = focusPoint(binding)
-    context.beginPath()
-    context.arc(x, y, 4 * pixel, 0, Math.PI * 2)
-    context.lineWidth = 2 * pixel
-    context.fillStyle = mode === 'inside' ? '#245dd1' : '#ffffff'
-    context.strokeStyle = mode === 'inside' ? '#ffffff' : '#245dd1'
-    context.fill()
-    context.stroke()
+
+    const local = localPoint(target, x, y)
+    const dx = local.x - target.x - w / 2, dy = local.y - target.y - h / 2
+    const straight = route === 'Straight'
+    if (!constrained && (!straight || radiusAt(target, 2 * dx / w, 2 * dy / h) > 1)) {
+        const distance = p => Math.hypot(p.x - dx, p.y - dy)
+        const points = midpoints(w, h)
+        if (straight) {
+            points.sort((a, b) => distance(a) - distance(b))
+            points.length = distance(points[0]) <= 2 * (bindingRange() + target.border / 2) ? 1 : 0
+        }
+
+        for (const p of points) {
+            const mid = worldPoint(target, target.x + w / 2 + p.x, target.y + h / 2 + p.y)
+            const snapped = binding.x === 0.5 + p.x / w && binding.y === 0.5 + p.y / h
+            context.fillStyle = snapped ? '#6abdfc' : '#41414199'
+            context.beginPath()
+            context.arc(mid.x, mid.y, 4 * pixel, 0, Math.PI * 2)
+            context.fill()
+        }
+    }
+
     context.restore()
 }

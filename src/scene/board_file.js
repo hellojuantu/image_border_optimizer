@@ -1,6 +1,5 @@
 import {config, uploadConfig} from '../config/config'
-import {anchorRadius} from '../gen_optimizer/connector'
-import {layers as layerTypes} from './layers'
+import {anchorRadius} from '../gen_optimizer/anchor'
 import {parseImageLink} from './image_link'
 
 const format = 'inktack'
@@ -75,7 +74,7 @@ export function checkBindings(layers) {
     for (const {type, nodeId} of layers) {
         if (nodeTypes.includes(type)) {
             check(!nodes.has(string(nodeId)))
-            nodes.set(nodeId, layerTypes[type].type)
+            nodes.set(nodeId, type)
         }
     }
 
@@ -94,12 +93,11 @@ export function checkBindings(layers) {
             const {nodeId, mode, x, y} = binding
             check(Object.keys(binding).length === 4 && nodes.has(nodeId))
             check(['orbit', 'inside', 'auto'].includes(mode))
-            number(x, 0, 1)
-            number(y, 0, 1)
+            number(x, -9, 10)
+            number(y, -9, 10)
             const radius = anchorRadius(nodes.get(nodeId), 2 * x - 1, 2 * y - 1)
-            check(radius <= 1 + 1e-8)
+            check(mode !== 'inside' || radius <= 1 + 1e-8)
             check(mode !== 'auto' || radius === 0)
-            check(mode !== 'orbit' || radius >= 1 - 1e-8)
         }
     }
 }

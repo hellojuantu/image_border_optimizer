@@ -93,8 +93,9 @@ test('rebinding one tip survives cancellation and undo of a Ctrl detach', async 
 
 test('an elbow retains the chosen edge offset and snaps a nearby point to the midpoint', async t => {
     const page = await boxes(t)
-    await connect(page, [350, 200], [750, 200])
+    await page.keyboard.press('a')
     await choose(page, 'Route', 'Elbow')
+    await drag(page, [405, 200], [695, 200])
     await drag(page, [694, 200], [700, 230])
     await drag(page, [406, 200], [400, 203])
     await drag(page, [750, 180], [750, 300])
@@ -154,7 +155,9 @@ test('a diamond slope and a wide ellipse keep distinct edge points through resiz
     await drag(page, [300, 160], [400, 240])
     await page.keyboard.press('o')
     await drag(page, [600, 180], [1000, 220])
-    await connect(page, [375, 180], [680, 176])
+    await page.keyboard.press('a')
+    await choose(page, 'Route', 'Elbow')
+    await drag(page, [375, 180], [680, 176])
     const [arrow] = (await boardPanel(page)).layers
     assert.equal(arrow.fromBinding.mode, 'orbit')
     assert.equal(arrow.toBinding.mode, 'orbit')
@@ -168,5 +171,86 @@ test('a diamond slope and a wide ellipse keep distinct edge points through resiz
     const [resized] = (await boardPanel(page)).layers
     assert.deepEqual(resized.fromBinding, arrow.fromBinding)
     assert.deepEqual(resized.toBinding, arrow.toBinding)
-    assert.ok(Math.abs(resized.fromX - 456) < 1)
+    assert.ok(Math.abs(resized.fromX - 453.75) < 0.1)
+})
+
+test('dragging the endpoint across a border reveals a separate focus handle that steers the outside shaft', async t => {
+    const page = await editor(t)
+    await page.keyboard.press('r')
+    await drag(page, [344, 167], [466, 301])
+    await page.keyboard.press('r')
+    await drag(page, [734, 117], [862, 325])
+    await connect(page, [471, 264], [728, 221])
+    const latest = async () => (await boardPanel(page)).layers[0]
+    const initial = await latest()
+    const {mouse, keyboard} = page
+    await mouse.move(initial.fromX, initial.fromY)
+    await mouse.down()
+    for (const [x, y] of [[492, 268], [480, 268], [474, 257], [468, 278], [442, 273], [460, 280], [471, 273]]) {
+        await mouse.move(x, y)
+    }
+
+    await mouse.up()
+    const placed = await latest()
+    assert.deepEqual(endpoints(placed), [472, 273, 728, 222])
+    const focus = a => [344 + a.fromBinding.x * 122, 167 + a.fromBinding.y * 134]
+    const [x, y] = focus(placed)
+    assert.ok(Math.abs(x - 445.16) < 0.1 && Math.abs(y - 278.11) < 0.1)
+    const canvas = page.locator('#id-canvas')
+    await mouse.move(x, y)
+    assert.equal(await canvas.evaluate(c => getComputedStyle(c).cursor), 'pointer')
+    const guide = () => canvas.evaluate(async c => {
+        await new Promise(requestAnimationFrame)
+        const ctx = c.getContext('2d')
+        return Array.from({length: 12}, (_, i) => ctx.getImageData(451 + i, 277 - i / 5, 1, 1).data[3])
+    })
+
+    const pixels = await guide()
+    assert.ok(pixels.some(v => v > 0) && pixels.some(v => !v))
+    await mouse.down()
+    for (const [u, v] of [[403, 225], [379, 251], [401, 245], [405, 242]]) {
+        await mouse.move(u, v)
+    }
+
+    await mouse.up()
+    const adjusted = await latest()
+    assert.deepEqual(focus(adjusted).map(Math.round), [405, 242])
+    assert.equal(adjusted.fromBinding.mode, 'orbit')
+    assert.deepEqual(adjusted.toBinding, placed.toBinding)
+    assert.deepEqual(endpoints(adjusted), [472, 238, 728, 221])
+    await mouse.move(405, 242)
+    await mouse.down()
+    await mouse.move(605, 300)
+    await keyboard.press('Escape')
+    await mouse.up()
+    assert.deepEqual(await latest(), adjusted)
+    await keyboard.press('Control+z')
+    assert.deepEqual(await latest(), placed)
+    await keyboard.press('Control+y')
+    await page.reload()
+    await page.locator('.layer-label').nth(2).waitFor()
+    assert.deepEqual(await latest(), adjusted)
+    await page.locator('.layer-label').first().click()
+    await drag(page, [405, 242], [555, 325])
+    const detached = await latest()
+    assert.equal(detached.fromBinding, undefined)
+    assert.deepEqual(endpoints(detached).slice(0, 2), [555, 325])
+    assert.deepEqual(detached.toBinding, placed.toBinding)
+})
+
+test('mirroring a connected group flips each local anchor once and undo restores both', async t => {
+    const page = await boxes(t)
+    await connect(page, [375, 180], [725, 220])
+    await page.keyboard.press('Control+a')
+    await page.keyboard.press('Control+g')
+    const [original] = (await boardPanel(page)).layers
+    await page.keyboard.down('Alt')
+    await drag(page, [800, 240], [300, 240], 1)
+    await page.keyboard.up('Alt')
+    const [flipped] = (await boardPanel(page)).layers
+    assert.deepEqual(endpoints(flipped), [725, 180, 375, 220])
+    assert.deepEqual(flipped.fromBinding, {...original.fromBinding, x: 0.25})
+    assert.deepEqual(flipped.toBinding, {...original.toBinding, x: 0.75})
+    await page.keyboard.press('Control+z')
+    assert.deepEqual((await boardPanel(page)).layers[0], original)
 })

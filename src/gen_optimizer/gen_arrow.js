@@ -1,8 +1,9 @@
 import {config} from '../config/config'
-import {pickBinding, focusPoint, resolveEndpoint, drawTarget} from './connector'
+import {pickBinding, focusPoint, resolveEndpoint, drawTarget, radiusAt} from './connector'
 import {applyStroke} from './stroke'
 import {drawLabel, labelBackdrop, labelLayout} from './shape_label'
 import {routeArrow} from './arrow_route'
+import ArrowHandle from './arrow_handle'
 import GenLine from "./gen_line"
 
 export default class GenArrow extends GenLine {
@@ -17,20 +18,44 @@ export default class GenArrow extends GenLine {
         return super.selected()
     }
 
+    setupDraggers() {
+        for (const focus of [false, true]) {
+            for (const end of ['from', 'to']) {
+                this.draggers.push(new ArrowHandle(this, end, focus))
+            }
+        }
+    }
+
     beginConnection(modifiers) {
         this.fromBinding = pickBinding(this.panel.shapes, this.fromX, this.fromY, this.route, modifiers)
         this.toBinding = this.fromBinding
-        this.candidate = this.fromBinding
+        const binding = this.fromBinding
+        if (binding?.mode === 'orbit' && this.route === 'Straight' && radiusAt(binding.target, binding.x * 2 - 1, binding.y * 2 - 1) > 1 + 1e-9) {
+            this.origin = {x: this.fromX, y: this.fromY, modifiers, binding}
+        }
     }
 
     setEndpoint(end, x, y, modifiers) {
-        this.candidate = pickBinding(this.panel.shapes, x, y, this.route, modifiers)
-        this[end + 'Binding'] = this.candidate
+        const opposite = end === 'from' ? 'to' : 'from'
+        const binding = this.origin?.binding ?? this[opposite + 'Binding']
+        const other = binding ? focusPoint(binding) : {x: this[opposite + 'X'], y: this[opposite + 'Y']}
+        const picked = pickBinding(this.panel.shapes, x, y, this.route, {...modifiers, other})
+        this.candidate = picked && !modifiers.focus ? {binding: picked, x, y, route: this.route, constrained: modifiers.constrained} : null
+        this[end + 'Binding'] = picked
+        if (this.origin) {
+            const start = this.origin
+            this.fromBinding = pickBinding([this.fromBinding.target], start.x, start.y, this.route, {
+                ...start.modifiers, other: picked ? focusPoint(picked) : {x, y},
+            })
+        }
+
         super.setEndpoint(end, x, y)
         this.update()
     }
 
     idle() {
+        this.origin = null
+        this.dragHandle = null
         this.candidate = null
         super.idle()
     }

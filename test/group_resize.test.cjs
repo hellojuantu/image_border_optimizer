@@ -86,7 +86,7 @@ test('text, labels, strokes and connector anchors follow the resized group', asy
     await page.locator('#id-text').fill('A')
     await page.keyboard.press('Escape')
     await draw(page, 'r', [500, 180], [580, 260])
-    await draw(page, 'a', [340, 220], [540, 220])
+    await draw(page, 'a', [385, 220], [495, 220])
     await page.keyboard.press('t')
     await page.mouse.click(410, 200)
     await page.locator('#id-text').fill('Go')

@@ -81,8 +81,8 @@ test('the menu saves and reopens editable grouped connectors and image layers in
     }
 
     const [connector, endNode, startNode] = data.panels[0].layers
-    assert.deepEqual(connector.fromBinding, {nodeId: startNode.nodeId, mode: 'auto', x: 0.5, y: 0.5})
-    assert.deepEqual(connector.toBinding, {nodeId: endNode.nodeId, mode: 'auto', x: 0.5, y: 0.5})
+    assert.deepEqual(connector.fromBinding, {nodeId: startNode.nodeId, mode: 'inside', x: 0.5, y: 0.5})
+    assert.deepEqual(connector.toBinding, {nodeId: endNode.nodeId, mode: 'inside', x: 0.5, y: 0.5})
     assert.equal(data.panels[1].layers[0].source.name, 'map.png')
 
     const page = await editor(t)
@@ -128,7 +128,10 @@ test('board import and draft reload preserve independent inside and outline anch
     const file = await save(source)
     const [arrow, right, left] = JSON.parse(file.buffer.subarray(4)).panels[0].layers
     assert.deepEqual(arrow.fromBinding, {nodeId: left.nodeId, mode: 'inside', x: 0.75, y: 0.25})
-    assert.deepEqual(arrow.toBinding, {nodeId: right.nodeId, mode: 'orbit', x: 0, y: 0.75})
+    assert.equal(arrow.toBinding.nodeId, right.nodeId)
+    assert.equal(arrow.toBinding.mode, 'orbit')
+    assert.ok(Math.abs(arrow.toBinding.x - 13 / 60) < 1e-8)
+    assert.ok(Math.abs(arrow.toBinding.y - 47 / 60) < 1e-8)
     for (const key of ['fromId', 'toId', 'inside']) {
         assert.ok(!(key in arrow))
     }
@@ -273,10 +276,9 @@ for (const [name, change] of [
     ['a missing anchor target', (board, arrow) => arrow.toBinding.nodeId = 'missing'],
     ['an unknown anchor mode', (board, arrow) => arrow.fromBinding.mode = 'edge'],
     ['an incomplete anchor', (board, arrow) => delete arrow.fromBinding.x],
-    ['an out-of-range anchor', (board, arrow) => arrow.toBinding.y = 1.01],
-    ['an edge anchor at the center', (board, arrow) => arrow.fromBinding.mode = 'orbit'],
-    ['an anchor outside the ellipse', (board, arrow) => Object.assign(arrow.toBinding, {mode: 'inside', y: 0})],
-    ['an off-center auto anchor', (board, arrow) => arrow.fromBinding.x = 0.25],
+    ['an out-of-range anchor', (board, arrow) => arrow.toBinding.y = 10.01],
+    ['an anchor outside the ellipse', (board, arrow) => Object.assign(arrow.toBinding, {mode: 'inside', x: 0, y: 0})],
+    ['an off-center auto anchor', (board, arrow) => Object.assign(arrow.fromBinding, {mode: 'auto', x: 0.25})],
     ['an anchor on a rectangle', (board, arrow, end, start) => start.toBinding = arrow.toBinding],
 ]) {
     test('opening a board with ' + name + ' leaves the current drawing intact', async t => {

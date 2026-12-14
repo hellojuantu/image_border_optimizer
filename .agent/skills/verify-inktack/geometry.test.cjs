@@ -15,7 +15,7 @@ for (const [key, type] of [['o', 'circle'], ['d', 'diamond']]) {
     })
 }
 
-for (const [distance, bound] of [[10, true], [11, false]]) {
+for (const [distance, bound] of [[10, true], [14, true], [15, false]]) {
     test(`an arrow dropped ${distance}px outside a box ${bound ? 'follows it' : 'stays put'} when moved`, async t => {
         const page = await editor(t)
         await page.keyboard.press('r')
