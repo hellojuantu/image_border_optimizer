@@ -46,7 +46,7 @@ for (const action of ['Escape', 'pointercancel', 'lostpointercapture']) {
 
     test(action + ' restores a dragged arrow endpoint and its binding', async t => {
         const page = await diagram(t)
-        await drag(page, [350, 200], [750, 200])
+        await drag(page, [405, 200], [695, 200])
         await page.mouse.move(694, 200)
         await page.mouse.down()
         await page.mouse.move(560, 330, {steps: 4})

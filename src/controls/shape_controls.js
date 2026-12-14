@@ -185,10 +185,27 @@ export default class ShapeControls extends GenControls {
         return shape && {shape, target: shape}
     }
 
-    previewConnection(x, y, modifiers) {
-        const target = pickBinding(this.shapes, x, y, config.route.value, modifiers)
-        if (this.hoverTarget !== target) {
-            this.hoverTarget = target
+    hoverArrowHandle(hit) {
+        const handle = hit?.shape?.beginConnection && hit.target !== hit.shape ? hit.target : null
+        if (this.hoveredHandle !== handle) {
+            if (this.hoveredHandle) {
+                this.hoveredHandle.hovered = false
+            }
+
+            this.hoveredHandle = handle
+            if (handle) {
+                handle.hovered = true
+            }
+
+            this.optimizer.requestDraw()
+        }
+    }
+
+    previewConnection(x, y, modifiers = {}) {
+        const route = config.route.value
+        const binding = pickBinding(this.shapes, x, y, route, modifiers)
+        if (binding || this.hoverTarget) {
+            this.hoverTarget = binding && {binding, x, y, route, constrained: modifiers.constrained}
             this.optimizer.requestDraw()
         }
     }
@@ -694,7 +711,9 @@ export default class ShapeControls extends GenControls {
             })
         }
 
-        this.rotationHandle()?.draw(this.context)
+        if (!this.single?.dragHandle) {
+            this.rotationHandle()?.draw(this.context)
+        }
 
         if (this.guides?.length) {
             drawGuides(this.context, this.guides, config.zoom.value / 100)

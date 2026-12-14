@@ -7,10 +7,15 @@ async function draw(page, key, from, to) {
     await drag(page, from, to)
 }
 
-async function connect(page, from = [350, 200], to = [750, 200]) {
+async function connect(page, from = [405, 200], to = [695, 200], route) {
     await draw(page, 'r', [300, 160], [400, 240])
     await draw(page, 'r', [700, 160], [800, 240])
-    await draw(page, 'a', from, to)
+    await page.keyboard.press('a')
+    if (route) {
+        await choose(page, 'Route', route)
+    }
+
+    await drag(page, from, to)
     assert.deepEqual(await page.locator('.layer-label').allInnerTexts(), ['Arrow', 'Rectangle', 'Rectangle'])
 }
 
@@ -57,7 +62,7 @@ test('a dragged endpoint detaches, rebinds, and stays fixed when its target is d
     await drag(page, [750, 200], [850, 200])
     await verifyInk(page, [[575, 200]], [[630, 200]])
     await pickArrow(page, 550, 200)
-    await drag(page, [590, 200], [850, 200])
+    await drag(page, [590, 200], [795, 200])
     await drag(page, [850, 200], [750, 200])
     await verifyInk(page, [[680, 200]], [[735, 200]])
     await page.locator('#id-canvas').click({position: {x: 750, y: 200}})
@@ -93,10 +98,10 @@ test('diagonal connectors attach to ellipses and diamonds along the actual outli
     const page = await editor(t)
     await draw(page, 'o', [300, 150], [400, 250])
     await draw(page, 'd', [600, 450], [700, 550])
-    await draw(page, 'a', [350, 200], [650, 500])
+    await draw(page, 'a', [390, 240], [620, 470])
     await verifyInk(page, [[395, 245], [612, 462]], [[375, 225], [635, 485]])
     await pickArrow(page, 395, 245)
-    await drag(page, [650, 500], [750, 400])
+    await drag(page, [663, 500], [763, 400])
     await verifyInk(page, [[550, 300]], [[550, 400]])
     await pickArrow(page, 550, 300)
 })
@@ -134,8 +139,7 @@ test('a grouped nudge is one edit and preserves bindings after ungrouping', asyn
 
 test('elbow and loopback shafts stay selectable and follow the nodes after a reload', async t => {
     const page = await editor(t)
-    await connect(page)
-    await choose(page, 'Route', 'Loopback')
+    await connect(page, [350, 200], [750, 200], 'Loopback')
     await verifyInk(page, [[350, 265], [550, 336], [750, 270]], [[550, 200]])
     await drag(page, [750, 200], [850, 280])
     await verifyInk(page, [[850, 350], [550, 416]], [[550, 336]])

@@ -389,6 +389,7 @@ export default class PageConfigControls extends GenControls {
             if (action === 'down' || action === 'up' || (action === 'mouseleave' && !gesture)) {
                 modifierPoint = null
                 this.shapeControl.previewConnection()
+                this.shapeControl.hoverArrowHandle(null)
             }
 
             if (action === 'overmove') {
@@ -397,6 +398,7 @@ export default class PageConfigControls extends GenControls {
                 }
 
                 const hit = this.shapeControl.hitTest(x, y)
+                this.shapeControl.hoverArrowHandle(hit)
                 const cursor = tool === 'select' ? 'default' : tool === 'text' ? 'text' : 'crosshair'
                 this.optimizer.setCursor(hit?.target.cursor || cursor)
             } else if (action === 'down') {
@@ -409,6 +411,10 @@ export default class PageConfigControls extends GenControls {
             } else if (action === 'up') {
                 if (gesture) {
                     this.shapeControl.finishGesture(gesture, type)
+                    if (gesture.endpoint && type === 'pointerup') {
+                        this.shapeControl.hoverArrowHandle(this.shapeControl.hitTest(x, y))
+                    }
+
                     gesture = null
                 } else {
                     this.shapeControl.selection.clear()
