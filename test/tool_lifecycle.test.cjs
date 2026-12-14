@@ -1,6 +1,6 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
-const {boardPanel, editor, drag} = require('../test-support/editor.cjs')
+const {boardPanel, editor, drag, mouseInput} = require('../test-support/editor.cjs')
 
 const pressed = async (page, tool) => {
     const button = page.locator('.tools').getByRole('button', {name: tool, exact: true})
@@ -8,6 +8,117 @@ const pressed = async (page, tool) => {
 }
 
 const selected = page => page.locator('.layer-label[aria-pressed=true]').allInnerTexts()
+
+test('fast toolbar drags use the release point even when Chrome skips the last move', async t => {
+    const page = await editor(t, null, {colorScheme: 'dark', deviceScaleFactor: 2})
+    const send = await mouseInput(page)
+    await page.locator('#id-canvas').evaluate(canvas => {
+        window.moves = []
+        canvas.addEventListener('pointermove', event => {
+            if (event.buttons === 1) {
+                window.moves.push([event.clientX, event.clientY])
+            }
+        })
+    })
+
+    for (const name of ['Rectangle', 'Diamond', 'Ellipse', 'Arrow', 'Line', 'Pen']) {
+        await page.locator('.tools').getByRole('button', {name, exact: true}).click()
+        await send('mousePressed', 340, 200)
+        const moves = name === 'Rectangle' ? [] : [[450, name === 'Ellipse' ? 200 : 295]]
+        for (const [x, y] of moves) {
+            await send('mouseMoved', x, y)
+        }
+
+        await send('mouseReleased', 530, 355)
+        assert.deepEqual(await page.evaluate(() => window.moves.splice(0)), moves)
+        await pressed(page, name === 'Pen' ? 'Pen' : 'Select')
+        assert.deepEqual(await selected(page), name === 'Pen' ? [] : [name])
+        const {layers} = await boardPanel(page)
+        assert.equal(layers.length, 1)
+        const layer = layers[0]
+        if (name === 'Arrow' || name === 'Line') {
+            assert.deepEqual([layer.fromX, layer.fromY, layer.toX, layer.toY], [340, 200, 530, 355])
+        } else {
+            assert.deepEqual([layer.x, layer.y, layer.w, layer.h], [340, 200, 190, 155])
+        }
+
+        await page.keyboard.press('Control+z')
+        assert.equal(await page.locator('.layer-label').count(), 0)
+        assert.ok(await page.getByTitle('Undo', {exact: true}).isDisabled())
+    }
+})
+
+test('a visible preview survives a blocked pointerup when Chrome still delivers mouseup', async t => {
+    const page = await editor(t, () => {
+        window.addEventListener('pointerup', event => event.stopImmediatePropagation(), true)
+    })
+
+    await page.keyboard.press('r')
+    await page.mouse.move(340, 200)
+    await page.mouse.down()
+    await page.mouse.move(530, 355)
+    await page.locator('#id-canvas').evaluate(async canvas => {
+        await new Promise(requestAnimationFrame)
+        if (!canvas.getContext('2d').getImageData(340, 280, 1, 1).data[3]) {
+            throw new Error('Missing rectangle preview')
+        }
+    })
+
+    await page.mouse.up()
+    await pressed(page, 'Select')
+    assert.deepEqual(await selected(page), ['Rectangle'])
+    await page.reload()
+    await page.locator('.layer-label').waitFor()
+    assert.equal((await boardPanel(page)).layers[0].w, 190)
+})
+
+test('capture loss on release over Properties preserves canvas coordinates', async t => {
+    const page = await editor(t, () => {
+        window.addEventListener('pointerup', event => {
+            window.overProperties = !!event.target.closest('.attr-container')
+        }, true)
+    })
+
+    const send = await mouseInput(page)
+    await page.keyboard.press('r')
+    await send('mousePressed', 340, 200)
+    await send('mouseMoved', 530, 355)
+    await page.locator('#id-canvas').evaluate(canvas => canvas.releasePointerCapture(1))
+    await send('mouseReleased', 1100, 250)
+    assert.equal(await page.evaluate(() => window.overProperties), true)
+    assert.deepEqual(await selected(page), ['Rectangle'])
+    const [rect] = (await boardPanel(page)).layers
+    assert.deepEqual([rect.x, rect.y, rect.w, rect.h], [340, 200, 760, 50])
+})
+
+test('crossing the starting axis keeps the last nonempty box preview', async t => {
+    const page = await editor(t)
+    for (const key of ['r', 'd', 'o']) {
+        await page.keyboard.press(key)
+        await page.mouse.move(340, 200)
+        await page.mouse.down()
+        await page.mouse.move(450, 295)
+        await page.mouse.move(530, 200)
+        await page.mouse.up()
+        await pressed(page, 'Select')
+        const [box] = (await boardPanel(page)).layers
+        assert.deepEqual([box.x, box.y, box.w, box.h], [340, 200, 110, 95])
+        await page.keyboard.press('Delete')
+    }
+})
+
+test('releasing Shift without moving keeps the previewed line angle', async t => {
+    const page = await editor(t)
+    await page.keyboard.press('l')
+    await page.mouse.move(340, 200)
+    await page.mouse.down()
+    await page.keyboard.down('Shift')
+    await page.mouse.move(530, 220)
+    await page.keyboard.up('Shift')
+    await page.mouse.up()
+    const [line] = (await boardPanel(page)).layers
+    assert.deepEqual([line.toX, line.toY], [530, 200])
+})
 
 test('one drag selects each new shape for immediate repositioning', async t => {
     const page = await editor(t)

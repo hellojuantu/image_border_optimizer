@@ -49,9 +49,10 @@ export default class MainScene extends GenScene {
     }
 
     coordinates(event) {
+        const point = this.optimizer.canvasPoint(event)
         const {view} = this.panel
         const zoom = config.zoom.value / 100
-        return {x: view.x + event.offsetX / zoom, y: view.y + event.offsetY / zoom}
+        return {x: view.x + point.x / zoom, y: view.y + point.y / zoom}
     }
 
     blocksDrawing() {

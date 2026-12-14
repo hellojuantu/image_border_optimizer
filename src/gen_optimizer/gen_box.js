@@ -27,10 +27,11 @@ export default class GenBox extends GenShape {
     }
 
     creating(x, y) {
-        this.resizeFrom(this.startX, this.startY, x, y)
-    }
+        const {startX: left, startY: top} = this
+        if (x === left || y === top) {
+            return
+        }
 
-    resizeFrom(left, top, x, y) {
         this.x = Math.min(left, x)
         this.y = Math.min(top, y)
         this.w = Math.abs(x - left)
@@ -53,6 +54,10 @@ export default class GenBox extends GenShape {
                         const ratio = Math.max(Math.abs(width / w), Math.abs(height / h))
                         width = (width < 0 ? -w : w) * ratio
                         height = (height < 0 ? -h : h) * ratio
+                    }
+
+                    if (width === 0 || height === 0) {
+                        return
                     }
 
                     const center = alt ? {x: cx, y: cy}

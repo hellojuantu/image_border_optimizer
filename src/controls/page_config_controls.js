@@ -337,6 +337,7 @@ export default class PageConfigControls extends GenControls {
 
     setupCanvasGestures() {
         let gesture
+        let lastPoint
         let modifierPoint
         const move = (point, event) => {
             const {x, y} = point
@@ -380,6 +381,12 @@ export default class PageConfigControls extends GenControls {
                 return
             }
 
+            const type = event.type === 'mouseup' ? 'pointerup' : event.type
+            // Only extend a new shape past its preview when the pointer moved.
+            if (type === 'pointerup' && gesture?.shape?.isCreating() && (x !== lastPoint.x || y !== lastPoint.y)) {
+                move(point, event)
+            }
+
             if (action === 'down' || action === 'up' || (action === 'mouseleave' && !gesture)) {
                 modifierPoint = null
                 this.shapeControl.previewConnection()
@@ -394,17 +401,19 @@ export default class PageConfigControls extends GenControls {
                 const cursor = tool === 'select' ? 'default' : tool === 'text' ? 'text' : 'crosshair'
                 this.optimizer.setCursor(hit?.target.cursor || cursor)
             } else if (action === 'down') {
+                lastPoint = point
                 gesture = this.textControl.inputOpen ? null
                     : this.shapeControl.startGesture(x, y, event.shiftKey, event.altKey, event.ctrlKey || event.metaKey)
             } else if (action === 'move') {
+                lastPoint = point
                 move(point, event)
             } else if (action === 'up') {
                 if (gesture) {
-                    this.shapeControl.finishGesture(gesture, event.type)
+                    this.shapeControl.finishGesture(gesture, type)
                     gesture = null
                 } else {
                     this.shapeControl.selection.clear()
-                    if (event.type === 'pointerup') {
+                    if (type === 'pointerup') {
                         this.textControl.handleTextEvents(event, x, y)
                     }
                 }

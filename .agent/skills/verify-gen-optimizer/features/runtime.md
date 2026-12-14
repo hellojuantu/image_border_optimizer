@@ -22,4 +22,6 @@ node --test test/gen_runtime.test.cjs
 
 ## Gotchas
 
+To check mouse release ordering, release pointer capture during a drag. If the next input is mouse-up, Chrome can deliver capture loss immediately before it. Expect one `up` action with `pointerup`. If the next input is another move with the button held, expect one cancellation with `lostpointercapture`. If an earlier window listener blocks `pointerup` and Chrome still delivers a left-button `mouseup`, that event finishes the mouse drag once.
+
 The pending restore case uses window shortcuts so a keypress before canvas focus tests readiness. The default engine listens on the canvas. See [embedding](embedding.md) for focus changes and destruction during a frame. The same suite also exercises [keyed lists](lists.md).
