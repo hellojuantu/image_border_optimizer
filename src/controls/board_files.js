@@ -12,7 +12,8 @@ function isStarter(page) {
 export function bindBoardFiles(page) {
     const {scene} = page
     let opening = false
-    const busy = () => page.exporting || page.optimizer.drawing || page.viewport.pan || document.querySelector('dialog[open]')
+    const busy = () => !page.canvasVisit || page.exporting || page.optimizer.drawing
+        || page.viewport.pan || document.querySelector('dialog[open]')
 
     async function open(file) {
         if (!file || opening || busy()) {

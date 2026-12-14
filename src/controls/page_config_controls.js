@@ -28,6 +28,7 @@ function toolCursor(tool) {
 }
 
 export default class PageConfigControls extends GenControls {
+    canvasVisit = null
     pickers = {images: createRef(), board: createRef()}
 
     constructor(scene, textControl, shapeControl) {

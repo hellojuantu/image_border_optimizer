@@ -1,8 +1,8 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
-const {editor} = require('../test-support/editor.cjs')
+const {editor, boardPanel} = require('../test-support/editor.cjs')
 
-test('slow startup shows the loading line and ignores image paste until restoration finishes', async t => {
+test('slow startup shows the loading line and defers file and clipboard controls until restoration finishes', async t => {
     const page = await editor(t)
     await page.locator('#layer-upload').setInputFiles('test/fixtures/tile.png')
     await page.locator('.layer-label').waitFor()
@@ -56,6 +56,14 @@ test('slow startup shows the loading line and ignores image paste until restorat
     assert.equal(await page.getByRole('button', {name: 'Main menu'}).count(), 0)
 
     const layers = page.locator('.layer-label')
+    const downloads = []
+    let pickerCount = 0
+    page.on('download', download => downloads.push(download.suggestedFilename()))
+    page.on('filechooser', () => pickerCount++)
+    await page.keyboard.press('Control+o')
+    await page.keyboard.press('Control+s')
+    await page.keyboard.press('Control+Shift+e')
+    assert.equal(await page.getByRole('dialog').count(), 0)
     const earlyPaste = await page.evaluate(pasteImage, 'early.png')
     await progress.waitFor({state: 'attached'})
     const duringRestore = await layers.allTextContents()
@@ -65,6 +73,10 @@ test('slow startup shows the loading line and ignores image paste until restorat
     assert.equal(await page.evaluate(lineVisible), false)
     assert.equal(await progress.count(), 0)
     assert.deepEqual(await layers.allInnerTexts(), ['tile.png'])
+    assert.equal(pickerCount, 0)
+    assert.deepEqual(downloads, [])
+    const saved = await boardPanel(page)
+    assert.deepEqual(saved.layers.map(layer => layer.source.name), ['tile.png'])
     assert.equal(await page.evaluate(pasteImage, 'ready.png'), true)
     await layers.nth(1).waitFor()
     assert.deepEqual(await layers.allInnerTexts(), ['ready.png', 'tile.png'])
