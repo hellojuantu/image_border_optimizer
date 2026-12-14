@@ -1,6 +1,6 @@
 import {newId} from '../gen_optimizer/gen_utils'
 import {config} from '../config/config'
-import {checkBindings} from './board_file'
+import {checkBindings, isNodeType} from './board_file'
 import {pruneGroups} from './groups'
 import {setupHistory} from './history'
 import {decodeImage} from './images'
@@ -48,7 +48,7 @@ function layerData(shape, textControl) {
     const style = {color, border, pattern, opacity}
     if (label) {
         style.label = {text: label.text, font: label.font, color: label.color, textAlign: label.textAlign ?? 'center'}
-        if (type !== 'arrow') {
+        if (isNodeType(type)) {
             style.label.verticalAlign = label.verticalAlign ?? 'middle'
         }
     }

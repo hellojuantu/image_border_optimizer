@@ -7,6 +7,10 @@ const version = 4
 const headerLimit = 32 * 1024 * 1024
 const nodeTypes = ['rect', 'circle', 'diamond']
 
+export function isNodeType(type) {
+    return nodeTypes.includes(type)
+}
+
 function check(valid) {
     if (!valid) {
         throw new Error('Invalid board')
@@ -62,7 +66,7 @@ function textStyle({text, font, color: ink, textAlign, verticalAlign}, type) {
     }
 
     if (verticalAlign !== undefined) {
-        check(nodeTypes.includes(type) && ['top', 'middle', 'bottom'].includes(verticalAlign))
+        check(isNodeType(type) && ['top', 'middle', 'bottom'].includes(verticalAlign))
         style.verticalAlign = verticalAlign
     }
 
@@ -72,7 +76,7 @@ function textStyle({text, font, color: ink, textAlign, verticalAlign}, type) {
 export function checkBindings(layers) {
     const nodes = new Map()
     for (const {type, nodeId} of layers) {
-        if (nodeTypes.includes(type)) {
+        if (isNodeType(type)) {
             check(!nodes.has(string(nodeId)))
             nodes.set(nodeId, type)
         }
@@ -187,7 +191,7 @@ function readLayer(layer, source) {
         return record
     }
 
-    check(nodeTypes.includes(type))
+    check(isNodeType(type))
     return {...record, nodeId: string(nodeId), fill: fill === 'none' ? fill : color(fill)}
 }
 

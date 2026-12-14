@@ -120,6 +120,30 @@ test('the menu saves and reopens editable grouped connectors and image layers in
     assert.equal(await labels.first().innerText(), 'Proceed')
 })
 
+test('a labeled line survives opening, saving and reopening a board', async t => {
+    const line = {
+        type: 'line', groupIds: [], fromX: 320, fromY: 180, toX: 480, toY: 260,
+        color: '#202124', border: 2, pattern: 'Solid', opacity: 100,
+        label: {text: 'Review', font: '20px Arial', color: '#202124', textAlign: 'center'},
+    }
+
+    const panel = {name: 'Review.png', paper: {color: '#ffffff', grid: false}, layers: [line]}
+    const header = Buffer.from(JSON.stringify({format: 'inktack', version: 4, index: 0, panels: [panel]}))
+    const size = Buffer.alloc(4)
+    size.writeUInt32BE(header.length)
+    const page = await editor(t)
+    await open(page, {name: 'Review.board', mimeType: 'application/octet-stream', buffer: Buffer.concat([size, header])})
+    assert.equal(await page.locator('.layer-label').innerText(), line.label.text)
+    const saved = await save(page)
+    const target = await editor(t)
+    await open(target, saved)
+    const label = target.locator('.layer-label')
+    await label.or(target.getByRole('alert')).waitFor()
+    assert.deepEqual(await target.getByRole('alert').allInnerTexts(), [])
+    assert.equal(await label.innerText(), line.label.text)
+    assert.deepEqual((await boardPanel(target)).layers, [line])
+})
+
 test('board import and draft reload preserve independent inside and outline anchors', async t => {
     const source = await editor(t)
     await draw(source, 'r', [300, 160], [400, 240])
