@@ -1,8 +1,23 @@
-const { test } = require('node:test')
+const {test} = require('node:test')
 const assert = require('node:assert/strict')
-const { readFile } = require('node:fs/promises')
+const {readFile} = require('node:fs/promises')
 const path = require('node:path')
-const { setWidth, zoomPercent, editor, boardPanel, zoomAction, setZoom, command, choose, saveCanvasPng, saveAllCanvases, setGrid, drag: dragOnCanvas, getBrowser } = require('../test-support/editor.cjs')
+const {
+    setWidth,
+    zoomPercent,
+    editor,
+    boardPanel,
+    zoomAction,
+    setZoom,
+    command,
+    choose,
+    saveCanvasPng,
+    saveAllCanvases,
+    setGrid,
+    drag: dragOnCanvas,
+    getBrowser,
+} = require('../test-support/editor.cjs')
+
 const JSZip = require('jszip')
 
 async function importTile(page) {

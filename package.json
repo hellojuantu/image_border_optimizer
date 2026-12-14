@@ -7,8 +7,9 @@
     "test": "npm run build && node --test --test-concurrency=3",
     "dev": "webpack-dev-server --config ./webpack.dev.js --static src",
     "build": "webpack --config ./webpack.prod.js",
-    "lint": "eslint . --max-warnings 0",
-    "lint:fix": "eslint . --fix",
+    "lint": "eslint . --max-warnings 0 && node lint/contracts.mjs",
+    "lint:review": "eslint src packages --rule inktack/inverted-predicates:warn",
+    "lint:fix": "eslint . --fix && node lint/contracts.mjs",
     "pretest": "npm run lint"
   },
   "keywords": [],
@@ -40,6 +41,7 @@
     "eslint": "10.17.0",
     "globals": "17.15.0",
     "jszip": "^3.10.1",
-    "playwright-core": "1.66.0"
+    "playwright-core": "1.66.0",
+    "typescript": "5.9.3"
   }
 }

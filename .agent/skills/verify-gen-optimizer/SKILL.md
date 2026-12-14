@@ -37,7 +37,7 @@ output=$(mktemp -d .cache/verify/focus-XXXXXXXX)
 
 ## Strict TSX
 
-Run `"$skill/check" types` after installing dependencies. Set `TSC` to the path of a TypeScript 5.9 compiler if `tsc` is outside your PATH. The [consumer](consumer.tsx) checks package exports with Bundler and NodeNext. No browser or editor build is required.
+Run `"$skill/check" types` after installing dependencies. The check uses the pinned TypeScript compiler. Set `TSC` to test another compiler. The [consumer](consumer.tsx) checks package exports with Bundler and NodeNext. No browser or editor build is required.
 
 ## React comparison
 

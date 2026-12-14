@@ -1,8 +1,8 @@
-const { before, after } = require('node:test')
+const {before, after} = require('node:test')
 const assert = require('node:assert/strict')
 const path = require('node:path')
 const {readFile} = require('node:fs/promises')
-const { chromium } = require('playwright-core')
+const {chromium} = require('playwright-core')
 
 let browser
 before(async () => {
