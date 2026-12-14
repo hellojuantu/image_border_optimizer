@@ -75,10 +75,8 @@ InkTack runs on [GenOptimizer](doc/gen_optimizer.md), a standalone JSX component
 
 ## Contributors
 
-<a href="https://github.com/hellojuantu"><img src="https://avatars.githubusercontent.com/u/114718692?s=112" width="52" height="52" alt="hellojuantu"></a>
-<a href="https://github.com/lzy2005"><img src="https://avatars.githubusercontent.com/u/153064781?s=112" width="52" height="52" alt="lzy2005"></a>
-<a href="https://github.com/sgweo8ys"><img src="https://avatars.githubusercontent.com/u/153994590?s=112" width="52" height="52" alt="sgweo8ys"></a>
+Thank you to everyone who contributes to InkTack!
 
-Thanks to [@lzy2005](https://github.com/hellojuantu/InkTack/pull/10) for the file picker and [@sgweo8ys](https://github.com/hellojuantu/InkTack/pull/12) for the export options.
+[![InkTack contributors](https://contributors-img.web.app/image?repo=hellojuantu/InkTack)](https://github.com/hellojuantu/InkTack/graphs/contributors)
 
 [All contributors](https://github.com/hellojuantu/InkTack/graphs/contributors) · [Report an issue](https://github.com/hellojuantu/InkTack/issues/new)
