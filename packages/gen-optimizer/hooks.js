@@ -173,15 +173,16 @@ function subscription(owner, index, subscribe) {
             return
         }
 
+        let snapshot
         try {
-            if (Object.is(value, getSnapshot())) {
-                return
-            }
+            snapshot = getSnapshot()
         } catch {
-            // Retry the read during render so the normal render error path handles it.
+            return owner.forceUpdate()
         }
 
-        owner.forceUpdate()
+        if (!Object.is(value, snapshot)) {
+            owner.forceUpdate()
+        }
     }
 
     return {subscribe, check, setup: () => subscribe(check)}
@@ -191,14 +192,14 @@ export function useSyncExternalStore(subscribe, getSnapshot) {
     const {index, previous, next} = slot('store')
     next.value = getSnapshot()
     next.getSnapshot = getSnapshot
-    next.effect = previous && previous.effect.subscribe === subscribe
-        ? previous.effect : subscription(current, index, subscribe)
+    const reuse = previous && previous.effect.subscribe === subscribe
+    next.effect = reuse ? previous.effect : subscription(current, index, subscribe)
 
     return next.value
 }
 
 function release(effect) {
-    const cleanup = effect?.cleanup
+    const cleanup = effect.cleanup
     if (cleanup) {
         effect.cleanup = null
         cleanup()

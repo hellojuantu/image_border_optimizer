@@ -102,8 +102,12 @@ export default class GenOptimizer {
             this.#listenInput(target, type, event => {
                 const id = event.code || event.key
                 const release = type === 'keyup'
-                const action = held && (release || event.repeat) ? held.get(id)?.action
-                    : this.actions.get(event.key) || this.actions.get(event.key.toLowerCase())
+                let action
+                if (held && (release || event.repeat)) {
+                    action = held.get(id)?.action
+                } else {
+                    action = this.actions.get(event.key) || this.actions.get(event.key.toLowerCase())
+                }
 
                 if (!action || event.composedPath().some(node => node.matches?.('input, textarea, select, dialog, [contenteditable]'))) {
                     return

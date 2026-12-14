@@ -183,7 +183,11 @@ for (const phase of ['render', 'layout', 'passive', 'catch']) {
                 }
 
                 render({children, fallback}) {
-                    return this.state.message ? fallback ?? this.state.message : children
+                    if (!this.state.message) {
+                        return children
+                    }
+
+                    return fallback ?? this.state.message
                 }
             }
 
@@ -195,7 +199,6 @@ for (const phase of ['render', 'layout', 'passive', 'catch']) {
             function Fallback() {
                 const useHook = phase === 'passive' ? useEffect : useLayoutEffect
                 useHook(() => {
-                    // Throw once so a broken boundary cannot starve the browser's event loop.
                     if (phase !== 'catch' && !attempted) {
                         attempted = true
                         throw new Error(phase)
