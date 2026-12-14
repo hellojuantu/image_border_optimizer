@@ -63,7 +63,8 @@ function worldBounds(shape) {
 
     const cos = Math.abs(Math.cos(angle))
     const sin = Math.abs(Math.sin(angle))
-    const stroke = Math.min(w, h) > 2 * border ? border : 0
+    const hasInterior = Math.min(w, h) > 2 * border
+    const stroke = hasInterior ? border : 0
     function extent(u, v) {
         if (shape instanceof GenCircle) {
             return Math.hypot((w - stroke) * u, (h - stroke) * v) + stroke
@@ -101,9 +102,11 @@ function rotatedIntersection(shape, area) {
 
     return corners.some((start, index) => {
         const end = corners[(index + 1) % corners.length]
-        return shape instanceof GenCircle
-            ? crossesUnitCircle(start, end)
-            : crosses([...start, ...end], 0, {x: -1, y: -1, w: 2, h: 2})
+        if (shape instanceof GenCircle) {
+            return crossesUnitCircle(start, end)
+        }
+
+        return crosses([...start, ...end], 0, {x: -1, y: -1, w: 2, h: 2})
     })
 }
 
@@ -114,7 +117,7 @@ export function intersects(shape, area) {
     }
 
     if (shape.vertices) {
-        if (!shape.angle && !shape.overflow && !overlaps(layerBounds(shape)[0], area)) {
+        if (!shape.angle && !shape.verticesOutsideFrame && !overlaps(layerBounds(shape)[0], area)) {
             return false
         }
 
@@ -147,7 +150,7 @@ function layerBounds(shape) {
         return bounds
     }
 
-    if (shape.angle || shape.overflow) {
+    if (shape.angle || shape.verticesOutsideFrame) {
         return [worldBounds(shape)]
     }
 
@@ -351,9 +354,13 @@ export default class Selection {
         }
 
         const bounds = this.bounds()
-        const targets = action === 'distribute'
-            ? distribute(groups, bounds[axis], bounds[size])
-            : groups.map(group => bounds[axis] + (bounds[size] - group.size) * {start: 0, center: 0.5, end: 1}[action])
+        let targets
+        if (action === 'distribute') {
+            targets = distribute(groups, bounds[axis], bounds[size])
+        } else {
+            const fraction = {start: 0, center: 0.5, end: 1}[action]
+            targets = groups.map(group => bounds[axis] + (bounds[size] - group.size) * fraction)
+        }
 
         groups.forEach(({members, start}, index) => {
             const delta = targets[index] - start

@@ -19,7 +19,8 @@ export default class ArrowHandle extends GenDragger {
 
             const point = focusPoint(binding)
             const {x, y} = tip()
-            return Math.hypot(point.x - x, point.y - y) >= this.radius ? point : null
+            const distance = Math.hypot(point.x - x, point.y - y)
+            return distance >= this.radius ? point : null
         }
 
         const start = (px, py) => {
@@ -74,7 +75,8 @@ export default class ArrowHandle extends GenDragger {
             context.fill()
         }
 
-        context.fillStyle = this.focus && (this.hovered || this.arrow.dragHandle === this) ? '#8683e2' : '#ffffffe6'
+        const activeFocus = this.focus && (this.hovered || this.arrow.dragHandle === this)
+        context.fillStyle = activeFocus ? '#8683e2' : '#ffffffe6'
         context.beginPath()
         context.arc(x, y, (this.focus ? 4.4 : 5) * pixel, 0, 2 * Math.PI)
         context.fill()

@@ -1,4 +1,8 @@
-// A rotated box also encloses the corresponding ellipse or diamond.
+const clearance = 24
+const loopbackClearance = 90
+const segmentPenalty = 24
+const maxSimpleElbowSegments = 3
+
 function bounds({x, y, w, h, angle = 0}) {
     const c = Math.abs(Math.cos(angle)), s = Math.abs(Math.sin(angle))
     const rx = (w * c + h * s) / 2, ry = (h * c + w * s) / 2
@@ -6,19 +10,25 @@ function bounds({x, y, w, h, angle = 0}) {
     return {left: cx - rx, right: cx + rx, top: cy - ry, bottom: cy + ry}
 }
 
-// Start and finish on the nearest cardinal to the outward normal.
 function exit(point, box, opposite, other) {
     const {x, y, direction} = point
     if (!direction) {
         return point
     }
 
-    // Leave room to turn between close neighbours.
-    function turn(axis, sign, edge, limit) {
+    function turn(axis, low, high) {
         const value = point[axis]
-        let length = Math.max(0, ((edge ?? value) - value) * sign) + 24
-        for (const next of [limit, opposite[axis]]) {
-            const space = (next - value) * sign
+        const positive = direction[axis] > 0
+        const sign = positive ? 1 : -1
+        const edge = positive ? box[high] : box[low]
+        let length = Math.max(0, (edge - value) * sign) + clearance
+        const limits = [opposite[axis]]
+        if (other) {
+            limits.push(positive ? other[low] : other[high])
+        }
+
+        for (const limit of limits) {
+            const space = (limit - value) * sign
             if (space > 0) {
                 length = Math.min(length, space / 3)
             }
@@ -28,10 +38,10 @@ function exit(point, box, opposite, other) {
     }
 
     if (Math.abs(direction.x) >= Math.abs(direction.y)) {
-        return {x: direction.x > 0 ? turn('x', 1, box?.right, other?.left) : turn('x', -1, box?.left, other?.right), y}
+        return {x: turn('x', 'left', 'right'), y}
     }
 
-    return {x, y: direction.y > 0 ? turn('y', 1, box?.bottom, other?.top) : turn('y', -1, box?.top, other?.bottom)}
+    return {x, y: turn('y', 'top', 'bottom')}
 }
 
 function segments(points) {
@@ -63,28 +73,18 @@ function crosses([x, y, u, v], box) {
         && Math.min(y, v) < box.bottom && Math.max(y, v) > box.top
 }
 
-export function routeArrow(route, start, end, loopbackOnRight) {
+function candidatePaths(start, end, {from, to, boxes}, loop, loopbackOnRight) {
     const dx = end.x - start.x, dy = end.y - start.y
-    if (!dx && !dy) {
-        return [[start.x, start.y, end.x, end.y]]
-    }
-
-    const from = start.target && bounds(start.target)
-    const to = end.target === start.target ? from : end.target && bounds(end.target)
     const a = exit(start, from, end, to), b = exit(end, to, start, from)
     const viaX = x => [{x, y: a.y}, {x, y: b.y}]
     const viaY = y => [{x: a.x, y}, {x: b.x, y}]
-    const loop = route === 'Loopback'
     const midX = viaX(start.x + dx / 2), midY = viaY(start.y + dy / 2)
-    const gap = loop ? 90 : 24
-    const boxes = [...new Set([from, to].filter(Boolean))]
+    const gap = loop ? loopbackClearance : clearance
     const right = Math.max(start.x, end.x, ...boxes.map(box => box.right)) + gap
     const bottom = Math.max(start.y, end.y, ...boxes.map(box => box.bottom)) + gap
     const left = Math.min(start.x, end.x, ...boxes.map(box => box.left)) - gap
     const top = Math.min(start.y, end.y, ...boxes.map(box => box.top)) - gap
 
-    // Only the two connected shapes are obstacles. Try the usual midpoint or
-    // loop first, then compare corners and detours around the outside edges.
     const outside = loopbackOnRight ? [viaX(right), viaY(bottom)] : [viaY(bottom), viaX(right)]
     outside.push(viaX(left), viaY(top))
     const inside = Math.abs(dx) >= Math.abs(dy) ? [midX, midY] : [midY, midX]
@@ -100,40 +100,58 @@ export function routeArrow(route, start, end, loopbackOnRight) {
         }
     }
 
-    // When overlapping nodes trap an endpoint, prefer the fewest crossings.
-    // Otherwise trade one additional bend against 24 pixels of travel.
-    let best, fewest = Infinity, shortest = Infinity
+    return {a, b, inside, outside}
+}
+
+function scorePath(shaft, {from, to, boxes}) {
+    let crossings = 0, length = 0
+    for (const [i, segment] of shaft.entries()) {
+        const [x, y, u, v] = segment
+        length += Math.abs(u - x) + Math.abs(v - y)
+        for (const box of boxes) {
+            if ((box === from && i === 0) || (box === to && i === shaft.length - 1)) {
+                continue
+            }
+
+            if (crosses(segment, box)) {
+                crossings++
+            }
+        }
+    }
+
+    return {crossings, cost: length + segmentPenalty * shaft.length}
+}
+
+export function routeArrow(route, start, end, loopbackOnRight) {
+    if (start.x === end.x && start.y === end.y) {
+        return [[start.x, start.y, end.x, end.y]]
+    }
+
+    const from = start.target && bounds(start.target)
+    const to = end.target && (end.target === start.target ? from : bounds(end.target))
+    const boxes = [...new Set([from, to].filter(Boolean))]
+    const obstacles = {from, to, boxes}
+    const loop = route === 'Loopback'
+    const {a, b, inside, outside} = candidatePaths(start, end, obstacles, loop, loopbackOnRight)
     const paths = loop ? [...outside, ...inside] : [...inside, ...outside]
+    let best, fewestCrossings = Infinity, lowestCost = Infinity
     for (const path of paths) {
         const shaft = segments([start, a, ...path, b, end])
         if (!shaft) {
             continue
         }
 
-        let hits = 0, length = 0
-        for (const [i, segment] of shaft.entries()) {
-            const [x, y, u, v] = segment
-            length += Math.abs(u - x) + Math.abs(v - y)
-            for (const box of boxes) {
-                if ((box === from && i === 0) || (box === to && i === shaft.length - 1)) {
-                    continue
-                }
-
-                if (crosses(segment, box)) {
-                    hits++
-                }
-            }
-        }
-
-        if (!hits && (loop ? outside.includes(path) : path === inside[0] && shaft.length <= 3)) {
+        const {crossings, cost} = scorePath(shaft, obstacles)
+        const simpleElbow = path === inside[0] && shaft.length <= maxSimpleElbowSegments
+        const preferred = loop ? outside.includes(path) : simpleElbow
+        if (!crossings && preferred) {
             return shaft
         }
 
-        const cost = length + 24 * shaft.length
-        if (hits < fewest || hits === fewest && cost < shortest) {
+        if (crossings < fewestCrossings || (crossings === fewestCrossings && cost < lowestCost)) {
             best = shaft
-            fewest = hits
-            shortest = cost
+            fewestCrossings = crossings
+            lowestCost = cost
         }
     }
 

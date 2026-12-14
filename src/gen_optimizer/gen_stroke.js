@@ -56,8 +56,7 @@ export default class GenStroke extends GenBox {
             this.y = (top + bottom - this.h) / 2
             this.vertices = this.samples.map(([x, y]) => [(x - this.x) / this.w, (y - this.y) / this.h])
         } else if (this.samples) {
-            // Imported boards can contain vertices outside the nominal box.
-            this.overflow = this.vertices.some(([u, v]) => u < 0 || u > 1 || v < 0 || v > 1)
+            this.verticesOutsideFrame = this.vertices.some(([u, v]) => u < 0 || u > 1 || v < 0 || v > 1)
         }
 
         this.preview = null
@@ -66,7 +65,7 @@ export default class GenStroke extends GenBox {
     }
 
     outside(view) {
-        return !this.samples && !this.overflow && super.outside(view)
+        return !this.samples && !this.verticesOutsideFrame && super.outside(view)
     }
 
     setupDraggers() {
@@ -101,7 +100,6 @@ export default class GenStroke extends GenBox {
 
     path() {
         if (this.preview) {
-            // Only the straight tail changes when the next sample arrives.
             const path = new Path2D(this.preview)
             path.lineTo(...this.samples.at(-1))
             return path
@@ -123,7 +121,7 @@ export default class GenStroke extends GenBox {
     pointInShapeFrame(x, y) {
         const {context} = this
         const width = Math.max(this.border, 800 / config.zoom.value)
-        if (!this.overflow && (x < this.x - width || x > this.x + this.w + width || y < this.y - width || y > this.y + this.h + width)) {
+        if (!this.verticesOutsideFrame && (x < this.x - width || x > this.x + this.w + width || y < this.y - width || y > this.y + this.h + width)) {
             return false
         }
 

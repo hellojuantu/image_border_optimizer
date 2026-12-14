@@ -27,25 +27,26 @@ export default class GenArrow extends GenLine {
     }
 
     beginConnection(modifiers) {
-        this.fromBinding = pickBinding(this.panel.shapes, this.fromX, this.fromY, this.route, modifiers)
-        this.toBinding = this.fromBinding
-        const binding = this.fromBinding
+        const binding = pickBinding(this.panel.shapes, this.fromX, this.fromY, this.route, modifiers)
+        this.fromBinding = binding
+        this.toBinding = binding
         if (binding?.mode === 'orbit' && this.route === 'Straight' && radiusAt(binding.target, binding.x * 2 - 1, binding.y * 2 - 1) > 1 + 1e-9) {
             this.origin = {x: this.fromX, y: this.fromY, modifiers, binding}
         }
     }
 
     setEndpoint(end, x, y, modifiers) {
+        const {route, origin} = this
         const opposite = end === 'from' ? 'to' : 'from'
-        const binding = this.origin?.binding ?? this[opposite + 'Binding']
+        const binding = origin ? origin.binding : this[opposite + 'Binding']
         const other = binding ? focusPoint(binding) : {x: this[opposite + 'X'], y: this[opposite + 'Y']}
-        const picked = pickBinding(this.panel.shapes, x, y, this.route, {...modifiers, other})
-        this.candidate = picked && !modifiers.focus ? {binding: picked, x, y, route: this.route, constrained: modifiers.constrained} : null
+        const picked = pickBinding(this.panel.shapes, x, y, route, {...modifiers, other})
+        const showTarget = picked && !modifiers.focus
+        this.candidate = showTarget ? {binding: picked, x, y, route, constrained: modifiers.constrained} : null
         this[end + 'Binding'] = picked
-        if (this.origin) {
-            const start = this.origin
-            this.fromBinding = pickBinding([this.fromBinding.target], start.x, start.y, this.route, {
-                ...start.modifiers, other: picked ? focusPoint(picked) : {x, y},
+        if (origin) {
+            this.fromBinding = pickBinding([origin.binding.target], origin.x, origin.y, route, {
+                ...origin.modifiers, other: picked ? focusPoint(picked) : {x, y},
             })
         }
 
@@ -88,7 +89,8 @@ export default class GenArrow extends GenLine {
         const loopbackOnRight = Math.abs(to.y - from.y) > Math.abs(to.x - from.x)
         const start = resolveEndpoint(fromBinding, from, to, route, loopbackOnRight, same)
         const end = resolveEndpoint(toBinding, to, from, route, loopbackOnRight, same)
-        this.routeSegments = route === 'Elbow' || route === 'Loopback' ? routeArrow(route, start, end, loopbackOnRight) : null
+        const orthogonal = route === 'Elbow' || route === 'Loopback'
+        this.routeSegments = orthogonal ? routeArrow(route, start, end, loopbackOnRight) : null
         super.setEndpoint('from', start.x, start.y)
         super.setEndpoint('to', end.x, end.y)
         super.update()
@@ -133,7 +135,11 @@ export default class GenArrow extends GenLine {
             [Math.min(...xs) - gap - box.x - box.w, 0],
         ]
 
-        const [dx, dy] = shifts.reduce((best, next) => Math.hypot(...next) + 0.5 < Math.hypot(...best) ? next : best)
+        const [dx, dy] = shifts.reduce((best, next) => {
+            const shorter = Math.hypot(...next) + 0.5 < Math.hypot(...best)
+            return shorter ? next : best
+        })
+
         return {...layout, x: layout.x + dx, y: layout.y + dy}
     }
 
@@ -161,7 +167,6 @@ export default class GenArrow extends GenLine {
         const layout = this.editingLayout ?? (this.label && labelLayout(this, this.label))
         context.save()
         if (layout) {
-            // Clip only this arrow, leaving paper, the grid and lower layers visible.
             const box = labelBackdrop(layout)
             context.beginPath()
             context.save()

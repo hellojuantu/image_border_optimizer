@@ -1,4 +1,3 @@
-// Each anchor carries the extent of the guide along the other axis.
 export function anchors(shape) {
     if (shape.segments) {
         const {fromX, fromY, toX, toY} = shape
