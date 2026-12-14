@@ -28,6 +28,18 @@ test('every gallery link opens a drawing that survives Save board and Open board
             assert.equal(panels.length, 1)
             assert.equal(panels[0].name, name)
             assert.ok(panels[0].layers.length)
+            const {layers} = panels[0]
+            for (const {fromBinding, toBinding} of layers) {
+                for (const binding of [fromBinding, toBinding].filter(Boolean)) {
+                    const node = layers.find(layer => layer.nodeId === binding.nodeId)
+                    assert.equal(binding.mode, 'orbit')
+                    const x = Math.abs(2 * binding.x - 1), y = Math.abs(2 * binding.y - 1)
+                    const radius = node.type === 'circle' ? Math.hypot(x, y)
+                        : node.type === 'diamond' ? x + y : Math.max(x, y)
+                    assert.ok(Math.abs(radius - 1) < 1e-8, 'Expected a connection on the outline of ' + node.nodeId)
+                }
+            }
+
             const target = await editor(child)
             const [chooser] = await Promise.all([
                 target.waitForEvent('filechooser'),

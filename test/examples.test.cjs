@@ -1,6 +1,6 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
-const {command, editor, drag, setGrid, zoomAction, zoomPercent} = require('../test-support/editor.cjs')
+const {boardPanel, command, editor, drag, setGrid, zoomAction, zoomPercent} = require('../test-support/editor.cjs')
 
 test('clearing an example allows undo and reloading the empty canvas restores the example', async t => {
     const page = await editor(t)
@@ -165,4 +165,34 @@ test('example links still open when the browser cannot start preview observation
     await dialog.getByRole('link', {name: 'Release flow'}).click()
     await page.waitForURL('https://editor.test/?demo=release')
     await page.locator('.layer-label').nth(7).waitFor()
+})
+
+test('selecting Yes in Release flow keeps both node labels free of focus guides', async t => {
+    const page = await editor(t, null, {viewport: {width: 1440, height: 800}, colorScheme: 'dark'})
+    await page.goto('https://editor.test/?demo=release')
+    const row = page.locator('.layer-label', {hasText: /^Yes$/})
+    await row.waitFor()
+    await page.keyboard.press('Escape')
+    const interiors = () => page.locator('#id-canvas').evaluate(async canvas => {
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+        const {data, width} = canvas.getContext('2d').getImageData(630, 389, 409, 28)
+        return [0, 285].map(x => Array.from({length: 28}, (_, y) => {
+            const start = (width * y + x) * 4
+            return [...data.subarray(start, start + 124 * 4)]
+        }).flat())
+    })
+
+    const before = await interiors()
+    await row.click()
+    assert.equal(await row.getAttribute('aria-pressed'), 'true')
+    const selected = await interiors()
+    for (const [i, name] of ['Ready?', 'Publish'].entries()) {
+        assert.ok(before[i].some((v, j) => j % 4 === 0 && v > 160), name)
+        assert.ok(selected[i].every((v, j) => Math.abs(v - before[i][j]) <= 5), name)
+    }
+
+    const {layers} = await boardPanel(page)
+    const arrow = layers.find(layer => layer.label?.text === 'Yes')
+    assert.deepEqual(arrow.fromBinding, {nodeId: 'ready', mode: 'orbit', x: 1, y: 0.5})
+    assert.deepEqual(arrow.toBinding, {nodeId: 'publish', mode: 'orbit', x: 0, y: 0.5})
 })
