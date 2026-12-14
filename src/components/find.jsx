@@ -48,11 +48,14 @@ export default class Find extends GenComponent {
     navigate(direction) {
         const {page} = this.props
         const query = searchKey(this.input.value.trim())
-        const matches = query ? page.panel.shapes.filter(shape =>
-            searchKey(shape.label?.text ?? shape.text ?? '').includes(query)) : []
+        if (!query) {
+            this.clearMatch(null)
+            return
+        }
 
+        const matches = page.panel.shapes.filter(shape => searchKey(shape.label?.text ?? shape.text ?? '').includes(query))
         if (!matches.length) {
-            this.clearMatch(query ? 0 : null)
+            this.clearMatch(0)
             return
         }
 
@@ -95,11 +98,14 @@ export default class Find extends GenComponent {
         const bottom = Math.min(area.y + area.height / 2, offsetTop + height - 12)
         const cramped = right - left < 48 || bottom - top < 24
         this.bar.toggleAttribute('data-cramped', cramped)
-        const target = cramped ? {
-            x: offsetLeft + width / 2, y: (barBottom + offsetTop + height) / 2,
-            width: Math.max(1, width - 12), height: Math.max(1, offsetTop + height - barBottom - 12),
-        } : {
-            x: (left + right) / 2, y: (top + bottom) / 2, width: right - left, height: bottom - top,
+        let target
+        if (cramped) {
+            target = {
+                x: offsetLeft + width / 2, y: (barBottom + offsetTop + height) / 2,
+                width: Math.max(1, width - 12), height: Math.max(1, offsetTop + height - barBottom - 12),
+            }
+        } else {
+            target = {x: (left + right) / 2, y: (top + bottom) / 2, width: right - left, height: bottom - top}
         }
 
         const bounds = this.match.labelBounds?.() ?? shapeBounds([this.match])
@@ -135,7 +141,8 @@ export default class Find extends GenComponent {
             this.input.select()
         } else if (event.target === this.input && ['Enter', 'ArrowUp', 'ArrowDown'].includes(event.key)) {
             event.preventDefault()
-            this.navigate(event.key === 'ArrowUp' || (event.key === 'Enter' && event.shiftKey) ? -1 : 1)
+            const previous = event.key === 'ArrowUp' || (event.key === 'Enter' && event.shiftKey)
+            this.navigate(previous ? -1 : 1)
         }
     }
 

@@ -168,7 +168,9 @@ class Toolbar extends MobilePanels {
 
     render({page}) {
         const {open, collapsed} = this.state
-        const expanded = compact.matches ? open === 'canvases' : !collapsed && this.hasPanels
+        const hasPanels = this.hasPanels
+        const sidebarVisible = !collapsed && hasPanels
+        const expanded = compact.matches ? open === 'canvases' : sidebarVisible
 
         return (
             <>
@@ -179,7 +181,7 @@ class Toolbar extends MobilePanels {
                     }
                 }}/>
                 <div className={compact.matches ? 'mobile-panels' : 'mobile-panels sidebar-toggle'} role="group" aria-label="Panels">
-                    <button type="button" data-panel="canvases" hidden={!this.hasPanels} aria-controls="canvases" aria-expanded={expanded} aria-label="Canvases and layers" title="Canvases and layers">
+                    <button type="button" data-panel="canvases" hidden={!hasPanels} aria-controls="canvases" aria-expanded={expanded} aria-label="Canvases and layers" title="Canvases and layers">
                         <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">
                             <path d="M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/>
                         </svg>

@@ -14,8 +14,8 @@ export function applyCanvasTheme(context, panel, wrapper) {
     const native = 'filter' in context
     // A CSS-only canvas filter cannot exclude an embedded photo. Keep the
     // original paper and ink together on those boards in older browsers.
-    const canFilter = native || !panel.shapes.some(shape => shape.image)
-    const filter = dark && canFilter ? darkFilter : 'none'
+    const filterInk = dark && (native || !panel.shapes.some(shape => shape.image))
+    const filter = filterInk ? darkFilter : 'none'
     if (native) {
         context.filter = filter
     } else {

@@ -79,7 +79,7 @@ export class Choice extends GenComponent {
     get selected() {
         const {options, value, placeholder} = this.props
         const index = options.findIndex(([id]) => id === String(value))
-        return index < 0 && !placeholder ? 0 : index
+        return placeholder ? index : Math.max(0, index)
     }
 
     highlight = index => {

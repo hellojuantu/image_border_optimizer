@@ -11,7 +11,15 @@ function hsv(hex) {
     const delta = v - Math.min(r, g, b)
     let h = 0
     if (delta) {
-        const sector = v === r ? (g - b) / delta : v === g ? 2 + (b - r) / delta : 4 + (r - g) / delta
+        let sector
+        if (v === r) {
+            sector = (g - b) / delta
+        } else if (v === g) {
+            sector = 2 + (b - r) / delta
+        } else {
+            sector = 4 + (r - g) / delta
+        }
+
         h = (sector + 6) % 6 * 60
     }
 
@@ -100,7 +108,9 @@ class ColorPicker extends GenComponent {
         const fits = left >= x + 8 && left + width <= right - 8
         let top = rect.top
         if (!fits) {
-            top = rect.top - y > bottom - rect.bottom ? rect.top - height - 6 : rect.bottom + 6
+            const spaceAbove = rect.top - y
+            const spaceBelow = bottom - rect.bottom
+            top = spaceAbove > spaceBelow ? rect.top - height - 6 : rect.bottom + 6
         }
 
         this.popup.style.left = Math.max(x + 8, Math.min(left, right - width - 8)) + 'px'
@@ -240,7 +250,8 @@ export class ColorControl extends GenComponent {
         const name = fieldKey.split('.')[1]
         const palette = fill || ['shapeColor', 'penColor', 'textColor'].includes(name)
         const value = field.mixed ? '' : field.value
-        const text = field.mixed ? 'Mixed' : value === 'none' ? 'None' : value.toUpperCase()
+        const colorName = value === 'none' ? 'None' : value.toUpperCase()
+        const text = field.mixed ? 'Mixed' : colorName
         const custom = palette && !Object.values(fill ? fills : inks).includes(value)
         return (
             <div className={palette ? 'property-row paint' : 'property-row'}>

@@ -85,9 +85,11 @@ class ZoomMenu extends CommandMenu {
     }
 }
 
+const ariaModifiers = {Cmd: 'Meta', Ctrl: 'Control'}
+
 function ZoomOptions({page}) {
     return Object.entries(zoomCommands).map(([id, {name, icon: symbol, modifier, key, run}]) => {
-        const prefix = modifier === 'Cmd' ? 'Meta' : modifier === 'Ctrl' ? 'Control' : modifier
+        const prefix = ariaModifiers[modifier] ?? modifier
         return (
             <button key={id} type="button" className="command" data-zoom={id} title={name}
                 disabled={id === 'selection' && !page.shapeControl.selection.items.size}

@@ -78,16 +78,23 @@ function Arrangement({axis, count, arrange}) {
     )
 }
 
-export function SelectionBar({selection, actions}) {
-    const groups = selection.groups.size
+function selectionButtons(selection, actions) {
     const lockKey = shortcutLabel('lock')
-    const buttons = selection.hasLocked ? [['Unlock', lockKey, true, actions.toggleLock]] : [
+    if (selection.hasLocked) {
+        return [['Unlock', lockKey, true, actions.toggleLock]]
+    }
+
+    return [
         ['Group', shortcutLabel('group'), selection.canGroup, actions.group],
         ['Ungroup', shortcutLabel('ungroup'), selection.canUngroup, actions.ungroup],
         ['Lock', lockKey, true, actions.toggleLock],
         ['Delete', shortcutLabel('delete'), true, actions.remove],
     ]
+}
 
+export function SelectionBar({selection, actions}) {
+    const groups = selection.groups.size
+    const buttons = selectionButtons(selection, actions)
     return (
         <div className="selection-bar">
             {groups > 1 && !selection.hasLocked && ['x', 'y'].map(axis =>

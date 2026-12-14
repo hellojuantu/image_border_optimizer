@@ -13,16 +13,6 @@ const inkFields = new Set(['shapeColor', 'penColor', 'textColor'])
 const widthPresets = [1, 2, 4]
 const strokePatterns = {Solid: null, Dashed: '3 4', Dotted: '0 4'}
 
-const edits = {
-    textColor: (shape, color) => {
-        shape.color = color
-    },
-    route: (shape, value) => {
-        shape.route = value
-        shape.update()
-    },
-}
-
 function selectionFields(selection) {
     const shapes = [...selection.items]
     const fields = {}
@@ -56,7 +46,8 @@ function StrokeOptions({field, onChange, onFocusOut, children}) {
             aria-description={field.mixed ? 'Mixed' : null} onFocusOut={onFocusOut}>
             {options.map(value => {
                 const label = pattern ? value : value + ' px'
-                const pressed = field.mixed && field.values.has(value) ? 'mixed' : field.value === value
+                const mixed = field.mixed && field.values.has(value)
+                const pressed = mixed ? 'mixed' : field.value === value
                 return (
                     <button key={value} type="button" title={label} value={value} aria-label={label} aria-pressed={pressed}
                         onMouseDown={onFocusOut ? event => event.preventDefault() : null}
@@ -163,10 +154,11 @@ function FieldInput({field, id, fieldKey, name, onChange}) {
         return <StrokeOptions field={field} onChange={onChange}/>
     }
 
-    const type = field.type || field.valueType
+    const {type} = field
+    const mixedWidth = field.mixed && type !== 'range'
     const input = {
         id, name, type, 'data-value': fieldKey, 'aria-label': field.label,
-        autoComplete: 'off', min: field.min, max: field.max, value: field.mixed && type !== 'range' ? '' : field.value,
+        autoComplete: 'off', min: field.min, max: field.max, value: mixedWidth ? '' : field.value,
     }
 
     if (type === 'range') {
@@ -226,7 +218,7 @@ export default class Attribute extends GenComponent {
 
     componentDidUpdate() {
         const mobile = this.scene.getComponent('mobile')
-        if (!this.form.childElementCount && mobile?.state.open === 'properties') {
+        if (!this.form.childElementCount && mobile.state.open === 'properties') {
             mobile.setState({open: null})
         }
     }
@@ -253,6 +245,24 @@ export default class Attribute extends GenComponent {
         this.control.optimizer.requestDraw()
     }
 
+    setTextColor(value) {
+        const {shapeControl, textControl} = this.control
+        const {single} = shapeControl
+        if (single && !textControl.container) {
+            single.color = value
+        }
+
+        const input = e('#id-text')
+        if (!input) {
+            return
+        }
+
+        input.style.color = value
+        if (document.activeElement.closest('.ink-palette')) {
+            textControl.focusInput()
+        }
+    }
+
     change = (key, field, value) => {
         const {shapeControl, textControl} = this.control
         const {single, selection} = shapeControl
@@ -261,7 +271,7 @@ export default class Attribute extends GenComponent {
         }
 
         field.value = value
-        const imagesOnly = field.targets?.every(shape => shape.image) ?? single?.image
+        const imagesOnly = field.targets ? field.targets.every(shape => shape.image) : single?.image
         if (!imagesOnly) {
             updateDefaults(key, value)
         }
@@ -271,21 +281,15 @@ export default class Attribute extends GenComponent {
             for (const shape of field.targets ?? selection.items) {
                 shape[property] = value
             }
-        } else if (single && !textControl.container) {
-            edits[key]?.(single, value)
-        }
 
-        const input = e('#id-text')
-        if (input && key === 'textColor') {
-            input.style.color = value
-            if (document.activeElement.closest('.ink-palette')) {
-                textControl.focusInput()
+            if (key === 'shapeBorder') {
+                this.scene.saveDraft()
             }
-        }
-
-        if (key === 'shapeBorder') {
-            // Record the committed width before the next gesture starts.
-            this.scene.saveDraft?.()
+        } else if (key === 'textColor') {
+            this.setTextColor(value)
+        } else if (key === 'route' && single && !textControl.container) {
+            single.route = value
+            single.update()
         }
 
         this.refresh()
@@ -321,7 +325,8 @@ export default class Attribute extends GenComponent {
             if (key === 'config.textFont') {
                 const {textControl, shapeControl} = this.control
                 const target = shapeControl.single ?? textControl.alignment
-                const containers = textControl.container && !textControl.container.segments ? [target] : []
+                const allowVerticalAlign = textControl.container && !textControl.container.segments
+                const containers = allowVerticalAlign ? [target] : []
                 const align = () => {
                     textControl.updateFloatTextPosition()
                     textControl.focusInput()
@@ -338,35 +343,55 @@ export default class Attribute extends GenComponent {
         })
     }
 
-    render(props) {
-        const {selection, actions} = props
-        const {shapeControl} = this.control
+    get activeTool() {
+        const {shapeControl, textControl} = this.control
+        if (textControl.editing || textControl.container) {
+            return 'text'
+        }
+
         const shape = shapeControl.single
-        const {editing, container} = this.control.textControl
-        const tool = editing || container ? 'text' : shape ? layerId(shape) : this.scene.tool
-        const title = selection ? selection.items.size + ' selected' : layers[tool]?.name || ''
-        const content = selection ? (
-            <>
-                <SelectionBar selection={selection} actions={actions}/>
-                {!selection.hasLocked && <section className="selection-style">{this.fields(selectionFields(selection))}</section>}
-                <SelectionTypography selection={selection} onChange={this.refresh}/>
-            </>
-        ) : (
+        return shape ? layerId(shape) : this.scene.tool
+    }
+
+    renderFields(props, tool) {
+        const {shapeControl, textControl} = this.control
+        if (shapeControl.crop) {
+            return <ImageCrop control={shapeControl}/>
+        }
+
+        const {selection, actions} = props
+        if (selection) {
+            return (
+                <>
+                    <SelectionBar selection={selection} actions={actions}/>
+                    {!selection.hasLocked && <section className="selection-style">{this.fields(selectionFields(selection))}</section>}
+                    <SelectionTypography selection={selection} onChange={this.refresh}/>
+                </>
+            )
+        }
+
+        const shape = shapeControl.single
+        return (
             <>
                 {tool === 'image' && <ImageEdges shape={shape} onChange={this.refresh}/>}
                 {this.fields(props)}
                 {tool === 'image' && <ImageActions control={shapeControl} onChange={this.refresh}/>}
-                {shape?.label && !container && <SelectionTypography selection={shapeControl.selection} onChange={this.refresh}/>}
+                {shape?.label && !textControl.container && <SelectionTypography selection={shapeControl.selection} onChange={this.refresh}/>}
             </>
         )
+    }
 
+    render(props) {
+        const {selection} = props
+        const tool = this.activeTool
+        const title = selection ? selection.items.size + ' selected' : layers[tool]?.name
         return (
             <div className="attr-container">
                 {selection && <h2 className="title" aria-live="polite">{title}</h2>}
                 <div className="gen-attribute-list">
                     <form className="gen-attribute" aria-label={title} ref={node => this.form = node}
                         onSubmit={event => event.preventDefault()} onKeyDown={this.keyDown}>
-                        {shapeControl.crop ? <ImageCrop control={shapeControl}/> : content}
+                        {this.renderFields(props, tool)}
                     </form>
                 </div>
             </div>
