@@ -49,8 +49,7 @@ for (const action of ['Cancel crop', 'Apply crop']) {
         const [paste, ...images] = (await boardPanel(page)).layers
         assert.equal(paste.type, 'text')
         assert.equal(paste.text, 'Late paste')
-        assert.deepEqual(images, [action === 'Cancel crop' ? original : {
-            ...original, x: 500, w: 60, crop: {x: .5, y: 0, w: .5, h: 1},
-        }])
+        const cropped = {...original, x: 500, w: 60, crop: {x: .5, y: 0, w: .5, h: 1}}
+        assert.deepEqual(images, [action === 'Cancel crop' ? original : cropped])
     })
 }

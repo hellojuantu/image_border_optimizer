@@ -107,7 +107,6 @@ test('paper SVG renders the complete Release flow, including pen, connectors and
     assert.deepEqual(result.paper, [171, 205, 238, 255])
     assert.equal(result.images, 0)
     assert.deepEqual(result.labels, ['Prototype', 'Ready?', 'Publish', 'Yes', 'No, revise', 'Release flow'])
-    // Allow small differences in edge antialiasing between SVG and canvas.
     assert.ok(result.meanError < 0.1, 'Mean channel difference ' + result.meanError)
 })
 

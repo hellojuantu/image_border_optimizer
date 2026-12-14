@@ -20,7 +20,6 @@ async function visibleInk(page) {
         const view = visualViewport
         let ink = 0
         for (let i = 0; i < pixels.length; i += 4) {
-            // Ignore transparent pixels and the blue selection outline.
             if (pixels[i + 3] <= 100 || pixels[i + 2] >= 100) {
                 continue
             }

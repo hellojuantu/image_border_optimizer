@@ -56,10 +56,12 @@ test('a pending PNG keeps its canvas name when the source is deleted during enco
 
 for (const save of ['Save ZIP', 'Save files']) {
     test(save + ' checks all canvas sizes from either row and recovers after changing scale or area', async t => {
-        const page = await editor(t, save === 'Save files' ? () => {
+        function saveSeparately() {
             localStorage.setItem('EXPORT_MODE', JSON.stringify({value: 'separate'}))
             window.showDirectoryPicker = async () => navigator.storage.getDirectory()
-        } : undefined)
+        }
+
+        const page = await editor(t, save === 'Save files' ? saveSeparately : undefined)
 
         await command(page, 'New canvas')
         await setZoom(page, 5)

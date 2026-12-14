@@ -4,6 +4,20 @@ const {waitForPreviews} = require('./gallery.cjs')
 const {readFile} = require('node:fs/promises')
 const {editor, boardPanel} = require('../../../test-support/editor.cjs')
 
+function bindingRadius(type, binding) {
+    const x = Math.abs(2 * binding.x - 1)
+    const y = Math.abs(2 * binding.y - 1)
+    if (type === 'circle') {
+        return Math.hypot(x, y)
+    }
+
+    if (type === 'diamond') {
+        return x + y
+    }
+
+    return Math.max(x, y)
+}
+
 test('every gallery link opens a drawing that survives Save board and Open board', async t => {
     const page = await editor(t)
     const gallery = page.getByRole('dialog', {name: 'Examples'})
@@ -33,9 +47,7 @@ test('every gallery link opens a drawing that survives Save board and Open board
                 for (const binding of [fromBinding, toBinding].filter(Boolean)) {
                     const node = layers.find(layer => layer.nodeId === binding.nodeId)
                     assert.equal(binding.mode, 'orbit')
-                    const x = Math.abs(2 * binding.x - 1), y = Math.abs(2 * binding.y - 1)
-                    const radius = node.type === 'circle' ? Math.hypot(x, y)
-                        : node.type === 'diamond' ? x + y : Math.max(x, y)
+                    const radius = bindingRadius(node.type, binding)
                     assert.ok(Math.abs(radius - 1) < 1e-8, 'Expected a connection on the outline of ' + node.nodeId)
                 }
             }

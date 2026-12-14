@@ -112,9 +112,11 @@ test('a pending batch keeps the previewed pixels after closing and deleting the 
 
 for (const save of ['Save ZIP', 'Save files']) {
     test(save + ' reports a failed write after the preview closes', async t => {
-        const page = await editor(t, save === 'Save files' ? () => {
+        function saveSeparately() {
             localStorage.setItem('EXPORT_MODE', JSON.stringify({value: 'separate'}))
-        } : undefined)
+        }
+
+        const page = await editor(t, save === 'Save files' ? saveSeparately : undefined)
 
         await page.evaluate(() => {
             const file = {
