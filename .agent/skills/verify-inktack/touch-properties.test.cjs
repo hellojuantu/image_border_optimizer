@@ -14,8 +14,6 @@ test('after phone rotation, one Undo reverts a tapped width preset and keeps the
 
     await button('Properties').tap()
     await button('Red').tap()
-    await button('Custom width').tap()
-    await page.getByLabel('Stroke width').fill('8')
     await button('4 px').tap()
     assert.equal(await button('4 px').getAttribute('aria-pressed'), 'true')
     assert.equal(await button('Properties').getAttribute('aria-expanded'), 'true')
@@ -34,5 +32,5 @@ test('after phone rotation, one Undo reverts a tapped width preset and keeps the
         return [...svg.querySelectorAll('rect[stroke]')].map(rect => [rect.getAttribute('stroke'), rect.getAttribute('stroke-width')])
     }, await readFile(await file.path(), 'utf8'))
 
-    assert.deepEqual(strokes, [['#d73739', '2']])
+    assert.deepEqual(strokes, [['#e03131', '2']])
 })

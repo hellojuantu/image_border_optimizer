@@ -40,7 +40,7 @@ test('pen previews extend each quadratic once and match a full redraw through th
 
         path.lineTo(...points.at(-1))
         const reference = canvas.cloneNode().getContext('2d')
-        reference.strokeStyle = '#202124'
+        reference.strokeStyle = '#1e1e1e'
         reference.lineWidth = 2
         reference.lineJoin = reference.lineCap = 'round'
         reference.stroke(path)

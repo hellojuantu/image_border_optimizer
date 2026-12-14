@@ -5,13 +5,16 @@ import {localPoint} from '../gen_optimizer/rotation'
 import '../public/css/eraser.css'
 
 function target(shape) {
-    let outline
-    if (shape.outline && shape.fill === 'none' && !shape.label && Math.min(shape.w, shape.h) > 2 * shape.border) {
-        outline = new Path2D()
-        shape.outline(outline, shape.border / 2)
+    const outline = shape.hollow ? shape.outlinePath() : null
+    return {shape, outline, bounds: shapeBounds([shape])}
+}
+
+function touches(context, target, x, y) {
+    if (target.outline) {
+        return context.isPointInStroke(target.outline, x, y)
     }
 
-    return {shape, outline, bounds: shapeBounds([shape])}
+    return target.shape.pointInShapeFrame(x, y, {includeInterior: true})
 }
 
 export function startErasing(control, x, y, altKey) {
@@ -32,7 +35,8 @@ export function startErasing(control, x, y, altKey) {
         const bottom = Math.max(y, ny) + margin
         context.save()
         context.resetTransform()
-        for (const {shape, outline, bounds} of targets) {
+        for (const candidate of targets) {
+            const {shape, outline, bounds} = candidate
             if (pending.has(key(shape)) !== restore || bounds.x > right || bounds.x + bounds.w < left
                 || bounds.y > bottom || bounds.y + bounds.h < top) {
                 continue
@@ -47,7 +51,7 @@ export function startErasing(control, x, y, altKey) {
             for (let i = 0; i <= steps; i++) {
                 const px = start.x + (end.x - start.x) * i / steps
                 const py = start.y + (end.y - start.y) * i / steps
-                if (outline ? context.isPointInStroke(outline, px, py) : shape.pointInShapeFrame(px, py)) {
+                if (touches(context, candidate, px, py)) {
                     if (restore) {
                         pending.delete(key(shape))
                     } else {

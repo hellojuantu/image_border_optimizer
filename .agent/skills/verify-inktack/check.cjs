@@ -30,7 +30,7 @@ async function checkExport(page, output, name, width, height, filename = 'Whiteb
         const ctx = new OffscreenCanvas(width, height).getContext('2d')
         ctx.drawImage(image, 0, 0)
         const pixels = ctx.getImageData(0, 0, width, height).data
-        const graphite = [32, 33, 36, 255], paper = [255, 255, 255, 255]
+        const graphite = [30, 30, 30, 255], paper = [255, 255, 255, 255]
         for (let y = 0; y < height; y++) {
             for (let x = 0; x < width; x++) {
                 const edge = Math.min(x, y, width - x - 1, height - y - 1)

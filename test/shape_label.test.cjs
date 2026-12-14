@@ -52,7 +52,7 @@ test('a label survives reload while editing, moves with its shape and renders in
     await row.waitFor()
     assert.deepEqual(await row.allInnerTexts(), ['Review'])
     await row.click()
-    assert.equal(await page.getByLabel('Stroke color').getAttribute('value'), '#202124')
+    assert.equal(await page.getByLabel('Stroke color').getAttribute('value'), '#1e1e1e')
     const labeled = await exported(page)
     assert.notDeepEqual(labeled, blank)
     const red = await page.evaluate(async data => {

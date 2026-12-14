@@ -40,7 +40,7 @@ test('a rectangle crossing the inspector edge renders and can be selected below 
     })
 
     for (const pixel of pixels) {
-        assert.deepEqual(pixel, [32, 33, 36, 255])
+        assert.deepEqual(pixel, [30, 30, 30, 255])
     }
 
     await page.mouse.click(1419, 650)

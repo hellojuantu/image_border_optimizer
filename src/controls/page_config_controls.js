@@ -172,7 +172,7 @@ export default class PageConfigControls extends GenControls {
     prepareInsertion() {
         e('#canvas-find:popover-open')?.hidePopover()
         if (this.textControl.inputOpen || this.shapeControl.crop
-            || document.activeElement.closest('#properties input, .stroke-options:has(input:not([hidden])), .color-picker, [role=menu]')) {
+            || document.activeElement.closest('#properties input, .color-picker, [role=menu]')) {
             return false
         }
 

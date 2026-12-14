@@ -1,10 +1,9 @@
 export const inks = {
-    Graphite: '#202124',
-    Red: '#d73739',
-    Amber: '#e68a12',
-    Green: '#16835b',
-    Blue: '#245dd1',
-    Violet: '#8050bc',
+    Graphite: '#1e1e1e',
+    Red: '#e03131',
+    Green: '#2f9e44',
+    Blue: '#1971c2',
+    Yellow: '#f08c00',
 }
 
 const ink = label => ({label, value: inks.Graphite, default: inks.Graphite, type: 'color'})
@@ -43,6 +42,7 @@ export const config = {
         type: 'number',
     },
     shapeFill: {label: 'Fill', type: 'color', value: 'none', default: 'none'},
+    rounded: {label: 'Edges', type: 'edges', value: false, default: false},
     route: {label: 'Route', options: ['Straight', 'Elbow', 'Loopback'], value: 'Straight', default: 'Straight'},
     pattern: {label: 'Stroke style', type: 'pattern', value: 'Solid', default: 'Solid'},
     opacity: {label: 'Opacity', type: 'range', min: 0, max: 100, value: 100, default: 100},

@@ -7,7 +7,7 @@
 
 ## How to get to it
 
-Draw a rectangle, then an ellipse partly over it. Leave part of each shape exposed. In **Canvases and layers**, hover or focus the Ellipse row and choose **Lock layer**. The selected object also accepts Ctrl+Shift+L or **Lock** in its context menu.
+Draw a filled rectangle, then a filled ellipse partly over it. Leave part of each shape exposed. In **Canvases and layers**, hover or focus the Ellipse row and choose **Lock layer**. The selected object also accepts Ctrl+Shift+L or **Lock** in its context menu.
 
 ## Driving it
 

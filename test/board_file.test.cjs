@@ -341,3 +341,32 @@ for (const [name, change] of [
         assert.deepEqual(await save(page), before)
     })
 }
+
+test('round edges persist on rectangles and diamonds through undo, board files and reload', async t => {
+    const page = await editor(t)
+    const button = name => page.getByRole('button', {name, exact: true})
+    for (const [key, x] of [['r', 320], ['d', 520], ['o', 720]]) {
+        await page.keyboard.press(key)
+        await drag(page, [x, 170], [x + 140, 270])
+    }
+
+    assert.ok(await button('Round').isHidden())
+    await page.keyboard.press('Control+a')
+    const sharp = await png(page)
+    await button('Round').click()
+    const rounded = await png(page)
+    assert.notDeepEqual(rounded.buffer, sharp.buffer)
+    const saved = await save(page)
+    await page.keyboard.press('Control+z')
+    assert.deepEqual((await png(page)).buffer, sharp.buffer)
+    await page.keyboard.press('Control+Shift+z')
+    assert.deepEqual((await png(page)).buffer, rounded.buffer)
+    const other = await editor(t)
+    await open(other, saved)
+    await other.locator('.layer-label').nth(2).waitFor()
+    await other.reload()
+    await other.locator('.layer-label').nth(2).waitFor()
+    const {layers} = await boardPanel(other)
+    assert.deepEqual(layers.map(layer => [layer.type, layer.rounded]), [['circle', undefined], ['diamond', true], ['rect', true]])
+    assert.deepEqual((await png(other)).buffer, rounded.buffer)
+})

@@ -8,6 +8,7 @@ const viewport = page => page.locator('.minimap-viewport')
 
 async function rectangle(page) {
     await page.keyboard.press('r')
+    await page.getByRole('button', {name: 'Fill Sky'}).click()
     await drag(page, [630, 200], [830, 350])
     await page.keyboard.press('Escape')
 }

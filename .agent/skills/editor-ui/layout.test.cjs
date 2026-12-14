@@ -16,13 +16,19 @@ test('grouping nonadjacent layers keeps selection controls aligned and undo rest
     await labels.last().click({modifiers: ['Shift']})
     assert.deepEqual(await labels.allInnerTexts(), original)
     const button = name => page.getByRole('button', {name, exact: true})
-    const border = name => button(name).evaluate(node => getComputedStyle(node).border)
+    const actions = page.getByRole('group', {name: 'Actions', exact: true})
     for (const colorScheme of ['light', 'dark']) {
         await page.emulateMedia({colorScheme})
         await page.locator(`html[data-theme="${colorScheme}"]`).waitFor({state: 'attached'})
-        const lock = await border('Lock')
-        assert.match(lock, /^1px solid rgb\(/)
-        assert.equal(await border('Delete'), lock, colorScheme)
+        const boxes = await actions.locator('button').evaluateAll(nodes => nodes.map(node => {
+            const {width, height, top} = node.getBoundingClientRect()
+            return [width, height, top, node.innerText, node.querySelectorAll('svg').length]
+        }))
+
+        assert.equal(boxes.length, 4)
+        for (const box of boxes) {
+            assert.deepEqual(box, [32, 32, boxes[0][2], '', 1], colorScheme)
+        }
     }
 
     await button('Group').click()
@@ -214,7 +220,7 @@ test('style headings never activate the controls they describe', async t => {
     const width = inspector.getByRole('button', {name: '4 px'})
     await dashed.click()
     await width.click()
-    for (const title of ['Stroke style', 'Stroke color', 'Fill', 'Stroke width', 'Opacity']) {
+    for (const title of ['Stroke style', 'Stroke', 'Background', 'Stroke width', 'Edges', 'Opacity']) {
         await inspector.getByText(title, {exact: true}).click()
         assert.equal(await dashed.getAttribute('aria-pressed'), 'true', title)
         assert.equal(await width.getAttribute('aria-pressed'), 'true', title)
@@ -274,7 +280,7 @@ test('the opacity value lines up with its heading and the slider stays inside th
             }
         })
 
-        assert.deepEqual(box, {gaps: [12, 12, 12, 12], left: 0, right: 0, baseline: 0, bottom: '0px'}, String(width))
+        assert.deepEqual(box, {gaps: [12, 12, 12, 12, 12, 12], left: 0, right: 0, baseline: 0, bottom: '0px'}, String(width))
     }
 })
 

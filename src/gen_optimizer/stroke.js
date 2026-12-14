@@ -1,11 +1,12 @@
 import {config} from '../config/config'
 
-export function strokeFields(closed = false) {
+export function strokeFields(closed = false, edges = false) {
     return {
         'config.shapeColor': config.shapeColor,
         ...(closed && {'config.shapeFill': config.shapeFill}),
         'config.shapeBorder': config.shapeBorder,
         'config.pattern': config.pattern,
+        ...(edges && {'config.rounded': config.rounded}),
         'config.opacity': config.opacity,
     }
 }

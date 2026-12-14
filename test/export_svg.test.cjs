@@ -205,3 +205,24 @@ test('PNG and SVG frame imported pen ink outside its nominal box', async t => {
     assert.deepEqual(pixel, [36, 93, 209, 255])
     assert.match(svg, /viewBox="4975 -25 150 150"/)
 })
+
+test('round edges export as a rounded rectangle and four curved diamond tips', async t => {
+    const page = await editor(t)
+    await page.keyboard.press('r')
+    await drag(page, [330, 240], [450, 320])
+    await page.getByRole('button', {name: 'Round', exact: true}).click()
+    await page.keyboard.press('d')
+    await drag(page, [520, 240], [660, 320])
+    await page.keyboard.press('Control+a')
+    await page.keyboard.press('Control+Shift+e')
+    const dialog = page.getByRole('dialog', {name: 'Export image'})
+    await dialog.getByRole('button', {name: 'SVG', exact: true}).click()
+    await dialog.getByRole('button', {name: 'Transparent'}).click()
+    const svg = await saveSVG(page, dialog, 'Whiteboard.svg')
+    const result = await page.evaluate(source => {
+        const doc = new DOMParser().parseFromString(source, 'image/svg+xml')
+        return [doc.querySelector('rect').getAttribute('rx'), doc.querySelector('path').getAttribute('d').match(/C/g).length]
+    }, svg)
+
+    assert.deepEqual(result, ['20', 4])
+})

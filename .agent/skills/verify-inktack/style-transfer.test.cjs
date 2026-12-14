@@ -10,7 +10,7 @@ test('a transparent image transfers its color and width to a line without hiding
     const layers = page.getByRole('region', {name: 'Layers'})
     await layers.getByRole('button', {name: 'tile.png', exact: true}).waitFor()
     await page.getByRole('button', {name: 'Blue', exact: true}).click()
-    await setWidth(page, 5)
+    await setWidth(page, 4)
     await page.getByLabel('Opacity').fill('0')
     await page.locator('#id-canvas').focus()
     await page.keyboard.press('Control+Alt+c')
@@ -19,7 +19,7 @@ test('a transparent image transfers its color and width to a line without hiding
     const original = (await boardPanel(page)).layers
     const [image, line] = original
     assert.equal(image.opacity, 0)
-    assert.equal(image.border, 5)
+    assert.equal(image.border, 4)
     assert.equal(line.opacity, 100)
     assert.equal(line.border, 2)
     assert.notEqual(image.color, line.color)

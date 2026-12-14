@@ -2,6 +2,8 @@ import {innerLabelBox} from './shape_label'
 import GenRect from './gen_rect'
 
 export default class GenCircle extends GenRect {
+    static hasEdges = false
+
     labelBox() {
         return innerLabelBox(this, Math.SQRT1_2)
     }

@@ -80,7 +80,7 @@ test('an arrow within a rotated box follows the box while its label stays horizo
     const page = await editor(t)
     await draw(page, 'r', [350, 220], [650, 380])
     await draw(page, 'a', [400, 300], [600, 300])
-    await page.mouse.click(395, 250)
+    await page.mouse.click(395, 220)
     await quarterTurn(page, 500, 300, 220)
     await verifyInk(page, [[500, 220], [500, 360]], [[450, 300], [550, 300]])
     await page.mouse.dblclick(500, 300)

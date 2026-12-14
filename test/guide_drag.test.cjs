@@ -84,7 +84,7 @@ test('snapping a group on both axes preserves the offset between members', async
     await page.keyboard.press('r')
     await drag(page, [700, 110], [850, 200])
     await page.keyboard.down('Control')
-    await drag(page, [350, 325], [524, 229])
+    await drag(page, [350, 300], [524, 204])
     await page.keyboard.up('Control')
     await page.keyboard.press('Control+Shift+g')
     const {layers} = await boardPanel(page)

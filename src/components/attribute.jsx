@@ -1,10 +1,11 @@
-import {GenComponent, useLayoutEffect, useRef, useState} from '@inktack/gen-optimizer'
+import {GenComponent} from '@inktack/gen-optimizer'
 
+import {icon} from './icons'
 import {Choice} from './choice'
 import {styleProperties} from '../controls/layer_style'
 import {SelectionTypography, Typography} from './typography'
 import {SelectionBar} from './selection_bar'
-import {ImageActions, ImageCrop, ImageEdges} from './image_properties'
+import {ImageActions, ImageCrop} from './image_properties'
 import {ColorControl} from './color_picker'
 import {layerId, layers} from '../scene/layers'
 import {config} from '../config/config'
@@ -39,20 +40,20 @@ function selectionFields(selection) {
     return fields
 }
 
-function StrokeOptions({field, onChange, onFocusOut, children}) {
+function StrokeOptions({field, onChange}) {
     const pattern = field.type === 'pattern'
     const options = pattern ? Object.keys(strokePatterns) : widthPresets
     return (
         <div className="stroke-options" role="group" aria-label={pattern ? field.label : 'Line widths'}
-            aria-description={field.mixed ? 'Mixed' : null} onFocusOut={onFocusOut}>
+            aria-description={field.mixed ? 'Mixed' : null}>
             {options.map(value => {
                 const label = pattern ? value : value + ' px'
                 const mixed = field.mixed && field.values.has(value)
+                const clearBorder = field.min === 0 && !field.mixed && field.value === value
                 const pressed = mixed ? 'mixed' : field.value === value
                 return (
-                    <button key={value} type="button" title={label} value={value} aria-label={label} aria-pressed={pressed}
-                        onMouseDown={onFocusOut ? event => event.preventDefault() : null}
-                        onClick={() => onChange(value)}>
+                    <button key={value} type="button" title={clearBorder ? 'Remove border' : label} value={value} aria-label={label} aria-pressed={pressed}
+                        onClick={() => onChange(clearBorder ? 0 : value)}>
                         <svg width="20" height="16" aria-hidden="true">
                             <path d="M2 8h16" stroke="currentColor" stroke-width={pattern ? 1.6 : value}
                                 stroke-linecap="round" stroke-dasharray={strokePatterns[value]}/>
@@ -60,86 +61,23 @@ function StrokeOptions({field, onChange, onFocusOut, children}) {
                     </button>
                 )
             })}
-            {children}
         </div>
     )
 }
 
-function WidthOptions({field, input, onChange}) {
-    const [open, setOpen] = useState(false)
-    const number = useRef(null)
-    const trigger = useRef(null)
-    useLayoutEffect(() => {
-        if (!open) {
-            return
-        }
-
-        const input = number.current
-        input.focus()
-        input.select()
-        const outside = event => {
-            if (!input.parentElement.contains(event.target)) {
-                input.parentElement.querySelector(':focus')?.blur()
-            }
-        }
-
-        document.addEventListener('pointerdown', outside, {capture: true})
-        return () => document.removeEventListener('pointerdown', outside, {capture: true})
-    }, [open])
-
-    const commit = () => {
-        const target = number.current
-        if (target.value && target.validity.valid && (field.mixed || target.valueAsNumber !== field.value)) {
-            onChange(target.valueAsNumber)
-        } else {
-            target.value = input.value
-        }
-
-        setOpen(false)
-    }
-
-    const leave = event => {
-        if (!event.currentTarget.contains(event.relatedTarget)) {
-            commit()
-        }
-    }
-
-    const choose = value => {
-        if (!open) {
-            onChange(value)
-            return
-        }
-
-        number.current.value = value
-        commit()
-    }
-
-    const finish = event => {
-        if (event.key === 'Enter' || event.key === 'Escape') {
-            event.preventDefault()
-            event.stopPropagation()
-            if (event.key === 'Escape') {
-                number.current.value = ''
-            }
-
-            number.current.blur()
-            queueMicrotask(() => trigger.current?.focus())
-        }
-    }
-
+function Edges({field, onChange}) {
     return (
-        <StrokeOptions field={field} onChange={choose} onFocusOut={open ? leave : null}>
-            <button type="button" ref={trigger} aria-label="Custom width" hidden={open}
-                title={field.mixed ? 'Custom width' : 'Custom width · ' + field.value + ' px'}
-                aria-pressed={!field.mixed && !widthPresets.includes(field.value)}
-                onClick={() => setOpen(true)}>
-                <svg width="20" height="16" aria-hidden="true">
-                    <path d="M4 8h.1M10 8h.1M16 8h.1" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
-                </svg>
-            </button>
-            <input {...input} value={open ? number.current.value : input.value} className="gen-input" ref={number} hidden={!open} step="any"
-                placeholder={field.mixed ? 'Mixed' : null} onKeyDown={finish}/>
-        </StrokeOptions>
+        <div className="stroke-options" role="group" aria-label="Edges">
+            {['Sharp', 'Round'].map(label => {
+                const rounded = label === 'Round'
+                return (
+                    <button key={label} type="button" title={label} aria-label={label}
+                        aria-pressed={field.mixed ? 'mixed' : field.value === rounded} onClick={() => onChange(rounded)}>
+                        {icon(label.toLowerCase())}
+                    </button>
+                )
+            })}
+        </div>
     )
 }
 
@@ -151,12 +89,15 @@ function FieldInput({field, id, fieldKey, name, onChange}) {
         )
     }
 
-    if (field.type === 'pattern') {
+    if (field.type === 'edges') {
+        return <Edges field={field} onChange={onChange}/>
+    }
+
+    if (field.type !== 'range') {
         return <StrokeOptions field={field} onChange={onChange}/>
     }
 
     const {type} = field
-    const mixedWidth = field.mixed && type !== 'range'
     const input = {
         id,
         name,
@@ -166,27 +107,23 @@ function FieldInput({field, id, fieldKey, name, onChange}) {
         autoComplete: 'off',
         min: field.min,
         max: field.max,
-        value: mixedWidth ? '' : field.value,
+        value: field.value,
     }
 
-    if (type === 'range') {
-        const percent = field.mixed ? 'Mixed' : field.value + '%'
-        const apply = ({target}) => onChange(target.valueAsNumber)
-        return (
-            <div className="opacity-slider" style={{'--progress': field.mixed ? '0%' : percent}}>
-                <input {...input} aria-valuetext={percent} onInput={apply} onClick={field.mixed ? apply : null}
-                    onKeyDown={event => {
-                        if (field.mixed && (event.key === 'Home' || event.key === 'End')) {
-                            event.preventDefault()
-                            onChange(event.key === 'Home' ? field.min : field.max)
-                        }
-                    }}/>
-                <span aria-hidden="true">{percent}</span>
-            </div>
-        )
-    }
-
-    return <WidthOptions field={field} input={input} onChange={onChange}/>
+    const percent = field.mixed ? 'Mixed' : field.value + '%'
+    const apply = ({target}) => onChange(target.valueAsNumber)
+    return (
+        <div className="opacity-slider" style={{'--progress': field.mixed ? '0%' : percent}}>
+            <input {...input} aria-valuetext={percent} onInput={apply} onClick={field.mixed ? apply : null}
+                onKeyDown={event => {
+                    if (field.mixed && (event.key === 'Home' || event.key === 'End')) {
+                        event.preventDefault()
+                        onChange(event.key === 'Home' ? field.min : field.max)
+                    }
+                }}/>
+            <span aria-hidden="true">{percent}</span>
+        </div>
+    )
 }
 
 function Property({fieldKey, field, change}) {
@@ -207,11 +144,11 @@ function Property({fieldKey, field, change}) {
 }
 
 function updateDefaults(key, value) {
-    if (inkFields.has(key)) {
+    if (inkFields.has(key) && value !== 'transparent') {
         for (const ink of [config.shapeColor, config.textColor, config.penColor]) {
             ink.default = value
         }
-    } else if (['shapeFill', 'pattern', 'route'].includes(key) || (key === 'opacity' && value > 0)) {
+    } else if (['shapeFill', 'pattern', 'route', 'rounded'].includes(key) || (key === 'opacity' && value > 0)) {
         config[key].default = value
     } else if ((key === 'shapeBorder' || key === 'penWeight') && value > 0) {
         config.shapeBorder.default = config.penWeight.default = value
@@ -231,15 +168,7 @@ export default class Attribute extends GenComponent {
         }
     }
 
-    commitEdit() {
-        this.form.querySelector('.stroke-options:has(input:not([hidden])) :focus')?.blur()
-    }
-
     keyDown = event => {
-        if (event.target.matches('.stroke-options button') && !['Tab', 'Enter', ' ', 'Shift', 'Control', 'Alt', 'Meta'].includes(event.key)) {
-            this.commitEdit()
-        }
-
         if (event.key === 'Escape' && !event.isComposing && this.control.textControl.inputOpen) {
             event.preventDefault()
             event.stopPropagation()
@@ -367,11 +296,11 @@ export default class Attribute extends GenComponent {
             return <ImageCrop control={shapeControl}/>
         }
 
-        const {selection, actions} = props
+        const {selection} = props
         if (selection) {
             return (
                 <>
-                    <SelectionBar selection={selection} actions={actions}/>
+                    <SelectionBar control={shapeControl}/>
                     {!selection.hasLocked && <section className="selection-style">{this.fields(selectionFields(selection))}</section>}
                     <SelectionTypography selection={selection} onChange={this.refresh}/>
                 </>
@@ -381,10 +310,13 @@ export default class Attribute extends GenComponent {
         const shape = shapeControl.single
         return (
             <>
-                {tool === 'image' && <ImageEdges shape={shape} onChange={this.refresh}/>}
                 {this.fields(props)}
-                {tool === 'image' && <ImageActions control={shapeControl} onChange={this.refresh}/>}
                 {shape?.label && !textControl.container && <SelectionTypography selection={shapeControl.selection} onChange={this.refresh}/>}
+                {shape && !textControl.inputOpen && (
+                    <SelectionBar control={shapeControl}>
+                        {tool === 'image' && <ImageActions control={shapeControl} onChange={this.refresh}/>}
+                    </SelectionBar>
+                )}
             </>
         )
     }

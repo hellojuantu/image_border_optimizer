@@ -51,7 +51,7 @@ test('a drag cannot split a group while editing one of its members', async t => 
     await page.keyboard.press('Control+a')
     await page.keyboard.press('Control+g')
     await draw(page, 'o', 660)
-    await page.mouse.dblclick(560, 220)
+    await page.mouse.dblclick(535, 200)
     const labels = page.locator('.layer-label')
     const rows = page.locator('.layer-row')
     assert.deepEqual(await page.locator('.layer-label[aria-pressed=true]').allInnerTexts(), ['Diamond'])

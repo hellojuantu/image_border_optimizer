@@ -1,6 +1,6 @@
 import {GenComponent} from '@inktack/gen-optimizer'
 
-import {mac, shortcutLabel} from '../controls/shortcuts'
+import {shortcutLabel} from '../controls/shortcuts'
 import {icon} from './icons'
 
 import '../public/css/selection.css'
@@ -80,32 +80,61 @@ function Arrangement({axis, count, arrange}) {
     )
 }
 
-function selectionButtons(selection, actions) {
-    const lockKey = shortcutLabel('lock')
-    if (selection.hasLocked) {
-        return [['Unlock', lockKey, true, actions.toggleLock]]
-    }
-
-    return [
-        ['Group', shortcutLabel('group'), selection.canGroup, actions.group],
-        ['Ungroup', shortcutLabel('ungroup'), selection.canUngroup, actions.ungroup],
-        ['Lock', lockKey, true, actions.toggleLock],
-        ['Delete', shortcutLabel('delete'), true, actions.remove],
-    ]
+function ActionButton({label, symbol, shortcut, ...props}) {
+    const title = shortcut ? label + ' (' + shortcutLabel(shortcut) + ')' : label
+    return <button type="button" title={title} aria-label={label} {...props}>{icon(symbol)}</button>
 }
 
-export function SelectionBar({selection, actions}) {
-    const groups = selection.groups.size
-    const buttons = selectionButtons(selection, actions)
+function Layers({control}) {
+    const back = control.canMoveSelection(1)
+    const front = control.canMoveSelection(-1)
     return (
-        <div className="selection-bar">
-            {groups > 1 && !selection.hasLocked && ['x', 'y'].map(axis =>
-                <Arrangement key={axis} axis={axis} count={groups} arrange={actions.arrange}/>)}
-            {buttons.map(([label, shortcut, enabled, run]) => enabled && (
-                <button key={label} type="button" title={label + ' (' + shortcut + ')'} onClick={run}>
-                    {label}{mac && <kbd aria-hidden="true">{shortcut}</kbd>}
-                </button>
-            ))}
+        <div role="group" aria-label="Layers">
+            Layers
+            <div className="image-buttons">
+                <ActionButton label="Send to back" symbol="back" disabled={!back} onClick={() => control.moveSelection(1, {toEdge: true})}/>
+                <ActionButton label="Send backward" symbol="backward" disabled={!back} onClick={() => control.moveSelection(1)}/>
+                <ActionButton label="Bring forward" symbol="forward" disabled={!front} onClick={() => control.moveSelection(-1)}/>
+                <ActionButton label="Bring to front" symbol="front" disabled={!front} onClick={() => control.moveSelection(-1, {toEdge: true})}/>
+            </div>
         </div>
+    )
+}
+
+export function SelectionBar({control, children}) {
+    const {selection} = control
+    const groups = selection.groups.size
+    const locked = selection.hasLocked
+    const arrange = (axis, action) => {
+        selection.arrange(axis, action)
+        control.optimizer.requestDraw()
+    }
+
+    return (
+        <section className="selection-bar">
+            {!locked && groups > 1 && (
+                <div role="group" aria-label="Align">
+                    Align
+                    {['x', 'y'].map(axis => <Arrangement key={axis} axis={axis} count={groups} arrange={arrange}/>)}
+                </div>
+            )}
+            {!locked && <Layers control={control}/>}
+            <div role="group" aria-label="Actions">
+                Actions
+                <div className="image-buttons">
+                    {!locked && <ActionButton label="Duplicate" symbol="copy" shortcut="duplicate" onClick={() => control.duplicateSelection()}/>}
+                    {!locked && selection.canGroup && (
+                        <ActionButton label="Group" symbol="group" shortcut="group" onClick={() => control.changeGrouping(true)}/>
+                    )}
+                    {!locked && selection.canUngroup && (
+                        <ActionButton label="Ungroup" symbol="ungroup" shortcut="ungroup" onClick={() => control.changeGrouping(false)}/>
+                    )}
+                    <ActionButton label={locked ? 'Unlock' : 'Lock'} symbol={locked ? 'unlock' : 'lock'}
+                        shortcut="lock" onClick={() => control.toggleLock()}/>
+                    {!locked && <ActionButton label="Delete" symbol="delete" shortcut="delete" onClick={() => control.deleteSelection()}/>}
+                </div>
+                {children && <div className="image-actions">{children}</div>}
+            </div>
+        </section>
     )
 }

@@ -18,8 +18,8 @@ node --test test/board.test.cjs test/canvas_frames.test.cjs test/edges.test.cjs
 ```
 
 1. Check that **Zoom to selection** is disabled. Choose **Zoom in** for 125%. Reopen the menu and press End to focus **Reset zoom**. Escape closes the menu and focuses the percentage button. Shift+0 restores 100% and Undo stays disabled.
-2. Draw a 160 × 90 rectangle. Shift+2 centers it and enlarges it above 100%. Shift+1 fits the whole drawing at 100%. Repeat Shift+2, focus the stroke width field and press Shift+0. Zoom stays unchanged.
-3. Close the width field and reset to 100%. Press V, hold Space and drag 80 pixels right and 40 down. Release Space and select the rectangle at its new screen position. Pan back with Hand. Scroll vertically and use Shift+wheel to pan horizontally. Ctrl+wheel over a corner keeps that corner under the pointer while zooming. One Undo removes the rectangle.
+2. Draw a filled 160 × 90 rectangle. Shift+2 centers it and enlarges it above 100%. Shift+1 fits the whole drawing at 100%. Repeat Shift+2, open the stroke picker, focus **Hex color** and press Shift+0. Zoom stays unchanged.
+3. Dismiss the picker with Escape and reset to 100%. Press V, hold Space and drag 80 pixels right and 40 down. Release Space and select the rectangle at its new screen position. Pan back with Hand. Scroll vertically and use Shift+wheel to pan horizontally. Ctrl+wheel over a corner keeps that corner under the pointer while zooming. One Undo removes the rectangle.
 4. Set the first canvas to 125%. Create a second canvas and import a 1600 × 800 image at 1280 × 720. It fits below 100%. Pan, zoom in once and record the percentage. Switch back for 125%, reopen the second canvas and reload. Its position and recorded zoom persist.
 5. On a touch screen at 100% draw a rectangle and select Text. Place two fingers 200 pixels apart across a rectangle and spread them to 400 pixels apart. Expect 200% with the same point between the fingers and no text editor. Move both fingers together to pan without changing zoom.
 

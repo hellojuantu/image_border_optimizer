@@ -10,7 +10,7 @@ test('committing a custom or preset HEX keeps keyboard focus on the same stroke 
     const original = await trigger.elementHandle()
     const hex = page.getByLabel('Hex color')
     await trigger.press('Enter')
-    for (const color of ['#123456', '#245dd1']) {
+    for (const color of ['#123456', '#1971c2']) {
         await hex.fill(color)
         await hex.press('Enter')
         assert.equal(await trigger.getAttribute('value'), color)
@@ -101,4 +101,95 @@ test('keyboard focus moves visibly between mixed stroke styles', async t => {
         assert.equal(await focused.getAttribute('title'), 'Solid')
         assert.ok(!dashed.equals(await styles.screenshot()), colorScheme)
     }
+})
+
+test('palette keys, shades and pinned top picks keep stroke and fill independent', async t => {
+    const page = await editor(t)
+    await page.keyboard.press('r')
+    await drag(page, [350, 180], [490, 260])
+    const stroke = page.getByLabel('Stroke color')
+    await stroke.click()
+    const picker = page.getByRole('dialog', {name: 'Custom color'})
+    assert.equal(await picker.getByRole('group', {name: 'Colors'}).getByRole('button').count(), 15)
+    await page.keyboard.press('c')
+    assert.equal(await stroke.getAttribute('value'), '#f08c00')
+    await page.keyboard.press('Shift+3')
+    assert.equal(await stroke.getAttribute('value'), '#ffd43b')
+    const shade = picker.getByRole('button', {name: 'Shade 3'})
+    assert.equal(await shade.getAttribute('aria-pressed'), 'true')
+    assert.equal(await shade.evaluate(node => getComputedStyle(node).backgroundColor), 'rgb(255, 212, 59)')
+    const first = page.locator('.ink-palette button').first()
+    await shade.dragTo(first)
+    await page.keyboard.press('Escape')
+    assert.equal(await first.getAttribute('value'), '#ffd43b')
+    await page.reload()
+    await page.locator('.layer-label').click()
+    assert.equal(await first.getAttribute('value'), '#ffd43b')
+    const fill = page.getByRole('button', {name: 'Fill', exact: true})
+    await fill.click()
+    await page.keyboard.press('s')
+    await page.keyboard.press('Shift+2')
+    assert.equal(await fill.getAttribute('value'), '#a5d8ff')
+    await page.keyboard.press('q')
+    assert.equal(await fill.getAttribute('value'), 'none')
+    assert.equal(await stroke.getAttribute('value'), '#ffd43b')
+})
+
+test('the eyedropper is centered in its own cell and applies a sampled color', async t => {
+    const page = await editor(t, () => {
+        window.EyeDropper = class {
+            async open() {
+                return {sRGBHex: '#365172'}
+            }
+        }
+    })
+
+    await page.keyboard.press('r')
+    const stroke = page.getByLabel('Stroke color')
+    await stroke.click()
+    const dropper = page.getByRole('button', {name: 'Pick color from screen'})
+    for (const width of [1280, 780]) {
+        await page.setViewportSize({width, height: 680})
+        const spacing = await dropper.evaluate(async node => {
+            await new Promise(requestAnimationFrame)
+            const button = node.getBoundingClientRect()
+            const icon = node.querySelector('svg').getBoundingClientRect()
+            const input = node.closest('.hex-input').querySelector('input').getBoundingClientRect()
+            return {
+                overlap: input.right > button.left,
+                horizontal: [icon.left - button.left, button.right - icon.right],
+                vertical: [icon.top - button.top, button.bottom - icon.bottom],
+            }
+        })
+
+        assert.deepEqual(spacing, {overlap: false, horizontal: [12, 12], vertical: [7, 7]})
+        assert.equal(await page.locator('.color-picker > small').count(), 0)
+    }
+
+    await dropper.click()
+    assert.equal(await stroke.getAttribute('value'), '#365172')
+})
+
+test('arrow navigation keeps the active shade and transparent stroke preserves the fill', async t => {
+    const page = await editor(t)
+    await page.keyboard.press('r')
+    await page.getByRole('button', {name: 'Fill Sky'}).click()
+    await drag(page, [340, 150], [520, 310])
+    const trigger = page.getByLabel('Stroke color')
+    await trigger.click()
+    await page.keyboard.press('c')
+    await page.keyboard.press('Shift+2')
+    await page.keyboard.press('ArrowRight')
+    assert.equal(await trigger.getAttribute('value'), '#ffd43b')
+    await page.keyboard.press('w')
+    await page.keyboard.press('v')
+    assert.equal(await trigger.getAttribute('value'), '#ffa94d')
+    await page.keyboard.press('ArrowRight')
+    assert.equal(await trigger.getAttribute('value'), '#ff8787')
+    await page.keyboard.press('q')
+    await page.keyboard.press('Escape')
+    await page.reload()
+    await page.locator('.layer-label').click()
+    assert.equal(await trigger.getAttribute('value'), 'transparent')
+    assert.equal(await page.getByRole('button', {name: 'Fill', exact: true}).getAttribute('value'), '#a5d8ff')
 })

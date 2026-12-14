@@ -1,7 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
-const {openWidth, setWidth, editor, drag} = require('../test-support/editor.cjs')
+const {setWidth, editor, drag} = require('../test-support/editor.cjs')
 
 const button = (page, name) => page.getByRole('button', {name, exact: true})
 
@@ -23,7 +23,7 @@ test('paste a style snapshot onto a mixed group as one edit, respecting locks an
     await drag(page, [550, 150], [710, 260])
     await button(page, 'Red').click()
     await button(page, 'Fill Mint').click()
-    await setWidth(page, 6)
+    await setWidth(page, 4)
     await page.getByLabel('Opacity').fill('50')
     await button(page, 'Dashed').click()
     const [{color, fill, border, pattern, opacity}] = await layers(page)
@@ -36,8 +36,9 @@ test('paste a style snapshot onto a mixed group as one edit, respecting locks an
     assert.deepEqual(await layers(page), locked)
     await page.keyboard.press('Control+Shift+l')
     const original = await layers(page)
-    const width = page.getByLabel('Stroke width')
-    await (await openWidth(page)).press('Control+Alt+v')
+    await button(page, 'Stroke color').click()
+    await page.getByLabel('Hex color').press('Control+Alt+v')
+    await page.keyboard.press('Escape')
     await page.locator('#id-canvas').focus()
     assert.deepEqual(await layers(page), original)
     await page.keyboard.press('Control+Alt+v')
@@ -45,7 +46,7 @@ test('paste a style snapshot onto a mixed group as one edit, respecting locks an
     const [source, line, ellipse] = original
     const pasted = [source, {...line, ...style}, {...ellipse, ...style, fill}]
     assert.deepEqual(await layers(page), pasted)
-    assert.equal(await width.inputValue(), '6')
+    assert.equal(await button(page, '4 px').getAttribute('aria-pressed'), 'true')
     await page.keyboard.press('Control+z')
     assert.deepEqual(await layers(page), original)
     await page.keyboard.press('Control+Shift+z')

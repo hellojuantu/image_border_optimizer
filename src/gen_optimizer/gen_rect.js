@@ -5,8 +5,14 @@ import {config} from '../config/config'
 import {applyStroke, strokeFields} from './stroke'
 
 export default class GenRect extends GenBox {
+    static hasEdges = true
+
     constructor(scene, x, y) {
         super(scene, x, y)
+        if (this.constructor.hasEdges) {
+            this.rounded = config.rounded.value
+        }
+
         this.nodeId = newId()
         this.fill = config.shapeFill.value
         this.pattern = config.pattern.value
@@ -14,10 +20,14 @@ export default class GenRect extends GenBox {
     }
 
     static configAttribute() {
-        return strokeFields(true)
+        return strokeFields(true, this.hasEdges)
     }
 
     selected() {
+        if (this.constructor.hasEdges) {
+            config.rounded.value = this.rounded
+        }
+
         config.pattern.value = this.pattern
         config.opacity.value = this.opacity
         return super.selected()
@@ -27,12 +37,73 @@ export default class GenRect extends GenBox {
         return innerLabelBox(this)
     }
 
+    get cornerRadius() {
+        return Math.min(32, this.w / 4, this.h / 4)
+    }
+
+    pointInFrame(x, y) {
+        if (!this.rounded) {
+            return super.pointInFrame(x, y)
+        }
+
+        const path = new Path2D()
+        this.outline(path, 0)
+        this.context.save()
+        this.context.resetTransform()
+        const hit = this.context.isPointInPath(path, x, y)
+        this.context.restore()
+        return hit
+    }
+
     outline(context, inset) {
+        if (this.rounded) {
+            context.roundRect(this.x + inset, this.y + inset, this.w - inset * 2, this.h - inset * 2, this.cornerRadius)
+            return
+        }
+
         context.rect(this.x + inset, this.y + inset, this.w - inset * 2, this.h - inset * 2)
     }
 
     get tiny() {
         return Math.min(this.w, this.h) <= 2 * this.border
+    }
+
+    get hollow() {
+        return this.fill === 'none' && !this.label && !this.tiny
+    }
+
+    outlinePath() {
+        const path = new Path2D()
+        this.outline(path, this.border / 2)
+        return path
+    }
+
+    inSelectionBox(x, y) {
+        return super.pointInFrame(x, y)
+    }
+
+    pointInShapeFrame(x, y, {includeInterior = false} = {}) {
+        if (includeInterior || this.tiny) {
+            return this.pointInFrame(x, y)
+        }
+
+        const radius = Math.max(this.border / 2 + 0.1, 6.8 / (config.zoom.value / 100))
+        if (x < this.x - radius || x > this.x + this.w + radius || y < this.y - radius || y > this.y + this.h + radius) {
+            return false
+        }
+
+        if (!this.hollow && this.pointInFrame(x, y)) {
+            return true
+        }
+
+        const {context} = this
+        context.save()
+        context.resetTransform()
+        context.lineWidth = 2 * radius
+        context.lineJoin = 'round'
+        const hit = context.isPointInStroke(this.outlinePath(), x, y)
+        context.restore()
+        return hit
     }
 
     draw(context = this.context) {

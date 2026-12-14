@@ -96,6 +96,7 @@ export default class GenImage extends GenBox {
         return {
             'config.shapeBorder': {...config.shapeBorder, min: 0, default: 0},
             'config.shapeColor': {...config.shapeColor},
+            'config.rounded': {...config.rounded},
             'config.opacity': {...config.opacity, default: 100},
         }
     }
@@ -104,6 +105,7 @@ export default class GenImage extends GenBox {
         const fields = GenImage.configAttribute()
         fields['config.shapeBorder'].value = this.border
         fields['config.shapeColor'].value = this.color
+        fields['config.rounded'].value = this.rounded
         fields['config.opacity'].value = this.opacity
         return fields
     }

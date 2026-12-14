@@ -95,15 +95,8 @@ async function saveCanvasPng(page, index) {
     return file
 }
 
-async function openWidth(page) {
-    await page.getByRole('button', {name: 'Custom width'}).click()
-    return page.getByRole('spinbutton', {name: /^(Stroke|Pen) width$/})
-}
-
 async function setWidth(page, value) {
-    const input = await openWidth(page)
-    await input.fill(String(value))
-    await input.press('Enter')
+    await page.getByRole('button', {name: value + ' px', exact: true}).click()
 }
 
 async function boardPanel(page) {
@@ -155,4 +148,4 @@ async function setGrid(page, value) {
     await page.keyboard.press('Escape')
 }
 
-module.exports = {editor, openWidth, setWidth, saveCanvasPng, saveAllCanvases, boardPanel, command, choose, setGrid, zoomAction, zoomPercent, setZoom, drag: dragOnCanvas, mouseInput, getBrowser: () => browser}
+module.exports = {editor, setWidth, saveCanvasPng, saveAllCanvases, boardPanel, command, choose, setGrid, zoomAction, zoomPercent, setZoom, drag: dragOnCanvas, mouseInput, getBrowser: () => browser}

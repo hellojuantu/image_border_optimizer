@@ -1,6 +1,6 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
-const {editor, command, drag, boardPanel, openWidth} = require('../test-support/editor.cjs')
+const {editor, command, drag, boardPanel, setWidth} = require('../test-support/editor.cjs')
 
 async function paste(page) {
     await page.mouse.click(350, 430, {button: 'right'})
@@ -27,7 +27,7 @@ async function finishPaste(page) {
 
 test('late paste preserves the target of an open layer menu', async t => {
     const page = await pendingPaste(t)
-    await page.mouse.click(400, 220, {button: 'right'})
+    await page.mouse.click(340, 220, {button: 'right'})
     const remove = page.getByRole('menuitem', {name: 'Delete', exact: true})
     await remove.waitFor()
     await finishPaste(page)
@@ -51,15 +51,12 @@ test('late paste preserves text input and focus', async t => {
     assert.deepEqual(await page.locator('.layer-label').allInnerTexts(), ['part', 'Rectangle'])
 })
 
-test('late paste keeps pending width on its original shape', async t => {
+test('late paste keeps the chosen width on its original shape', async t => {
     const page = await pendingPaste(t)
     await page.locator('.layer-label').click()
-    const width = await openWidth(page)
-    await width.fill('18')
+    await setWidth(page, 4)
     await finishPaste(page)
-    await width.and(page.locator(':focus')).waitFor()
-    await page.keyboard.press('Enter')
-    assert.equal((await boardPanel(page)).layers.at(-1).border, 18)
+    assert.equal((await boardPanel(page)).layers.at(-1).border, 4)
 })
 
 test('late paste closes an outdated search', async t => {

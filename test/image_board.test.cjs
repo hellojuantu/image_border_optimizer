@@ -114,7 +114,7 @@ test('pasting a transparent image style keeps non-image strokes visible', async 
     const [, image, rect] = (await save(page)).data.panels[0].layers
     await page.keyboard.press('Control+a')
     await page.keyboard.press('Control+Alt+v')
-    const [, pasted, unchanged] = (await save(page)).data.panels[0].layers
+    const [, pasted, roundedRect] = (await save(page)).data.panels[0].layers
     assert.deepEqual(pasted, {...image, rounded: true, opacity: 0})
-    assert.deepEqual(unchanged, rect)
+    assert.deepEqual(roundedRect, {...rect, rounded: true})
 })

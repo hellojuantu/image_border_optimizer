@@ -53,13 +53,17 @@ function string(value) {
     return value
 }
 
-function color(value) {
+function color(value, allowTransparent = false) {
+    if (allowTransparent && value === 'transparent') {
+        return value
+    }
+
     check(/^#[a-f0-9]{6}$/i.test(string(value)))
     return value
 }
 
 function textStyle({text, font, color: ink, textAlign, verticalAlign}, type) {
-    const style = {text: string(text), font: string(font), color: color(ink)}
+    const style = {text: string(text), font: string(font), color: color(ink, true)}
     if (textAlign !== undefined) {
         check(['left', 'center', 'right'].includes(textAlign))
         style.textAlign = textAlign
@@ -108,7 +112,7 @@ export function checkBindings(layers) {
 
 function readLayer(layer, source) {
     const {type, groupIds, locked, nodeId, vertices, fill, label, route, fromBinding, toBinding} = layer
-    const record = {type, color: color(layer.color)}
+    const record = {type, color: color(layer.color, true)}
     check(Array.isArray(groupIds) && new Set(groupIds).size === groupIds.length)
     record.groupIds = groupIds.map(string)
 
@@ -134,9 +138,14 @@ function readLayer(layer, source) {
     }
 
     record.border = number(layer.border, type === 'image' ? 0 : 1, config.shapeBorder.max)
+    if (layer.rounded !== undefined && ['rect', 'diamond', 'image'].includes(type)) {
+        check(typeof layer.rounded === 'boolean')
+        record.rounded = layer.rounded
+    }
+
     if (type === 'image') {
         record.source = source(layer.source)
-        for (const key of ['flipX', 'flipY', 'rounded']) {
+        for (const key of ['flipX', 'flipY']) {
             if (layer[key] !== undefined) {
                 check(typeof layer[key] === 'boolean')
                 record[key] = layer[key]

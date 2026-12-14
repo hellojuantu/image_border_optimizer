@@ -1,6 +1,6 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
-const {openWidth, setZoom, zoomPercent, editor, drag} = require('../test-support/editor.cjs')
+const {setZoom, zoomPercent, editor, drag} = require('../test-support/editor.cjs')
 
 const menu = page => page.locator('[data-zoom-menu]')
 const options = page => page.locator('#zoom-options')
@@ -31,6 +31,7 @@ test('zoom menu shows only commands and returns focus without adding a history e
 test('zoom to selection centers the selection, respects input focus and leaves edits intact', async t => {
     const page = await editor(t)
     await page.keyboard.press('r')
+    await page.getByRole('button', {name: 'Fill Sky'}).click()
     await drag(page, [330, 210], [490, 300])
     await menu(page).press('ArrowUp')
     await page.getByRole('button', {name: 'Zoom to selection'}).click()
@@ -44,7 +45,9 @@ test('zoom to selection centers the selection, respects input focus and leaves e
     assert.equal(await zoomPercent(page), '100')
     await page.keyboard.press('Shift+2')
     assert.equal(await zoomPercent(page), enlarged)
-    await (await openWidth(page)).press('Shift+0')
+    await page.getByLabel('Stroke color').click()
+    await page.getByLabel('Hex color').press('Shift+0')
+    await page.keyboard.press('Escape')
     assert.equal(await zoomPercent(page), enlarged)
     await page.getByTitle('Undo').click()
     assert.equal(await page.locator('.layer-label').count(), 0)

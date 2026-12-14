@@ -1,7 +1,7 @@
 import {textAlignment} from '../gen_optimizer/gen_text'
 
-export const styleProperties = {shapeColor: 'color', shapeFill: 'fill', shapeBorder: 'border', pattern: 'pattern', opacity: 'opacity'}
-const properties = [...Object.values(styleProperties), 'rounded']
+export const styleProperties = {shapeColor: 'color', shapeFill: 'fill', shapeBorder: 'border', pattern: 'pattern', rounded: 'rounded', opacity: 'opacity'}
+const properties = Object.values(styleProperties)
 
 export function copyStyle(shape) {
     const style = {fromImage: Boolean(shape.image)}

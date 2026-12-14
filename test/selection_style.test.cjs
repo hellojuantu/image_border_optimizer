@@ -1,7 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
-const {openWidth, setWidth, editor, drag} = require('../test-support/editor.cjs')
+const {setWidth, editor, drag} = require('../test-support/editor.cjs')
 
 const button = (page, name) => page.getByRole('button', {name, exact: true})
 
@@ -21,11 +21,10 @@ async function pair(page) {
 test('mixed selection styles show differences and apply each change in one undo step', async t => {
     const page = await editor(t)
     await pair(page)
-    const width = page.getByLabel('Stroke width')
     const opacity = page.getByLabel('Opacity')
     await button(page, 'Red').click()
     await button(page, 'Fill Mint').click()
-    await setWidth(page, 6)
+    await setWidth(page, 4)
     await button(page, 'Dashed').click()
     await opacity.fill('50')
     await page.locator('.layer-label').last().click({modifiers: ['Shift']})
@@ -33,8 +32,8 @@ test('mixed selection styles show differences and apply each change in one undo 
     const color = button(page, 'Stroke color')
     assert.equal(await color.getAttribute('aria-description'), 'Mixed')
     assert.equal(await button(page, 'Fill').getAttribute('aria-description'), 'Mixed')
-    assert.equal(await width.inputValue(), '')
-    assert.equal(await width.getAttribute('placeholder'), 'Mixed')
+    assert.equal(await button(page, '4 px').getAttribute('aria-pressed'), 'mixed')
+    assert.equal(await button(page, '2 px').getAttribute('aria-pressed'), 'mixed')
     assert.equal(await opacity.getAttribute('aria-valuetext'), 'Mixed')
     assert.equal(await button(page, 'Solid').getAttribute('aria-pressed'), 'mixed')
     assert.equal(await button(page, 'Dashed').getAttribute('aria-pressed'), 'mixed')
@@ -72,20 +71,20 @@ test('group styles preserve free text and affect only supported shape and line f
     await button(page, 'Dotted').click()
     await page.getByLabel('Opacity').fill('61')
     const changed = await layers(page)
-    const color = '#245dd1'
+    const color = '#1971c2'
     assert.deepEqual(changed, original.map(layer => {
         if (layer.type === 'text') {
             return {...layer, color}
         }
 
         const style = {...layer, color, border: 4, pattern: 'Dotted', opacity: 61}
-        return layer.type === 'line' ? style : {...style, fill: '#dceaff'}
+        return layer.type === 'line' ? style : {...style, fill: '#a5d8ff'}
     }))
 
     await page.reload()
     await page.locator('.layer-label').first().click()
     assert.equal(await button(page, 'Fill Sky').getAttribute('aria-pressed'), 'true')
-    assert.equal(await page.getByLabel('Stroke width').inputValue(), '4')
+    assert.equal(await page.getByRole('button', {name: '4 px'}).getAttribute('aria-pressed'), 'true')
     assert.equal(await page.getByLabel('Opacity').getAttribute('aria-valuetext'), '61%')
     await button(page, 'Lock').click()
     assert.equal(await page.locator('.gen-attribute .property-row').count(), 0)
@@ -96,12 +95,10 @@ test('group styles preserve free text and affect only supported shape and line f
 test('stroke presets follow exact widths, mixed selections and undo', async t => {
     const page = await editor(t)
     await pair(page)
-    const width = page.getByLabel('Stroke width')
     const thick = button(page, '4 px')
     const medium = button(page, '2 px')
     assert.equal(await medium.getAttribute('aria-pressed'), 'true')
     await thick.click()
-    assert.equal(await width.inputValue(), '4')
     assert.equal(await thick.getAttribute('aria-pressed'), 'true')
     await page.keyboard.press('Control+a')
     assert.equal(await thick.getAttribute('aria-pressed'), 'mixed')
@@ -112,25 +109,23 @@ test('stroke presets follow exact widths, mixed selections and undo', async t =>
     await button(page, 'Undo').click()
     assert.deepEqual(await layers(page), original)
     await page.keyboard.press('Control+a')
-    await setWidth(page, 1.5)
-    assert.equal(await width.inputValue(), '1.5')
+    await setWidth(page, 1)
+    assert.deepEqual((await layers(page)).map(layer => layer.border), [1, 1])
     assert.equal(await medium.getAttribute('aria-pressed'), 'false')
     await setWidth(page, 2)
     assert.equal(await medium.getAttribute('aria-pressed'), 'true')
 })
 
 for (const method of ['click', 'keyboard', 'tap']) {
-    test(method + ' on a stroke preset replaces a pending custom width in one undo step', async t => {
+    test(method + ' on a stroke preset applies to all selected shapes in one undo step', async t => {
         const page = await editor(t, null, {hasTouch: method === 'tap'})
         await pair(page)
         const thick = button(page, '4 px')
         await thick.click()
         await page.keyboard.press('Control+a')
         assert.equal(await thick.getAttribute('aria-pressed'), 'mixed')
-        await (await openWidth(page)).pressSequentially('8')
         if (method === 'keyboard') {
-            await page.keyboard.press('Shift+Tab')
-            await page.keyboard.press('Enter')
+            await thick.press('Enter')
         } else {
             await thick[method]()
         }
@@ -138,28 +133,40 @@ for (const method of ['click', 'keyboard', 'tap']) {
         assert.equal(await page.locator('.layer-label[aria-pressed=true]').count(), 2)
         assert.deepEqual((await layers(page)).map(layer => layer.border), [4, 4])
         assert.equal(await thick.getAttribute('aria-pressed'), 'true')
-        assert.equal(await button(page, 'Custom width').getAttribute('title'), 'Custom width · 4 px')
         await button(page, 'Undo').click()
         assert.deepEqual((await layers(page)).map(layer => layer.border), [4, 2])
     })
 }
 
-test('custom width commits the entire number and discards cancelled or invalid input', async t => {
+test('shape, line and pen widths only offer three presets', async t => {
+    const page = await editor(t)
+    for (const tool of ['r', 'd', 'o', 'a', 'l', 'p']) {
+        await page.keyboard.press(tool)
+        const widths = page.getByRole('group', {name: 'Line widths'})
+        assert.deepEqual(await widths.locator('button').evaluateAll(nodes => nodes.map(node => node.value)), ['1', '2', '4'])
+        assert.equal(await widths.locator('input').count(), 0)
+    }
+})
+
+test('inspector layer and action icons operate on the selected shapes as a unit', async t => {
     const page = await editor(t)
     await pair(page)
-    await button(page, '4 px').click()
-    for (const [value, key] of [['25', 'Enter'], ['12', 'Escape']]) {
-        const input = await openWidth(page)
-        await input.pressSequentially(value)
-        await input.press(key)
-        assert.equal(await button(page, '4 px').getAttribute('aria-pressed'), 'true', value)
-    }
-
-    const width = await openWidth(page)
-    await width.pressSequentially('1.005')
-    await width.press('Enter')
-    assert.equal(await (await openWidth(page)).inputValue(), '1.005')
-    await width.press('Escape')
-    await button(page, 'Undo').click()
-    assert.deepEqual((await layers(page)).map(layer => layer.border), [4, 2])
+    const press = name => page.locator('.selection-bar').getByRole('button', {name, exact: true}).click()
+    const order = () => page.locator('.layer-label').allInnerTexts()
+    await press('Send to back')
+    assert.deepEqual(await order(), ['Rectangle', 'Ellipse'])
+    await press('Bring forward')
+    assert.deepEqual(await order(), ['Ellipse', 'Rectangle'])
+    await page.keyboard.press('Control+a')
+    await press('Group')
+    await press('Duplicate')
+    assert.deepEqual(await order(), ['Ellipse', 'Rectangle', 'Ellipse', 'Rectangle'])
+    await press('Lock')
+    assert.equal(await page.locator('.selection-bar button').count(), 1)
+    await press('Unlock')
+    await press('Ungroup')
+    await press('Delete')
+    assert.deepEqual(await order(), ['Ellipse', 'Rectangle'])
+    await page.keyboard.press('Control+z')
+    assert.equal((await order()).length, 4)
 })

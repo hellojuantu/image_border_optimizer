@@ -92,18 +92,7 @@ export default class ShapeControls extends GenControls {
     showProperties() {
         this.scene.getComponent('layers').buildWith()
         if (this.selection.items.size > 1 || this.selection.hasLocked) {
-            const actions = {
-                arrange: (axis, action) => {
-                    this.selection.arrange(axis, action)
-                    this.optimizer.requestDraw()
-                },
-                toggleLock: () => this.toggleLock(),
-                group: () => this.changeGrouping(true),
-                ungroup: () => this.changeGrouping(false),
-                remove: () => this.deleteSelection(),
-            }
-
-            this.scene.getComponent('attribute').buildWith({selection: this.selection, actions})
+            this.scene.getComponent('attribute').buildWith({selection: this.selection})
         } else {
             const fields = this.single?.selected() ?? this.scene.page.toolFields()
             this.scene.getComponent('attribute').buildWith(fields)
@@ -135,8 +124,18 @@ export default class ShapeControls extends GenControls {
 
     selectionTarget(x, y, {includeLocked = true} = {}) {
         const shape = this.pointInShape(x, y, {includeLocked})
-        if (shape || this.selection.items.size < 2 || (!includeLocked && this.selection.hasLocked)) {
+        if (shape || !this.selection.items.size || (!includeLocked && this.selection.hasLocked)) {
             return shape
+        }
+
+        const single = this.single
+        if (single) {
+            if (!single.inSelectionBox) {
+                return null
+            }
+
+            const point = localPoint(single, x, y)
+            return single.inSelectionBox(point.x, point.y) ? single : null
         }
 
         const {x: left, y: top, w, h} = this.selection.bounds()
@@ -562,14 +561,14 @@ export default class ShapeControls extends GenControls {
         })
     }
 
-    pointInShape(x, y, {includeLocked = true} = {}) {
+    pointInShape(x, y, {includeLocked = true, includeInterior = false} = {}) {
         for (const shape of this.shapes) {
             if ((!includeLocked && shape.locked) || shape.isDeleted() || shape.editing) {
                 continue
             }
 
             const point = localPoint(shape, x, y)
-            if (shape.pointInShapeFrame(point.x, point.y)) {
+            if (shape.pointInShapeFrame(point.x, point.y, {includeInterior})) {
                 return shape
             }
         }

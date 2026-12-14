@@ -87,7 +87,6 @@ export default class MainScene extends GenScene {
 
     unmount() {
         this.page.cancelGesture()
-        this.getComponent('attribute').commitEdit()
         this.saveDraft?.()
         this.page.textControl.closeInput()
         this.message.unmount()

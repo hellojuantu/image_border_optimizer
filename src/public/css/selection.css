@@ -18,69 +18,38 @@
 
 .selection-bar {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
+    gap: 12px;
+    color: var(--muted);
     font-size: 13px;
-    color: var(--muted);
 }
 
-.selection-bar > div, .selection-bar > button:first-of-type:nth-last-of-type(odd) {
-    grid-column: 1 / -1;
-}
-
-.selection-bar button {
+.selection-bar .image-buttons:not(.image-link), .arrangement {
     display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 6px;
+}
+
+.selection-bar .image-buttons:not(.image-link) button, .arrangement button {
+    width: var(--control-height);
     height: var(--control-height);
-    padding: 0 9px;
-    border: 1px solid var(--line);
-    border-radius: 6px;
-    background: white;
-    cursor: pointer;
 }
 
-.selection-bar kbd {
-    margin-left: auto;
-    color: var(--muted);
-    font: 12px system-ui, sans-serif;
-    white-space: nowrap;
-}
-
-@media (max-width: 930px) {
-    .selection-bar kbd {
-        display: none;
-    }
-}
-
-.selection-bar button:enabled:hover {
-    background: #f1f4f9;
-}
-
-.selection-bar > button:last-child:not(:only-of-type) {
-    color: #b22828;
-}
-
-.selection-bar > button:last-child:not(:only-of-type):enabled:hover {
-    background: #fff0ee;
-}
-
-.arrangement {
-    display: grid;
-    grid-auto-flow: column;
-    grid-auto-columns: minmax(0, 1fr);
-    gap: 4px;
+.selection-bar button[aria-label=Delete] {
+    color: var(--danger, #b22828);
 }
 
 .arrangement button {
-    justify-content: center;
+    display: grid;
+    place-items: center;
     padding: 0;
     border: 0;
+    border-radius: 6px;
     background: var(--control-bg);
+    cursor: pointer;
 }
 
-.selection-bar .arrangement button:enabled:hover {
+.arrangement button:hover {
     background: var(--active-bg);
     color: var(--accent);
 }
@@ -121,9 +90,4 @@
     .layer-menu[role=menu] kbd {
         display: none;
     }
-}
-
-.selection-style {
-    border-top: 1px solid var(--divider);
-    padding-top: 12px;
 }

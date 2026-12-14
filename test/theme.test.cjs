@@ -87,7 +87,7 @@ test('dark ink and map preserve inserted pixels, board data, PNG bytes and undo 
     const board = () => download(page, () => page.keyboard.press('Control+s'))
     const original = await png()
     const data = await board()
-    assert.deepEqual(await pixel(canvas, 387, 141), [32, 33, 36, 255])
+    assert.deepEqual(await pixel(canvas, 387, 141), [30, 30, 30, 255])
     assert.deepEqual(await pixel(map, 2, 2), [255, 255, 255, 255])
     await menu(page).click()
     await mode(page, 'Dark').check()

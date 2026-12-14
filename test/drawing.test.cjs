@@ -1,6 +1,6 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
-const {setWidth, boardPanel, editor, drag} = require('../test-support/editor.cjs')
+const {setWidth, setZoom, boardPanel, editor, drag} = require('../test-support/editor.cjs')
 
 function tool(page, name) {
     return page.getByRole('group', {name: 'Drawing tools'}).getByRole('button', {name, exact: true}).click()
@@ -9,7 +9,7 @@ function tool(page, name) {
 test('pen strokes remain separate, editable layers after a resize and reload', async t => {
     const page = await editor(t)
     await tool(page, 'Pen')
-    await setWidth(page, 6)
+    await setWidth(page, 4)
     await drag(page, [360, 180], [440, 260])
     await drag(page, [360, 260], [440, 180])
     const rows = page.locator('.layer-label')
@@ -21,13 +21,13 @@ test('pen strokes remain separate, editable layers after a resize and reload', a
     await canvas.click({position: {x: 375, y: 195}})
     assert.equal(await rows.last().getAttribute('aria-pressed'), 'true')
     await drag(page, [440, 260], [520, 260])
-    await setWidth(page, 9)
+    await setWidth(page, 1)
     await page.reload()
     await rows.last().click()
     assert.deepEqual((await boardPanel(page)).layers.map(layer => layer.w), [80, 160])
-    assert.equal(await page.getByLabel('Stroke width').inputValue(), '9')
+    assert.equal(await page.getByRole('button', {name: '1 px'}).getAttribute('aria-pressed'), 'true')
     await rows.first().click()
-    assert.equal(await page.getByLabel('Stroke width').inputValue(), '6')
+    assert.equal(await page.getByRole('button', {name: '4 px'}).getAttribute('aria-pressed'), 'true')
 })
 
 test('diamond corners miss and a continuous eraser gesture removes crossed layers', async t => {
@@ -103,4 +103,86 @@ test('Shift draws squares and snaps a near-horizontal line onto its axis', async
     await page.keyboard.press('Escape')
     await page.locator('#id-canvas').click({position: {x: 435, y: 310}})
     assert.deepEqual(await page.locator('.layer-label[aria-pressed=true]').allInnerTexts(), ['Line'])
+})
+
+for (const name of ['Rectangle', 'Ellipse', 'Diamond']) {
+    test(name + ' picks the outline until selected, filled or labeled', async t => {
+        const page = await editor(t)
+        const canvas = page.locator('#id-canvas')
+        const selected = page.locator('.layer-label[aria-pressed=true]')
+        const cursor = async (x, y) => {
+            await canvas.hover({position: {x, y}})
+            return canvas.evaluate(node => getComputedStyle(node).cursor)
+        }
+
+        await tool(page, name)
+        await drag(page, [400, 200], [640, 400])
+        await page.keyboard.press('Escape')
+        assert.equal(await cursor(520, 300), 'default')
+        await canvas.click({position: {x: 520, y: 300}})
+        assert.equal(await selected.count(), 0)
+        await drag(page, [500, 280], [540, 320])
+        assert.equal(await selected.count(), 0)
+        assert.equal((await boardPanel(page)).layers[0].x, 400)
+
+        assert.equal(await cursor(520, 197), 'move')
+        await drag(page, [520, 200], [550, 210])
+        assert.deepEqual(await selected.allInnerTexts(), [name])
+        assert.equal(await cursor(550, 310), 'move')
+        await drag(page, [550, 310], [570, 330])
+        const [moved] = (await boardPanel(page)).layers
+        assert.deepEqual([moved.x, moved.y], [450, 230])
+
+        await page.getByRole('button', {name: 'Fill Sky'}).click()
+        await page.keyboard.press('Escape')
+        assert.equal(await cursor(570, 227), 'move')
+        assert.equal(await cursor(570, 330), 'move')
+        await drag(page, [570, 330], [580, 350])
+        assert.equal((await boardPanel(page)).layers[0].x, 460)
+        await page.getByRole('button', {name: 'Fill Clear'}).click()
+        await page.keyboard.press('Escape')
+        assert.equal(await cursor(580, 350), 'default')
+        await canvas.dblclick({position: {x: 580, y: 350}})
+        await page.locator('#id-text').fill('Ready?')
+        await page.keyboard.press('Escape')
+        await page.keyboard.press('Escape')
+        assert.equal(await cursor(580, 320), 'move')
+        await canvas.click({position: {x: 580, y: 320}})
+        assert.deepEqual(await selected.allInnerTexts(), ['Ready?'])
+    })
+}
+
+test('an arrow behind a hollow ellipse can be picked through its empty interior', async t => {
+    const page = await editor(t)
+    await tool(page, 'Arrow')
+    await drag(page, [310, 300], [650, 300])
+    await tool(page, 'Ellipse')
+    await drag(page, [430, 200], [710, 400])
+    await page.keyboard.press('Escape')
+    await page.locator('#id-canvas').click({position: {x: 550, y: 300}})
+    assert.deepEqual(await page.locator('.layer-label[aria-pressed=true]').allInnerTexts(), ['Arrow'])
+})
+
+test('the stroke hit area stays in screen pixels across zoom and fill changes', async t => {
+    const page = await editor(t)
+    const canvas = page.locator('#id-canvas')
+    for (const zoom of [50, 200]) {
+        await setZoom(page, zoom)
+        await tool(page, 'Rectangle')
+        await drag(page, [400, 200], [640, 400])
+        const layer = page.locator('.layer-label')
+        for (const name of ['Fill Clear', 'Fill Sky']) {
+            await page.getByRole('button', {name}).click()
+            await page.keyboard.press('Escape')
+            for (const [y, expected] of [[190, 'default'], [197, 'move']]) {
+                await canvas.hover({position: {x: 520, y}})
+                assert.equal(await canvas.evaluate(node => getComputedStyle(node).cursor), expected)
+            }
+
+            await layer.click()
+        }
+
+        await page.keyboard.press('Delete')
+        await layer.waitFor({state: 'detached'})
+    }
 })

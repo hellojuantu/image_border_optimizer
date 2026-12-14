@@ -39,7 +39,7 @@ test('three straight arrows retain distinct edge positions, gaps and hit targets
         assert.equal(layers[i].toBinding.mode, 'orbit')
     }
 
-    await drag(page, [750, 200], [350, 500])
+    await drag(page, [750, 160], [350, 460])
     const [, middle] = (await boardPanel(page)).layers
     assert.ok(middle.fromY > 240 && middle.toY < 460)
     assert.deepEqual(middle.fromBinding, layers[1].fromBinding)
@@ -49,11 +49,11 @@ test('three straight arrows retain distinct edge positions, gaps and hit targets
 test('inside points on different nodes follow local coordinates through rotation and translation', async t => {
     const page = await boxes(t)
     await connect(page, [375, 180], [725, 220])
-    await page.mouse.click(340, 220)
+    await page.mouse.click(300, 220)
     await page.keyboard.down('Shift')
     await drag(page, [350, 136], [450, 200])
     await page.keyboard.up('Shift')
-    await drag(page, [750, 180], [850, 280])
+    await drag(page, [750, 160], [850, 260])
     const [arrow, right, left] = (await boardPanel(page)).layers
     assert.deepEqual(endpoints(arrow), [370, 225, 825, 320])
     assert.deepEqual(arrow.fromBinding, {nodeId: left.nodeId, mode: 'inside', x: 0.75, y: 0.25})
@@ -98,7 +98,7 @@ test('an elbow retains the chosen edge offset and snaps a nearby point to the mi
     await drag(page, [405, 200], [695, 200])
     await drag(page, [694, 200], [700, 230])
     await drag(page, [406, 200], [400, 203])
-    await drag(page, [750, 180], [750, 300])
+    await drag(page, [750, 160], [750, 280])
     const [arrow] = (await boardPanel(page)).layers
     assert.deepEqual(endpoints(arrow), [406, 200, 694, 350])
 })

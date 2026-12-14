@@ -39,8 +39,7 @@
         gap: 8px;
     }
 
-    .home .commands .primary span, .home .tools [data-key]::after,
-    .home .selection-bar kbd {
+    .home .commands .primary span, .home .tools [data-key]::after {
         display: none;
     }
 
@@ -182,7 +181,7 @@
     }
 
     .home .paint .ink-palette button {
-        width: min(36px, (100% - 10px) / 6);
+        width: min(36px, (100% - 10px) / 5);
     }
 
     .home .canvas-panel {

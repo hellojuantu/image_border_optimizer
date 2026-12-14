@@ -6,12 +6,20 @@ import {svg} from './svg_element'
 class SvgPath {
     d = ''
 
+    closePath() {
+        this.d += 'Z'
+    }
+
     moveTo(x, y) {
         this.d += `M${x} ${y}`
     }
 
     lineTo(x, y) {
         this.d += `L${x} ${y}`
+    }
+
+    bezierCurveTo(x1, y1, x2, y2, x, y) {
+        this.d += `C${x1} ${y1} ${x2} ${y2} ${x} ${y}`
     }
 
     quadraticCurveTo(cx, cy, x, y) {
@@ -45,8 +53,18 @@ function closedShape(shape, type) {
     }
 
     if (type === 'diamond') {
+        if (shape.rounded) {
+            const path = new SvgPath()
+            shape.outline(path, inset)
+            return svg('path', {...attrs, d: path.d})
+        }
+
         const points = `${cx},${y + inset} ${x + w - inset},${cy} ${cx},${y + h - inset} ${x + inset},${cy}`
         return svg('polygon', {...attrs, points, 'stroke-linejoin': 'round'})
+    }
+
+    if (shape.rounded) {
+        attrs.rx = shape.cornerRadius
     }
 
     return svg('rect', {...attrs, x: x + inset, y: y + inset, width: w - 2 * inset, height: h - 2 * inset})

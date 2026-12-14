@@ -29,7 +29,7 @@ node --test test/examples.test.cjs test/mobile.test.cjs
 6. Open `?examples` at 320 × 568. Press Enter on **Planning**, **Design**, **Systems** and **Data**. Expect 9, 8, 8 and 8 links respectively. Each filter stays focused and pressed. Scroll through the previews, return to **All** and verify the first canvas is the original node. Closing disconnects the observer once while the grid is still connected.
 7. Disable `IntersectionObserver` before loading the editor. Open **Browse examples** and choose **Release flow** from the fallback links. Expect eight layers. In a fresh context, open `?demo=release`, delete one layer, reopen **Examples** and press Escape. The demo stays open with seven layers and Undo restores eight.
 8. Draw a rectangle on the primary board. In the `carbon-12` example, replace all layers with one ellipse. Visit `meeting-format` and return to `carbon-12`. Expect only the ellipse. Choose **My board** to recover the original rectangle.
-9. On a phone, choose **More tools** then **Ellipse** and draw. Select **Red** in **Properties**. Open **Canvases and layers**, tap Ellipse and reopen Properties. Expect stroke color `#d73739`. Tap **Undo** twice to remove the ellipse and **Redo** once to bring it back.
+9. On a phone, choose **More tools** then **Ellipse** and draw. Select **Red** in **Properties**. Open **Canvases and layers**, tap Ellipse and reopen Properties. Expect stroke color `#e03131`. Tap **Undo** twice to remove the ellipse and **Redo** once to bring it back.
 
 ## Gotchas
 

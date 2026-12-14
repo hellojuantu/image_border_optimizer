@@ -75,7 +75,7 @@ export default class TextControls extends GenControls {
 
     editAt(event, x, y) {
         const free = event.ctrlKey || event.metaKey || event.altKey
-        const shape = free ? null : this.shapeControl.pointInShape(x, y)
+        const shape = free ? null : this.shapeControl.pointInShape(x, y, {includeInterior: true})
         if (shape?.locked) {
             return
         }

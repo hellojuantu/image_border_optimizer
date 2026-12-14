@@ -69,13 +69,17 @@ function layerData(shape, textControl) {
     }
 
     const layer = {type, x, y, w, h, ...rotation(shape), ...style, fill, vertices: shape.vertices, nodeId: shape.nodeId}
+    if (shape.rounded) {
+        layer.rounded = true
+    }
+
     if (shape.image) {
         layer.source = imageData(shape.image)
         if (shape.crop) {
             layer.crop = {...shape.crop}
         }
 
-        for (const key of ['flipX', 'flipY', 'rounded', 'link']) {
+        for (const key of ['flipX', 'flipY', 'link']) {
             if (shape[key]) {
                 layer[key] = shape[key]
             }
@@ -99,6 +103,10 @@ function restoreLayer(scene, {type, source, label, fromBinding, toBinding, ...da
         shape = new Shape(scene, data.fromX, data.fromY, data.toX, data.toY)
     } else {
         shape = new Shape(scene, data.x, data.y)
+    }
+
+    if (Shape.hasEdges) {
+        shape.rounded = data.rounded === true
     }
 
     if (label) {

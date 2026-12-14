@@ -129,7 +129,7 @@ test('Export image previews the selection and downloads its transparent PNG at t
         return [await pixels(data), await pixels(preview)]
     }, {data: 'data:image/png;base64,' + bytes.toString('base64'), preview})
 
-    assert.deepEqual(samples[0], [[0, 0, 0, 0], [32, 33, 36, 255], [0, 0, 0, 0]])
+    assert.deepEqual(samples[0], [[0, 0, 0, 0], [30, 30, 30, 255], [0, 0, 0, 0]])
     assert.deepEqual(samples[1], samples[0])
     await dialog.waitFor({state: 'hidden'})
     await page.keyboard.press('Control+z')

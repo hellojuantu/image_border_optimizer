@@ -1,7 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
-const {editor, command, drag, openWidth, boardPanel} = require('../test-support/editor.cjs')
+const {editor, command, drag, setWidth, boardPanel} = require('../test-support/editor.cjs')
 
 async function addText(page) {
     await page.getByTitle('Text', {exact: true}).click()
@@ -95,30 +95,26 @@ test('Enter edits the selected text layer but respects focus on the canvas name'
     assert.deepEqual(await page.locator('.layer-label[aria-pressed=true]').allInnerTexts(), ['Updated'])
 })
 
-test('saving a board commits a pending width and rejects an invalid edit', async t => {
+test('saving a board records the chosen width preset', async t => {
     const page = await editor(t)
     await page.keyboard.press('r')
     await drag(page, [330, 240], [450, 320])
-    const input = await openWidth(page)
-    await input.pressSequentially('20')
-    assert.equal((await boardPanel(page)).layers[0].border, 20)
-    await (await openWidth(page)).pressSequentially('25')
-    assert.equal((await boardPanel(page)).layers[0].border, 20)
+    await setWidth(page, 4)
+    assert.equal((await boardPanel(page)).layers[0].border, 4)
     await page.keyboard.press('Control+z')
     assert.equal((await boardPanel(page)).layers[0].border, 2)
 })
 
-test('the export shortcut commits a pending width before previewing and saving the line', async t => {
+test('the export shortcut uses the chosen width for previewing and saving the line', async t => {
     const page = await editor(t)
     await page.keyboard.press('l')
     await drag(page, [330, 240], [450, 240])
-    const input = await openWidth(page)
-    await input.fill('20')
-    await input.press('Meta+Shift+e')
+    await setWidth(page, 4)
+    await page.keyboard.press('Meta+Shift+e')
     const dialog = page.getByRole('dialog', {name: 'Export image'})
     const size = await dialog.locator('canvas').evaluate(canvas => [canvas.width, canvas.height])
     const [file] = await Promise.all([page.waitForEvent('download'), dialog.getByRole('button', {name: 'Save PNG'}).click()])
     const png = await readFile(await file.path())
     assert.deepEqual(size, [png.readUInt32BE(16), png.readUInt32BE(20)])
-    assert.deepEqual(size, [160, 60])
+    assert.deepEqual(size, [160, 44])
 })

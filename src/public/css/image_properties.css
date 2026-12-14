@@ -5,11 +5,6 @@
     font-size: 13px;
 }
 
-.image-actions {
-    border-top: 1px solid var(--divider);
-    padding-top: 12px;
-}
-
 .image-buttons {
     display: grid;
     grid-auto-flow: column;

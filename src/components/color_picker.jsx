@@ -1,53 +1,54 @@
 import {GenComponent} from '@inktack/gen-optimizer'
 
-import {inks} from '../config/config'
+import {icon} from './icons'
+import {colorFamilies, pinColor, topPicks} from './palette'
 
 import '../public/css/color_picker.css'
 
-const fills = {Clear: 'none', Rose: '#ffe2e1', Sand: '#ffedc1', Mint: '#d6f4e4', Sky: '#dceaff', Lilac: '#ebe2ff'}
-const clamp = n => Math.max(0, Math.min(1, n))
-
-function hsv(hex) {
-    const [r, g, b] = hex.slice(1).match(/../g).map(pair => parseInt(pair, 16) / 255)
-    const v = Math.max(r, g, b)
-    const delta = v - Math.min(r, g, b)
-    let h = 0
-    if (delta) {
-        let sector
-        if (v === r) {
-            sector = (g - b) / delta
-        } else if (v === g) {
-            sector = 2 + (b - r) / delta
-        } else {
-            sector = 4 + (r - g) / delta
-        }
-
-        h = (sector + 6) % 6 * 60
-    }
-
-    return {h, s: v ? delta / v : 0, v}
-}
-
-function hex({h, s, v}) {
-    const channel = n => {
-        const k = (n + h / 60) % 6
-        const value = v * (1 - s * clamp(Math.min(k, 4 - k)))
-        return Math.round(value * 255).toString(16).padStart(2, '0')
-    }
-
-    return '#' + channel(5) + channel(3) + channel(1)
-}
-
 const hexPattern = /^#?([0-9a-f]{6})$/i
+const keys = 'qwertasdfgzxcvb'
+const dragType = 'application/x-inktack-color'
+
+function isClear(color) {
+    return color === 'none' || color === 'transparent'
+}
+
+function Swatch({color, label, shortcut, pressed, choose}) {
+    const rgb = parseInt(color.slice(1), 16)
+    const brightness = (rgb >> 16) * .299 + (rgb >> 8 & 255) * .587 + (rgb & 255) * .114
+    const dark = !isClear(color) && brightness < 150
+    return (
+        <button type="button" className="swatch" style={{'--ink': color, color: dark ? 'white' : '#17171b'}}
+            value={color} aria-pressed={pressed} aria-label={label} title={label + ' · ' + shortcut}
+            draggable="true" onDragStart={event => event.dataTransfer.setData(dragType, color)}
+            onClick={choose}>{shortcut}</button>
+    )
+}
 
 class ColorPicker extends GenComponent {
     get color() {
-        const {initial} = this.props
-        return this.state.color ?? hsv(initial === 'none' ? '#ffffff' : initial)
+        return this.state.color ?? this.props.initial
     }
 
     get invalid() {
         return this.state.code != null && !hexPattern.test(this.state.code)
+    }
+
+    get families() {
+        return colorFamilies(this.props.fill, this.props.paper)
+    }
+
+    get family() {
+        return this.families.find(([, colors]) => colors.includes(this.color))
+    }
+
+    get shade() {
+        const shades = this.family?.[1]
+        if (shades?.length === 5) {
+            return shades.indexOf(this.color)
+        }
+
+        return this.state.shade ?? (this.props.fill ? 1 : 4)
     }
 
     componentDidMount() {
@@ -79,11 +80,7 @@ class ColorPicker extends GenComponent {
         this.listen(document, 'focusin', dismiss)
         this.popup.showPopover()
         this.place()
-        if (matchMedia('(pointer: coarse)').matches) {
-            this.field.focus({preventScroll: true})
-        } else {
-            this.code.select()
-        }
+        this.field.focus({preventScroll: true})
     }
 
     place = () => {
@@ -119,38 +116,38 @@ class ColorPicker extends GenComponent {
         this.popup.style.top = Math.max(y + 8, Math.min(top, bottom - height - 8)) + 'px'
     }
 
-    pick(event) {
-        const box = this.field.getBoundingClientRect()
-        this.change({
-            s: clamp((event.clientX - box.left) / box.width),
-            v: 1 - clamp((event.clientY - box.top) / box.height),
-        })
+    choose = color => {
+        this.setState({color, code: null, shade: this.shade, sampleFailed: false})
+        this.props.onPick(color)
     }
 
-    change(patch) {
-        this.setState({color: {...this.color, ...patch}, code: null})
-    }
-
-    move = event => {
-        const step = event.shiftKey ? 0.1 : 0.01
-        const offsets = {ArrowRight: [step, 0], ArrowLeft: [-step, 0], ArrowUp: [0, step], ArrowDown: [0, -step]}
-        if (Object.hasOwn(offsets, event.key)) {
-            event.preventDefault()
-            const [ds, dv] = offsets[event.key]
-            const {s, v} = this.color
-            this.change({s: clamp(s + ds), v: clamp(v + dv)})
-        }
+    pickFamily = index => {
+        const [, colors] = this.families[index]
+        this.choose(colors[this.shade] ?? colors[0])
     }
 
     typeHex = event => {
-        const code = event.target.value
+        const code = event.target.value.replace(/^#/, '')
         const match = code.match(hexPattern)
-        this.setState(match ? {code, color: hsv('#' + match[1])} : {code})
+        this.setState(match ? {code, color: '#' + match[1].toLowerCase()} : {code})
+    }
+
+    sample = async () => {
+        try {
+            const {sRGBHex} = await new EyeDropper().open()
+            if (this.popup?.matches(':popover-open')) {
+                this.choose(sRGBHex)
+            }
+        } catch (error) {
+            if (error.name !== 'AbortError') {
+                this.setState({sampleFailed: true})
+            }
+        }
     }
 
     keyDown = event => {
         event.stopPropagation()
-        if (event.key === 'Escape' || event.key === 'Enter') {
+        if (event.key === 'Escape' || (event.key === 'Enter' && event.target.tagName !== 'BUTTON')) {
             event.preventDefault()
             this.cancelled = event.key === 'Escape'
             if (!this.cancelled && this.invalid) {
@@ -160,48 +157,94 @@ class ColorPicker extends GenComponent {
 
             this.popup.hidePopover()
             this.props.trigger.focus({preventScroll: true})
+            return
         }
+
+        if (event.target === this.code || event.metaKey || event.ctrlKey || event.altKey) {
+            return
+        }
+
+        if (event.key === 'i' && window.EyeDropper) {
+            event.preventDefault()
+            this.sample()
+            return
+        }
+
+        const direction = {ArrowLeft: -1, ArrowRight: 1, ArrowUp: -5, ArrowDown: 5}[event.key]
+        if (direction) {
+            event.preventDefault()
+            const grid = event.target.closest('.color-grid') ?? this.field
+            const buttons = [...grid.querySelectorAll('button')]
+            const selected = buttons.findIndex(button => button.getAttribute('aria-pressed') === 'true')
+            this.activate(buttons[(selected + buttons.length + direction) % buttons.length])
+            return
+        }
+
+        const index = keys.indexOf(event.key)
+        const shade = event.shiftKey && event.code.match(/^Digit([1-5])$/)
+        if (index >= 0) {
+            event.preventDefault()
+            this.activate(this.field.querySelectorAll('button')[index])
+        } else if (shade && this.family?.[1].length === 5) {
+            event.preventDefault()
+            this.activate(this.shades.querySelectorAll('button')[Number(shade[1]) - 1])
+        }
+    }
+
+    activate(button) {
+        button.focus()
+        button.click()
     }
 
     toggle = event => {
         if (event.newState === 'closed') {
-            const commit = this.state.color && !this.cancelled && !this.invalid && this.props.trigger.isConnected
-            this.props.onClose(commit ? hex(this.color) : null)
+            const commit = this.state.code && !this.cancelled && !this.invalid && this.props.trigger.isConnected
+            this.props.onClose(commit ? this.color : null)
         }
     }
 
     render() {
-        const {h, s, v} = this.color
-        const value = hex(this.color)
-        const style = {'--hue': h, '--s': s * 100 + '%', '--v': (1 - v) * 100 + '%'}
+        const [family, shades] = this.family ?? []
+        const hasShades = shades?.length === 5
+        const shade = this.shade
+        const hex = isClear(this.color) ? '' : this.color.slice(1)
         return (
             <div className="color-picker" popover="manual" role="dialog" aria-label="Custom color"
-                ref={node => this.popup = node} style={{'--chosen': value}} onBeforeToggle={this.toggle}
-                onKeyDown={this.keyDown} onInput={event => event.stopPropagation()}
-                onMouseDown={event => {
+                ref={node => this.popup = node} onBeforeToggle={this.toggle} onKeyDown={this.keyDown}
+                onInput={event => event.stopPropagation()} onMouseDown={event => {
                     if (event.target === event.currentTarget) {
                         event.preventDefault()
                     }
                 }}>
-                <div className="color-field" tabIndex="0" role="slider" aria-label="Saturation and brightness"
-                    ref={node => this.field = node} style={style} aria-valuenow={Math.round(s * 100)}
-                    aria-valuetext={value} onKeyDown={this.move}
-                    onPointerDown={event => {
-                        this.field.setPointerCapture(event.pointerId)
-                        this.pick(event)
-                    }}
-                    onPointerMove={event => {
-                        if (this.field.hasPointerCapture(event.pointerId)) {
-                            this.pick(event)
-                        }
-                    }}>
-                    <i/>
+                <div tabIndex="-1" ref={node => this.field = node} className="color-grid" role="group" aria-label="Colors">
+                    <span>Colors</span>
+                    {this.families.map(([name, colors], index) => (
+                        <Swatch key={name} label={name + ' color'} shortcut={keys[index]} pressed={family === name}
+                            color={colors[shade] ?? colors[0]} choose={() => this.pickFamily(index)}/>
+                    ))}
                 </div>
-                <input type="range" min="0" max="359" aria-label="Hue" value={h}
-                    onInput={event => this.change({h: event.target.valueAsNumber})}/>
-                <label>HEX<input type="text" aria-label="Hex color" autoComplete="off" spellCheck="false"
-                    maxLength="7" ref={node => this.code = node} aria-invalid={this.invalid}
-                    value={this.state.code ?? value.toUpperCase()} onInput={this.typeHex}/></label>
+                <div className="color-grid" role="group" aria-label="Shades" ref={node => this.shades = node}>
+                    <span>Shades</span>
+                    {hasShades && shades.map((color, index) => (
+                        <Swatch key={color} label={'Shade ' + (index + 1)} color={color} shortcut={'⇧' + (index + 1)}
+                            pressed={color === this.color} choose={() => this.choose(color)}/>
+                    ))}
+                    {!hasShades && <small>No shades for this color</small>}
+                </div>
+                <div>
+                    <label htmlFor={this.props.trigger.id + '-hex'}>Hex code</label>
+                    <div className="hex-input">
+                        <span aria-hidden="true">#</span>
+                        <input type="text" id={this.props.trigger.id + '-hex'} aria-label="Hex color" autoComplete="off"
+                            spellCheck="false" maxLength="7" ref={node => this.code = node} aria-invalid={this.invalid}
+                            value={this.state.code ?? hex} onInput={this.typeHex}/>
+                        {window.EyeDropper && (
+                            <button type="button" className="dropper" aria-label="Pick color from screen"
+                                title="Pick color from screen (I)" onClick={this.sample}>{icon('dropper')}</button>
+                        )}
+                    </div>
+                    {this.state.sampleFailed && <small role="alert">Could not pick a screen color.</small>}
+                </div>
             </div>
         )
     }
@@ -209,18 +252,30 @@ class ColorPicker extends GenComponent {
 
 function swatch(field) {
     if (field.mixed) {
-        const [first, second] = [...field.values].map(color => color === 'none' ? 'white' : color)
+        const [first, second] = [...field.values].map(color => isClear(color) ? 'white' : color)
         return `linear-gradient(135deg, ${first} 50%, ${second} 50%)`
     }
 
     return field.value === 'none' ? 'transparent' : field.value
 }
 
-function Palette({fill, value, onChange}) {
+function Palette({fill, value, picks, onChange, onPin}) {
     return (
         <div className="ink-palette">
-            {Object.entries(fill ? fills : inks).map(([label, color]) => (
-                <button key={label} type="button" title={label} value={color}
+            {picks.map(([label, color], index) => (
+                <button key={index} type="button" title={label} value={color}
+                    onDragOver={event => {
+                        if (event.dataTransfer.types.includes(dragType)) {
+                            event.preventDefault()
+                        }
+                    }}
+                    onDrop={event => {
+                        const color = event.dataTransfer.getData(dragType)
+                        if (color && pinColor(fill, picks, index, color)) {
+                            event.preventDefault()
+                            onPin()
+                        }
+                    }}
                     aria-label={fill ? 'Fill ' + label : label} style={{'--ink': color}}
                     aria-pressed={value === color} onClick={() => onChange(color)}/>
             ))}
@@ -252,19 +307,22 @@ export class ColorControl extends GenComponent {
         const name = fieldKey.split('.')[1]
         const palette = fill || ['shapeColor', 'penColor', 'textColor'].includes(name)
         const value = field.mixed ? '' : field.value
-        const colorName = value === 'none' ? 'None' : value.toUpperCase()
+        const colorName = isClear(value) ? 'None' : value.toUpperCase()
         const text = field.mixed ? 'Mixed' : colorName
-        const custom = palette && !Object.values(fill ? fills : inks).includes(value)
+        const picks = palette && topPicks(fill)
+        const custom = palette && !picks.some(([, color]) => color === value)
+        const labels = {shapeColor: 'Stroke', shapeFill: 'Background'}
         return (
             <div className={palette ? 'property-row paint' : 'property-row'}>
-                <span>{field.label}</span>
+                <span>{labels[name] ?? field.label}</span>
                 {custom && <span className="property-value">{text}</span>}
-                {palette && <Palette key="palette" fill={fill} value={value} onChange={color => this.set(color)}/>}
+                {palette && <Palette key="palette" fill={fill} value={value} picks={picks} onPin={() => this.forceUpdate()} onChange={color => this.set(color)}/>}
                 <button key="trigger" id={id} type="button" className="color-trigger" name={name} value={value} data-value={fieldKey}
                     ref={node => this.trigger = node} style={{'--chosen': swatch(field)}} onClick={this.state.open ? null : this.open}
                     aria-label={field.label} aria-description={text} title={palette ? 'Custom color · ' + text : null}
                     aria-haspopup="dialog" aria-expanded={this.state.open}>{!palette && text}</button>
-                {this.state.open && <ColorPicker trigger={this.trigger} initial={field.value} onClose={this.close}/>}
+                {this.state.open && <ColorPicker key="picker" trigger={this.trigger} initial={field.value} fill={fill} paper={!palette}
+                    onPick={color => this.set(color)} onClose={this.close}/>}
             </div>
         )
     }

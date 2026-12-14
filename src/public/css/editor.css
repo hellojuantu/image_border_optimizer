@@ -233,12 +233,12 @@ input[type=number]::-webkit-outer-spin-button {
     color: var(--accent);
 }
 
-.gen-attribute button[aria-pressed=true]:not(.ink-palette button), dialog button[aria-pressed=true] {
+.gen-attribute button[aria-pressed=true]:not(.ink-palette button, .swatch), dialog button[aria-pressed=true] {
     background: var(--active-bg);
     color: var(--accent);
 }
 
-.gen-attribute button[aria-pressed=false]:not(.ink-palette button):enabled:hover {
+.gen-attribute button[aria-pressed=false]:not(.ink-palette button, .swatch):enabled:hover {
     background: var(--hover-bg);
 }
 
@@ -379,7 +379,7 @@ input[type=number]::-webkit-outer-spin-button {
         text-underline-offset: 3px;
     }
 
-    [data-navigating] .gen-attribute button[aria-pressed]:not(.ink-palette button):focus-visible {
+    [data-navigating] .gen-attribute button[aria-pressed]:not(.ink-palette button, .swatch):focus-visible {
         outline: 2px solid var(--accent);
         outline-offset: 1px;
     }
@@ -389,13 +389,13 @@ input[type=number]::-webkit-outer-spin-button {
         caret-color: var(--accent);
     }
 
-    [data-navigating] :is(.ink-palette button, .color-field, .color-picker input[type=range]):focus-visible {
+    [data-navigating] :is(.ink-palette button, .swatch):focus-visible {
         scale: 1.04;
     }
 }
 
 @media (forced-colors: active) {
-    .gen-attribute button[aria-pressed=true]:not(.ink-palette button), dialog button[aria-pressed=true] {
+    .gen-attribute button[aria-pressed=true]:not(.ink-palette button, .swatch), dialog button[aria-pressed=true] {
         forced-color-adjust: none;
         background: Highlight;
         color: HighlightText;

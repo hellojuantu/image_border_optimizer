@@ -87,17 +87,12 @@
     background: #c6c3ff;
 }
 
-[data-theme=dark] :is(.gen-input, .color-picker input[type=text]),
-[data-theme=dark] .selection-bar > button {
+[data-theme=dark] :is(.gen-input, .color-picker input[type=text]) {
     background-color: var(--control-bg);
 }
 
 [data-theme=dark] :is(.gen-input, .color-picker input[type=text]):focus {
     background-color: var(--active-bg);
-}
-
-[data-theme=dark] .selection-bar > button:enabled:hover {
-    background-color: var(--hover-bg);
 }
 
 [data-theme=dark] .layer-menu button:enabled:is(:hover, :focus-visible) {
@@ -115,14 +110,12 @@
 }
 
 [data-theme=dark] .layer-menu button.danger,
-[data-theme=dark] dialog p[role=alert],
-[data-theme=dark] .selection-bar > button:last-child:not(:only-of-type) {
+[data-theme=dark] dialog p[role=alert] {
     color: var(--danger);
 }
 
 [data-theme=dark] .file-menu .command:has([data-icon=clear]):is(:hover, :focus-visible),
-[data-theme=dark] .layer-menu button.danger:enabled:is(:hover, :focus-visible),
-[data-theme=dark] .selection-bar > button:last-child:not(:only-of-type):enabled:hover {
+[data-theme=dark] .layer-menu button.danger:enabled:is(:hover, :focus-visible) {
     color: var(--danger);
     background: #592c34;
 }
@@ -151,7 +144,7 @@
     box-shadow: 0 0 0 1.5px var(--accent);
 }
 
-[data-theme=dark] :is(.color-trigger, .color-picker label)::before,
+[data-theme=dark] .color-trigger::before,
 [data-theme=dark] .ink-palette button {
     box-shadow: inset 0 0 0 1px #ffffff30;
 }

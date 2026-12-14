@@ -12,7 +12,7 @@ test('a single shape has only style controls and moves, resizes and rotates dire
     assert.equal(await page.locator('.attr-container').getByRole('heading').count(), 0)
     assert.equal(await inspector.getByRole('button', {name: 'Transform'}).count(), 0)
     assert.equal(await inspector.getByRole('spinbutton').count(), 0)
-    assert.ok(await inspector.getByRole('button', {name: 'Custom width'}).isVisible())
+    assert.ok(await inspector.getByRole('button', {name: '4 px'}).isVisible())
     await drag(page, [440, 140], [480, 180])
     await drag(page, [580, 280], [620, 300])
     await drag(page, [500, 156], [584, 240])

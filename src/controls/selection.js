@@ -189,6 +189,24 @@ export function visibleBounds(shapes) {
     return shapeBounds(shapes.filter(shape => shape.opacity !== 0))
 }
 
+function insideOutline(shape, view) {
+    const {context} = shape
+    const path = shape.outlinePath()
+    context.save()
+    context.resetTransform()
+    context.lineWidth = shape.border
+    const inside = (px, py) => {
+        const point = localPoint(shape, px, py)
+        return context.isPointInPath(path, point.x, point.y) && !context.isPointInStroke(path, point.x, point.y)
+    }
+
+    const empty = inside(view.x, view.y) && inside(view.x + view.w, view.y)
+        && inside(view.x, view.y + view.h) && inside(view.x + view.w, view.y + view.h)
+
+    context.restore()
+    return empty
+}
+
 export function visibleIntersection(shape, view) {
     if (!intersects(shape, view)) {
         return null
@@ -204,22 +222,7 @@ export function visibleIntersection(shape, view) {
     }
 
     if (shape.outline && shape.fill === 'none' && !shape.tiny && bounds.w >= view.w && bounds.h >= view.h) {
-        const {context} = shape
-        const path = new Path2D()
-        shape.outline(path, shape.border / 2)
-        context.save()
-        context.resetTransform()
-        context.lineWidth = shape.border
-        const inside = (px, py) => {
-            const point = localPoint(shape, px, py)
-            return context.isPointInPath(path, point.x, point.y) && !context.isPointInStroke(path, point.x, point.y)
-        }
-
-        const empty = inside(view.x, view.y) && inside(view.x + view.w, view.y)
-            && inside(view.x, view.y + view.h) && inside(view.x + view.w, view.y + view.h)
-
-        context.restore()
-        if (empty) {
+        if (insideOutline(shape, view)) {
             if (!shape.label) {
                 return null
             }
@@ -298,7 +301,15 @@ export default class Selection {
 
         const area = rect(x1, y1, x2, y2)
         const shapes = this.getShapes().filter(shape => this.contains(shape))
-        const hits = new Set(shapes.filter(shape => !shape.locked && intersects(shape, area)).map(shape => this.groupKey(shape)))
+        const hits = new Set()
+        for (const shape of shapes) {
+            if (shape.locked || !intersects(shape, area) || (shape.hollow && insideOutline(shape, area))) {
+                continue
+            }
+
+            hits.add(this.groupKey(shape))
+        }
+
         for (const shape of shapes) {
             if (hits.has(this.groupKey(shape))) {
                 this.items.add(shape)

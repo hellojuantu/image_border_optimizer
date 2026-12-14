@@ -53,7 +53,7 @@ for (const action of ['Escape', 'pointercancel', 'lostpointercapture']) {
         assert.equal(await hasInk(page, 650), false)
         await cancel(page, action)
         assert.ok(await hasInk(page, 650))
-        await drag(page, [750, 200], [850, 200])
+        await drag(page, [750, 160], [850, 160])
         assert.ok(await hasInk(page, 745))
         await page.keyboard.press('Control+z')
         assert.equal(await hasInk(page, 745), false)

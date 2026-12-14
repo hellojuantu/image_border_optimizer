@@ -33,8 +33,8 @@ for (const key of ['Control', 'Meta']) {
         await page.keyboard.down(key)
         await drag(page, [350, 200], [750, 200])
         await page.keyboard.up(key)
-        await drag(page, [350, 220], [350, 340])
-        await drag(page, [750, 220], [750, 340])
+        await drag(page, [350, 240], [350, 360])
+        await drag(page, [750, 240], [750, 360])
         assert.deepEqual(await ink(page, 375, 550, 725), [true, true, true])
     })
 }
@@ -48,7 +48,7 @@ test('changing the modifier before release only detaches the end being placed', 
     assert.deepEqual(await ink(page, 375, 725), [false, true])
     await page.mouse.up()
     await page.keyboard.up('Control')
-    await drag(page, [350, 220], [400, 220])
+    await drag(page, [350, 240], [400, 240])
     assert.deepEqual(await ink(page, 430, 725), [false, true])
 })
 
@@ -69,6 +69,6 @@ test('endpoint edits respond to modifier changes without another pointer move an
     assert.equal(free.toBinding, undefined)
     assert.equal(free.toX, 686)
     await page.keyboard.press('Control+z')
-    await drag(page, [750, 220], [850, 220])
+    await drag(page, [750, 240], [850, 240])
     assert.deepEqual(await ink(page, 770), [true])
 })

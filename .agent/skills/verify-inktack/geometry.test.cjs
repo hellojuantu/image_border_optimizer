@@ -22,7 +22,7 @@ for (const [distance, bound] of [[10, true], [14, true], [15, false]]) {
         await drag(page, [700, 160], [800, 240])
         await page.keyboard.press('a')
         await drag(page, [350, 200], [700 - distance, 200])
-        await drag(page, [750, 200], [850, 200])
+        await drag(page, [750, 160], [850, 160])
 
         const [arrow, box] = (await boardPanel(page)).layers
         assert.equal(box.x, 800)

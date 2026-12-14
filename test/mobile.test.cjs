@@ -70,14 +70,14 @@ test('phone colors are only in Properties and the area above the footer stays dr
     await tap(page, 'Fill Sky')
     await tap(page, 'Properties')
     const [shape] = (await boardPanel(page)).layers
-    assert.equal(shape.color, '#d73739')
-    assert.equal(shape.fill, '#dceaff')
+    assert.equal(shape.color, '#e03131')
+    assert.equal(shape.fill, '#a5d8ff')
     await tap(page, 'Undo')
     await tap(page, 'Canvases and layers')
     await page.getByRole('region', {name: 'Layers'}).getByRole('button', {name: 'Rectangle', exact: true}).tap()
     await tap(page, 'Properties')
     assert.equal(await page.getByLabel('Fill', {exact: true}).getAttribute('value'), 'none')
-    assert.equal(await page.getByLabel('Stroke color').getAttribute('value'), '#d73739')
+    assert.equal(await page.getByLabel('Stroke color').getAttribute('value'), '#e03131')
 })
 
 async function assertTextVisible(page, name = 'Text') {
@@ -167,12 +167,12 @@ test('changing text color in Properties preserves the active edit and caret', as
             node === document.elementFromPoint(box.x + 8, box.y + 8),
             getComputedStyle(node).color,
         ]
-    }), [true, true, 'rgb(36, 93, 209)'])
+    }), [true, true, 'rgb(25, 113, 194)'])
 
     await page.keyboard.type('!')
     assert.equal(await input.innerText(), 'Dem!o')
     await tap(page, 'Properties')
-    assert.equal(await page.getByLabel('Text color').getAttribute('value'), '#245dd1')
+    assert.equal(await page.getByLabel('Text color').getAttribute('value'), '#1971c2')
 })
 
 const resizeKeyboard = (page, height, offsetTop) => page.evaluate(([height, offsetTop]) => {
@@ -197,7 +197,7 @@ test('text properties stay scrollable above a landscape keyboard as the viewport
     const swatch = await blue.boundingBox()
     assert.ok(swatch.y + swatch.height <= 190, 'Blue ends at ' + (swatch.y + swatch.height))
     await blue.tap()
-    assert.equal(await page.getByLabel('Text color').getAttribute('value'), '#245dd1')
+    assert.equal(await page.getByLabel('Text color').getAttribute('value'), '#1971c2')
 
     await page.evaluate(() => {
         Object.defineProperty(visualViewport, 'offsetTop', {value: 110, configurable: true})
@@ -219,14 +219,15 @@ test('text properties stay scrollable above a landscape keyboard as the viewport
     assert.ok((await form.boundingBox()).height > full.height)
 })
 
-test('opening the keyboard keeps the focused stroke width visible', async t => {
+test('opening the keyboard keeps the focused hex value visible', async t => {
     const page = await phone(t)
     await page.setViewportSize({width: 844, height: 390})
     await tap(page, 'Rectangle')
     await tap(page, 'Properties')
-    await tap(page, 'Custom width')
+    await tap(page, 'Stroke color')
+    const width = page.getByLabel('Hex color')
+    await width.tap()
     await resizeKeyboard(page, 190, 0)
-    const width = page.getByLabel('Stroke width')
     assert.ok(await width.evaluate(input => {
         const rect = input.getBoundingClientRect()
         return input === document.activeElement && rect.bottom <= 190 &&
@@ -331,14 +332,8 @@ test('touch menu and rectangle properties share a compact control height', async
     await tap(page, 'Properties')
     await checkHeight('#config-shapeColor')
     await checkHeight('#config-shapeFill')
-    await checkHeight('[aria-label="Custom width"]')
-    const width = page.getByLabel('Stroke width')
-    assert.ok(await width.isHidden())
-    await tap(page, 'Custom width')
-    await checkHeight('#config-shapeBorder')
-    assert.ok((await width.boundingBox()).width >= 56)
-    await width.press('Enter')
-    await width.waitFor({state: 'hidden'})
+    await checkHeight('[aria-label="4 px"]')
+    await checkHeight('[aria-label="Round"]')
     await checkHeight('.stroke-options button[value=Solid]')
     await checkHeight('.opacity-slider input')
 })
@@ -367,7 +362,7 @@ test('the compact toolbar draws, edits and navigates layers without using the ke
     assert.equal(await page.locator('.layer-label').innerText(), 'Ellipse')
     await page.locator('.layer-label').tap()
     await tap(page, 'Properties')
-    assert.equal(await page.getByLabel('Stroke color').getAttribute('value'), '#d73739')
+    assert.equal(await page.getByLabel('Stroke color').getAttribute('value'), '#e03131')
     await tap(page, 'Undo')
     assert.ok(await page.locator('.attr-container').isHidden())
     await tap(page, 'Undo')
@@ -485,7 +480,7 @@ test('touch users edit board settings in the main menu and see Properties only w
         await tap(page, 'Background')
         const box = await page.locator('.color-picker').boundingBox()
         assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height)
-        await page.getByLabel('Saturation and brightness').tap()
+        await page.getByRole('button', {name: 'Yellow color'}).tap()
         await grid.tap()
         const enabled = width === 320
         assert.equal(await grid.getAttribute('aria-checked'), String(enabled))

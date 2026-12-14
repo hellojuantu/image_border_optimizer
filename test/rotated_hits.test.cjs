@@ -6,7 +6,7 @@ const {boardPanel, setWidth, saveCanvasPng, editor, drag} = require('../test-sup
 async function turn(page, tool, end) {
     await page.keyboard.press(tool)
     if (tool === 'p') {
-        await setWidth(page, 10)
+        await setWidth(page, 4)
     }
 
     await drag(page, [400, 240], [600, 320])
@@ -124,7 +124,7 @@ test('rotated ink keeps both round caps in the PNG and hits the same points for 
     const page = await editor(t)
     await turn(page, 'p', [564, 280])
     const {width, height, margins} = await exportBounds(page)
-    assert.deepEqual([width, height], [130, 250])
+    assert.deepEqual([width, height], [124, 244])
     assert.ok(margins.every(value => Math.abs(value - 20) <= 1), String(margins))
     await drag(page, [400, 208], [470, 216])
     const selected = page.locator('.layer-label[aria-pressed=true]')

@@ -174,6 +174,7 @@ test('an image fits on import and keeps independent zoom and PNG bounds after na
     })
 
     await page.keyboard.press('r')
+    await page.getByRole('button', {name: 'Fill Sky'}).click()
     await drag(page, [x, y], [x + 50, y + 50])
     const [rectangle, image] = (await boardPanel(page)).layers
     assert.ok(Math.abs(rectangle.x - image.x - 800) < 2)

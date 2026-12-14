@@ -142,7 +142,6 @@ export function setupHistory(scene, capture, restore, persist) {
     scene.lifetime.signal.addEventListener('abort', () => clearTimeout(pendingView), {once: true})
     scene.listen(window, 'pagehide', event => {
         if (event.persisted) {
-            scene.getComponent('attribute').commitEdit()
             save()
         }
 
