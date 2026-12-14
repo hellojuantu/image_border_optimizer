@@ -3,7 +3,6 @@ import {strokeDash} from '../gen_optimizer/stroke'
 import {layerId} from './layers'
 import {svg} from './svg_element'
 
-// The line and pen tools trace the same commands into a Path2D on canvas.
 class SvgPath {
     d = ''
 
@@ -73,17 +72,20 @@ function arrow(shape, id) {
     const segments = shape.segments()
     const attrs = {...stroke(shape), ...round, 'stroke-width': shape.strokeWidth(segments)}
     const path = parts => shape.path(parts, new SvgPath()).d
-    const body = shape.pattern === 'Solid'
-        ? svg('path', {...attrs, d: path(segments)})
-        : svg('g', attrs, svg('path', {d: path(segments.slice(0, -2))}),
-            svg('path', {d: path(segments.slice(-2)), 'stroke-dasharray': 'none'}))
+    let body
+    if (shape.pattern === 'Solid') {
+        body = svg('path', {...attrs, d: path(segments)})
+    } else {
+        const shaft = svg('path', {d: path(segments.slice(0, -2))})
+        const head = svg('path', {d: path(segments.slice(-2)), 'stroke-dasharray': 'none'})
+        body = svg('g', attrs, shaft, head)
+    }
 
     const gap = shape.labelBounds()
     if (!gap) {
         return body
     }
 
-    // Include round caps in the outer rectangle and leave lower layers visible through the hole.
     const {x, y, w, h} = shapeBounds([shape])
     const pad = shape.border
     const d = `M${x - pad} ${y - pad}h${w + 2 * pad}v${h + 2 * pad}h-${w + 2 * pad}Z`

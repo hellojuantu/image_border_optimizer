@@ -4,27 +4,28 @@ import {svg} from './svg_element'
 
 const sizeError = 'Image too large to embed in SVG. Crop the image or use a smaller source.'
 
-function embeddedSize(shape) {
+function embeddedPngSize(shape) {
     if (Math.min(shape.w, shape.h) <= 2 * shape.border) {
         return null
     }
 
-    // Integer-aligned bitmaps can be scaled by the SVG viewer. Vector detail
-    // and fractional pixel offsets must be resolved before encoding the PNG.
     const {x, y, w, h, vector} = imageSource(shape)
-    const resample = vector || ![x, y, w, h].every(Number.isInteger)
-    return exportSize(resample ? {w: Math.max(w, shape.w), h: Math.max(h, shape.h)} : {w, h}, 1)
+    const wholePixels = [x, y, w, h].every(Number.isInteger)
+    if (!vector && wholePixels) {
+        return exportSize({w, h}, 1)
+    }
+
+    return exportSize({w: Math.max(w, shape.w), h: Math.max(h, shape.h)}, 1)
 }
 
 export function svgSizeError(panel) {
     const oversized = panel.shapes.some(shape =>
-        shape.image && shape.opacity !== 0 && !shape.isDeleted() && embeddedSize(shape)?.tooLarge)
+        shape.image && shape.opacity !== 0 && !shape.isDeleted() && embeddedPngSize(shape)?.tooLarge)
 
     return oversized && sizeError
 }
 
-// Re-encode the visible source pixels so neither cropped content nor SVG markup leaves the board.
-function embeddedPixels(shape, {width, height, tooLarge}) {
+function encodeVisiblePixels(shape, {width, height, tooLarge}) {
     if (tooLarge) {
         throw new Error(sizeError)
     }
@@ -48,15 +49,15 @@ export function svgImage(shape, id, images) {
     const {x, y, w, h, border, color} = shape
     const bounds = {x, y, width: w, height: h}
     const frame = {...bounds, rx: imageRadius(shape)}
-    const size = embeddedSize(shape)
+    const size = embeddedPngSize(shape)
     if (!size) {
         return svg('rect', {...frame, fill: color})
     }
 
-    let href = images?.get(shape)
+    let href = images.get(shape)
     if (!href) {
-        href = embeddedPixels(shape, size)
-        images?.set(shape, href)
+        href = encodeVisiblePixels(shape, size)
+        images.set(shape, href)
     }
 
     const image = svg('image', {...bounds, preserveAspectRatio: 'none', href})
@@ -67,7 +68,6 @@ export function svgImage(shape, id, images) {
     const clip = svg('clipPath', {id}, svg('rect', frame))
     const group = svg('g', {'clip-path': `url(#${id})`}, clip, image)
     if (border) {
-        // The clip keeps just the inner half of the stroke, including at rounded corners.
         group.append(svg('rect', {...frame, fill: 'none', stroke: color, 'stroke-width': 2 * border}))
     }
 

@@ -10,7 +10,11 @@ export function textOffset(align, space) {
         return 0
     }
 
-    return align === 'right' || align === 'bottom' ? space : space / 2
+    if (align === 'right' || align === 'bottom') {
+        return space
+    }
+
+    return space / 2
 }
 
 export function fontMetrics(context, font) {
@@ -82,7 +86,7 @@ export default class GenText extends GenShape {
 
     draw(context = this.context) {
         context.save()
-        context.font = this.resolvedFont ?? this.font
+        context.font = this.resolvedFont
         context.fillStyle = this.color
         context.textBaseline = 'alphabetic'
         context.textAlign = textAlignment(this)
