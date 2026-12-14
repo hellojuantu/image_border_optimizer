@@ -382,7 +382,6 @@ export default class PageConfigControls extends GenControls {
             }
 
             const type = event.type === 'mouseup' ? 'pointerup' : event.type
-            // Only extend a new shape past its preview when the pointer moved.
             if (type === 'pointerup' && gesture?.shape?.isCreating() && (x !== lastPoint.x || y !== lastPoint.y)) {
                 move(point, event)
             }
