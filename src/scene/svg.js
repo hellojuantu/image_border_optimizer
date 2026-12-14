@@ -52,7 +52,8 @@ function appendLine(span, line, context) {
             // Nested textLength can displace the surrounding RTL run. Adjust only the replacement glyphs.
             const replacement = '\ufffd'.repeat(invalid.length)
             const spacing = (metrics.width - context.measureText(replacement).width) / invalid.length
-            const fill = metrics.actualBoundingBoxAscent || metrics.actualBoundingBoxDescent ? null : 'none'
+            const hasInk = metrics.actualBoundingBoxAscent || metrics.actualBoundingBoxDescent
+            const fill = hasInk ? null : 'none'
             span.append(svg('tspan', {'letter-spacing': spacing, fill}, replacement))
         } else {
             span.append('\u200b')
@@ -64,19 +65,17 @@ function appendLine(span, line, context) {
     span.append(text.slice(start))
 }
 
-function textNode(shape) {
-    const {context} = shape
-    const {lines, x, y, w, lineHeight, baseline, font} = shape.isText ? shape : labelLayout(shape, shape.label)
-    const style = shape.isText ? shape : shape.label
+function textNode(context, style, layout) {
+    const {lines, x, y, w, lineHeight, baseline, font} = layout
     const align = textAlignment(style)
     const anchor = {left: 'start', center: 'middle', right: 'end'}[align]
     const node = svg('text', {fill: style.color, 'text-anchor': anchor})
     context.save()
-    context.font = shape.resolvedFont ?? font
+    context.font = font
     node.style.font = context.font.replace(invalidXml, '\ufffd')
     node.style.whiteSpace = 'pre'
     const left = x + textOffset(align, w)
-    const top = y + (baseline ?? shape.ascent)
+    const top = y + baseline
     lines.forEach((line, index) => {
         const span = svg('tspan', {x: left, y: top + index * lineHeight})
         appendLine(span, line, context)
@@ -89,7 +88,8 @@ function textNode(shape) {
 
 function layer(shape, id, images) {
     if (shape.isText) {
-        return textNode(shape)
+        const {x, y, w, lines, lineHeight, ascent, resolvedFont} = shape
+        return textNode(shape.context, shape, {x, y, w, lines, lineHeight, baseline: ascent, font: resolvedFont})
     }
 
     if (shape.image) {
@@ -97,10 +97,15 @@ function layer(shape, id, images) {
     }
 
     const node = svgGeometry(shape, id)
-    return shape.label && shape.labelBox ? svg('g', {}, node, textNode(shape)) : node
+    if (shape.label && shape.labelBox) {
+        const layout = labelLayout(shape, shape.label)
+        return svg('g', {}, node, textNode(shape.context, shape.label, layout))
+    }
+
+    return node
 }
 
-export function renderSvg(panel, images) {
+export function renderSvg(panel, images = new WeakMap()) {
     const bounds = drawingBounds(panel)
     const {x, y} = bounds
     const {width, height} = exportSize(bounds, 1)

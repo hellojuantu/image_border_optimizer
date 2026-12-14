@@ -60,8 +60,12 @@ export default class GenBox extends GenShape {
                         return
                     }
 
-                    const center = alt ? {x: cx, y: cy}
-                        : rotatePoint(cx + (width - w) * dx / 2, cy + (height - h) * dy / 2, cx, cy, angle)
+                    let center = {x: cx, y: cy}
+                    if (!alt) {
+                        const nextX = cx + (width - w) * dx / 2
+                        const nextY = cy + (height - h) * dy / 2
+                        center = rotatePoint(nextX, nextY, cx, cy, angle)
+                    }
 
                     this.w = Math.abs(width)
                     this.h = Math.abs(height)
@@ -89,7 +93,6 @@ export default class GenBox extends GenShape {
         }
 
         const {x, y, w, h, border, angle} = this
-        // A rotated box projects at most w + h onto either axis.
         const dx = (border + (angle ? h : 0)) / 2
         const dy = (border + (angle ? w : 0)) / 2
         return x + w + dx < left || x - dx > right || y + h + dy < top || y - dy > bottom

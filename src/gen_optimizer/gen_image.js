@@ -9,7 +9,8 @@ export function imageRadius({rounded, w, h}) {
 // Normalized crop coordinates can round just across a source pixel boundary.
 function pixel(value) {
     const nearest = Math.round(value)
-    return Math.abs(value - nearest) < 1e-8 ? nearest : value
+    const error = Math.abs(value - nearest)
+    return error < 1e-8 ? nearest : value
 }
 
 export function imageSource({image, crop}) {
@@ -29,7 +30,7 @@ const croppedImages = new WeakMap()
 
 // drawImage filters beyond its source rectangle. Isolate intersecting pixels at
 // native resolution, keeping fractional offsets for the final resampling pass.
-function cropRaster(image, crop, {x, y, w, h}) {
+function cropWithinCanvasLimit(image, crop, {x, y, w, h}) {
     if (croppedImages.has(crop)) {
         return croppedImages.get(crop)
     }
@@ -63,13 +64,12 @@ function drawPixels(context, frame) {
 
     const source = imageSource(frame)
     if (!source.vector) {
-        const raster = cropRaster(image, crop, source)
+        const raster = cropWithinCanvasLimit(image, crop, source)
         if (raster) {
             context.drawImage(raster, source.x % 1, source.y % 1, source.w, source.h, 0, 0, w, h)
             return
         }
 
-        // An oversized crop cannot use an intermediate canvas.
         context.imageSmoothingEnabled = false
     }
 
@@ -118,9 +118,9 @@ export default class GenImage extends GenBox {
             context.filter = 'none'
         }
 
-        // Keep the image and border disjoint so opacity applies only once.
         const radius = imageRadius(frame)
-        const path = rounded || border ? new Path2D() : null
+        const needsClip = rounded || border
+        const path = needsClip ? new Path2D() : null
         if (Math.min(w, h) > 2 * border) {
             context.save()
             if (path) {

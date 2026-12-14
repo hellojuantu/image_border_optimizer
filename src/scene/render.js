@@ -6,8 +6,12 @@ export function drawingBounds(panel) {
         return {x: 0, y: 0, w: 1000, h: 800}
     }
 
-    const pad = panel.shapes.reduce((margin, shape) =>
-        shape.isText && shape.opacity !== 0 && !shape.isDeleted() ? Math.max(margin, Math.ceil(shape.overhang ?? 0) + 1) : margin, 20)
+    let pad = 20
+    for (const shape of panel.shapes) {
+        if (shape.isText && shape.opacity !== 0 && !shape.isDeleted()) {
+            pad = Math.max(pad, Math.ceil(shape.overhang) + 1)
+        }
+    }
 
     return {x: bounds.x - pad, y: bounds.y - pad, w: bounds.w + 2 * pad, h: bounds.h + 2 * pad}
 }

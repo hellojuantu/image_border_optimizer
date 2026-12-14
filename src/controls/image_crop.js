@@ -12,10 +12,11 @@ function edge(distance, size, radius) {
         return 0
     }
 
-    return distance < size / 2 ? -1 : 1
+    const midpoint = size / 2
+    return distance < midpoint ? -1 : 1
 }
 
-function adjust(start, size, low, span, pixels, side, delta) {
+function adjust({start, size, low, span, pixels}, side, delta) {
     const min = Math.min(size, span / pixels)
     if (side < 0) {
         const left = clamp(start + delta, low, start + size - min)
@@ -29,7 +30,6 @@ function adjust(start, size, low, span, pixels, side, delta) {
     return [clamp(start + delta, low, low + span - size), size]
 }
 
-// The preview lives in the image's unrotated coordinates. Only commit changes the layer.
 export default class ImageCrop {
     constructor(shape) {
         this.shape = shape
@@ -52,21 +52,29 @@ export default class ImageCrop {
 
         const u = edge(point.x - x, w, r)
         const v = edge(point.y - y, h, r)
+        if (!u && !v) {
+            return {u, v, cursor: 'move'}
+        }
+
         const angle = Math.atan2(v, u) + this.shape.angle
-        const cursor = u || v ? cursors[Math.round(angle * 4 / Math.PI) & 3] : 'move'
+        const cursor = cursors[Math.round(angle * 4 / Math.PI) & 3]
         return {u, v, cursor}
     }
 
     startDrag(px, py, {u, v}) {
         const origin = localPoint(this.shape, px, py)
         const {frame, full, shape} = this
+        const horizontal = {start: frame.x, size: frame.w, low: full.x, span: full.w, pixels: shape.image.width}
+        const vertical = {start: frame.y, size: frame.h, low: full.y, span: full.h, pixels: shape.image.height}
+        const moveX = u || !v
+        const moveY = v || !u
         return {
             move: (nx, ny) => {
                 const point = localPoint(shape, nx, ny)
-                const dx = u || !v ? point.x - origin.x : 0
-                const dy = v || !u ? point.y - origin.y : 0
-                const [x, w] = adjust(frame.x, frame.w, full.x, full.w, shape.image.width, u, dx)
-                const [y, h] = adjust(frame.y, frame.h, full.y, full.h, shape.image.height, v, dy)
+                const dx = moveX ? point.x - origin.x : 0
+                const dy = moveY ? point.y - origin.y : 0
+                const [x, w] = adjust(horizontal, u, dx)
+                const [y, h] = adjust(vertical, v, dy)
                 this.frame = {x, y, w, h}
             },
             finish: type => {
