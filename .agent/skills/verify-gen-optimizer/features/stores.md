@@ -8,7 +8,7 @@
 
 ## How to get to it
 
-Run both commands from the repository root. The first loads local package sources. The second needs a matching editor build.
+Run from the repository root with a matching editor build.
 
 Open **Main menu** and find the **Theme** radio group. In `src/components/theme_picker.jsx`, `ThemePicker` subscribes to the system color scheme with `useSyncExternalStore`. Open **Settings** from the same menu. In `src/components/dialog.jsx`, `Dialog` links its heading with `aria-labelledby` and exposes `show()` and the submit button through a handle.
 

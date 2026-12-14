@@ -11,7 +11,7 @@ The [standalone consumer](../../../../test/gen_runtime.test.cjs) imports `GenOpt
 ## Driving it
 
 ```sh
-node --test test/gen_runtime.test.cjs
+node --test test/gen_runtime.test.cjs .agent/skills/verify-gen-optimizer/pointer-release.test.cjs
 ```
 
 1. Click (50, 40) relative to the canvas, press K and choose **Stop**. Repeat the click and keypress. Expect exactly `50,40 down up unmounted` and no message container before or after stopping.
@@ -21,7 +21,5 @@ node --test test/gen_runtime.test.cjs
 5. Call `engine.destroy()` while restoration is pending, then resolve it and wait one frame. Expect only `unmount`. In a running scene, queue a frame and make the first component throw `failed cleanup` on unmount. The error reaches the caller, the sibling signal aborts, a document `ping` does nothing and the scene, frame and input registrations are cleared. A second destroy succeeds.
 
 ## Gotchas
-
-To check mouse release ordering, release pointer capture during a drag. If the next input is mouse-up, Chrome can deliver capture loss immediately before it. Expect one `up` action with `pointerup`. If the next input is another move with the button held, expect one cancellation with `lostpointercapture`. If an earlier window listener blocks `pointerup` and Chrome still delivers a left-button `mouseup`, that event finishes the mouse drag once.
 
 The pending restore case uses window shortcuts so a keypress before canvas focus tests readiness. The default engine listens on the canvas. See [embedding](embedding.md) for focus changes and destruction during a frame. The same suite also exercises [keyed lists](lists.md).

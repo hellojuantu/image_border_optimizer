@@ -8,9 +8,9 @@
 
 ## How to get to it
 
-Run both commands from the repository root. The first loads local package sources. The second needs a matching editor build.
+Run from the repository root with a matching editor build.
 
-Open **Main menu → Examples**. The `Gallery` component in `src/components/examples.jsx` keeps the filter in state and observes preview canvases in a layout effect. For the reducer trace, mount `Parent` in the first Hooks fixture and click its child button once.
+Open **Main menu → Examples**. The `Gallery` component in `src/components/examples.jsx` keeps the filter in state and observes each preview’s wrapper in a layout effect. For the reducer trace, mount `Parent` in the first Hooks fixture and click its child button once.
 
 ## Driving it
 

@@ -19,9 +19,10 @@ Use a blank canvas at 100% zoom. Press R and drag from (400, 240) to (600, 320).
 
 ```sh
 node --test test/transform.test.cjs test/group_resize.test.cjs test/rotation.test.cjs test/rotation_storage.test.cjs test/rotated_hits.test.cjs test/rotated_bindings.test.cjs
+node --test --test-name-pattern='cross the opposite corner' test/context_menu.test.cjs
 ```
 
 ## Gotchas
 
-- Drag a corner exactly onto its opposite corner, pause, then cross both axes. The shape should expand again from the same anchor. If the last move lands on the opposite edge and the mouse releases beyond it, keep the last nonempty preview. A cancelled pointer during a resize should restore the prior geometry with no undo entry.
+- Drag a corner exactly onto its opposite corner, pause, then cross both axes. The shape should expand again from the same anchor. A cancelled pointer during a resize should restore the prior geometry with no undo entry.
 - The storage suite opens a diamond with a string angle of `"45"`. Expect **Could not open this board.** The current drawing must remain intact and Undo should still remove the original diamond.

@@ -7,7 +7,7 @@
 
 ## How to get to it
 
-Draw a rectangle with R and choose a blue fill. Open **Canvases and layers** and find **Layers** below the canvas names. The section appears after the first committed layer. Select by name and drag by the grip. Right-click the row or press Shift+F10 on its name. With a coarse pointer use **Layer actions**.
+Draw a rectangle with R and choose a blue fill. Find **Layers** below the canvas names. If the sidebar is hidden, open **Canvases and layers**. Select by name and drag by the grip. Right-click the row or press Shift+F10 on its name. With a coarse pointer use **Layer actions**.
 
 ## Driving it
 
