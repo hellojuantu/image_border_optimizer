@@ -19,6 +19,14 @@ import {exportBatch} from "./export_batch"
 
 const temporaryTools = new Set(['hand', 'eraser'])
 
+function toolCursor(tool) {
+    if (tool === 'select') {
+        return 'default'
+    }
+
+    return tool === 'text' ? 'text' : 'crosshair'
+}
+
 export default class PageConfigControls extends GenControls {
     pickers = {images: createRef(), board: createRef()}
 
@@ -30,7 +38,6 @@ export default class PageConfigControls extends GenControls {
         this.setup()
         this.viewport = new Viewport(this)
         this.setupCanvasGestures()
-        this.setupUploadImageEvent()
     }
 
     setup() {
@@ -95,7 +102,7 @@ export default class PageConfigControls extends GenControls {
         this.shapeControl.previewConnection()
         this.scene.tool = tool
         this.scene.syncWelcome()
-        this.optimizer.setCursor(tool === 'select' ? 'default' : tool === 'text' ? 'text' : 'crosshair')
+        this.optimizer.setCursor(toolCursor(tool))
         this.views.toolbar()
         this.scene.getComponent('layers').buildWith()
         if (tool === 'pen') {
@@ -125,7 +132,7 @@ export default class PageConfigControls extends GenControls {
         this.savePanel()
         this.panels.push(...panels)
         this.switchPanel(active ?? this.panels.length - 1)
-        e('.image-active')?.scrollIntoView({block: 'nearest'})
+        e('.image-active').scrollIntoView({block: 'nearest'})
     }
 
     async readImage(file) {
@@ -204,19 +211,20 @@ export default class PageConfigControls extends GenControls {
                 this.shapeControl.select(shapes[0])
             }
 
-            this.scene.saveDraft?.()
+            this.scene.saveDraft()
             this.scene.message.success(images.length === 1 ? 'Image imported' : `${images.length} images imported`)
         })
     }
 
-    setupUploadImageEvent() {
+    bindFileInput() {
         this.clipboard = bindClipboard(this)
         const rail = e('.left')
         const destination = event => {
             const rect = rail.getBoundingClientRect()
             const {clientX, clientY} = event
             const overRail = clientX >= rect.left && clientX < rect.right && clientY >= rect.top && clientY < rect.bottom
-            return rail.contains(event.target) || overRail ? rail : this.canvas
+            const onRail = rail.contains(event.target) || overRail
+            return onRail ? rail : this.canvas
         }
 
         const clear = () => {
@@ -296,9 +304,10 @@ export default class PageConfigControls extends GenControls {
     }
 
     exportName(panel, index, format) {
-        const base = persistedConfig.EXPORT_IMAGE_RULE.value === 'original'
-            ? panel.name.replace(/\.png$/i, '').replace(/[\\/]/g, '_')
-            : index + 1
+        let base = index + 1
+        if (persistedConfig.EXPORT_IMAGE_RULE.value === 'original') {
+            base = panel.name.replace(/\.png$/i, '').replace(/[\\/]/g, '_')
+        }
 
         return base + '.' + format.toLowerCase()
     }
@@ -399,12 +408,14 @@ export default class PageConfigControls extends GenControls {
 
                 const hit = this.shapeControl.hitTest(x, y)
                 this.shapeControl.hoverArrowHandle(hit)
-                const cursor = tool === 'select' ? 'default' : tool === 'text' ? 'text' : 'crosshair'
+                const cursor = toolCursor(tool)
                 this.optimizer.setCursor(hit?.target.cursor || cursor)
             } else if (action === 'down') {
                 lastPoint = point
-                gesture = this.textControl.inputOpen ? null
-                    : this.shapeControl.startGesture(x, y, event.shiftKey, event.altKey, event.ctrlKey || event.metaKey)
+                gesture = null
+                if (!this.textControl.inputOpen) {
+                    gesture = this.shapeControl.startGesture(x, y, event)
+                }
             } else if (action === 'move') {
                 lastPoint = point
                 move(point, event)

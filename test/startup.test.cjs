@@ -2,16 +2,16 @@ const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {editor} = require('../test-support/editor.cjs')
 
-test('slow startup keeps the loading line visible while the editor restores images', async t => {
+test('slow startup shows the loading line and ignores image paste until restoration finishes', async t => {
     const page = await editor(t)
     await page.locator('#layer-upload').setInputFiles('test/fixtures/tile.png')
     await page.locator('.layer-label').waitFor()
 
     await page.addInitScript(() => {
         const decode = Image.prototype.decode
-        const hold = new Promise(resolve => window.resumeImages = resolve)
         Image.prototype.decode = async function() {
-            await hold
+            Image.prototype.decode = decode
+            await new Promise(resolve => window.resumeImages = resolve)
             return decode.call(this)
         }
     })
@@ -39,12 +39,35 @@ test('slow startup keeps the loading line visible while the editor restores imag
         scripts.resolve()
     }
 
+    async function pasteImage(name) {
+        const canvas = document.createElement('canvas')
+        const image = await new Promise(resolve => canvas.toBlob(resolve))
+        const clipboardData = new DataTransfer()
+        clipboardData.items.add(new File([image], name, {type: 'image/png'}))
+        const event = new ClipboardEvent('paste', {clipboardData, bubbles: true, cancelable: true})
+        document.body.dispatchEvent(event)
+        return event.defaultPrevented
+    }
+
+    await page.waitForFunction(() => !!window.resumeImages)
     const progress = page.getByRole('progressbar', {name: 'Opening InkTack'})
     await progress.waitFor({state: 'attached'})
     assert.ok(await page.evaluate(lineVisible))
     assert.equal(await page.getByRole('button', {name: 'Main menu'}).count(), 0)
+
+    const layers = page.locator('.layer-label')
+    const earlyPaste = await page.evaluate(pasteImage, 'early.png')
+    await progress.waitFor({state: 'attached'})
+    const duringRestore = await layers.allTextContents()
+
     await page.evaluate(() => window.resumeImages())
     await page.getByRole('button', {name: 'Main menu'}).waitFor()
     assert.equal(await page.evaluate(lineVisible), false)
     assert.equal(await progress.count(), 0)
+    assert.deepEqual(await layers.allInnerTexts(), ['tile.png'])
+    assert.equal(await page.evaluate(pasteImage, 'ready.png'), true)
+    await layers.nth(1).waitFor()
+    assert.deepEqual(await layers.allInnerTexts(), ['ready.png', 'tile.png'])
+    assert.deepEqual(duringRestore, [])
+    assert.equal(earlyPaste, false)
 })

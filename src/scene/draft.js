@@ -23,7 +23,11 @@ function imageData(image) {
 
 function rotation(shape) {
     const angle = shape?.angle
-    return angle && Number.isFinite(angle) ? {angle} : {}
+    if (!angle || !Number.isFinite(angle)) {
+        return {}
+    }
+
+    return {angle}
 }
 
 function bindingData(binding) {
@@ -326,6 +330,6 @@ export async function restoreDraft(scene, example) {
         }
     }
 
-    setupHistory(scene, () => snapshot(scene), data => restoreHistory(scene, data), storage?.persist)
-    return config.index.value
+    const saveDraft = setupHistory(scene, () => snapshot(scene), data => restoreHistory(scene, data), storage?.persist)
+    return {index: config.index.value, saveDraft}
 }

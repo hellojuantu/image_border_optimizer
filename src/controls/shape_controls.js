@@ -52,7 +52,11 @@ export default class ShapeControls extends GenControls {
 
     get crop() {
         const session = this.cropSession
-        return session && session.shape === this.single && !session.shape.locked ? session : null
+        if (!session || session.shape !== this.single || session.shape.locked) {
+            return null
+        }
+
+        return session
     }
 
     startCrop() {
@@ -69,7 +73,7 @@ export default class ShapeControls extends GenControls {
     finishCrop(apply) {
         if (apply && this.crop) {
             this.crop.commit()
-            this.scene.saveDraft?.()
+            this.scene.saveDraft()
         }
 
         this.cropSession = null
@@ -136,9 +140,8 @@ export default class ShapeControls extends GenControls {
         }
 
         const {x: left, y: top, w, h} = this.selection.bounds()
-        return x >= left && x <= left + w && y >= top && y <= top + h
-            ? this.selection.items.values().next().value
-            : null
+        const inside = x >= left && x <= left + w && y >= top && y <= top + h
+        return inside ? this.selection.items.values().next().value : null
     }
 
     rotationHandle() {
@@ -146,7 +149,12 @@ export default class ShapeControls extends GenControls {
             return null
         }
 
-        return this.rotation || new RotationHandle(this.single && !this.single.segments ? this.single : this.selection.bounds())
+        if (this.rotation) {
+            return this.rotation
+        }
+
+        const singleBox = this.single && !this.single.segments
+        return new RotationHandle(singleBox ? this.single : this.selection.bounds())
     }
 
     hitTest(x, y, additive = false) {
@@ -179,14 +187,15 @@ export default class ShapeControls extends GenControls {
             }
         }
 
-        const shape = additive ? this.pointInShape(x, y, {includeLocked: false})
-            : this.selectionTarget(x, y, {includeLocked: false})
+        const options = {includeLocked: false}
+        const shape = additive ? this.pointInShape(x, y, options) : this.selectionTarget(x, y, options)
 
         return shape && {shape, target: shape}
     }
 
     hoverArrowHandle(hit) {
-        const handle = hit?.shape?.beginConnection && hit.target !== hit.shape ? hit.target : null
+        const onHandle = hit?.shape?.beginConnection && hit.target !== hit.shape
+        const handle = onHandle ? hit.target : null
         if (this.hoveredHandle !== handle) {
             if (this.hoveredHandle) {
                 this.hoveredHandle.hovered = false
@@ -284,7 +293,7 @@ export default class ShapeControls extends GenControls {
         }
     }
 
-    startGesture(x, y, additive, altKey, skipBinding) {
+    startGesture(x, y, {shiftKey: additive, altKey, ctrlKey, metaKey}) {
         const {tool} = this.scene
         if (tool === 'eraser') {
             return this.eraseGesture(x, y, altKey)
@@ -360,12 +369,13 @@ export default class ShapeControls extends GenControls {
         this.selection.clear()
         const Shape = layers[tool].type
         const shape = Shape.new(this.scene, x, y)
-        shape.beginConnection?.({skip: skipBinding, fixed: altKey, constrained: additive})
+        shape.beginConnection?.({skip: ctrlKey || metaKey, fixed: altKey, constrained: additive})
         this.addLayer(shape)
         return {
             shape,
             move: (nx, ny, shift = additive, alt, skipBinding) => {
-                const end = shift && tool !== 'pen' ? constrainedEnd(shape, x, y, nx, ny) : [nx, ny]
+                const constrained = shift && tool !== 'pen'
+                const end = constrained ? constrainedEnd(shape, x, y, nx, ny) : [nx, ny]
                 shape.creating(...end, {skip: skipBinding, fixed: alt, constrained: shift})
             },
         }
@@ -462,9 +472,9 @@ export default class ShapeControls extends GenControls {
         }
 
         if (!select) {
-            this.scene.saveDraft?.()
+            this.scene.saveDraft()
             this.shapes.unshift(...shapes)
-            this.scene.saveDraft?.({separate: true})
+            this.scene.saveDraft({separate: true})
             this.refreshLayers()
             if (this.single?.image) {
                 this.scene.getComponent('attribute').refresh()
@@ -653,7 +663,6 @@ export default class ShapeControls extends GenControls {
     canvasView() {
         const {canvas} = this
         const {x, y} = this.panel.view
-        // The context transform resets between frames. Allow a pixel for antialiasing.
         const pixel = 100 / config.zoom.value / this.ratio
         return {
             left: x - pixel, right: x + (canvas.width + 1) * pixel,
