@@ -22,7 +22,8 @@ The drive command opens **Release flow** in a new profile, finds **Publish** and
 2. On **My board** draw a rectangle labeled `Primary`. Use **Main menu → Examples** to open **Release flow** in the same tab. Expect `?demo=release`, **Release flow.png** and eight layers. Delete the selected layer, open **Main menu → Examples**, then press Escape. Seven layers remain. Undo restores eight.
 3. Reselect **Prototype** and delete it again. Switch to another example through **Main menu → Examples** and add an ellipse labeled `Demo`. Revisit both drawings. Expect seven layers in **Release flow** and the `Demo` ellipse only in the other drawing. **Main menu → My board** returns to the primary draft. Verify the original `Primary` rectangle remains and revisit both examples to check that neither acquired the rectangle.
 4. In a fresh profile open **Release flow** and record the selected layer and zoom, turn off **Grid**, zoom in and choose **Clear**. Undo restores the layers and Redo empties the canvas. Reload for the original layers, selection, grid and zoom with **Undo** disabled. Clear again, add **New canvas** and reload. **Release flow.png** and **Canvas 2.png** must both stay empty.
-5. For every gallery link check the tab title and matching canvas name. Use **Save board**, then [open the download](board-files.md) in a fresh profile. Compare the paper and all layers in order, including bindings and group IDs.
+5. In a fresh **Release flow**, select the **Yes** arrow. Its handles sit just outside **Ready?** and **Publish**. Check both labels for stray circles or dashed guides. Move **Publish** and confirm the arrow follows its left edge.
+6. For every gallery link check the tab title and matching canvas name. Use **Save board**, then [open the download](board-files.md) in a fresh profile. Compare the paper and all layers in order, including bindings and group IDs.
 
 ## Gotchas
 

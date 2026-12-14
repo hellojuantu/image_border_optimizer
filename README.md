@@ -39,7 +39,7 @@ Open the [release flow](https://inktack.com/?demo=release). Double-click **Proto
 | To | Try this |
 | --- | --- |
 | Sketch freely | Choose the pen. Hold **Space** and drag to pan. Press **Q** to keep a shape tool active. |
-| Connect ideas | Draw an arrow between two shapes. Double-click a shape to label it. Move either shape to reroute the arrow. |
+| Connect ideas | Press **A** and drag between shape edges. Drop a straight arrow inside a shape to pin it there. When a dashed guide appears, drag its inner circle to steer the arrow along the outline. |
 | Arrange a diagram | Drag a selection around several objects to group, align or resize them. Click a locked object and use the padlock beside it to unlock it. |
 | Add a reference image | Drag, paste or choose **Insert image**. Each file becomes an editable layer on the current canvas. Double-click to crop, then press **Enter** to apply or **Esc** to cancel. |
 | Find text or labels | Press **Ctrl+F** (**⌘F** on Mac). Use **Enter** and **Shift+Enter** to move between matches on this canvas. |
@@ -47,7 +47,7 @@ Open the [release flow](https://inktack.com/?demo=release). Double-click **Proto
 
 ## Save and share
 
-InkTack saves drafts in this browser. Use **Save board** to keep an editable copy of all canvases in a `.board` file. It includes the original pixels of cropped images.
+InkTack saves drafts in this browser. This release clears earlier drafts on upgrade and opens only version 4 `.board` files. Use **Save board** to keep an editable copy of all canvases in a `.board` file. It includes the original pixels of cropped images.
 
 Click **Export** or press **Ctrl+Shift+E** (**⌘⇧E** on Mac) to preview a selection or the whole canvas. Choose a paper or transparent background.
 
