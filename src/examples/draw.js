@@ -1,3 +1,5 @@
+import {outlineBinding} from '../gen_optimizer/anchor'
+
 export const palette = {
     gray: {color: '#343942', fill: '#f0f2f5'},
     blue: {color: '#245dd1', fill: '#dceaff'},
@@ -51,12 +53,15 @@ export function arrow(x1, y1, x2, y2, title = '', options = {}) {
     }
 }
 
-function autoBinding(nodeId) {
-    return {nodeId, mode: 'auto', x: 0.5, y: 0.5}
-}
-
 export function link(from, to, title = '', options = {}) {
-    return {...arrow(0, 0, 0, 0, title, options), fromBinding: autoBinding(from), toBinding: autoBinding(to)}
+    return nodes => {
+        const a = nodes.get(from), b = nodes.get(to)
+        return {
+            ...arrow(0, 0, 0, 0, title, options),
+            fromBinding: outlineBinding(a, b, options.route),
+            toBinding: outlineBinding(b, a, options.route),
+        }
+    }
 }
 
 export function pen(points, options = {}) {
@@ -77,5 +82,6 @@ export function example(slug, title, records) {
         }
     })
 
-    return {slug, title, layers}
+    const nodes = new Map(layers.filter(layer => layer.nodeId).map(layer => [layer.nodeId, layer]))
+    return {slug, title, layers: layers.map(layer => typeof layer === 'function' ? layer(nodes) : layer)}
 }
