@@ -22,6 +22,4 @@ node --test .agent/skills/verify-inktack/geometry.test.cjs
 
 ## Gotchas
 
-Use the [fast drag commands](../SKILL.md#fast-mouse-drags) to check the final coordinates. A release can extend a drag or finish one without any moves. To shrink a visible shape, move back while holding the button. A backward jump only on mouse release should keep the preview. The pen still records the final sample. In the intercepted mouse release test, both up events are blocked. Chrome reports capture loss with no buttons held. The rectangle should remain selected and one Undo should remove it.
-
-A click with Rectangle leaves it active. Pointer cancellation also leaves the tool ready for another drag. Q controls tool reuse. A locked tool still creates editable layers. Line and [Arrow](connectors.md) share 15° Shift increments, but only Arrow binds to shapes.
+For [fast drags](../SKILL.md#fast-mouse-drags), compare the held preview against geometry in the downloaded board. Include a pass through the starting axis before release.

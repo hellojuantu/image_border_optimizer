@@ -24,10 +24,10 @@ node --test test/drawing.test.cjs test/tool_lifecycle.test.cjs test/rotated_hits
 
 ### Check selection at mouse release
 
-Draw a rectangle, an ellipse and an arrow, then drag around all three. Check **3 selected** before and after release. The release coordinate jumps back above the rectangle’s bottom edge without an intervening move. To shrink the marquee deliberately, replace the final `up 900 440 see '3 selected'` with `move 900 440 see '2 selected' up 900 440 see '2 selected'`.
+Compare the held and released frames. For the control run, insert `move 970 440` before `up` and change only the last assertion to `see '2 selected'`.
 
 ```sh
-.agent/skills/verify-inktack/check.cjs drive press r drag 300 150 500 460 press o drag 630 155 840 415 press a drag 400 290 638 260 press Escape down 250 115 move 900 510 see '3 selected' snapshot up 900 440 see '3 selected'
+.agent/skills/verify-inktack/check.cjs drive press r drag 300 150 500 460 press o drag 630 155 840 415 press a drag 400 290 638 260 press Escape down 250 115 move 900 510 see '3 selected' snapshot up 970 440 see '3 selected'
 ```
 
 ## Gotchas
