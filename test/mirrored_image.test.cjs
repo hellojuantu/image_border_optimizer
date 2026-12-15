@@ -27,11 +27,17 @@ async function fixture(t) {
     return page
 }
 
-async function mirror(page, to, cancel = false) {
+const bottomRight = {name: 'bottom right', from: [570, 330], flipX: [410, 330], flipY: [570, 190]}
+const axes = [
+    {flag: 'flipX', expected: ['green', 'red', 'yellow', 'blue']},
+    {flag: 'flipY', expected: ['blue', 'yellow', 'red', 'green']},
+]
+
+async function mirror(page, axis, corner = bottomRight, cancel = false) {
     await page.keyboard.down('Alt')
-    await page.mouse.move(570, 330)
+    await page.mouse.move(...corner.from)
     await page.mouse.down()
-    await page.mouse.move(...to, {steps: 7})
+    await page.mouse.move(...corner[axis.flag], {steps: 7})
     if (cancel) {
         await page.keyboard.press('Escape')
     }
@@ -68,36 +74,41 @@ async function colors(page, png) {
     }, png && [...png])
 }
 
-test('group flips mirror image pixels on each axis, cancel cleanly and survive undo and reload', async t => {
-    const page = await fixture(t)
-    const horizontal = ['green', 'red', 'yellow', 'blue']
-    const both = ['yellow', 'blue', 'green', 'red']
-    assert.deepEqual(await colors(page), ['red', 'green', 'blue', 'yellow'])
-    await mirror(page, [410, 330])
-    assert.deepEqual(await colors(page), horizontal)
-    await mirror(page, [570, 190], true)
-    assert.deepEqual(await colors(page), horizontal)
-    await mirror(page, [570, 190])
-    assert.deepEqual(await colors(page), both)
-    await page.keyboard.press('Control+z')
-    assert.deepEqual(await colors(page), horizontal)
-    await page.keyboard.press('Control+y')
-    assert.deepEqual(await colors(page), both)
-    await page.reload()
-    await page.locator('.canvas-objects button').last().waitFor()
-    assert.deepEqual(await colors(page), both)
-})
+for (const {first, corner} of cartesian({
+    first: axes,
+    corner: [
+        bottomRight,
+        {name: 'top left', from: [410, 190], flipX: [570, 190], flipY: [410, 330]},
+    ],
+})) {
+    test(`group flips mirror image pixels on each axis, cancel cleanly and survive undo and reload [${first.flag} first, ${corner.name}]`, async t => {
+        const page = await fixture(t)
+        const second = axes.find(axis => axis !== first)
+        const both = ['yellow', 'blue', 'green', 'red']
+        assert.deepEqual(await colors(page), ['red', 'green', 'blue', 'yellow'])
+        await mirror(page, first, corner)
+        assert.deepEqual(await colors(page), first.expected)
+        await mirror(page, second, corner, true)
+        assert.deepEqual(await colors(page), first.expected)
+        await mirror(page, second, corner)
+        assert.deepEqual(await colors(page), both)
+        await page.keyboard.press('Control+z')
+        assert.deepEqual(await colors(page), first.expected)
+        await page.keyboard.press('Control+y')
+        assert.deepEqual(await colors(page), both)
+        await page.reload()
+        await page.locator('.canvas-objects button').last().waitFor()
+        assert.deepEqual(await colors(page), both)
+    })
+}
 
 for (const {axis, invalid} of cartesian({
-    axis: [
-        {flag: 'flipX', corner: [410, 330], expected: ['green', 'red', 'yellow', 'blue']},
-        {flag: 'flipY', corner: [570, 190], expected: ['blue', 'yellow', 'red', 'green']},
-    ],
+    axis: axes,
     invalid: ['null', '"on"'],
 })) {
     test(`PNG and board files preserve mirrored pixels and import rejects ${axis.flag}=${invalid}`, async t => {
         const source = await fixture(t)
-        await mirror(source, axis.corner)
+        await mirror(source, axis)
         const png = async page => {
             const file = await saveCanvasPng(page)
             return readFile(await file.path())

@@ -16,24 +16,38 @@ async function insert(page, names) {
     return name => inspector.getByRole('button', {name, exact: true})
 }
 
-test('image actions use the same stacking order as the layer list', async t => {
-    const page = await editor(t)
-    const action = await insert(page, ['a.png', 'b.png', 'c.png'])
-    const order = () => page.locator('.canvas-objects button').allTextContents()
-    assert.deepEqual(await order(), ['c.png', 'b.png', 'a.png'])
-    assert.ok(await action('Bring to front').isDisabled())
-    await action('Send to back').click()
-    assert.deepEqual(await order(), ['b.png', 'a.png', 'c.png'])
-    assert.ok(await action('Send backward').isDisabled())
-    await action('Bring forward').click()
-    assert.deepEqual(await order(), ['b.png', 'c.png', 'a.png'])
-    await action('Send backward').click()
-    assert.deepEqual(await order(), ['b.png', 'a.png', 'c.png'])
-    await action('Bring to front').click()
-    assert.deepEqual(await order(), ['c.png', 'b.png', 'a.png'])
-    await page.getByRole('button', {name: 'Send backward'}).click()
-    assert.ok(await action('Bring to front').isEnabled())
-})
+for (const {count, source} of cartesian({
+    count: [3, 4],
+    source: ['newest', 'oldest'],
+})) {
+    test(`image actions use the same stacking order as the layer list [${count} layers, ${source}]`, async t => {
+        const page = await editor(t)
+        const names = ['a.png', 'b.png', 'c.png', 'd.png'].slice(0, count)
+        const action = await insert(page, names)
+        const stack = names.reverse()
+        if (source === 'oldest') {
+            await page.locator('.canvas-objects button').last().press('Space')
+            await action('Bring to front').click()
+            stack.unshift(stack.pop())
+        }
+
+        const [active, ...behind] = stack
+        const order = () => page.locator('.canvas-objects button').allTextContents()
+        assert.deepEqual(await order(), stack)
+        assert.ok(await action('Bring to front').isDisabled())
+        await action('Send to back').click()
+        assert.deepEqual(await order(), [...behind, active])
+        assert.ok(await action('Send backward').isDisabled())
+        await action('Bring forward').click()
+        assert.deepEqual(await order(), [...behind.slice(0, -1), active, behind.at(-1)])
+        await action('Send backward').click()
+        assert.deepEqual(await order(), [...behind, active])
+        await action('Bring to front').click()
+        assert.deepEqual(await order(), stack)
+        await page.getByRole('button', {name: 'Send backward'}).click()
+        assert.ok(await action('Bring to front').isEnabled())
+    })
+}
 
 for (const {edges, opacity} of cartesian({
     edges: ['Round', 'Sharp'],
@@ -82,16 +96,26 @@ async function insertScreenshot(page, width, height) {
     return {image, area}
 }
 
-test('a large inserted screenshot fits between the panels without downsampling the source', async t => {
-    const page = await editor(t)
-    const {image, area} = await insertScreenshot(page, 2000, 1200)
-    const zoom = parseFloat(await page.locator('[data-zoom-menu]').textContent()) / 100
-    assert.ok(zoom > 0 && 2000 * zoom < area.width && 1200 * zoom < area.height)
-    assert.deepEqual([image.w, image.h], [2000, 1200])
-})
+for (const {width, height} of cartesian({
+    width: [2000, 1100],
+    height: [1200, 800],
+})) {
+    test(`a large inserted screenshot fits between the panels without downsampling the source [${width}×${height}]`, async t => {
+        const page = await editor(t)
+        const {image, area} = await insertScreenshot(page, width, height)
+        const zoom = parseFloat(await page.locator('[data-zoom-menu]').textContent()) / 100
+        assert.ok(zoom > 0 && width * zoom < area.width && height * zoom < area.height)
+        assert.deepEqual([image.w, image.h], [width, height])
+    })
+}
 
-test('the first centered image uses the available width after both panels appear', async t => {
-    const page = await editor(t)
-    const {image, area} = await insertScreenshot(page, 700, 200)
-    assert.ok(Math.abs(image.x + 350 - area.x - area.width / 2) <= 1)
-})
+for (const {width, viewportWidth} of cartesian({
+    width: [700, 301],
+    viewportWidth: [1280, 1441],
+})) {
+    test(`the first centered image uses the available width after both panels appear [${width}px, viewport ${viewportWidth}px]`, async t => {
+        const page = await editor(t, undefined, {viewport: {width: viewportWidth, height: 720}})
+        const {image, area} = await insertScreenshot(page, width, 200)
+        assert.ok(Math.abs(image.x + width / 2 - area.x - area.width / 2) <= 1)
+    })
+}

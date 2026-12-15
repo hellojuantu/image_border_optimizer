@@ -30,9 +30,9 @@ async function fixture(t) {
     await page.locator('#layer-upload').setInputFiles({name: 'bands.png', mimeType: 'image/png', buffer})
     await page.locator('.canvas-objects button').waitFor()
     const {data, assets} = await save(page)
-    return async (target, changes) => {
+    return async (target, changes, index = 0) => {
         const board = structuredClone(data)
-        Object.assign(board.layers[0], changes)
+        board.layers[index] = {...board.layers[0], ...changes}
         const header = Buffer.from(JSON.stringify(board))
         const size = Buffer.alloc(4)
         size.writeUInt32BE(header.length)
@@ -90,41 +90,56 @@ for (const {flipX, opacity} of cartesian({
     })
 }
 
-test('invalid image fields reject the entire board', async t => {
-    const open = await fixture(t)
-    for (const changes of [
-        {link: 'javascript:alert(1)'},
-        {rounded: 'true'},
-        {opacity: undefined},
-        {opacity: -1},
-        {source: {name: 'missing.png'}},
-        {crop: {x: 0.6, y: 0, w: 0.5, h: 1}},
-        {crop: {x: 0, y: 0, w: 1, h: 0}},
-    ]) {
+for (const {invalid, index} of cartesian({
+    invalid: [
+        {name: 'unsafe link', changes: {link: 'javascript:alert(1)'}},
+        {name: 'string rounded', changes: {rounded: 'true'}},
+        {name: 'missing opacity', changes: {opacity: undefined}},
+        {name: 'negative opacity', changes: {opacity: -1}},
+        {name: 'missing file', changes: {source: {name: 'missing.png'}}},
+        {name: 'crop overflow', changes: {crop: {x: 0.6, y: 0, w: 0.5, h: 1}}},
+        {name: 'zero crop height', changes: {crop: {x: 0, y: 0, w: 1, h: 0}}},
+    ],
+    index: [0, 1],
+})) {
+    test(`invalid image fields reject the entire board [${invalid.name}, layer ${index}]`, async t => {
+        const open = await fixture(t)
         const page = await editor(t)
-        await open(page, changes)
+        await open(page, invalid.changes, index)
         await page.getByText('Could not open this board.', {exact: false}).waitFor()
         assert.equal(await page.locator('.canvas-objects button').count(), 0)
-    }
-})
+    })
+}
 
-test('pasting a transparent image style keeps non-image strokes visible', async t => {
-    const page = await editor(t)
-    await page.keyboard.press('r')
-    await drag(page, [330, 150], [470, 230])
-    for (let i = 0; i < 2; i++) {
-        await page.locator('#layer-upload').setInputFiles('test/fixtures/tile.png')
-        await page.locator('.canvas-objects button').nth(i + 1).waitFor()
-    }
+for (const {shape, opacity} of cartesian({
+    shape: [{key: 'r', type: 'rect'}, {key: 'd', type: 'diamond'}],
+    opacity: [100, 1],
+})) {
+    test(`pasting a transparent image style keeps non-image strokes visible [${shape.type}, ${opacity}%]`, async t => {
+        const page = await editor(t)
+        await page.keyboard.press(shape.key)
+        await drag(page, [330, 150], [470, 230])
+        if (opacity !== 100) {
+            await page.getByLabel('Opacity').fill(String(opacity))
+            await page.locator('#id-canvas').focus()
+        }
 
-    await page.getByRole('button', {name: 'Round', exact: true}).click()
-    await page.getByLabel('Opacity').fill('0')
-    await page.locator('#id-canvas').focus()
-    await page.keyboard.press('Control+Alt+c')
-    const [, image, rect] = (await save(page)).data.layers
-    await page.keyboard.press('Control+a')
-    await page.keyboard.press('Control+Alt+v')
-    const [, pasted, roundedRect] = (await save(page)).data.layers
-    assert.deepEqual(pasted, {...image, rounded: true, opacity: 0})
-    assert.deepEqual(roundedRect, {...rect, rounded: true})
-})
+        for (let i = 0; i < 2; i++) {
+            await page.locator('#layer-upload').setInputFiles('test/fixtures/tile.png')
+            await page.locator('.canvas-objects button').nth(i + 1).waitFor()
+        }
+
+        await page.getByRole('button', {name: 'Round', exact: true}).click()
+        await page.getByLabel('Opacity').fill('0')
+        await page.locator('#id-canvas').focus()
+        await page.keyboard.press('Control+Alt+c')
+        const [, image, target] = (await save(page)).data.layers
+        assert.equal(target.type, shape.type)
+        assert.equal(target.opacity, opacity)
+        await page.keyboard.press('Control+a')
+        await page.keyboard.press('Control+Alt+v')
+        const [, pasted, roundedTarget] = (await save(page)).data.layers
+        assert.deepEqual(pasted, {...image, rounded: true, opacity: 0})
+        assert.deepEqual(roundedTarget, {...target, rounded: true})
+    })
+}

@@ -4,33 +4,47 @@ const {readFile} = require('node:fs/promises')
 const {cartesian} = require('../test-support/cartesian.cjs')
 const {drag, editor, boardPanel, setZoom} = require('../test-support/editor.cjs')
 
-test('image shortcuts reuse the same picker and one undo removes each batch', async t => {
-    const page = await editor(t)
-    await page.keyboard.press('r')
-    await drag(page, [300, 180], [460, 240])
-    const rows = page.locator('.canvas-objects button')
-    const buffer = await readFile('test/fixtures/tile.png')
-    const files = ['first.png', 'second.png'].map(name => ({name, mimeType: 'image/png', buffer}))
-    const input = page.locator('input[type=file][accept="image/*"]')
-    assert.equal(await input.count(), 1)
-    const original = await input.elementHandle()
-    for (const key of ['i', '9']) {
-        const [picker] = await Promise.all([page.waitForEvent('filechooser'), page.locator('#id-canvas').press(key)])
-        assert.ok(await original.evaluate((node, chosen) => node === chosen, picker.element()))
-        assert.ok(picker.isMultiple())
-        await picker.setFiles(files)
-        await rows.nth(2).waitFor()
-        assert.deepEqual(await rows.allInnerTexts(), ['second.png', 'first.png', 'Rectangle'])
-        assert.deepEqual(await page.locator('.canvas-objects button[aria-pressed=true]').allInnerTexts(), ['second.png', 'first.png'])
-        const {layers: [right, left]} = await boardPanel(page)
-        assert.equal(right.x - left.x - left.w, 50)
-        assert.equal(right.y, left.y)
-        await page.keyboard.press('Control+z')
-        await rows.nth(1).waitFor({state: 'detached'})
-        assert.deepEqual(await rows.allInnerTexts(), ['Rectangle'])
-        assert.equal(await input.evaluate(node => node.files.length), 0)
-    }
-})
+for (const {zoom, count} of cartesian({
+    zoom: [100, 200],
+    count: [2, 3],
+})) {
+    test(`image shortcuts reuse the same picker and one undo removes each batch [${zoom}%, ${count} images]`, async t => {
+        const page = await editor(t)
+        await page.keyboard.press('r')
+        await drag(page, [300, 180], [460, 240])
+        await setZoom(page, zoom)
+        const rows = page.locator('.canvas-objects button')
+        const buffer = await readFile('test/fixtures/tile.png')
+        const names = ['first.png', 'second.png', 'third.png'].slice(0, count)
+        const expected = names.toReversed()
+        const files = names.map(name => ({name, mimeType: 'image/png', buffer}))
+        const input = page.locator('input[type=file][accept="image/*"]')
+        assert.equal(await input.count(), 1)
+        const original = await input.elementHandle()
+        for (const key of ['i', '9']) {
+            const [picker] = await Promise.all([page.waitForEvent('filechooser'), page.locator('#id-canvas').press(key)])
+            assert.ok(await original.evaluate((node, chosen) => node === chosen, picker.element()))
+            assert.ok(picker.isMultiple())
+            await picker.setFiles(files)
+            await rows.nth(count).waitFor()
+            assert.deepEqual(await rows.allInnerTexts(), [...expected, 'Rectangle'])
+            assert.deepEqual(await page.locator('.canvas-objects button[aria-pressed=true]').allInnerTexts(), expected)
+            const {layers} = await boardPanel(page)
+            const [left, right, bottom] = layers.slice(0, count).reverse()
+            const gap = 50 * 100 / zoom
+            assert.equal(right.x - left.x - left.w, gap)
+            assert.equal(right.y, left.y)
+            if (count === 3) {
+                assert.equal(bottom.y - left.y - left.h, gap)
+            }
+
+            await page.keyboard.press('Control+z')
+            await rows.nth(1).waitFor({state: 'detached'})
+            assert.deepEqual(await rows.allInnerTexts(), ['Rectangle'])
+            assert.equal(await input.evaluate(node => node.files.length), 0)
+        }
+    })
+}
 
 for (const {zoom, brokenIndex} of cartesian({
     zoom: [200, 100],

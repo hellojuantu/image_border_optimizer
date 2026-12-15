@@ -30,83 +30,93 @@ function withAngles(board, angles) {
     return Buffer.concat([size, data, board.subarray(offset)])
 }
 
-test('one undo reverses a rotation and redo restores the angle across reload and grouped copies', async t => {
-    const page = await editor(t)
-    await page.keyboard.press('r')
-    await drag(page, [360, 180], [520, 260])
-    const before = layers(await save(page))
-    assert.equal(Object.hasOwn(before[0], 'angle'), false)
-    await drag(page, [440, 156], [376, 220])
-    const rotated = layers(await save(page))
-    assert.ok(Math.abs(rotated[0].angle + Math.PI / 2) < 1e-6)
-    assert.deepEqual(rotated, [{...before[0], angle: rotated[0].angle}])
-    await page.keyboard.press('Control+z')
-    assert.deepEqual(layers(await save(page)), before)
-    await page.keyboard.press('Control+y')
-    await page.reload()
-    await page.locator('.canvas-objects button').waitFor()
-    assert.deepEqual(layers(await save(page)), rotated)
-    await page.locator('.canvas-objects button').press('Space')
-    await page.keyboard.press('Control+d')
-    await page.keyboard.press('Control+a')
-    await page.keyboard.press('Control+g')
-    await page.evaluate(() => {
-        const clipboardData = new DataTransfer()
-        for (const type of ['copy', 'paste']) {
-            document.body.dispatchEvent(new ClipboardEvent(type, {bubbles: true, cancelable: true, clipboardData}))
-        }
+for (const {shape, turn} of cartesian({
+    shape: ['r', 'd'],
+    turn: [{x: 376, angle: -Math.PI / 2}, {x: 504, angle: Math.PI / 2}],
+})) {
+    test(`one undo reverses a rotation and redo restores the angle across reload and grouped copies [${shape}, ${turn.angle} rad]`, async t => {
+        const page = await editor(t)
+        await page.keyboard.press(shape)
+        await drag(page, [360, 180], [520, 260])
+        const before = layers(await save(page))
+        assert.equal(Object.hasOwn(before[0], 'angle'), false)
+        await drag(page, [440, 156], [turn.x, 220])
+        const rotated = layers(await save(page))
+        assert.ok(Math.abs(rotated[0].angle - turn.angle) < 1e-6)
+        assert.deepEqual(rotated, [{...before[0], angle: rotated[0].angle}])
+        await page.keyboard.press('Control+z')
+        assert.deepEqual(layers(await save(page)), before)
+        await page.keyboard.press('Control+y')
+        await page.reload()
+        await page.locator('.canvas-objects button').waitFor()
+        assert.deepEqual(layers(await save(page)), rotated)
+        await page.locator('.canvas-objects button').press('Space')
+        await page.keyboard.press('Control+d')
+        await page.keyboard.press('Control+a')
+        await page.keyboard.press('Control+g')
+        await page.evaluate(() => {
+            const clipboardData = new DataTransfer()
+            for (const type of ['copy', 'paste']) {
+                document.body.dispatchEvent(new ClipboardEvent(type, {bubbles: true, cancelable: true, clipboardData}))
+            }
+        })
+
+        const copies = layers(await save(page))
+        assert.equal(copies.length, 4)
+        assert.ok(copies.every(layer => layer.angle === rotated[0].angle && layer.groupIds[0]))
+        assert.equal(copies[0].groupIds[0], copies[1].groupIds[0])
+        assert.equal(copies[2].groupIds[0], copies[3].groupIds[0])
+        assert.notEqual(copies[0].groupIds[0], copies[2].groupIds[0])
     })
+}
 
-    const copies = layers(await save(page))
-    assert.equal(copies.length, 4)
-    assert.ok(copies.every(layer => layer.angle === rotated[0].angle && layer.groupIds[0]))
-    assert.equal(copies[0].groupIds[0], copies[1].groupIds[0])
-    assert.equal(copies[2].groupIds[0], copies[3].groupIds[0])
-    assert.notEqual(copies[0].groupIds[0], copies[2].groupIds[0])
-})
-
-test('board files preserve signed rotations and live text without rotating line or arrow coordinates twice', async t => {
-    const source = await editor(t)
-    for (const [i, key] of ['r', 'o', 'd', 'p', 'l', 'a'].entries()) {
-        await source.keyboard.press(key)
-        const x = 300 + i * 110
-        await drag(source, [x, 150], [x + 75, 230])
-    }
-
-    await source.locator('#layer-upload').setInputFiles('test/fixtures/tile.png')
-    await source.locator('.canvas-objects button').nth(6).waitFor()
-    await source.keyboard.press('t')
-    await source.mouse.click(360, 380)
-    await source.locator('#id-text').fill('Original')
-    await source.keyboard.press('Escape')
-    const board = await save(source)
-    const angles = {rect: -0.42, circle: 0.25, diamond: 0.34, pen: -1.25, image: 1.4, text: -0.31}
-    const expected = layers(board)
-    assert.deepEqual(expected.map(layer => layer.type), ['text', 'image', 'arrow', 'line', 'pen', 'diamond', 'circle', 'rect'])
-    for (const layer of expected) {
-        if (Object.hasOwn(angles, layer.type)) {
-            layer.angle = angles[layer.type]
+for (const {textAngle, segments} of cartesian({
+    textAngle: [-0.31, Math.PI / 2],
+    segments: [{arrow: 0.75, line: 0.9}, {arrow: -0.75, line: -0.9}],
+})) {
+    test(`board files preserve signed rotations and live text without rotating line or arrow coordinates twice [text ${textAngle}, arrow ${segments.arrow}, line ${segments.line}]`, async t => {
+        const source = await editor(t)
+        for (const [i, key] of ['r', 'o', 'd', 'p', 'l', 'a'].entries()) {
+            await source.keyboard.press(key)
+            const x = 300 + i * 110
+            await drag(source, [x, 150], [x + 75, 230])
         }
-    }
 
-    const page = await editor(t)
-    await open(page, withAngles(board, {...angles, arrow: 0.75, line: 0.9}))
-    await page.locator('.canvas-objects button').nth(7).waitFor()
-    assert.deepEqual(layers(await save(page)), expected)
-    await page.locator('.canvas-objects button').first().press('Space')
-    await page.keyboard.press('Enter')
-    await page.locator('#id-text').fill('Pending')
-    expected[0].text = 'Pending'
-    const pending = await save(page)
-    assert.deepEqual(layers(pending), expected)
-    const reopened = await editor(t)
-    await open(reopened, pending)
-    await reopened.locator('.canvas-objects button').nth(7).waitFor()
-    assert.deepEqual(layers(await save(reopened)), expected)
-    await page.reload()
-    await page.locator('.canvas-objects button').first().waitFor()
-    assert.deepEqual(layers(await save(page)), expected)
-})
+        await source.locator('#layer-upload').setInputFiles('test/fixtures/tile.png')
+        await source.locator('.canvas-objects button').nth(6).waitFor()
+        await source.keyboard.press('t')
+        await source.mouse.click(360, 380)
+        await source.locator('#id-text').fill('Original')
+        await source.keyboard.press('Escape')
+        const board = await save(source)
+        const angles = {rect: -0.42, circle: 0.25, diamond: 0.34, pen: -1.25, image: 1.4, text: textAngle}
+        const expected = layers(board)
+        assert.deepEqual(expected.map(layer => layer.type), ['text', 'image', 'arrow', 'line', 'pen', 'diamond', 'circle', 'rect'])
+        for (const layer of expected) {
+            if (Object.hasOwn(angles, layer.type)) {
+                layer.angle = angles[layer.type]
+            }
+        }
+
+        const page = await editor(t)
+        await open(page, withAngles(board, {...angles, ...segments}))
+        await page.locator('.canvas-objects button').nth(7).waitFor()
+        assert.deepEqual(layers(await save(page)), expected)
+        await page.locator('.canvas-objects button').first().press('Space')
+        await page.keyboard.press('Enter')
+        await page.locator('#id-text').fill('Pending')
+        expected[0].text = 'Pending'
+        const pending = await save(page)
+        assert.deepEqual(layers(pending), expected)
+        const reopened = await editor(t)
+        await open(reopened, pending)
+        await reopened.locator('.canvas-objects button').nth(7).waitFor()
+        assert.deepEqual(layers(await save(reopened)), expected)
+        await page.reload()
+        await page.locator('.canvas-objects button').first().waitFor()
+        assert.deepEqual(layers(await save(page)), expected)
+    })
+}
 
 for (const {shape, angle} of cartesian({
     shape: [{key: 'd', type: 'diamond'}, {key: 'r', type: 'rect'}],

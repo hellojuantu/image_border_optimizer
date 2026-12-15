@@ -19,188 +19,270 @@ async function pixel(page, bytes, x, y) {
     }, {data: Array.from(bytes), x, y})
 }
 
-test('pan and zoom affect the viewport without cropping exports or displacing hits', async t => {
-    const page = await editor(t)
-    const canvas = page.locator('#id-canvas')
-    await setGrid(page, 'Dots')
-    await page.getByTitle('Rectangle', {exact: true}).click()
-    await page.keyboard.down('Space')
-    await drag(page, [340, 120], [1010, 420])
-    await page.keyboard.up('Space')
-    await drag(page, [340, 160], [480, 240])
-    assert.equal(await page.locator('.canvas-objects button').count(), 1)
-    assert.equal((await boardPanel(page)).layers[0].x, -330)
-    const first = await png(page)
-    assert.equal(first.readUInt32BE(16), 180)
-    assert.equal(first.readUInt32BE(20), 120)
-    assert.deepEqual(await pixel(page, first, 30, 21), [30, 30, 30, 255])
-    await zoomAction(page, 'Zoom in')
-    await page.keyboard.press('h')
-    await drag(page, [310, 130], [950, 390])
-    assert.deepEqual(await png(page), first)
-    await zoomAction(page, 'Zoom to fit')
-    await page.keyboard.press('v')
-    const {width, height} = await canvas.boundingBox()
-    await canvas.click({position: {x: width / 2, y: height / 2 - 40}})
-    assert.equal(await page.locator('.canvas-objects button[aria-pressed=true]').innerText(), 'Rectangle')
-    assert.equal((await boardPanel(page)).layers[0].x, -330)
-    assert.equal(await page.locator('[data-board-mode]').count(), 0)
-    assert.deepEqual(await png(page), first)
-})
-
-test('ink choices follow drawing tools and pen width starts at 2 px', async t => {
-    const page = await editor(t)
-    for (const key of ['r', 'd', 'o', 'a', 'l', 't', 'p']) {
-        await page.keyboard.press(key)
-        assert.equal(await page.locator('.gen-attribute .color-trigger').first().getAttribute('value'), '#1e1e1e')
-    }
-
-    assert.equal(await page.getByRole('button', {name: '2 px'}).getAttribute('aria-pressed'), 'true')
-    await page.getByTitle('Red', {exact: true}).click()
-    await page.keyboard.press('r')
-    await drag(page, [320, 140], [480, 270])
-    await drag(page, [480, 270], [551, 270])
-    const file = await png(page)
-    assert.equal(file.readUInt32BE(16), 231 + 40)
-    assert.deepEqual(await pixel(page, file, 24, 21), [224, 49, 49, 255])
-    await page.keyboard.press('t')
-    assert.equal(await page.getByLabel('Text color').getAttribute('value'), '#e03131')
-    await page.reload()
-    await page.locator('.canvas-objects button').press('Space')
-    assert.equal(await page.getByLabel('Stroke color').getAttribute('value'), '#e03131')
-})
-
-test('an edited text position and dark paper survive reload in both the minimap and PNG', async t => {
-    const page = await editor(t)
-    await page.getByRole('button', {name: 'Main menu'}).click()
-    await page.getByRole('button', {name: 'Background', exact: true}).click()
-    const code = page.getByRole('textbox', {name: 'Hex color'})
-    await code.fill('#004265')
-    await code.press('Enter')
-    await page.getByTitle('Text', {exact: true}).click()
-    const canvas = page.locator('#id-canvas')
-    await canvas.click({position: {x: 300, y: 100}})
-    await page.locator('#id-text').fill('A label')
-    await page.keyboard.press('Escape')
-    await drag(page, [320, 100], [450, 100])
-    await canvas.dblclick({position: {x: 450, y: 100}})
-    const input = await page.locator('#id-text').boundingBox()
-    const box = await canvas.boundingBox()
-    assert.ok(Math.abs(input.x - box.x - 430) <= 1)
-    await page.reload()
-    await page.locator('.canvas-objects button').press('Space')
-    assert.equal((await boardPanel(page)).layers[0].x, 430)
-    await page.getByRole('button', {name: 'Minimap', exact: true}).click()
-    const background = await page.locator('.minimap canvas').evaluate(canvas => {
-        return Array.from(canvas.getContext('2d').getImageData(94, 6, 1, 1).data)
+for (const {pan, zoom} of cartesian({
+    pan: [
+        {endX: 1010, layerX: -330},
+        {endX: 620, layerX: 60},
+    ],
+    zoom: [
+        {action: 'Zoom in', percent: '125'},
+        {action: 'Zoom out', percent: '80'},
+    ],
+})) {
+    test(`pan and zoom affect the viewport without cropping exports or displacing hits [${pan.endX}, ${zoom.action}]`, async t => {
+        const page = await editor(t)
+        const canvas = page.locator('#id-canvas')
+        await setGrid(page, 'Dots')
+        await page.getByTitle('Rectangle', {exact: true}).click()
+        await page.keyboard.down('Space')
+        await drag(page, [340, 120], [pan.endX, 420])
+        await page.keyboard.up('Space')
+        await drag(page, [340, 160], [480, 240])
+        assert.equal(await page.locator('.canvas-objects button').count(), 1)
+        assert.equal((await boardPanel(page)).layers[0].x, pan.layerX)
+        const first = await png(page)
+        assert.equal(first.readUInt32BE(16), 180)
+        assert.equal(first.readUInt32BE(20), 120)
+        assert.deepEqual(await pixel(page, first, 30, 21), [30, 30, 30, 255])
+        await zoomAction(page, zoom.action)
+        assert.equal(await zoomPercent(page), zoom.percent)
+        await page.keyboard.press('h')
+        await drag(page, [310, 130], [950, 390])
+        assert.deepEqual(await png(page), first)
+        await zoomAction(page, 'Zoom to fit')
+        await page.keyboard.press('v')
+        const {width, height} = await canvas.boundingBox()
+        await canvas.click({position: {x: width / 2, y: height / 2 - 40}})
+        assert.equal(await page.locator('.canvas-objects button[aria-pressed=true]').innerText(), 'Rectangle')
+        assert.equal((await boardPanel(page)).layers[0].x, pan.layerX)
+        assert.equal(await page.locator('[data-board-mode]').count(), 0)
+        assert.deepEqual(await png(page), first)
     })
+}
 
-    assert.deepEqual(background, [0, 66, 101, 255])
-    assert.deepEqual(await pixel(page, await png(page), 0, 0), background)
-})
+const drawingTools = ['r', 'd', 'o', 'a', 'l', 't', 'p']
+for (const {source, ink} of cartesian({
+    source: drawingTools,
+    ink: [
+        {name: 'Red', hex: '#e03131', pixel: [224, 49, 49, 255]},
+        {name: 'Blue', hex: '#1971c2', pixel: [25, 113, 194, 255]},
+    ],
+})) {
+    test(`ink choices follow drawing tools and pen width starts at 2 px [${source}, ${ink.name}]`, async t => {
+        const page = await editor(t)
+        for (const key of drawingTools) {
+            await page.keyboard.press(key)
+            assert.equal(await page.locator('.gen-attribute .color-trigger').first().getAttribute('value'), '#1e1e1e')
+        }
 
-test('Ctrl-wheel zoom holds the object under the pointer and a line still hits after reload', async t => {
-    const page = await editor(t)
-    await page.keyboard.press('l')
-    await drag(page, [330, 160], [480, 160])
-    const canvas = page.locator('#id-canvas')
-    const box = await canvas.boundingBox()
-    await canvas.dispatchEvent('wheel', {ctrlKey: true, deltaY: -80, clientX: box.x + 380, clientY: box.y + 160})
-    assert.equal(await zoomPercent(page), '149')
-    await page.keyboard.press('v')
-    await page.reload()
-    await page.locator('.canvas-objects button').waitFor()
-    await canvas.click({position: {x: 380, y: 160}})
-    assert.deepEqual(await page.locator('.canvas-objects button[aria-pressed=true]').allInnerTexts(), ['Line'])
-})
+        assert.equal(await page.getByRole('button', {name: '2 px'}).getAttribute('aria-pressed'), 'true')
+        if (source !== 'p') {
+            await page.keyboard.press(source)
+        }
 
-test('custom colors, independent fill, line style and opacity survive a draft round trip', async t => {
-    const page = await editor(t)
-    const button = name => page.getByRole('button', {name, exact: true})
-    const code = page.getByRole('textbox', {name: 'Hex color'})
-    await page.keyboard.press('r')
-    assert.equal(await page.locator('select,input[type=color]').count(), 0)
-    await button('Fill').click()
-    await code.press('Enter')
-    assert.equal(await button('Fill').getAttribute('value'), 'none')
-    await button('Stroke color').click()
-    await code.fill('abcdef')
-    await code.press('Escape')
-    assert.equal(await button('Stroke color').getAttribute('value'), '#1e1e1e')
-    await button('Stroke color').click()
-    await code.fill('#112233')
-    await code.press('Enter')
-    await button('Fill Sky').click()
-    await button('Dashed').click()
-    await page.getByLabel('Opacity').fill('50')
-    await drag(page, [340, 200], [540, 310])
-    const file = await png(page)
-    const [red, green, blue, alpha] = await pixel(page, file, 70, 55)
-    assert.ok(red >= 209 && red <= 211 && green >= 234 && green <= 236 && blue === 255 && alpha === 255)
-    await page.reload()
-    await page.locator('.canvas-objects button').press('Space')
-    assert.equal(await button('Stroke color').getAttribute('value'), '#112233')
-    assert.equal(await button('Fill Sky').getAttribute('aria-pressed'), 'true')
-    assert.equal(await button('Dashed').getAttribute('aria-pressed'), 'true')
-    assert.equal(await page.getByLabel('Opacity').inputValue(), '50')
-    assert.deepEqual(await png(page), file)
-})
+        await page.getByTitle(ink.name, {exact: true}).click()
+        await page.keyboard.press('r')
+        await drag(page, [320, 140], [480, 270])
+        await drag(page, [480, 270], [551, 270])
+        const file = await png(page)
+        assert.equal(file.readUInt32BE(16), 231 + 40)
+        assert.deepEqual(await pixel(page, file, 24, 21), ink.pixel)
+        await page.keyboard.press('t')
+        assert.equal(await page.getByLabel('Text color').getAttribute('value'), ink.hex)
+        await page.reload()
+        await page.locator('.canvas-objects button').press('Space')
+        assert.equal(await page.getByLabel('Stroke color').getAttribute('value'), ink.hex)
+    })
+}
 
-test('picker accepts pointer and keyboard adjustments and rejects incomplete hex input', async t => {
-    const page = await editor(t)
-    await page.getByRole('button', {name: 'Main menu'}).click()
-    const trigger = page.getByRole('button', {name: 'Background', exact: true})
-    await trigger.click()
-    const code = page.getByLabel('Hex color')
-    await code.fill('#1234')
-    await code.press('Enter')
-    assert.equal(await code.getAttribute('aria-invalid'), 'true')
-    await page.getByRole('button', {name: 'Yellow color'}).click()
-    await page.keyboard.press('Shift+1')
-    await code.press('Enter')
-    assert.equal(await trigger.getAttribute('value'), '#fff9db')
-})
+for (const {paper, move} of cartesian({
+    paper: [
+        {hex: '#004265', pixel: [0, 66, 101, 255]},
+        {hex: '#343a40', pixel: [52, 58, 64, 255]},
+    ],
+    move: [
+        {endX: 450, layerX: 430},
+        {endX: 300, layerX: 280},
+    ],
+})) {
+    test(`an edited text position and dark paper survive reload in both the minimap and PNG [${paper.hex}, ${move.endX}]`, async t => {
+        const page = await editor(t)
+        await page.getByRole('button', {name: 'Main menu'}).click()
+        await page.getByRole('button', {name: 'Background', exact: true}).click()
+        const code = page.getByRole('textbox', {name: 'Hex color'})
+        await code.fill(paper.hex)
+        await code.press('Enter')
+        await page.getByTitle('Text', {exact: true}).click()
+        const canvas = page.locator('#id-canvas')
+        await canvas.click({position: {x: 300, y: 100}})
+        await page.locator('#id-text').fill('A label')
+        await page.keyboard.press('Escape')
+        await drag(page, [320, 100], [move.endX, 100])
+        await canvas.dblclick({position: {x: move.endX, y: 100}})
+        const input = await page.locator('#id-text').boundingBox()
+        const box = await canvas.boundingBox()
+        assert.ok(Math.abs(input.x - box.x - move.layerX) <= 1)
+        await page.reload()
+        await page.locator('.canvas-objects button').press('Space')
+        assert.equal((await boardPanel(page)).layers[0].x, move.layerX)
+        await page.getByRole('button', {name: 'Minimap', exact: true}).click()
+        const background = await page.locator('.minimap canvas').evaluate(canvas => {
+            return Array.from(canvas.getContext('2d').getImageData(94, 6, 1, 1).data)
+        })
 
-test('picker preview follows a single click and closes on toggle, focus change or mobile layout', async t => {
-    const page = await editor(t)
-    await page.getByRole('button', {name: 'Main menu'}).click()
-    const trigger = page.getByRole('button', {name: 'Background', exact: true})
-    const dialog = page.getByRole('dialog', {name: 'Custom color'})
-    await trigger.click()
-    await page.getByRole('button', {name: 'Yellow color'}).click()
-    assert.equal(await page.getByLabel('Hex color').inputValue(), 'f08c00')
-    await trigger.click()
-    assert.ok(await dialog.isHidden())
-    assert.equal(await trigger.getAttribute('value'), '#f08c00')
-    await trigger.click()
-    await page.locator('.color-picker button').last().press('Tab')
-    await dialog.waitFor({state: 'hidden'})
-    assert.ok(await page.locator('#board-grid:focus').isVisible())
-    await trigger.click()
-    await page.setViewportSize({width: 390, height: 780})
-    await dialog.waitFor({state: 'hidden'})
-})
+        assert.deepEqual(background, paper.pixel)
+        assert.deepEqual(await pixel(page, await png(page), 0, 0), background)
+    })
+}
 
-test('the editable example saves separately from the primary board', async t => {
-    const page = await editor(t)
-    const rows = page.locator('.canvas-objects button')
-    await page.keyboard.press('o')
-    await drag(page, [340, 160], [540, 260])
-    await page.goto('https://editor.test/?demo=release')
-    await rows.nth(7).waitFor()
-    assert.equal(await rows.count(), 8)
-    assert.equal(await page.locator('.canvas-objects button[aria-pressed=true]').innerText(), 'Prototype')
-    assert.equal(await page.getByRole('button', {name: 'Fill', exact: true}).getAttribute('value'), '#dceaff')
-    await page.keyboard.press('Delete')
-    await rows.nth(7).waitFor({state: 'detached'})
-    assert.equal(await rows.count(), 7)
-    await page.goto('https://editor.test/')
-    await rows.first().waitFor()
-    assert.deepEqual(await rows.allInnerTexts(), ['Ellipse'])
-    await page.goto('https://editor.test/?demo=release')
-    await rows.first().waitFor()
-    assert.equal(await rows.count(), 7)
-})
+for (const {line, wheel} of cartesian({
+    line: [
+        {axis: 'horizontal', from: [330, 160], to: [480, 160]},
+        {axis: 'vertical', from: [380, 110], to: [380, 260]},
+    ],
+    wheel: [
+        {deltaY: -80, percent: '149'},
+        {deltaY: 80, percent: '67'},
+    ],
+})) {
+    test(`Ctrl-wheel zoom holds the object under the pointer and a line still hits after reload [${line.axis}, ${wheel.deltaY}]`, async t => {
+        const page = await editor(t)
+        await page.keyboard.press('l')
+        await drag(page, line.from, line.to)
+        const canvas = page.locator('#id-canvas')
+        const box = await canvas.boundingBox()
+        await canvas.dispatchEvent('wheel', {ctrlKey: true, deltaY: wheel.deltaY, clientX: box.x + 380, clientY: box.y + 160})
+        assert.equal(await zoomPercent(page), wheel.percent)
+        await page.keyboard.press('v')
+        await page.reload()
+        await page.locator('.canvas-objects button').waitFor()
+        await canvas.click({position: {x: 380, y: 160}})
+        assert.deepEqual(await page.locator('.canvas-objects button[aria-pressed=true]').allInnerTexts(), ['Line'])
+    })
+}
+
+for (const {stroke, pattern} of cartesian({
+    stroke: ['#112233', '#ff0080'],
+    pattern: ['Dashed', 'Dotted'],
+})) {
+    test(`custom colors, independent fill, line style and opacity survive a draft round trip [${stroke}, ${pattern}]`, async t => {
+        const page = await editor(t)
+        const button = name => page.getByRole('button', {name, exact: true})
+        const code = page.getByRole('textbox', {name: 'Hex color'})
+        await page.keyboard.press('r')
+        assert.equal(await page.locator('select,input[type=color]').count(), 0)
+        await button('Fill').click()
+        await code.press('Enter')
+        assert.equal(await button('Fill').getAttribute('value'), 'none')
+        await button('Stroke color').click()
+        await code.fill('abcdef')
+        await code.press('Escape')
+        assert.equal(await button('Stroke color').getAttribute('value'), '#1e1e1e')
+        await button('Stroke color').click()
+        await code.fill(stroke)
+        await code.press('Enter')
+        await button('Fill Sky').click()
+        await button(pattern).click()
+        await page.getByLabel('Opacity').fill('50')
+        await drag(page, [340, 200], [540, 310])
+        const file = await png(page)
+        const [red, green, blue, alpha] = await pixel(page, file, 70, 55)
+        assert.ok(red >= 209 && red <= 211 && green >= 234 && green <= 236 && blue === 255 && alpha === 255)
+        await page.reload()
+        await page.locator('.canvas-objects button').press('Space')
+        assert.equal(await button('Stroke color').getAttribute('value'), stroke)
+        assert.equal(await button('Fill Sky').getAttribute('aria-pressed'), 'true')
+        assert.equal(await button(pattern).getAttribute('aria-pressed'), 'true')
+        assert.equal(await page.getByLabel('Opacity').inputValue(), '50')
+        assert.deepEqual(await png(page), file)
+    })
+}
+
+for (const {incomplete, shade} of cartesian({
+    incomplete: ['#1234', '12345'],
+    shade: [
+        {key: 'Shift+1', hex: '#fff9db'},
+        {key: 'Shift+4', hex: '#fab005'},
+    ],
+})) {
+    test(`picker accepts pointer and keyboard adjustments and rejects incomplete hex input [${incomplete}, ${shade.key}]`, async t => {
+        const page = await editor(t)
+        await page.getByRole('button', {name: 'Main menu'}).click()
+        const trigger = page.getByRole('button', {name: 'Background', exact: true})
+        await trigger.click()
+        const code = page.getByLabel('Hex color')
+        await code.fill(incomplete)
+        await code.press('Enter')
+        assert.equal(await code.getAttribute('aria-invalid'), 'true')
+        await page.getByRole('button', {name: 'Yellow color'}).click()
+        await page.keyboard.press(shade.key)
+        await code.press('Enter')
+        assert.equal(await trigger.getAttribute('value'), shade.hex)
+    })
+}
+
+for (const {swatch, width} of cartesian({
+    swatch: [
+        {name: 'Yellow color', hex: 'f08c00'},
+        {name: 'Blue color', hex: '1971c2'},
+    ],
+    width: [390, 700],
+})) {
+    test(`picker preview follows a single click and closes on toggle, focus change or mobile layout [${swatch.name}, ${width}]`, async t => {
+        const page = await editor(t)
+        await page.getByRole('button', {name: 'Main menu'}).click()
+        const trigger = page.getByRole('button', {name: 'Background', exact: true})
+        const dialog = page.getByRole('dialog', {name: 'Custom color'})
+        await trigger.click()
+        await page.getByRole('button', {name: swatch.name}).click()
+        assert.equal(await page.getByLabel('Hex color').inputValue(), swatch.hex)
+        await trigger.click()
+        assert.ok(await dialog.isHidden())
+        assert.equal(await trigger.getAttribute('value'), '#' + swatch.hex)
+        await trigger.click()
+        await page.locator('.color-picker button').last().press('Tab')
+        await dialog.waitFor({state: 'hidden'})
+        assert.ok(await page.locator('#board-grid:focus').isVisible())
+        await trigger.click()
+        await page.setViewportSize({width, height: 780})
+        await dialog.waitFor({state: 'hidden'})
+    })
+}
+
+for (const {primary, removed} of cartesian({
+    primary: [
+        {key: 'o', name: 'Ellipse'},
+        {key: 'r', name: 'Rectangle'},
+    ],
+    removed: ['Prototype', 'Publish'],
+})) {
+    test(`the editable example saves separately from the primary board [${primary.name}, ${removed}]`, async t => {
+        const page = await editor(t)
+        const rows = page.locator('.canvas-objects button')
+        await page.keyboard.press(primary.key)
+        await drag(page, [340, 160], [540, 260])
+        await page.goto('https://editor.test/?demo=release')
+        await rows.nth(7).waitFor()
+        assert.equal(await rows.count(), 8)
+        assert.equal(await page.locator('.canvas-objects button[aria-pressed=true]').innerText(), 'Prototype')
+        assert.equal(await page.getByRole('button', {name: 'Fill', exact: true}).getAttribute('value'), '#dceaff')
+        if (removed !== 'Prototype') {
+            await rows.filter({hasText: removed}).press('Space')
+        }
+
+        await page.keyboard.press('Delete')
+        await rows.nth(7).waitFor({state: 'detached'})
+        assert.equal(await rows.count(), 7)
+        assert.equal(await rows.filter({hasText: removed}).count(), 0)
+        await page.goto('https://editor.test/')
+        await rows.first().waitFor()
+        assert.deepEqual(await rows.allInnerTexts(), [primary.name])
+        await page.goto('https://editor.test/?demo=release')
+        await rows.first().waitFor()
+        assert.equal(await rows.count(), 7)
+        assert.equal(await rows.filter({hasText: removed}).count(), 0)
+    })
+}
 
 for (const {prefix, hex} of cartesian({
     prefix: ['#', ''],
@@ -226,82 +308,103 @@ for (const {prefix, hex} of cartesian({
     })
 }
 
-test('board settings preserve selection, and support keyboard undo', async t => {
-    const page = await editor(t)
-    const menu = page.getByRole('button', {name: 'Main menu'})
-    const background = page.getByRole('button', {name: 'Background', exact: true})
-    const grid = page.getByRole('switch', {name: 'Grid'})
-    const inspector = page.locator('#properties')
-    await page.keyboard.press('r')
-    await drag(page, [310, 150], [490, 240])
-    await menu.press('ArrowUp')
-    await page.keyboard.press('Shift+Tab')
-    assert.ok(await grid.evaluate(element => element === document.activeElement))
-    await page.keyboard.press('Shift+Tab')
-    assert.ok(await background.evaluate(element => element === document.activeElement))
-    await page.keyboard.press('Enter')
-    await page.getByLabel('Hex color').fill('#fdab23')
-    await page.keyboard.press('Escape')
-    assert.ok(await background.evaluate(element => element === document.activeElement))
-    assert.equal(await background.getAttribute('value'), '#ffffff')
-    await page.keyboard.press('Space')
-    await page.getByLabel('Hex color').fill('#123456')
-    await page.keyboard.press('Enter')
-    assert.equal(await background.getAttribute('value'), '#123456')
-    await page.keyboard.press('Tab')
-    await page.keyboard.press('Space')
-    assert.equal(await grid.getAttribute('aria-checked'), 'true')
-    assert.equal(await page.locator('.canvas-objects button[aria-pressed=true]').innerText(), 'Rectangle')
-    assert.equal(await inspector.getByLabel('Stroke color').getAttribute('value'), '#1e1e1e')
-    await page.keyboard.press('Control+z')
-    assert.ok(await page.locator('#file-menu').isHidden())
-    assert.ok(await inspector.isHidden())
-    await menu.click()
-    assert.equal(await grid.getAttribute('aria-checked'), 'false')
-    assert.equal(await background.getAttribute('value'), '#123456')
-    await page.keyboard.press('Control+z')
-    await menu.click()
-    assert.equal(await background.getAttribute('value'), '#ffffff')
-    await page.keyboard.press('Control+Shift+z')
-    await page.keyboard.press('Control+Shift+z')
-    await page.locator('#id-canvas-wrapper.grid').waitFor()
-    await page.locator('#layer-upload').setInputFiles('test/fixtures/tile.png')
-    await inspector.getByRole('button', {name: 'Crop image', exact: true}).waitFor()
-    await menu.click()
-    assert.equal(await grid.getAttribute('aria-checked'), 'true')
-    assert.equal(await background.getAttribute('value'), '#123456')
-})
+for (const {shape, paper} of cartesian({
+    shape: [
+        {key: 'r', name: 'Rectangle'},
+        {key: 'o', name: 'Ellipse'},
+    ],
+    paper: ['#123456', '#000000'],
+})) {
+    test(`board settings preserve selection, and support keyboard undo [${shape.name}, ${paper}]`, async t => {
+        const page = await editor(t)
+        const menu = page.getByRole('button', {name: 'Main menu'})
+        const background = page.getByRole('button', {name: 'Background', exact: true})
+        const grid = page.getByRole('switch', {name: 'Grid'})
+        const inspector = page.locator('#properties')
+        await page.keyboard.press(shape.key)
+        await drag(page, [310, 150], [490, 240])
+        await menu.press('ArrowUp')
+        await page.keyboard.press('Shift+Tab')
+        assert.ok(await grid.evaluate(element => element === document.activeElement))
+        await page.keyboard.press('Shift+Tab')
+        assert.ok(await background.evaluate(element => element === document.activeElement))
+        await page.keyboard.press('Enter')
+        await page.getByLabel('Hex color').fill('#fdab23')
+        await page.keyboard.press('Escape')
+        assert.ok(await background.evaluate(element => element === document.activeElement))
+        assert.equal(await background.getAttribute('value'), '#ffffff')
+        await page.keyboard.press('Space')
+        await page.getByLabel('Hex color').fill(paper)
+        await page.keyboard.press('Enter')
+        assert.equal(await background.getAttribute('value'), paper)
+        await page.keyboard.press('Tab')
+        await page.keyboard.press('Space')
+        assert.equal(await grid.getAttribute('aria-checked'), 'true')
+        assert.equal(await page.locator('.canvas-objects button[aria-pressed=true]').innerText(), shape.name)
+        assert.equal(await inspector.getByLabel('Stroke color').getAttribute('value'), '#1e1e1e')
+        await page.keyboard.press('Control+z')
+        assert.ok(await page.locator('#file-menu').isHidden())
+        assert.ok(await inspector.isHidden())
+        await menu.click()
+        assert.equal(await grid.getAttribute('aria-checked'), 'false')
+        assert.equal(await background.getAttribute('value'), paper)
+        await page.keyboard.press('Control+z')
+        await menu.click()
+        assert.equal(await background.getAttribute('value'), '#ffffff')
+        await page.keyboard.press('Control+Shift+z')
+        await page.keyboard.press('Control+Shift+z')
+        await page.locator('#id-canvas-wrapper.grid').waitFor()
+        await page.locator('#layer-upload').setInputFiles('test/fixtures/tile.png')
+        await inspector.getByRole('button', {name: 'Crop image', exact: true}).waitFor()
+        await menu.click()
+        assert.equal(await grid.getAttribute('aria-checked'), 'true')
+        assert.equal(await background.getAttribute('value'), paper)
+    })
+}
 
-test('Escape still cancels after clicking the padding inside the color picker', async t => {
-    const page = await editor(t)
-    await page.getByRole('button', {name: 'Main menu'}).click()
-    const trigger = page.getByRole('button', {name: 'Background', exact: true})
-    await trigger.click()
-    await page.getByLabel('Hex color').fill('#abcdef')
-    const popup = page.getByRole('dialog', {name: 'Custom color'})
-    await popup.click({position: {x: 5, y: 5}})
-    await page.keyboard.press('Escape')
-    assert.equal(await popup.count(), 0)
-    assert.equal(await trigger.getAttribute('value'), '#ffffff')
-    assert.ok(await trigger.evaluate(node => document.activeElement === node))
-})
+for (const {hex, padding} of cartesian({
+    hex: ['#abcdef', '000000'],
+    padding: ['top', 'bottom'],
+})) {
+    test(`Escape still cancels after clicking the padding inside the color picker [${hex}, ${padding}]`, async t => {
+        const page = await editor(t)
+        await page.getByRole('button', {name: 'Main menu'}).click()
+        const trigger = page.getByRole('button', {name: 'Background', exact: true})
+        await trigger.click()
+        await page.getByLabel('Hex color').fill(hex)
+        const popup = page.getByRole('dialog', {name: 'Custom color'})
+        const bottom = padding === 'bottom'
+        const y = bottom ? (await popup.boundingBox()).height - 5 : 5
+        await popup.click({position: {x: 5, y}})
+        await page.keyboard.press('Escape')
+        assert.equal(await popup.count(), 0)
+        assert.equal(await trigger.getAttribute('value'), '#ffffff')
+        assert.ok(await trigger.evaluate(node => document.activeElement === node))
+    })
+}
 
-test('the grid thumb stays visible on both ends of the track in light and dark themes', async t => {
-    const page = await editor(t)
-    await page.getByRole('button', {name: 'Main menu'}).click()
-    const grid = page.getByRole('switch', {name: 'Grid'})
-    for (const colorScheme of ['light', 'dark']) {
+for (const {colorScheme, checked} of cartesian({
+    colorScheme: ['light', 'dark'],
+    checked: [false, true],
+})) {
+    test(`the grid thumb stays visible on both ends of the track in light and dark themes [${colorScheme}, checked=${checked}]`, async t => {
+        const page = await editor(t)
+        await page.getByRole('button', {name: 'Main menu'}).click()
+        const grid = page.getByRole('switch', {name: 'Grid'})
         await page.emulateMedia({colorScheme})
         await page.locator('html[data-theme=' + colorScheme + ']').waitFor({state: 'attached'})
-        for (const checked of [false, true]) {
-            assert.equal(await grid.getAttribute('aria-checked'), String(checked))
-            const {width, height} = await grid.boundingBox()
-            const image = await grid.screenshot({scale: 'css'})
-            const left = await pixel(page, image, width - 26, height / 2)
-            const right = await pixel(page, image, width - 10, height / 2)
-            assert.deepEqual(checked ? right : left, [255, 255, 255, 255])
-            assert.notDeepEqual(checked ? left : right, [255, 255, 255, 255])
+        if (checked) {
             await grid.click()
         }
-    }
-})
+
+        assert.equal(await grid.getAttribute('aria-checked'), String(checked))
+        const {width, height} = await grid.boundingBox()
+        const image = await grid.screenshot({scale: 'css'})
+        const left = await pixel(page, image, width - 26, height / 2)
+        const right = await pixel(page, image, width - 10, height / 2)
+        assert.deepEqual(checked ? right : left, [255, 255, 255, 255])
+        assert.notDeepEqual(checked ? left : right, [255, 255, 255, 255])
+        await grid.click()
+        assert.equal(await grid.getAttribute('aria-checked'), String(!checked))
+    })
+}
