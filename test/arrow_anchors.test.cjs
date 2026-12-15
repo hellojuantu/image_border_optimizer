@@ -449,9 +449,9 @@ for (const {startY, release} of cartesian({startY: [290, 270], release: [[750, 3
 for (const {end, source, offset} of cartesian({
     end: ['from', 'to'],
     source: [
-        {name: 'outline', press: 405, focus: 400, start: 406, gap: 12},
-        {name: 'inside', press: 395, focus: 395, start: 395, gap: 6},
-        {name: 'free', press: 416, focus: 416, start: 416, gap: 6},
+        {name: 'outline', press: 405, focus: 400, start: 406, close: 412, forward: [406, 412], reverse: [400, 406]},
+        {name: 'inside', press: 395, focus: 395, start: 395, close: 412, forward: [395, 412], reverse: [395, 406]},
+        {name: 'free', press: 416, focus: 416, start: 416, close: 428, forward: [416, 428], reverse: [416, 428]},
     ],
     offset: [0, 15],
 })) {
@@ -470,11 +470,11 @@ for (const {end, source, offset} of cartesian({
         }
 
         assert.deepEqual(positions(original), [[source.start, 250], [594, 250]])
-        const close = source.focus + source.gap
+        const {close} = source
         await drag(page, [757, 295], [close + 157, 295])
         const [near] = (await boardPanel(page)).layers
-        const spacing = source.name === 'outline' ? 1 : 0
-        assert.deepEqual(positions(near), [[source.focus + spacing, 250], [close - spacing, 250]])
+        const expected = end === 'to' ? source.forward : source.reverse
+        assert.deepEqual(positions(near), expected.map(x => [x, 250]))
         await drag(page, [close + 157, 295], [467, 295 + offset])
         const [overlap] = (await boardPanel(page)).layers
         assert.deepEqual(positions(overlap), [[source.focus, 250], [310, 250 + offset]])
@@ -490,12 +490,20 @@ for (const {end, source, offset} of cartesian({
     })
 }
 
+async function shaftAlpha(page, x, y) {
+    return page.locator('#id-canvas').evaluate(async (canvas, [x, y]) => {
+        await new Promise(requestAnimationFrame)
+        await new Promise(requestAnimationFrame)
+        return canvas.getContext('2d').getImageData(x, y, 1, 1).data[3]
+    }, [x, y])
+}
+
 for (const {left, right, end} of cartesian({
     left: ['r', 'o', 'd'],
     right: ['r', 'o', 'd'],
     end: ['from', 'to'],
 })) {
-    test(`straight arrow stays visible at contact and follows both outlines after crossing [${left}, ${right}, ${end}]`, async t => {
+    test(`straight arrow follows its anchors through contact and updates each end independently [${left}, ${right}, ${end}]`, async t => {
         const page = await editor(t)
         await page.keyboard.press(left)
         await drag(page, [300, 200], [400, 300])
@@ -504,27 +512,200 @@ for (const {left, right, end} of cartesian({
         await connectAt(page, end, [595, 250], [405, 250])
         await drag(page, [650, 200], [450, 200])
         const [contact] = (await boardPanel(page)).layers
-        const moving = end === 'to' ? contact.toX : contact.fromX
-        const fixed = end === 'to' ? contact.fromX : contact.toX
-        assert.ok(fixed < 400 && moving > 400, `contact at ${fixed} → ${moving}`)
+        assert.deepEqual(endpoints(contact), [400, 250, 400, 250])
         await page.mouse.move(450, 200)
         await page.mouse.down()
         await page.mouse.move(390, 200)
-        const visible = await page.locator('#id-canvas').evaluate(async canvas => {
-            await new Promise(requestAnimationFrame)
-            await new Promise(requestAnimationFrame)
-            return canvas.getContext('2d').getImageData(370, 250, 1, 1).data[3]
-        })
-
-        assert.ok(visible, 'The shaft should remain visible during overlap')
-        await page.mouse.move(160, 200)
+        assert.ok(await shaftAlpha(page, 370, 250), 'The shaft should remain visible during overlap')
+        await page.mouse.move(265, 200)
         await page.mouse.up()
+        const [partial] = (await boardPanel(page)).layers
+        const overlap = end === 'to' ? [294, 250, 215, 250] : [321, 250, 400, 250]
+        assert.deepEqual(endpoints(partial), overlap)
+        await drag(page, [265, 200], [160, 200])
         const [crossed] = (await boardPanel(page)).layers
         const expected = end === 'to' ? [294, 250, 216, 250] : [216, 250, 294, 250]
         assert.deepEqual(endpoints(crossed), expected)
         assert.deepEqual(crossed.fromBinding, contact.fromBinding)
         assert.deepEqual(crossed.toBinding, contact.toBinding)
         await page.keyboard.press('Control+z')
+        assert.deepEqual((await boardPanel(page)).layers[0], partial)
+        await page.keyboard.press('Control+z')
         assert.deepEqual((await boardPanel(page)).layers[0], contact)
+        await drag(page, [450, 200], [650, 200])
+        const initial = end === 'to' ? [406, 250, 594, 250] : [594, 250, 406, 250]
+        assert.deepEqual(endpoints((await boardPanel(page)).layers[0]), initial)
+    })
+}
+
+for (const {end, dy} of cartesian({end: ['from', 'to'], dy: [-15, 15]})) {
+    test(`a diagonal diamond crossing keeps the tip on its focus and paints the shaft during the drag [${end}, ${dy}]`, async t => {
+        const page = await editor(t)
+        for (const x of [300, 600]) {
+            await page.keyboard.press('d')
+            await drag(page, [x, 200], [x + 100, 300])
+        }
+
+        await connectAt(page, end, [595, 250], [405, 250])
+        await drag(page, [650, 200], [462, 200 + dy])
+        const [close] = (await boardPanel(page)).layers
+        const tip = end === 'to' ? [412, 250 + dy] : [400, 250]
+        assert.deepEqual([close.toX, close.toY], tip)
+        await page.mouse.move(462, 200 + dy)
+        await page.mouse.down()
+        await page.mouse.move(240, 200 + dy)
+        const x = end === 'to' ? 245 : 345
+        const alpha = await shaftAlpha(page, x, Math.floor(250 + dy * (400 - x) / 210))
+        assert.ok(alpha, 'The shaft should cross the inside of the diamond with the tip')
+        await page.mouse.up()
+        const [crossed] = (await boardPanel(page)).layers
+        const crossedTip = end === 'to' ? [190, 250 + dy] : [400, 250]
+        assert.deepEqual([crossed.toX, crossed.toY], crossedTip)
+    })
+}
+
+for (const {source, target, press} of cartesian({
+    source: ['r', 'o', 'd'],
+    target: ['o', 'r', 'd'],
+    press: [558, 560, 565],
+})) {
+    test(`fixed and orbit tails follow distinct paths across the far edge [${source}, ${target}, x=${press}]`, async t => {
+        const page = await editor(t)
+        await page.keyboard.press(source)
+        await drag(page, [300, 200], [560, 420])
+        await page.keyboard.press(target)
+        await drag(page, [700, 227], [866, 393])
+        await connect(page, [press, 310], [701, 310])
+        const [original] = (await boardPanel(page)).layers
+        const fixed = press === 558 || (source === 'r' && press === 560)
+        const start = fixed ? press : 566
+        assert.equal(original.fromBinding.mode, fixed ? 'inside' : 'orbit')
+        assert.deepEqual(endpoints(original), [start, 310, 701, 310])
+        await page.mouse.move(783, 227)
+        await page.mouse.down()
+        await page.mouse.move(403, 227)
+        assert.ok(await shaftAlpha(page, 506, 310))
+        await page.mouse.move(343, 227)
+        const ink = await shaftAlpha(page, 506, 310)
+        assert.equal(ink > 0, fixed)
+        assert.ok(await shaftAlpha(page, 280, 310))
+
+        await page.mouse.up()
+        const [nested] = (await boardPanel(page)).layers
+        assert.deepEqual(endpoints(nested), [fixed ? press : 294, 310, 261, 310])
+        assert.deepEqual(nested.fromBinding, original.fromBinding)
+        assert.deepEqual(nested.toBinding, original.toBinding)
+        await drag(page, [343, 227], [783, 227])
+        assert.deepEqual((await boardPanel(page)).layers[0], original)
+    })
+}
+
+for (const {order, fill} of cartesian({
+    order: ['front', 'back'],
+    fill: ['Rose', 'Clear'],
+})) {
+    test(`the ${order} rectangle with ${fill} fill affects arrow visibility without moving either endpoint`, async t => {
+        const page = await editor(t)
+        await page.keyboard.press('r')
+        await drag(page, [300, 250], [510, 370])
+        await page.keyboard.press('r')
+        await drag(page, [340, 105], [585, 275])
+        await connect(page, [509, 310], [341, 190])
+        const [original] = (await boardPanel(page)).layers
+        await page.mouse.click(300, 310)
+        await page.getByRole('button', {name: 'Fill ' + fill, exact: true}).click()
+        if (order === 'front') {
+            await page.getByRole('button', {name: 'Bring to front', exact: true}).click()
+        }
+
+        await page.keyboard.press('Escape')
+        const {layers} = await boardPanel(page)
+        assert.deepEqual(layers.find(layer => layer.type === 'arrow'), original)
+        const covered = order === 'front' && fill === 'Rose'
+        const ink = [30, 30, 30, 255]
+        const color = covered ? [255, 201, 201, 255] : ink
+        assert.deepEqual(await pixel(page, 454, 270), color)
+        assert.deepEqual(await pixel(page, 370, 274), color)
+        assert.deepEqual(await pixel(page, 356, 200), ink)
+    })
+}
+
+for (const {press, y} of cartesian({press: [560, 561], y: [100, 520]})) {
+    test(`a vertical pass distinguishes a border start from an outside snap [x=${press}, y=${y}]`, async t => {
+        const page = await editor(t)
+        await page.keyboard.press('r')
+        await drag(page, [300, 200], [560, 420])
+        await page.keyboard.press('o')
+        await drag(page, [700, 227], [866, 393])
+        await connect(page, [press, 310], [701, 310])
+        await drag(page, [783, 227], [408, y - 83])
+        const [arrow] = (await boardPanel(page)).layers
+        const edgeY = y < 310 ? 194 : 426
+        const tail = press === 560 ? [560, 310] : [431, edgeY]
+        assert.deepEqual(endpoints(arrow), [...tail, 326, y])
+        assert.equal(arrow.fromBinding.mode, press === 560 ? 'inside' : 'orbit')
+    })
+}
+
+for (const {fill, order} of cartesian({fill: ['Rose', 'Clear'], order: ['front', 'back']})) {
+    test(`a moved ${fill} circle at the ${order} changes only the covered part of a bound arrow`, async t => {
+        const page = await editor(t)
+        await page.keyboard.press('r')
+        await drag(page, [300, 250], [510, 370])
+        await page.keyboard.press('o')
+        await page.getByRole('button', {name: 'Fill ' + fill, exact: true}).click()
+        await drag(page, [600, 135], [760, 295])
+        await connect(page, [509, 310], [601, 215])
+        await drag(page, [680, 295], [410, 224])
+        const [arrow] = (await boardPanel(page)).layers
+        assert.deepEqual(endpoints(arrow), [509, 310, 331, 144])
+        const action = order === 'front' ? 'Bring to front' : 'Send to back'
+        await page.getByRole('button', {name: action, exact: true}).click()
+        await page.keyboard.press('Escape')
+        const {layers} = await boardPanel(page)
+        assert.deepEqual(layers.find(layer => layer.type === 'arrow'), arrow)
+        const covered = order === 'front' && fill === 'Rose'
+        const ink = [30, 30, 30, 255]
+        assert.deepEqual(await pixel(page, 391, 200), covered ? [255, 201, 201, 255] : ink)
+        assert.deepEqual(await pixel(page, 430, 237), ink)
+    })
+}
+
+for (const {tool, end} of cartesian({tool: ['r', 'o', 'd'], end: ['from', 'to']})) {
+    test(`a free end leaves ten pixels of shaft on either side of its target [${tool}, ${end}]`, async t => {
+        const page = await editor(t)
+        await page.keyboard.press(tool)
+        await drag(page, [600, 200], [700, 300])
+        await connectAt(page, end, [595, 250], [416, 250])
+        let handle = 650
+        for (const [left, expected] of [[433, 427], [432, 426], [431, 431], [301, 301], [300, 406], [299, 405]]) {
+            await drag(page, [handle, 200], [left + 50, 200])
+            handle = left + 50
+            const [arrow] = (await boardPanel(page)).layers
+            const xs = end === 'to' ? [arrow.fromX, arrow.toX] : [arrow.toX, arrow.fromX]
+            assert.deepEqual(xs.map(Math.round), [416, expected], `left edge at ${left}`)
+        }
+    })
+}
+
+for (const {end, target} of cartesian({
+    end: ['from', 'to'],
+    target: [
+        {tool: 'r', handle: [360, 320], expected: [358, 306, 352, 314]},
+        {tool: 'o', handle: [472, 200], expected: [406, 250, 416, 250]},
+    ],
+})) {
+    test(`two bound ends keep their outlines at the minimum shaft length [${end}, ${target.tool}]`, async t => {
+        const page = await editor(t)
+        await page.keyboard.press('r')
+        await drag(page, [300, 200], [400, 300])
+        await page.keyboard.press(target.tool)
+        await drag(page, [600, 200], [700, 300])
+        await connectAt(page, end, [595, 250], [405, 250])
+        await drag(page, [650, 200], target.handle)
+        const [arrow] = (await boardPanel(page)).layers
+        const [x, y, u, v] = endpoints(arrow)
+        const actual = end === 'to' ? [x, y, u, v] : [u, v, x, y]
+        assert.deepEqual(actual, target.expected)
     })
 }
