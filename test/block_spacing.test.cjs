@@ -1,6 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {ESLint} = require('eslint')
+const {cartesian} = require('../test-support/cartesian.cjs')
 
 test('multiline handlers are separated while adjacent single-line listeners stay together', async () => {
     const source = `this.listen(this.menu, 'keydown', event => {
@@ -37,7 +38,7 @@ dialog.insertAdjacentHTML('beforeend', '<footer></footer>')
     assert.deepEqual(component.messages, [])
 })
 
-test('only simple single-line choices are allowed in source, tests and verification scripts', async () => {
+test('the original multiline snap expression violates the simple ternary rule', async () => {
     const eslint = new ESLint()
     const snap = `const snap = !constrained && midpoints(w, h).find(m => straight
     ? radius > 1 + 1e-9 && Math.hypot(m.x - dx, m.y - dy) <= near
@@ -47,47 +48,51 @@ test('only simple single-line choices are allowed in source, tests and verificat
 
     const [old] = await eslint.lintText(snap, {filePath: 'src/gen_optimizer/connector.js'})
     assert.equal(old.messages.filter(m => m.ruleId === 'inktack/simple-ternary').length, 1)
-
-    const accepted = [
-        "locked ? 'Unlock' : 'Lock'",
-        "a?.name ?? 'default'",
-        "a ? '&&' : '??'",
-        'a < b ? c : d',
-        `a ? '${'x'.repeat(80)}' : d`,
-    ]
-
-    const rejected = [
-        'a ? b : c ? d : e',
-        'a ? b\n    : c',
-        '(a && b) ? c : d',
-        'a ? b : c ?? d',
-        'a ? f(b ? c : d) : e',
-        '!(a && b) ? c : d',
-        'a ? f(b || c) : d',
-        `a ? '${'x'.repeat(81)}' : d`,
-        '(sx < 0) !== (sy < 0) ? -angle : angle',
-        '(a ??= b) ? c : d',
-        '(a, b) ? c : d',
-        'a ? b++ : c',
-    ]
-
-    const filePaths = [
-        'src/components/app.jsx',
-        'packages/gen-optimizer/dom.js',
-        'test/board.test.cjs',
-        'test-support/editor.cjs',
-        '.agent/skills/verify-inktack/check.cjs',
-    ]
-
-    for (const filePath of filePaths) {
-        for (const expression of [...accepted, ...rejected]) {
-            const [result] = await eslint.lintText(`use(${expression})\n`, {filePath})
-            const found = result.messages.some(m => m.ruleId === 'inktack/simple-ternary')
-            assert.equal(result.fatalErrorCount, 0, expression)
-            assert.equal(found, rejected.includes(expression), filePath + ' ' + expression)
-        }
-    }
 })
+
+const accepted = [
+    "locked ? 'Unlock' : 'Lock'",
+    "a?.name ?? 'default'",
+    "a ? '&&' : '??'",
+    'a < b ? c : d',
+    `a ? '${'x'.repeat(80)}' : d`,
+]
+
+const rejected = [
+    'a ? b : c ? d : e',
+    'a ? b\n    : c',
+    '(a && b) ? c : d',
+    'a ? b : c ?? d',
+    'a ? f(b ? c : d) : e',
+    '!(a && b) ? c : d',
+    'a ? f(b || c) : d',
+    `a ? '${'x'.repeat(81)}' : d`,
+    '(sx < 0) !== (sy < 0) ? -angle : angle',
+    '(a ??= b) ? c : d',
+    '(a, b) ? c : d',
+    'a ? b++ : c',
+]
+
+const filePaths = [
+    'src/components/app.jsx',
+    'packages/gen-optimizer/dom.js',
+    'test/board.test.cjs',
+    'test-support/editor.cjs',
+    '.agent/skills/verify-inktack/check.cjs',
+]
+
+const ternaryLint = new ESLint()
+for (const {filePath, expression} of cartesian({
+    filePath: filePaths,
+    expression: [...accepted, ...rejected],
+})) {
+    test(`simple ternary in ${filePath} for ${JSON.stringify(expression)}`, async () => {
+        const [result] = await ternaryLint.lintText(`use(${expression})\n`, {filePath})
+        const found = result.messages.some(m => m.ruleId === 'inktack/simple-ternary')
+        assert.equal(result.fatalErrorCount, 0, expression)
+        assert.equal(found, rejected.includes(expression), filePath + ' ' + expression)
+    })
+}
 
 test('fallbacks and mixed conditions cannot hide unusable values or operator precedence', async () => {
     const eslint = new ESLint()

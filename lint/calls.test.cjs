@@ -1,6 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {ESLint} = require('eslint')
+const {cartesian} = require('../test-support/cartesian.cjs')
 
 async function check(code) {
     const {readableCalls} = await import('./calls.mjs')
@@ -25,11 +26,18 @@ test('the original carbon electron call violates both checks', async () => {
     assert.deepEqual(await check("oval(x, y, 36, 36, '−', {color: blue, fill: blue, weight: 700})"), [])
 })
 
-test('mixed argument wrapping includes constructors', async () => {
-    assert.deepEqual(await check('new Point(x, y,\n options)'), ['wrap'])
-    assert.deepEqual(await check('draw(\n x,\n y, options\n)'), ['wrap'])
-    assert.deepEqual(await check('draw(\n x,\n y,\n options\n)'), [])
-})
+for (const {callee, layout} of cartesian({
+    callee: ['new Point', 'draw'],
+    layout: [
+        {name: 'inline first pair', args: 'x, y,\n options', expected: ['wrap']},
+        {name: 'inline last pair', args: '\n x,\n y, options\n', expected: ['wrap']},
+        {name: 'fully wrapped', args: '\n x,\n y,\n options\n', expected: []},
+    ],
+})) {
+    test(`argument wrapping in ${callee} with ${layout.name}`, async () => {
+        assert.deepEqual(await check(`${callee}(${layout.args})`), layout.expected)
+    })
+}
 
 test('multiline options and callbacks may follow inline arguments', async () => {
     assert.deepEqual(await check('draw(x, y, {\n color,\n fill,\n})'), [])

@@ -2,6 +2,7 @@ const assert = require('node:assert/strict')
 const {test} = require('node:test')
 
 const {ESLint} = require('eslint')
+const {cartesian} = require('../test-support/cartesian.cjs')
 
 async function lint(source, fix = false) {
     const {groupedImports} = await import('./imports.mjs')
@@ -48,8 +49,19 @@ test('fixing spacing preserves stylesheet and side effect order', async () => {
     assert.equal(result.output, groups.join('\n\n'))
 })
 
-test('grouping leaves comments and multiline import contents alone', async () => {
-    const code = "import {\r\n    a,\r\n    b,\r\n} from 'pkg'\r\nimport './app.css' // last\r\n\r\na(b)"
-    const result = await lint(code, true)
-    assert.equal(result.output, code.replace("pkg'\r\n", "pkg'\r\n\r\n"))
-})
+for (const {newline, group} of cartesian({
+    newline: ['\n', '\r\n'],
+    group: [
+        {name: 'styles', next: "import './app.css'", before: 1, after: 2},
+        {name: 'external', next: "import c from 'other'", before: 2, after: 1},
+    ],
+})) {
+    const ending = newline === '\n' ? 'LF' : 'CRLF'
+    test(`grouping preserves multiline imports and comments before ${group.name} with ${ending}`, async () => {
+        const first = ['import {', '    a,', '    b,', "} from 'pkg'"].join(newline)
+        const last = [group.next + ' // last', '', 'a(b)'].join(newline)
+        const result = await lint(first + newline.repeat(group.before) + last, true)
+        assert.equal(result.output, first + newline.repeat(group.after) + last)
+        assert.deepEqual(result.messages, [])
+    })
+}

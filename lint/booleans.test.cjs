@@ -2,6 +2,7 @@ const assert = require('node:assert/strict')
 const {test} = require('node:test')
 
 const {ESLint} = require('eslint')
+const {cartesian} = require('../test-support/cartesian.cjs')
 
 async function findings(source) {
     const {invertedPredicates, namedBooleanArguments} = await import('./booleans.mjs')
@@ -18,14 +19,29 @@ async function findings(source) {
     return result.messages.map(({messageId}) => messageId)
 }
 
-test('long calls and paired flags require named boolean arguments', async () => {
+test('long calls require named boolean arguments', async () => {
     assert.deepEqual(await findings(`
         scene.listen(area, type, finish, true)
         reconcile(container, before, view.children, owner, true)
-        transform(true, false)
-        new Selection(box, false, options)
-    `), Array(4).fill('unnamed'))
+    `), ['unnamed', 'unnamed'])
+})
 
+for (const {callee, flags} of cartesian({
+    callee: ['transform', 'new Selection'],
+    flags: [
+        {args: 'true, false', expected: ['unnamed']},
+        {args: 'box, false, options', expected: ['unnamed']},
+        {args: 'box, false', expected: []},
+        {args: 'box, {visible: false}, options', expected: []},
+    ],
+})) {
+    const call = `${callee}(${flags.args})`
+    test(`boolean arguments in ${call}`, async () => {
+        assert.deepEqual(await findings(call), flags.expected)
+    })
+}
+
+test('named flags and short calls are accepted', async () => {
     assert.deepEqual(await findings(`
         scene.listen(area, type, finish, {capture: true})
         transform(box, x, y, keepRatio)

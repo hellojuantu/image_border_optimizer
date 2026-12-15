@@ -3,6 +3,7 @@ const {mkdtempSync, rmSync, writeFileSync} = require('node:fs')
 const {tmpdir} = require('node:os')
 const {join} = require('node:path')
 const {test} = require('node:test')
+const {cartesian} = require('../test-support/cartesian.cjs')
 
 async function findings(t, source) {
     const {checkContracts} = await import('./contracts.mjs')
@@ -15,30 +16,39 @@ async function findings(t, source) {
     return checkContracts([config, app]).map(error => error.replace(/^.*:\d+:\d+ /, ''))
 }
 
-test('check declared fields and redundant guards through imports', async t => {
-    const errors = await findings(t, `
-        const type = field.type || field.valueType
-        const color = field?.type
-        const width = field.width ?? 1
-        function show(x, y) {
-            const current = x ? field : null
-            const value = current?.['widht'] ?? 0
-            const text = current?.name
-            const style = (x || y || x) || value
-            return x ?? (y ?? x)
-        }
-    `)
+for (const {access, key} of cartesian({
+    access: ['bracket', 'dot'],
+    key: [
+        {name: 'widht', errors: ['Undeclared object field widht']},
+        {name: 'width', errors: []},
+    ],
+})) {
+    test(`check imported fields and redundant guards with ${access} access to ${key.name}`, async t => {
+        const property = access === 'dot' ? key.name : `['${key.name}']`
+        const errors = await findings(t, `
+            const type = field.type || field.valueType
+            const color = field?.type
+            const width = field.width ?? 1
+            function show(x, y) {
+                const current = x ? field : null
+                const value = current?.${property} ?? 0
+                const text = current?.name
+                const style = (x || y || x) || value
+                return x ?? (y ?? x)
+            }
+        `)
 
-    assert.deepEqual(errors, [
-        'Unnecessary optional chain',
-        'Unreachable nullish fallback',
-        'Repeated fallback x',
-        'Repeated fallback x',
-        'Undeclared object field valueType',
-        'Undeclared object field widht',
-        'Undeclared object field name',
-    ])
-})
+        assert.deepEqual(errors, [
+            'Unnecessary optional chain',
+            'Unreachable nullish fallback',
+            'Repeated fallback x',
+            'Repeated fallback x',
+            'Undeclared object field valueType',
+            ...key.errors,
+            'Undeclared object field name',
+        ])
+    })
+}
 
 test('allow optional hooks, browser features, uncertain lookups and dynamic fields', async t => {
     const errors = await findings(t, `

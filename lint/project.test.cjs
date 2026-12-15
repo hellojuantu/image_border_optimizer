@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict')
 const {test} = require('node:test')
 const {ESLint} = require('eslint')
+const {cartesian} = require('../test-support/cartesian.cjs')
 
 async function rules(source, filePath = 'src/examples/data.js') {
     const [report] = await new ESLint().lintText(source + '\n', {filePath})
@@ -20,25 +21,25 @@ test('project configuration protects actual drawing calls, including rounded coo
     }
 })
 
-test('only short coordinate pairs share one declaration', async () => {
-    const rule = 'inktack/separate-declarations'
-    for (const pair of ['x = -1, y = -1', 'cx = x + w / 2, cy = y + h / 2', 'width = w, height = h']) {
-        assert.ok(!(await rules('const ' + pair)).has(rule))
-    }
-
-    const rejected = [
-        'crossings = 0, length = 0',
-        'x = first(), y = next()',
-        'x = a && b, y = c',
-        'x = 1, y = 2, z = 3',
-        'box = 1, boy = 2',
-        'x = a < b, y = c === d',
-    ]
-
-    for (const pair of rejected) {
-        assert.ok((await rules('let ' + pair)).has(rule))
-    }
-})
+for (const {kind, pair} of cartesian({
+    kind: ['const', 'let'],
+    pair: [
+        {code: 'x = -1, y = -1', split: false},
+        {code: 'cx = x + w / 2, cy = y + h / 2', split: false},
+        {code: 'width = w, height = h', split: false},
+        {code: 'crossings = 0, length = 0', split: true},
+        {code: 'x = first(), y = next()', split: true},
+        {code: 'x = a && b, y = c', split: true},
+        {code: 'x = 1, y = 2, z = 3', split: true},
+        {code: 'box = 1, boy = 2', split: true},
+        {code: 'x = a < b, y = c === d', split: true},
+    ],
+})) {
+    test(`only short coordinate pairs share one declaration in ${kind} ${pair.code}`, async () => {
+        const found = await rules(`${kind} ${pair.code}`)
+        assert.equal(found.has('inktack/separate-declarations'), pair.split)
+    })
+}
 
 test('the same hygiene checks cover source, tests and hidden verification scripts', async () => {
     for (const path of ['src/main.jsx', 'test/board.test.cjs', '.agent/skills/verify-inktack/check.cjs']) {
