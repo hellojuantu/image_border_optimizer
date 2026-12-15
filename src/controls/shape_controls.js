@@ -14,8 +14,11 @@ import {config} from '../config/config'
 import GenImage from '../gen_optimizer/gen_image'
 import {snapAngle} from '../gen_optimizer/gen_line'
 
-function belowDragThreshold(dx, dy) {
-    return Math.hypot(dx, dy) * config.zoom.value / 100 < 10
+function belowDragThreshold(origin, point, axisLocked) {
+    const dx = Math.abs(point.clientX - origin.clientX)
+    const dy = Math.abs(point.clientY - origin.clientY)
+    const distance = axisLocked ? Math.max(dx, dy) : Math.hypot(dx, dy)
+    return distance < 10
 }
 
 function constrainedEnd(shape, x, y, nx, ny) {
@@ -293,17 +296,17 @@ export default class ShapeControls extends GenControls {
         return stack[(current + 1) % stack.length]
     }
 
-    cycleOrDrag(x, y, next, start) {
+    cycleOrDrag(origin, next, start) {
         let drag
         return {
             moving: true,
-            move: (nx, ny, ...modifiers) => {
-                if (!drag && belowDragThreshold(nx - x, ny - y)) {
+            move: (nx, ny, shift, alt, snap, point) => {
+                if (!drag && belowDragThreshold(origin, point)) {
                     return false
                 }
 
                 drag ??= start()
-                return drag.move(nx, ny, ...modifiers)
+                return drag.move(nx, ny, shift, alt, snap, point)
             },
             finish: type => {
                 if (drag) {
@@ -338,7 +341,7 @@ export default class ShapeControls extends GenControls {
         let move = transform.move
         return {
             moving: true,
-            move: (nx, ny, shift, alt, snap) => {
+            move: (nx, ny, shift, alt, snap, point) => {
                 if (shift) {
                     if (Math.abs(nx - x) >= Math.abs(ny - y)) {
                         ny = y
@@ -348,7 +351,7 @@ export default class ShapeControls extends GenControls {
                 }
 
                 if (alt && !copies) {
-                    if (belowDragThreshold(nx - x, ny - y)) {
+                    if (belowDragThreshold(event, point, shift)) {
                         return false
                     }
 
@@ -442,7 +445,7 @@ export default class ShapeControls extends GenControls {
             if (altKey && !additive && !ctrlKey && !metaKey && hit.shape) {
                 const next = this.cycleTarget(x, y)
                 if (next) {
-                    return this.cycleOrDrag(x, y, next, () => this.startHit(hit, x, y, event))
+                    return this.cycleOrDrag(event, next, () => this.startHit(hit, x, y, event))
                 }
             }
 

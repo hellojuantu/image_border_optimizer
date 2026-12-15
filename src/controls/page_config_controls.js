@@ -308,7 +308,7 @@ export default class PageConfigControls extends GenControls {
             const modified = event.ctrlKey || event.metaKey
             if (gesture) {
                 modifierPoint = point
-                if (gesture.move?.(x, y, event.shiftKey, event.altKey, modified) !== false) {
+                if (gesture.move?.(x, y, event.shiftKey, event.altKey, modified, point) !== false) {
                     lastPoint = point
                 }
             } else if (this.scene.tool === 'arrow') {
@@ -376,13 +376,13 @@ export default class PageConfigControls extends GenControls {
         }
 
         this.scene.listen(window, 'blur', this.cancelGesture)
-        this.optimizer.registerPointer((event, action, point) => {
-            const {x, y} = point
+        this.optimizer.registerPointer((event, action, {x, y}) => {
             const tool = this.scene.tool
             if (tool === 'hand') {
                 return
             }
 
+            const point = {x, y, clientX: event.clientX, clientY: event.clientY}
             const type = action === 'up' ? resolveRelease(event, point) : event.type
             if (action === 'down' || action === 'up' || (action === 'mouseleave' && !gesture)) {
                 modifierPoint = null

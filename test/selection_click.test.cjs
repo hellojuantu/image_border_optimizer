@@ -46,18 +46,59 @@ test('Alt cycles overlapping objects without creating text or resizing on a slig
     assert.deepEqual(layers.map(shape => [shape.w, shape.h]), [[140, 120], [140, 120]])
 })
 
-test('Alt duplication starts at ten screen pixels even at double zoom', async t => {
+for (const [zoom, x] of [[150, 411], [150, 412], [200, 410]]) {
+    test(`Alt duplication starts at ten screen pixels from x=${x} at ${zoom}% zoom`, async t => {
+        const page = await editor(t)
+        await setZoom(page, zoom)
+        await page.keyboard.press('r')
+        await drag(page, [320, 180], [560, 300])
+        await page.keyboard.down('Alt')
+        await drag(page, [x, 180], [x + 9, 180])
+        assert.equal(await page.locator('.canvas-objects button').count(), 1)
+        await drag(page, [x, 180], [x + 10, 180])
+        await page.keyboard.up('Alt')
+        const layers = (await boardPanel(page)).layers
+        assert.equal(layers.length, 2)
+        const [copy, source] = layers
+        const screenOffset = (copy.x - source.x) * zoom / 100
+        assert.ok(Math.abs(screenOffset - 10) < 1e-9)
+    })
+}
+
+test('at fractional zoom a ten-pixel Alt drag duplicates the selected overlap instead of cycling', async t => {
     const page = await editor(t)
-    await setZoom(page, 200)
+    await setZoom(page, 150)
+    await page.keyboard.press('r')
+    await page.getByRole('button', {name: 'Fill Sky'}).click()
+    await drag(page, [320, 180], [560, 300])
+    await page.keyboard.press('o')
+    await drag(page, [360, 180], [500, 300])
+    await page.keyboard.down('Alt')
+    await drag(page, [412, 240], [422, 240])
+    await page.keyboard.up('Alt')
+    assert.deepEqual(await selected(page), ['Ellipse'])
+    assert.equal((await boardPanel(page)).layers.length, 3)
+})
+
+test('Alt uses the locked axis and keeps the last pointer position when Ctrl toggles', async t => {
+    const page = await editor(t)
+    await setZoom(page, 150)
     await page.keyboard.press('r')
     await drag(page, [320, 180], [560, 300])
     await page.keyboard.down('Alt')
-    await drag(page, [410, 180], [419, 180])
+    await page.keyboard.down('Shift')
+    await page.mouse.move(412, 180)
+    await page.mouse.down()
+    await page.mouse.move(421, 188)
+    await page.keyboard.press('Control')
     assert.equal(await page.locator('.canvas-objects button').count(), 1)
-    await drag(page, [410, 180], [420, 180])
+    await page.mouse.move(422, 188)
+    await page.mouse.up()
+    await page.keyboard.up('Shift')
     await page.keyboard.up('Alt')
     const [copy, source] = (await boardPanel(page)).layers
-    assert.equal(copy.x - source.x, 5)
+    assert.equal(copy.y, source.y)
+    assert.ok(Math.abs((copy.x - source.x) * 1.5 - 10) < 1e-9)
 })
 
 test('a short Alt move followed by a distant release duplicates instead of cycling', async t => {
