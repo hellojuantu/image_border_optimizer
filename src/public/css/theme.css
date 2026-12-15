@@ -63,8 +63,7 @@
     background-color: var(--paper);
 }
 
-[data-theme=dark] :is(.tools, .attr-container, .color-picker, .minimap),
-[data-theme=dark] #zoom-options:not([hidden]) {
+[data-theme=dark] :is(.tools, .attr-container, .color-picker, .minimap) {
     background-color: var(--surface);
 }
 

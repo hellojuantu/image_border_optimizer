@@ -59,11 +59,11 @@
     background: var(--control-bg);
 }
 
-@media (max-width: 700px), (pointer: coarse) {
-    .board #id-canvas-wrapper {
-        overflow: clip;
-    }
+.board #id-canvas-wrapper {
+    overflow: clip;
+}
 
+@media (max-width: 700px), (pointer: coarse) {
     #text-edit-hint {
         display: none;
     }

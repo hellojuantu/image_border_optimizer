@@ -188,7 +188,7 @@
         padding-inline: 14px;
     }
 
-    .home input:not([type=range]), body .color-picker input[type=text] {
+    .home input:not([type=range]), .color-picker .hex-input, dialog .gen-input {
         font-size: 16px;
     }
 

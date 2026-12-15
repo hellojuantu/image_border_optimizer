@@ -11,7 +11,6 @@ import {shortcutLabel} from './shortcuts'
 import '../public/css/text_edit.css'
 
 const doubleClickDistance = 35
-const mobileEditor = matchMedia('(max-width: 700px), (pointer: coarse)')
 
 function caretBounds(input, {focusNode, focusOffset}) {
     const range = document.createRange()
@@ -244,7 +243,7 @@ export default class TextControls extends GenControls {
 
     revealCaret = () => {
         const input = document.activeElement
-        if (!mobileEditor.matches || input?.id !== this.inputId) {
+        if (input?.id !== this.inputId) {
             return
         }
 
