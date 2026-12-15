@@ -326,6 +326,24 @@ for (const {route, gap} of cartesian({route: ['Elbow', 'Loopback'], gap: [6, 12]
     })
 }
 
+for (const {route, offset} of cartesian({route: ['Elbow', 'Loopback'], offset: [1, 41]})) {
+    test(`${route} keeps its bend in a narrow gap after an offset move and reload [dy=${offset}]`, async t => {
+        const page = await editor(t)
+        await connect(page, [405, 200], [695, 200], route)
+        await drag(page, [750, 160], [474, 160 + offset])
+        const loop = route === 'Loopback'
+        const elbowBend = [412, 200 + Math.floor(offset / 2)]
+        const returnBend = [412, 330 + offset]
+        const bend = loop ? returnBend : elbowBend
+        const blank = loop ? elbowBend : returnBend
+        await verifyInk(page, [bend], [blank, [276, 200]])
+        await page.reload()
+        await page.locator('.canvas-objects button').nth(2).waitFor()
+        await verifyInk(page, [bend], [blank, [276, 200]])
+        await pickArrow(page, ...bend)
+    })
+}
+
 for (const {route, offset} of cartesian({route: ['Elbow', 'Loopback'], offset: [-1, 1]})) {
     test(`${route} keeps both arrow wings visible near vertical alignment [dx=${offset}]`, async t => {
         const page = await editor(t)

@@ -166,3 +166,78 @@ for (const {shape, angle} of cartesian({
         assert.deepEqual(layers(await save(page)), [])
     })
 }
+
+for (const {end, span} of cartesian({
+    end: ['from', 'to'],
+    span: [5, 200],
+})) {
+    test(`a line keeps its grab offset when dragging the ${end} handle [${span}px]`, async t => {
+        const page = await editor(t)
+        await page.keyboard.press('l')
+        await drag(page, [400, 200], [400 + span, 200])
+        const [original] = layers(await save(page))
+        const direction = end === 'to' ? -1 : 1
+        const grab = original[end + 'X'] + direction * 2
+        await drag(page, [grab, 200], [grab + direction * 3, 200], 1)
+        assert.deepEqual(layers(await save(page)), [{...original, [end + 'X']: original[end + 'X'] + direction * 3}])
+        await page.keyboard.press('Control+z')
+        assert.deepEqual(layers(await save(page)), [original])
+    })
+}
+
+for (const {creating, shift} of cartesian({
+    creating: [false, true],
+    shift: [false, true],
+})) {
+    test(`a line preserves the last in-range endpoint at the board edge [creating=${creating}, Shift=${shift}]`, async t => {
+        const page = await editor(t)
+        const line = {
+            type: 'line',
+            groupIds: [],
+            color: '#202124',
+            border: 2,
+            pattern: 'Solid',
+            opacity: 100,
+            fromX: 999999800,
+            fromY: 320,
+            toX: 1000000000,
+            toY: 320,
+        }
+
+        const header = Buffer.from(JSON.stringify({
+            format: 'inktack',
+            version: 5,
+            name: 'Edge',
+            paper: {color: '#ffffff', grid: false},
+            layers: [line],
+        }))
+
+        const size = Buffer.alloc(4)
+        size.writeUInt32BE(header.length)
+        await open(page, Buffer.concat([size, header]))
+        await page.locator('.canvas-objects button').waitFor()
+        const {x, y, width, height} = await page.locator('.center').boundingBox()
+        const right = Math.round(x + width / 2) + 100
+        const top = Math.round(y + height / 2)
+        await page.keyboard.press(creating ? 'l' : 'Control+a')
+        await page.mouse.move(creating ? right - 200 : right, top)
+        await page.mouse.down()
+        await page.mouse.move(right - 2, top + 77)
+        if (shift) {
+            await page.keyboard.down('Shift')
+        } else {
+            await page.mouse.move(right + 10, top + 77)
+        }
+
+        await page.mouse.up()
+        if (shift) {
+            await page.keyboard.up('Shift')
+        }
+
+        const saved = layers(await save(page))
+        assert.equal(saved.length, creating ? 2 : 1)
+        assert.deepEqual([saved[0].fromX, saved[0].fromY, saved[0].toX, saved[0].toY], [line.fromX, line.fromY, line.toX - 2, line.toY + 77])
+        await page.keyboard.press('Control+z')
+        assert.deepEqual(layers(await save(page)), [line])
+    })
+}

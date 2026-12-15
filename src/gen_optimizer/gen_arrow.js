@@ -5,6 +5,12 @@ import {routeArrow} from './arrow_route'
 import ArrowHandle from './arrow_handle'
 import GenLine from './gen_line'
 
+function sameBinding(a, b) {
+    return a && b && a.target === b.target && a.mode === b.mode
+        && Math.abs(a.x - b.x) * a.target.w < 1e-9
+        && Math.abs(a.y - b.y) * a.target.h < 1e-9
+}
+
 export default class GenArrow extends GenLine {
     route = config.route.value
 
@@ -27,6 +33,7 @@ export default class GenArrow extends GenLine {
 
     beginConnection(modifiers) {
         const binding = pickBinding(this.panel.shapes, this.fromX, this.fromY, this.route, modifiers)
+        this.initialBinding = binding
         this.fromBinding = binding
         this.toBinding = binding
         const orbit = this.route === 'Straight' && binding?.mode === 'orbit'
@@ -35,6 +42,22 @@ export default class GenArrow extends GenLine {
             const project = inside || radiusAt(binding.target, binding.x * 2 - 1, binding.y * 2 - 1) > 1 + 1e-9
             this.origin = {x: this.fromX, y: this.fromY, modifiers, binding, project}
         }
+    }
+
+    resetConnection() {
+        this.candidate = null
+        this.fromBinding = this.initialBinding
+        this.toBinding = this.initialBinding
+        super.setEndpoint('to', this.fromX, this.fromY)
+        this.update()
+    }
+
+    beginEndpointDrag(end) {
+        this.initialBinding = this[end + 'Binding']
+    }
+
+    get bindingChanged() {
+        return this.candidate && this.candidate.binding !== this.initialBinding
     }
 
     anchorPoint(end, binding = this[end + 'Binding']) {
@@ -46,7 +69,11 @@ export default class GenArrow extends GenLine {
         const opposite = end === 'from' ? 'to' : 'from'
         const binding = origin ? origin.binding : this[opposite + 'Binding']
         const other = this.anchorPoint(opposite, binding)
-        const picked = pickBinding(this.panel.shapes, x, y, route, {...modifiers, other, otherBinding: binding})
+        let picked = pickBinding(this.panel.shapes, x, y, route, {...modifiers, other, otherBinding: binding})
+        if (this.dragHandle && sameBinding(picked, this.initialBinding)) {
+            picked = this.initialBinding
+        }
+
         this.candidate = picked ? {binding: picked, x, y, route, constrained: modifiers.constrained} : null
         this[end + 'Binding'] = picked
         if (origin && !origin.project && picked?.target !== binding.target) {
@@ -66,6 +93,7 @@ export default class GenArrow extends GenLine {
 
     idle() {
         this.origin = null
+        this.initialBinding = null
         this.dragHandle = null
         this.candidate = null
         super.idle()

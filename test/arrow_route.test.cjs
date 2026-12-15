@@ -1,7 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {cartesian} = require('../test-support/cartesian.cjs')
-const {routeArrow} = require('../src/gen_optimizer/arrow_route.js')
+const {fitRouteEndpoint, routeArrow} = require('../src/gen_optimizer/arrow_route.js')
 
 const box = {x: 0, y: 0, w: 100, h: 80}
 
@@ -58,9 +58,45 @@ function check(route, start, end, obstacles) {
             assert.ok((x - anchor.x) * anchor.direction.x + (y - anchor.y) * anchor.direction.y > 0)
         }
     }
+
+    return shaft
 }
 
 const routes = ['Elbow', 'Loopback']
+for (const {route, vertical, gap, offset} of cartesian({
+    route: routes,
+    vertical: [false, true],
+    gap: [6, 24, 25],
+    offset: [1, 40, 41, 79],
+})) {
+    test(`${route} routes between offset facing edges [vertical=${vertical}, gap=${gap}, offset=${offset}]`, () => {
+        const first = {...box, w: 80}
+        const x = vertical ? offset : 80 + gap
+        const y = vertical ? 80 + gap : offset
+        const other = {...first, x, y}
+        const a = sides(first)[vertical ? 3 : 1]
+        const b = vertical ? {...sides(other)[2], x: x + 40} : {...sides(other)[0], y: y + 40}
+        const start = fitRouteEndpoint(a, b, 6)
+        const end = fitRouteEndpoint(b, a, 6)
+        const shaft = check(route, start, end, [first, other])
+        check(route, end, start, [first, other])
+        const loop = route === 'Loopback'
+        assert.equal(shaft.length, loop ? 5 : 3)
+        const [u, v, m, n] = shaft[Math.floor(shaft.length / 2)]
+        const middle = 80 + gap / 2
+        const turn = 80 + offset + 90
+        const axis = vertical ? [v, n] : [u, m]
+        const cross = vertical ? [u, m] : [v, n]
+        if (loop) {
+            assert.deepEqual(cross, [turn, turn])
+            assert.ok(axis[0] < middle && axis[1] > middle)
+        } else {
+            assert.deepEqual(axis, [middle, middle])
+            assert.deepEqual(cross, [40, 40 + offset])
+        }
+    })
+}
+
 const destinations = [box, {...box, x: -122, y: 15}, {...box, x: 110, y: -110, h: 140}]
 for (const {route, start, end} of cartesian({
     route: routes,

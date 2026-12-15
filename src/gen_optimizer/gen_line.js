@@ -1,7 +1,12 @@
 import {applyStroke, strokeFields} from './stroke'
+import {withinBoardLimits} from './geometry_limits'
 import GenShape from './gen_shape'
 import {config} from '../config/config'
 import GenDragger from './gen_dragger'
+
+export function hasDistinctEndpoints({fromX, fromY, toX, toY}) {
+    return fromX !== toX || fromY !== toY
+}
 
 export function snapAngle(x, y, nx, ny) {
     const dx = nx - x
@@ -61,6 +66,10 @@ export default class GenLine extends GenShape {
     }
 
     creating(x, y, modifiers) {
+        if (!withinBoardLimits(this.fromX, this.fromY) || !withinBoardLimits(x, y)) {
+            return false
+        }
+
         this.setEndpoint('to', x, y, modifiers)
     }
 
@@ -78,22 +87,31 @@ export default class GenLine extends GenShape {
             const opposite = end === 'to' ? 'from' : 'to'
             const anchor = this.anchorPoint(opposite)
             const point = snapAngle(anchor.x, anchor.y, x, y)
-            this.setEndpoint(end, ...point, modifiers)
-        } else {
-            this.setEndpoint(end, x, y, modifiers)
+            x = point[0]
+            y = point[1]
         }
+
+        if (!withinBoardLimits(x, y)) {
+            return false
+        }
+
+        this.setEndpoint(end, x, y, modifiers)
     }
 
     setupDraggers() {
         for (const end of ['from', 'to']) {
             const position = () => this.anchorPoint(end)
-            const start = () => (x, y, shift, alt, skipBinding) => this.dragEndpoint(end, x, y, {skip: skipBinding, fixed: alt, constrained: shift})
+            const start = (px, py) => {
+                const point = position()
+                return (x, y, shift) => this.dragEndpoint(end, point.x + (x - px), point.y + (y - py), {constrained: shift})
+            }
+
             this.draggers.push(new GenDragger(position, start))
         }
     }
 
     get hasPreview() {
-        return this.fromX !== this.toX || this.fromY !== this.toY
+        return hasDistinctEndpoints(this)
     }
 
     checkStatus() {

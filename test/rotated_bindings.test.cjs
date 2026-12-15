@@ -1,7 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {cartesian} = require('../test-support/cartesian.cjs')
-const {editor, drag, choose, setZoom} = require('../test-support/editor.cjs')
+const {editor, drag, choose, setZoom, boardPanel} = require('../test-support/editor.cjs')
 const {inkBounds} = require('../test-support/ink_bounds.cjs')
 
 async function draw(page, key, from, to) {
@@ -28,6 +28,56 @@ async function verifyInk(page, ink, blank) {
     const points = [...ink, ...blank]
     const samples = await pixels(page, points)
     samples.forEach((pixel, i) => assert.equal(pixel[3] > 0, i < ink.length, 'ink at ' + points[i]))
+}
+
+for (const {end, rotated} of cartesian({end: ['from', 'to'], rotated: [false, true]})) {
+    test(`a straight arrow stays near the pointer as it grazes the ellipse gap [${end}, rotated=${rotated}]`, async t => {
+        const page = await editor(t)
+        await draw(page, 'o', [480, 340], [960, 380])
+        if (rotated) {
+            await quarterTurn(page, 720, 360, 340)
+        }
+
+        const other = rotated ? [694, 135] : [495, 334]
+        for (const delta of [-1, 0, 1]) {
+            const point = rotated ? [694 + delta, 515] : [875, 334 + delta]
+            const points = end === 'from' ? [point, other] : [other, point]
+            await draw(page, 'a', ...points)
+            const [arrow] = (await boardPanel(page)).layers
+            assert.equal(arrow[end + 'Binding']?.mode, 'orbit', JSON.stringify(arrow))
+            const distance = Math.hypot(arrow[end + 'X'] - point[0], arrow[end + 'Y'] - point[1])
+            assert.ok(distance < 6, `tip moved ${distance} at ${point}`)
+        }
+    })
+}
+
+for (const {end, axis} of cartesian({end: ['from', 'to'], axis: ['x', 'y']})) {
+    test(`stretching an ellipse through the exterior focus limit keeps the arrow attached [${end}, ${axis}]`, async t => {
+        const page = await editor(t)
+        const point = (x, y) => axis === 'y' ? [x, y] : [y + 150, x - 150]
+        await draw(page, 'o', point(500, 300), point(660, 320))
+        const near = point(540, 290)
+        const other = point(300, 290)
+        const points = end === 'from' ? [near, other] : [other, near]
+        await draw(page, 'a', ...points)
+        const [initial] = (await boardPanel(page)).layers
+        await page.locator('.canvas-objects button').nth(1).press('Space')
+        let previous = 20
+        let last
+        for (const size of [53, 54, 53]) {
+            await drag(page, point(660, 300 + previous), point(660, 300 + size))
+            const [arrow, ellipse] = (await boardPanel(page)).layers
+            assert.equal(axis === 'y' ? ellipse.h : ellipse.w, size)
+            assert.deepEqual(arrow[end + 'Binding'], initial[end + 'Binding'])
+            const x = arrow[end + 'X'], y = arrow[end + 'Y']
+            if (last) {
+                assert.ok(Math.hypot(x - last[0], y - last[1]) < 2)
+            }
+
+            last = [x, y]
+            previous = size
+        }
+    })
 }
 
 for (const {source, target} of cartesian({

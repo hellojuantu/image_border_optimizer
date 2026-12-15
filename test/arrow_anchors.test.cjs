@@ -865,3 +865,38 @@ for (const {axis, position} of cartesian({
         assert.deepEqual(arrow.toBinding, original.toBinding)
     })
 }
+
+for (const {axis, rounded} of cartesian({axis: ['x', 'y'], rounded: [false, true]})) {
+    test(`a straight arrow follows the corner exit past a side entry [${axis}, rounded=${rounded}]`, async t => {
+        const page = await editor(t)
+        const point = (x, y) => axis === 'x' ? [x, y] : [y, x - 100]
+        await page.keyboard.press('r')
+        if (rounded) {
+            await page.getByRole('button', {name: 'Round', exact: true}).click()
+            await drag(page, point(600, 200), point(800, 400))
+            await connect(page, point(590, 500), point(590, 240))
+        } else {
+            await drag(page, point(300, 190), point(391, 311))
+            await page.keyboard.press('r')
+            await drag(page, point(600, 217), point(801, 284))
+            await connect(page, point(590, 280), point(396, 250))
+        }
+
+        const [original] = (await boardPanel(page)).layers
+        const [x, y] = rounded ? [400, 284] : [258, 184]
+        await drag(page, point(700, rounded ? 200 : 217), point(x, y))
+        const [side] = (await boardPanel(page)).layers
+        await drag(page, point(x, y), point(x, y - 1))
+        const [corner] = (await boardPanel(page)).layers
+        if (rounded) {
+            assertCoordinates([side.toX, side.toY], point(506, 450.72))
+            assertCoordinates([corner.toX, corner.toY], point(506, 450.44))
+        } else {
+            assertCoordinates([side.fromX, side.fromY], point(365, 250.14))
+            assertCoordinates([corner.fromX, corner.fromY], point(365, 250.03))
+        }
+
+        assert.deepEqual(corner.fromBinding, original.fromBinding)
+        assert.deepEqual(corner.toBinding, original.toBinding)
+    })
+}

@@ -25,6 +25,35 @@ for (const {axis, left} of cartesian({axis: ['horizontal', 'vertical'], left: [2
     })
 }
 
+for (const {axis, end} of cartesian({axis: ['horizontal', 'vertical'], end: ['from', 'to']})) {
+    test(`a stretched diamond keeps the nearest edge when an exterior focus aligns with the free end [${axis}, ${end}]`, async t => {
+        const page = await editor(t, null, {viewport: {width: 1280, height: 950}})
+        const point = (x, y) => axis === 'horizontal' ? [x, y] : [y, x]
+        await page.keyboard.press('d')
+        await drag(page, point(300, 300), point(700, 320))
+        await page.keyboard.press('a')
+        const focus = point(580, 290)
+        const free = point(850, 290)
+        await drag(page, end === 'from' ? focus : free, end === 'from' ? free : focus)
+        const [initial] = (await boardPanel(page)).layers
+        await page.locator('.canvas-objects button').nth(1).press('Space')
+        await drag(page, point(700, 320), point(700, 520))
+        await page.keyboard.press('Escape')
+        await drag(page, point(500, 520), point(500, 619))
+        const [before] = (await boardPanel(page)).layers
+        await page.keyboard.press('Escape')
+        await drag(page, point(500, 619), point(500, 620), 1)
+        const [after] = (await boardPanel(page)).layers
+        assert.deepEqual(after[end + 'Binding'], initial[end + 'Binding'])
+        const [x, y] = point(517.86, 402.98)
+        assert.ok(Math.abs(after[end + 'X'] - x) < 0.01)
+        assert.ok(Math.abs(after[end + 'Y'] - y) < 0.01)
+        const [dx, dy] = point(0, 1)
+        assert.ok(Math.abs(after[end + 'X'] - before[end + 'X'] - dx) < 0.01)
+        assert.ok(Math.abs(after[end + 'Y'] - before[end + 'Y'] - dy) < 0.01)
+    })
+}
+
 for (const {end, move} of cartesian({
     end: ['from', 'to'],
     move: [{x: 530, entry: [595.39, 362.12]}, {x: 535, entry: [598.35, 360.04]}],

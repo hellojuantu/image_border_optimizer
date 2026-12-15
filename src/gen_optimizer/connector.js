@@ -10,8 +10,9 @@ import {localPoint, rotatePoint, withRotation, worldPoint} from './rotation'
 
 const shortArrowLength = 10
 const bindingGap = target => 5 + target.border / 2
+const minBindingRange = 15
 const maxBindingRange = 30
-const bindingRange = () => Math.min(maxBindingRange, Math.max(15, 1000 / config.zoom.value))
+const bindingRange = () => Math.min(maxBindingRange, Math.max(minBindingRange, 1000 / config.zoom.value))
 const clamp = x => Math.max(0, Math.min(1, x))
 
 function cornerAt(shape, x, y, gap = 0) {
@@ -282,13 +283,27 @@ export function pickBinding(shapes, x, y, route, {skip, fixed, constrained, othe
     return {target, mode: 'orbit', x: limit(0.5 + dx / w), y: limit(0.5 + dy / h)}
 }
 
+function ellipseFocusOffset(target, dx, dy) {
+    const edge = outlinePoint(target, dx, dy)
+    const distance = Math.hypot(dx - edge.x, dy - edge.y)
+    if (distance <= minBindingRange) {
+        return {x: dx, y: dy}
+    }
+
+    const scale = clamp((maxBindingRange - distance) / (maxBindingRange - minBindingRange))
+    return {
+        x: edge.x + (dx - edge.x) * scale,
+        y: edge.y + (dy - edge.y) * scale,
+    }
+}
+
 export function focusPoint({target, x, y}) {
-    // A resize can carry an exterior focus outside every zoom's binding range.
-    if (target instanceof GenCircle && Math.hypot(2 * x - 1, 2 * y - 1) > 1 + 2 * maxBindingRange / Math.max(target.w, target.h)) {
-        const dx = (x - 0.5) * target.w, dy = (y - 0.5) * target.h
-        const edge = outlinePoint(target, dx, dy)
-        if (Math.hypot(dx - edge.x, dy - edge.y) > maxBindingRange) {
-            return offsetFromCenter(target, edge)
+    if (target instanceof GenCircle) {
+        const radius = Math.hypot(2 * x - 1, 2 * y - 1)
+        const limit = 1 + 2 * minBindingRange / Math.max(target.w, target.h)
+        if (radius > limit) {
+            const offset = ellipseFocusOffset(target, (x - 0.5) * target.w, (y - 0.5) * target.h)
+            return offsetFromCenter(target, offset)
         }
     }
 
@@ -338,6 +353,17 @@ function axisExit(position, velocity) {
     return velocity ? (Math.sign(velocity) - position) / velocity : Infinity
 }
 
+function ellipseGapExit(shape, offset, direction, rx, ry, exit) {
+    const outline = Math.hypot(shape.w * direction.y, shape.h * direction.x) / 2
+    if (!exit || offset <= outline) {
+        return exit
+    }
+
+    const outer = Math.hypot(rx * direction.y, ry * direction.x)
+    const fraction = clamp((outer - offset) / (outer - outline))
+    return exit * fraction ** 2
+}
+
 function exitDistance(shape, px, py, direction, gap, length) {
     if (shape instanceof GenDiamond) {
         if (shape.rounded) {
@@ -351,7 +377,9 @@ function exitDistance(shape, px, py, direction, gap, length) {
     const x = px / rx, y = py / ry
     const dx = direction.x / rx, dy = direction.y / ry
     if (shape instanceof GenCircle) {
-        return Math.max(0, circleExit(x, y, dx, dy, 1) ?? 0)
+        const exit = Math.max(0, circleExit(x, y, dx, dy, 1) ?? 0)
+        const offset = Math.abs(px * direction.y - py * direction.x)
+        return ellipseGapExit(shape, offset, direction, rx, ry, exit)
     }
 
     const distance = Math.max(0, Math.min(axisExit(x, dx), axisExit(y, dy)))
@@ -426,7 +454,7 @@ function outlineEndpoint(binding, point, other, {route, loopbackOnRight, sameTar
     const limit = route === 'Straight' ? length : Infinity
     const distance = exitDistance(target, x, y, local, bindingGap(target), limit)
     if (distance === null) {
-        return nearestEdge(target, x, y)
+        return {...nearestEdge(target, x, y), onNearestEdge: true}
     }
 
     if (route === 'Straight' && distance > length + 1e-10) {
@@ -475,6 +503,10 @@ function straightFocus(binding, point) {
 }
 
 function straightEndpoint(point, other, intersection) {
+    if (intersection.onNearestEdge) {
+        return {x: intersection.x, y: intersection.y}
+    }
+
     const x = point.x === other.x ? point.x : intersection.x
     const y = point.y === other.y ? point.y : intersection.y
     return {x, y}
@@ -489,8 +521,8 @@ export function resolveEndpoints({fromBinding, toBinding, route}, from, to) {
         const end = outlineEndpoint(toBinding, to, from, options)
         if (start.target && end.target && !sameTarget) {
             return {
-                start: fitRouteEndpoint(start, end.target, bindingGap(start.target)),
-                end: fitRouteEndpoint(end, start.target, bindingGap(end.target)),
+                start: fitRouteEndpoint(start, end, bindingGap(start.target)),
+                end: fitRouteEndpoint(end, start, bindingGap(end.target)),
                 loopbackOnRight,
             }
         }

@@ -114,6 +114,11 @@ export function rectangleIntersection(target, point, other, gap) {
     const radius = rectOuterRadius(target) || sharpRectangleRadius
     const a = end.y - start.y
     const b = start.x - end.x
+    const length = Math.hypot(a, b)
+    if (!length) {
+        return null
+    }
+
     const c = a * start.x + b * start.y
     let nearest = null
     let distance = Infinity
@@ -144,6 +149,29 @@ export function rectangleIntersection(target, point, other, gap) {
             if (between(y, start.y, end.y)) {
                 const x = (width * c - b * (width * y)) / (width * a)
                 if (x >= left + radius && x <= right - radius) {
+                    consider(x, y)
+                }
+            }
+        }
+    }
+
+    const arcRadius = radius + gap
+    const dx = -b / length, dy = a / length
+    for (const sx of [-1, 1]) {
+        const cx = sx < 0 ? left + radius : right - radius
+        for (const sy of [-1, 1]) {
+            const cy = sy < 0 ? top + radius : bottom - radius
+            const u = cx - start.x, v = cy - start.y
+            const offset = u * dy - v * dx
+            if (Math.abs(offset) > arcRadius) {
+                continue
+            }
+
+            const projection = u * dx + v * dy
+            const halfChord = Math.sqrt(arcRadius ** 2 - offset ** 2)
+            for (const t of [projection - halfChord, projection + halfChord]) {
+                const x = start.x + t * dx, y = start.y + t * dy
+                if (between(t, 0, length) && sx * (x - cx) >= 0 && sy * (y - cy) >= 0) {
                     consider(x, y)
                 }
             }

@@ -21,21 +21,27 @@ function heading({direction}) {
     return {axis, cross, sign: positive ? 1 : -1, near: positive ? low : high, far: positive ? high : low}
 }
 
-function distanceToBox(point, box, {axis, cross, sign, near}) {
-    const horizontal = axis === 'x'
-    const low = horizontal ? box.top : box.left
-    const high = horizontal ? box.bottom : box.right
-    if (point[cross] < low || point[cross] > high) {
-        return Infinity
+function exitSpace(point, box, opposite, other, {axis, cross, sign, near, far}) {
+    if (!other) {
+        return {distance: Infinity, facing: false}
     }
 
-    return (box[near] - point[axis]) * sign
+    const horizontal = axis === 'x'
+    const low = horizontal ? 'top' : 'left'
+    const high = horizontal ? 'bottom' : 'right'
+    const facing = opposite.direction && heading(opposite).near === far
+        && (other[near] - box[far]) * sign > 0
+        && box[high] > other[low] && box[low] < other[high]
+
+    const blocked = facing || (point[cross] >= other[low] && point[cross] <= other[high])
+    const distance = blocked ? (other[near] - point[axis]) * sign : Infinity
+    return {distance, facing}
 }
 
-export function fitRouteEndpoint(point, other, gap) {
+export function fitRouteEndpoint(point, opposite, gap) {
     const ray = heading(point)
-    const space = distanceToBox(point, bounds(other), ray) + gap
-    const fittedGap = space / 4
+    const {distance} = exitSpace(point, bounds(point.target), opposite, bounds(opposite.target), ray)
+    const fittedGap = (distance + gap) / 4
     if (fittedGap <= 0 || fittedGap >= gap) {
         return point
     }
@@ -53,13 +59,10 @@ function exit(point, box, opposite, other) {
     const {axis, cross, sign, far} = ray
     const value = point[axis]
     let length = Math.max(0, (box[far] - value) * sign) + clearance
-    const limits = []
-    if (point[cross] === opposite[cross]) {
+    const {distance, facing} = exitSpace(point, box, opposite, other, ray)
+    const limits = [distance]
+    if (point[cross] === opposite[cross] || facing) {
         limits.push((opposite[axis] - value) * sign)
-    }
-
-    if (other) {
-        limits.push(distanceToBox(point, other, ray))
     }
 
     for (const space of limits) {
