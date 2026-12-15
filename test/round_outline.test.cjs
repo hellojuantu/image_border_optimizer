@@ -4,29 +4,32 @@ const {cartesian} = require('../test-support/cartesian.cjs')
 const {boardPanel, choose, drag, editor, setWidth, setZoom} = require('../test-support/editor.cjs')
 const {inkBounds} = require('../test-support/ink_bounds.cjs')
 
-test('a tight marquee encloses the rotated hollow outline only with rounded corners', async t => {
-    const page = await editor(t)
-    await page.keyboard.press('r')
-    await page.getByRole('button', {name: 'Round', exact: true}).click()
-    await drag(page, [400, 240], [600, 320])
-    await drag(page, [500, 216], [564, 216])
-    await page.keyboard.press('Escape')
+for (const {height, direction} of cartesian({height: [80, 120], direction: [1, -1]})) {
+    test(`a tight marquee encloses the rotated hollow outline only with rounded corners [${height}px, ${direction * 45}°]`, async t => {
+        const page = await editor(t)
+        await page.keyboard.press('r')
+        await page.getByRole('button', {name: 'Round', exact: true}).click()
+        const handleY = 280 - height / 2 - 24
+        await drag(page, [400, 280 - height / 2], [600, 280 + height / 2])
+        await drag(page, [500, handleY], [500 + direction * (280 - handleY), handleY])
+        await page.keyboard.press('Escape')
 
-    const selected = page.locator('.canvas-objects button[aria-pressed=true]')
-    await page.mouse.click(500, 280)
-    assert.equal(await selected.count(), 0)
-    const [left, top, right, bottom] = await inkBounds(page, {x: 390, y: 170, width: 220, height: 220})
-    const start = [390 + left - 2, 170 + top - 2]
-    const end = [390 + right + 2, 170 + bottom + 2]
-    await drag(page, start, [end[0] - 5, end[1]])
-    assert.equal(await selected.count(), 0)
-    await drag(page, start, end)
-    assert.equal(await selected.count(), 1)
-    await page.getByRole('button', {name: 'Sharp', exact: true}).click()
-    await page.keyboard.press('Escape')
-    await drag(page, start, end)
-    assert.equal(await selected.count(), 0)
-})
+        const selected = page.locator('.canvas-objects button[aria-pressed=true]')
+        await page.mouse.click(500, 280)
+        assert.equal(await selected.count(), 0)
+        const [left, top, right, bottom] = await inkBounds(page, {x: 390, y: 170, width: 220, height: 220})
+        const start = [390 + left - 2, 170 + top - 2]
+        const end = [390 + right + 2, 170 + bottom + 2]
+        await drag(page, start, [end[0] - 5, end[1]])
+        assert.equal(await selected.count(), 0)
+        await drag(page, start, end)
+        assert.equal(await selected.count(), 1)
+        await page.getByRole('button', {name: 'Sharp', exact: true}).click()
+        await page.keyboard.press('Escape')
+        await drag(page, start, end)
+        assert.equal(await selected.count(), 0)
+    })
+}
 
 async function rotatedSquare(t) {
     const page = await editor(t)
@@ -39,51 +42,60 @@ async function rotatedSquare(t) {
     return page
 }
 
-test('the transparent cutout can attract a straight arrow without binding it inside', async t => {
-    const page = await rotatedSquare(t)
-    await page.keyboard.press('a')
-    await drag(page, [290, 140], [480, 171])
-    await page.keyboard.press('a')
-    await drag(page, [290, 300], [480, 200])
-    const [inside, near, square] = (await boardPanel(page)).layers
-    assert.equal(near.toBinding.nodeId, square.nodeId)
-    assert.equal(near.toBinding.mode, 'orbit')
-    const radius = 32 + square.border / 2
-    const top = 280 - (80 - radius) * Math.SQRT2 - radius
-    assert.ok(Math.abs(top - near.toY - 5 - square.border / 2) < 0.01)
-    assert.equal(inside.toBinding.mode, 'inside')
-    assert.deepEqual([inside.toX, inside.toY].map(Math.round), [480, 200])
-})
+for (const {nearY, insideY} of cartesian({nearY: [171, 167], insideY: [200, 183]})) {
+    test(`the transparent cutout can attract a straight arrow without binding it inside [near ${nearY}, inside ${insideY}]`, async t => {
+        const page = await rotatedSquare(t)
+        await page.keyboard.press('a')
+        await drag(page, [290, 140], [480, nearY])
+        await page.keyboard.press('a')
+        await drag(page, [290, 300], [480, insideY])
+        const [inside, near, square] = (await boardPanel(page)).layers
+        assert.equal(near.toBinding.nodeId, square.nodeId)
+        assert.equal(near.toBinding.mode, 'orbit')
+        const radius = 32 + square.border / 2
+        const top = 280 - (80 - radius) * Math.SQRT2 - radius
+        assert.ok(Math.abs(top - near.toY - 5 - square.border / 2) < 0.01)
+        assert.equal(inside.toBinding.mode, 'inside')
+        assert.deepEqual([inside.toX, inside.toY].map(Math.round), [480, insideY])
+    })
+}
 
-test('a straight arrow extends horizontally to the rounded corner gap after a board round trip', async t => {
-    const source = await editor(t)
-    await source.keyboard.press('r')
-    await source.getByRole('button', {name: 'Round', exact: true}).click()
-    await drag(source, [500, 250], [660, 410])
-    await source.keyboard.press('a')
-    await drag(source, [400, 250], [500, 250])
-    const [file] = await Promise.all([source.waitForEvent('download'), source.keyboard.press('Control+s')])
-    const page = await editor(t)
-    await page.locator('#board-upload').setInputFiles(await file.path())
-    await page.locator('.canvas-objects button').nth(1).waitFor()
+for (const {y, border} of cartesian({y: [250, 410], border: [2, 4]})) {
+    test(`a straight arrow extends horizontally to the rounded corner gap after a board round trip [y=${y}, ${border}px]`, async t => {
+        const source = await editor(t)
+        await source.keyboard.press('r')
+        await source.getByRole('button', {name: 'Round', exact: true}).click()
+        await setWidth(source, border)
+        await drag(source, [500, 250], [660, 410])
+        await source.keyboard.press('a')
+        await drag(source, [400, y], [500, y])
+        const [file] = await Promise.all([source.waitForEvent('download'), source.keyboard.press('Control+s')])
+        const page = await editor(t)
+        await page.locator('#board-upload').setInputFiles(await file.path())
+        await page.locator('.canvas-objects button').nth(1).waitFor()
 
-    const [arrow, square] = (await boardPanel(page)).layers
-    assert.equal(arrow.toBinding.mode, 'orbit')
-    assert.equal(arrow.toBinding.nodeId, square.nodeId)
-    assert.equal(arrow.toY, 250)
-    assert.ok(arrow.toX > 500 && arrow.toX < 533)
-    assert.ok(Math.abs(Math.hypot(533 - arrow.toX, 283 - arrow.toY) - 39) < 0.01)
-})
+        const [arrow, square] = (await boardPanel(page)).layers
+        assert.equal(arrow.toBinding.mode, 'orbit')
+        assert.equal(arrow.toBinding.nodeId, square.nodeId)
+        assert.equal(square.border, border)
+        assert.equal(arrow.toY, y)
+        const radius = 32 + border / 2
+        const cx = 500 + radius
+        const cy = y === 250 ? y + radius : y - radius
+        assert.ok(arrow.toX > 500 && arrow.toX < cx)
+        assert.ok(Math.abs(Math.hypot(cx - arrow.toX, cy - arrow.toY) - radius - 5 - border / 2) < 0.01)
+    })
+}
 
-for (const route of ['Straight', 'Elbow']) {
-    test(route + ' arrow follows the rounded corner with the usual gap', async t => {
+for (const {route, tipY} of cartesian({route: ['Straight', 'Elbow'], tipY: [171, 179]})) {
+    test(`${route} arrow follows the rounded corner with the usual gap [y=${tipY}]`, async t => {
         const page = await rotatedSquare(t)
         await page.keyboard.press('a')
         if (route === 'Elbow') {
             await choose(page, 'Route', route)
         }
 
-        await drag(page, [480, 110], [480, 171])
+        await drag(page, [480, 110], [480, tipY])
         const [arrow, square] = (await boardPanel(page)).layers
         const radius = 32 + square.border / 2
         const top = 280 - (80 - radius) * Math.SQRT2 - radius
@@ -93,116 +105,135 @@ for (const route of ['Straight', 'Elbow']) {
     })
 }
 
-test('a rounded diamond fits its visible outline and only binds inside the painted tip', async t => {
-    const page = await editor(t)
-    await page.keyboard.press('d')
-    await page.getByRole('button', {name: 'Round', exact: true}).click()
-    await page.getByRole('button', {name: 'Fill Sky'}).click()
-    await drag(page, [380, 150], [980, 550])
-    await page.keyboard.press('Escape')
+for (const {width, border} of cartesian({width: [600, 540], border: [2, 4]})) {
+    test(`a rounded diamond fits its visible outline and only binds inside the painted tip [width ${width}, stroke ${border}]`, async t => {
+        const page = await editor(t)
+        await page.keyboard.press('d')
+        await page.getByRole('button', {name: 'Round', exact: true}).click()
+        await page.getByRole('button', {name: 'Fill Sky'}).click()
+        await setWidth(page, border)
+        await drag(page, [380, 150], [380 + width, 550])
+        await page.keyboard.press('Escape')
 
-    const selected = page.locator('.canvas-objects button[aria-pressed=true]')
-    await drag(page, [400, 155], [969, 542])
-    assert.equal(await selected.count(), 0)
-    await drag(page, [393, 155], [969, 542])
-    assert.equal(await selected.count(), 1)
-    await page.keyboard.press('Escape')
-    await page.mouse.click(384, 350)
-    assert.equal(await selected.count(), 0)
+        const selected = page.locator('.canvas-objects button[aria-pressed=true]')
+        await drag(page, [400, 155], [369 + width, 542])
+        assert.equal(await selected.count(), 0)
+        await drag(page, [393, 155], [369 + width, 542])
+        assert.equal(await selected.count(), 1)
+        await page.keyboard.press('Escape')
+        await page.mouse.click(384, 350)
+        assert.equal(await selected.count(), 0)
 
-    for (const x of [379, 384, 404]) {
-        await page.keyboard.press('a')
-        await drag(page, [265, 350], [x, 350])
-    }
+        for (const x of [379, 384, 404]) {
+            await page.keyboard.press('a')
+            await drag(page, [265, 350], [x, 350])
+        }
 
-    const [inside, near, far, diamond] = (await boardPanel(page)).layers
-    assert.equal(far.toBinding, undefined)
-    assert.equal(near.toBinding.nodeId, diamond.nodeId)
-    assert.equal(near.toBinding.mode, 'orbit')
-    const left = diamond.x + (diamond.w - diamond.border) / 32
-    assert.ok(Math.abs(left - near.toX - 5 - diamond.border / 2) < 0.01)
-    assert.equal(near.toY, 350)
-    assert.equal(inside.toBinding.mode, 'inside')
-    assert.equal(inside.toX, 404)
-})
-
-test('a marquee must include both round caps of a thick arrow at high zoom', async t => {
-    const page = await editor(t)
-    await setZoom(page, 800)
-    await page.keyboard.press('a')
-    await setWidth(page, 4)
-    await drag(page, [440, 260], [840, 260])
-    await page.keyboard.press('Escape')
-
-    const selected = page.locator('.canvas-objects button[aria-pressed=true]')
-    await drag(page, [438, 85], [900, 430])
-    assert.equal(await selected.count(), 0)
-    await drag(page, [420, 85], [855, 430])
-    assert.equal(await selected.count(), 0)
-    await drag(page, [420, 85], [857, 430])
-    assert.equal(await selected.count(), 1)
-})
-
-test('hovering an arrow over an ellipse thinner than its stroke still previews a target', async t => {
-    const page = await editor(t)
-    await page.keyboard.press('o')
-    await setWidth(page, 4)
-    await drag(page, [350, 200], [450, 203])
-    await page.keyboard.press('a')
-    await page.mouse.move(400, 201)
-    const highlight = await page.locator('#id-canvas').evaluate(async canvas => {
-        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
-        return [...canvas.getContext('2d').getImageData(400, 200, 1, 1).data]
+        const [inside, near, far, diamond] = (await boardPanel(page)).layers
+        assert.equal(diamond.border, border)
+        assert.equal(far.toBinding, undefined)
+        assert.equal(near.toBinding.nodeId, diamond.nodeId)
+        assert.equal(near.toBinding.mode, 'orbit')
+        const left = diamond.x + (diamond.w - diamond.border) / 32
+        assert.ok(Math.abs(left - near.toX - 5 - diamond.border / 2) < 0.01)
+        assert.equal(near.toY, 350)
+        assert.equal(inside.toBinding.mode, 'inside')
+        assert.equal(inside.toX, 404)
     })
+}
 
-    assert.deepEqual(highlight, [106, 189, 252, 255])
-    await drag(page, [400, 201], [600, 201])
-    const [arrow, ellipse] = (await boardPanel(page)).layers
-    assert.equal(arrow.fromBinding.nodeId, ellipse.nodeId)
-})
+for (const {zoom, border} of cartesian({zoom: [800, 600], border: [4, 2]})) {
+    test(`a marquee must include both round caps of a thick arrow at high zoom [${zoom}%, ${border}px]`, async t => {
+        const page = await editor(t)
+        await setZoom(page, zoom)
+        await page.keyboard.press('a')
+        await setWidth(page, border)
+        await drag(page, [440, 260], [840, 260])
+        await page.keyboard.press('Escape')
 
-test('a filled round rectangle excludes the cutout beyond the stroke tolerance at high zoom', async t => {
-    const page = await editor(t)
-    await setZoom(page, 400)
-    await page.keyboard.press('r')
-    await page.getByRole('button', {name: 'Round', exact: true}).click()
-    await page.getByRole('button', {name: 'Fill Sky'}).click()
-    await setWidth(page, 4)
-    await drag(page, [400, 160], [800, 560])
-    await page.keyboard.press('Escape')
+        const selected = page.locator('.canvas-objects button[aria-pressed=true]')
+        await drag(page, [438, 85], [900, 430])
+        assert.equal(await selected.count(), 0)
+        const cap = 840 + border * zoom / 200
+        await drag(page, [420, 85], [cap - 1, 430])
+        assert.equal(await selected.count(), 0)
+        await drag(page, [420, 85], [cap + 1, 430])
+        assert.equal(await selected.count(), 1)
+    })
+}
 
-    const selected = page.locator('.canvas-objects button[aria-pressed=true]')
-    await page.mouse.click(430, 190)
-    assert.equal(await selected.count(), 0)
-    await page.mouse.click(433, 193)
-    assert.equal(await selected.count(), 1)
-})
+for (const {width, height} of cartesian({width: [100, 240], height: [3, 2]})) {
+    test(`hovering an arrow over an ellipse thinner than its stroke still previews a target [${width}×${height}]`, async t => {
+        const page = await editor(t)
+        await page.keyboard.press('o')
+        await setWidth(page, 4)
+        await drag(page, [400 - width / 2, 200], [400 + width / 2, 200 + height])
+        await page.keyboard.press('a')
+        await page.mouse.move(400, 201)
+        const highlight = await page.locator('#id-canvas').evaluate(async canvas => {
+            await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+            return [...canvas.getContext('2d').getImageData(400, 200, 1, 1).data]
+        })
 
-test('an elbow stays attached to the rotated round diamond tip after reload', async t => {
-    const page = await editor(t)
-    await setZoom(page, 200)
-    await page.keyboard.press('d')
-    await page.getByRole('button', {name: 'Round', exact: true}).click()
-    await drag(page, [420, 270], [820, 430])
-    await drag(page, [620, 246], [724, 350])
-    await page.keyboard.press('a')
-    await choose(page, 'Route', 'Elbow')
-    await drag(page, [620, 100], [620, 153])
-    await page.reload()
-    await page.locator('.canvas-objects button').nth(1).waitFor()
+        assert.deepEqual(highlight, [106, 189, 252, 255])
+        await drag(page, [400, 201], [600, 201])
+        const [arrow, ellipse] = (await boardPanel(page)).layers
+        assert.equal(arrow.fromBinding.nodeId, ellipse.nodeId)
+    })
+}
 
-    const [arrow, diamond] = (await boardPanel(page)).layers
-    assert.ok(Math.abs(diamond.angle - Math.PI / 2) < 0.01)
-    assert.equal(arrow.toBinding.nodeId, diamond.nodeId)
-    assert.equal(arrow.toBinding.mode, 'orbit')
-    const top = diamond.y + (diamond.h - diamond.w) / 2 + (diamond.w - diamond.border) / 32
-    assert.ok(Math.abs(arrow.toX - diamond.x - diamond.w / 2) < 0.01)
-    assert.ok(Math.abs(top - arrow.toY - 5 - diamond.border / 2) < 0.01)
-})
+for (const {scale, corner} of cartesian({
+    scale: [{zoom: 400, miss: 30, hit: 33}, {zoom: 800, miss: 32, hit: 36}],
+    corner: ['left', 'right'],
+})) {
+    const {zoom, miss, hit} = scale
+    test(`a filled round rectangle excludes the cutout beyond the stroke tolerance at high zoom [${zoom}%, ${corner}]`, async t => {
+        const page = await editor(t)
+        await setZoom(page, zoom)
+        await page.keyboard.press('r')
+        await page.getByRole('button', {name: 'Round', exact: true}).click()
+        await page.getByRole('button', {name: 'Fill Sky'}).click()
+        await setWidth(page, 4)
+        await drag(page, [400, 160], [800, 560])
+        await page.keyboard.press('Escape')
 
-for (const fixed of [true, false]) {
+        const selected = page.locator('.canvas-objects button[aria-pressed=true]')
+        const x = inset => corner === 'left' ? 400 + inset : 800 - inset
+        await page.mouse.click(x(miss), 160 + miss)
+        assert.equal(await selected.count(), 0)
+        await page.mouse.click(x(hit), 160 + hit)
+        assert.equal(await selected.count(), 1)
+    })
+}
+
+for (const {zoom, direction} of cartesian({zoom: [200, 400], direction: [1, -1]})) {
+    test(`an elbow stays attached to the rotated round diamond tip after reload [${zoom}%, ${direction * 90}°]`, async t => {
+        const page = await editor(t)
+        await setZoom(page, zoom)
+        await page.keyboard.press('d')
+        await page.getByRole('button', {name: 'Round', exact: true}).click()
+        await drag(page, [420, 270], [820, 430])
+        await drag(page, [620, 246], [620 + direction * 104, 350])
+        await page.keyboard.press('a')
+        await choose(page, 'Route', 'Elbow')
+        await drag(page, [620, 100], [620, 153])
+        await page.reload()
+        await page.locator('.canvas-objects button').nth(1).waitFor()
+
+        const [arrow, diamond] = (await boardPanel(page)).layers
+        assert.ok(Math.abs(diamond.angle - direction * Math.PI / 2) < 0.01)
+        assert.equal(arrow.toBinding.nodeId, diamond.nodeId)
+        assert.equal(arrow.toBinding.mode, 'orbit')
+        const top = diamond.y + (diamond.h - diamond.w) / 2 + (diamond.w - diamond.border) / 32
+        assert.ok(Math.abs(arrow.toX - diamond.x - diamond.w / 2) < 0.01)
+        assert.ok(Math.abs(top - arrow.toY - 5 - diamond.border / 2) < 0.01)
+    })
+}
+
+for (const {fixed, size} of cartesian({fixed: [true, false], size: [[320, 240], [240, 320]]})) {
     const gesture = fixed ? 'Alt' : 'same-target'
-    test(gesture + ' diamond pins stay valid through save, reload, style changes and resize', async t => {
+    const [width, height] = size
+    test(`${gesture} diamond pins stay valid through save, reload, style changes and resize [${width}×${height}]`, async t => {
         const page = await editor(t)
         await page.keyboard.press('d')
         await page.getByRole('button', {name: 'Round', exact: true}).click()
@@ -234,11 +265,11 @@ for (const fixed of [true, false]) {
         await row.press('Space')
         await setWidth(page, 1)
         await page.getByRole('button', {name: 'Sharp', exact: true}).click()
-        await drag(page, [600, 400], [720, 440])
+        await drag(page, [600, 400], [400 + width, 200 + height])
         const resized = (await boardPanel(page)).layers
         assert.equal(resized[1].border, 1)
         assert.ok(!resized[1].rounded)
-        assert.deepEqual([resized[1].w, resized[1].h], [320, 240])
+        assert.deepEqual([resized[1].w, resized[1].h], size)
         assert.deepEqual(resized[0].toBinding, arrow.toBinding)
         assert.deepEqual(resized[0].fromBinding, arrow.fromBinding)
         await page.reload()

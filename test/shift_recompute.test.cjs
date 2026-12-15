@@ -9,23 +9,31 @@ async function pauseDrag(page, from, to) {
     await page.mouse.move(...to)
 }
 
-test('pressing Shift after the last move previews and saves a square', async t => {
-    const page = await editor(t)
-    const edge = () => page.locator('#id-canvas').evaluate(async canvas => {
-        await new Promise(requestAnimationFrame)
-        return canvas.getContext('2d').getImageData(350, 350, 1, 1).data[3]
-    })
+for (const {axis, size} of cartesian({
+    axis: ['wide', 'tall'],
+    size: [200, 160],
+})) {
+    test(`pressing Shift after the last move previews and saves a square [${axis}, ${size}px]`, async t => {
+        const page = await editor(t)
+        const wide = axis === 'wide'
+        const end = wide ? [350 + size, 260] : [410, 200 + size]
+        const probe = wide ? [350, 200 + size * 0.75] : [350 + size * 0.75, 200]
+        const edge = () => page.locator('#id-canvas').evaluate(async (canvas, [x, y]) => {
+            await new Promise(requestAnimationFrame)
+            return canvas.getContext('2d').getImageData(x, y, 1, 1).data[3]
+        }, probe)
 
-    await page.keyboard.press('r')
-    await pauseDrag(page, [350, 200], [550, 260])
-    assert.equal(await edge(), 0)
-    await page.keyboard.down('Shift')
-    assert.ok(await edge() > 0)
-    await page.mouse.up()
-    await page.keyboard.up('Shift')
-    const [rect] = (await boardPanel(page)).layers
-    assert.deepEqual([rect.w, rect.h], [200, 200])
-})
+        await page.keyboard.press('r')
+        await pauseDrag(page, [350, 200], end)
+        assert.equal(await edge(), 0)
+        await page.keyboard.down('Shift')
+        assert.ok(await edge() > 0)
+        await page.mouse.up()
+        await page.keyboard.up('Shift')
+        const [rect] = (await boardPanel(page)).layers
+        assert.deepEqual([rect.w, rect.h], [size, size])
+    })
+}
 
 for (const {axis, direction} of cartesian({
     axis: ['horizontal', 'vertical'],
@@ -47,28 +55,43 @@ for (const {axis, direction} of cartesian({
     })
 }
 
-test('pressing Shift on a stationary rotation handle snaps the angle in the same undo step', async t => {
-    const page = await editor(t)
-    await page.keyboard.press('r')
-    await drag(page, [400, 240], [600, 320])
-    const original = (await boardPanel(page)).layers
-    await pauseDrag(page, [500, 216], [524, 221])
-    await page.keyboard.down('Shift')
-    await page.mouse.up()
-    await page.keyboard.up('Shift')
-    assert.equal((await boardPanel(page)).layers[0].angle, Math.PI / 12)
-    await page.keyboard.press('Control+z')
-    assert.deepEqual((await boardPanel(page)).layers, original)
-})
+for (const {direction, snap} of cartesian({
+    direction: [1, -1],
+    snap: [
+        {dx: 24, y: 221, degrees: 15, angle: Math.PI / 12},
+        {dx: 36, y: 228, degrees: 30, angle: Math.PI / 6},
+    ],
+})) {
+    test(`pressing Shift on a stationary rotation handle snaps the angle in the same undo step [${direction * snap.degrees}°]`, async t => {
+        const page = await editor(t)
+        await page.keyboard.press('r')
+        await drag(page, [400, 240], [600, 320])
+        const original = (await boardPanel(page)).layers
+        await pauseDrag(page, [500, 216], [500 + direction * snap.dx, snap.y])
+        await page.keyboard.down('Shift')
+        await page.mouse.up()
+        await page.keyboard.up('Shift')
+        assert.equal((await boardPanel(page)).layers[0].angle, direction * snap.angle)
+        await page.keyboard.press('Control+z')
+        assert.deepEqual((await boardPanel(page)).layers, original)
+    })
+}
 
-test('Shift does not trigger an Alt duplicate while a selection drag is paused', async t => {
-    const page = await editor(t)
-    await page.keyboard.press('r')
-    await drag(page, [350, 200], [550, 260])
-    await pauseDrag(page, [450, 200], [530, 220])
-    await page.keyboard.down('Alt')
-    await page.keyboard.press('Shift')
-    await page.keyboard.up('Alt')
-    await page.mouse.up()
-    assert.equal((await boardPanel(page)).layers.length, 1)
-})
+for (const {axis, distance} of cartesian({
+    axis: ['horizontal', 'vertical'],
+    distance: [80, -80],
+})) {
+    test(`Shift does not trigger an Alt duplicate while a selection drag is paused [${axis}, ${distance}px]`, async t => {
+        const page = await editor(t)
+        await page.keyboard.press('r')
+        await drag(page, [350, 200], [550, 260])
+        const horizontal = axis === 'horizontal'
+        const end = horizontal ? [450 + distance, 220] : [470, 200 + distance]
+        await pauseDrag(page, [450, 200], end)
+        await page.keyboard.down('Alt')
+        await page.keyboard.press('Shift')
+        await page.keyboard.up('Alt')
+        await page.mouse.up()
+        assert.equal((await boardPanel(page)).layers.length, 1)
+    })
+}

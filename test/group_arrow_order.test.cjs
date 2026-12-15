@@ -3,7 +3,7 @@ const assert = require('node:assert/strict')
 const {cartesian} = require('../test-support/cartesian.cjs')
 const {editor, drag, boardPanel} = require('../test-support/editor.cjs')
 
-async function groupedArrow(t, end = 'to') {
+async function groupedArrow(t, end) {
     const page = await editor(t)
     await page.keyboard.press('a')
     const head = end === 'to'
@@ -27,33 +27,41 @@ function shaftPixel(page) {
     })
 }
 
-test('binding outside a group previews and commits the whole group above the target in one undo step', async t => {
-    const page = await groupedArrow(t)
-    const original = (await boardPanel(page)).layers
-    const [rect, diamond, arrow] = original
-    await page.mouse.dblclick(500, 300)
-    await page.mouse.move(600, 300)
-    await page.mouse.down()
-    await page.mouse.move(780, 300)
-    assert.deepEqual(await shaftPixel(page), [30, 30, 30, 255])
-    await page.keyboard.press('Escape')
-    await page.mouse.up()
-    assert.deepEqual((await boardPanel(page)).layers, original)
+for (const {end, pin} of cartesian({
+    end: ['to', 'from'],
+    pin: [
+        {dropX: 780, x: 0.5},
+        {dropX: 820, x: 0.75},
+    ],
+})) {
+    test(`binding outside a group previews and commits the whole group above the target in one undo step [${end}, x=${pin.dropX}]`, async t => {
+        const page = await groupedArrow(t, end)
+        const original = (await boardPanel(page)).layers
+        const [rect, diamond, arrow] = original
+        await page.mouse.dblclick(500, 300)
+        await page.mouse.move(600, 300)
+        await page.mouse.down()
+        await page.mouse.move(pin.dropX, 300)
+        assert.deepEqual(await shaftPixel(page), [30, 30, 30, 255])
+        await page.keyboard.press('Escape')
+        await page.mouse.up()
+        assert.deepEqual((await boardPanel(page)).layers, original)
 
-    await drag(page, [600, 300], [780, 300])
-    assert.deepEqual(await page.locator('.canvas-objects button[aria-pressed=true]').allTextContents(), ['Arrow'])
-    assert.ok(await page.getByRole('button', {name: 'Send backward'}).isDisabled())
-    await page.keyboard.press('Escape')
-    assert.deepEqual(await shaftPixel(page), [30, 30, 30, 255])
-    const {layers} = await boardPanel(page)
-    assert.deepEqual([layers[0], layers[2]], [diamond, rect])
-    assert.deepEqual(layers[1].groupIds, arrow.groupIds)
-    assert.deepEqual(layers[1].toBinding, {nodeId: rect.nodeId, mode: 'inside', x: 0.5, y: 0.5})
-    await page.keyboard.press('Control+z')
-    assert.deepEqual((await boardPanel(page)).layers, original)
-    await page.keyboard.press('Control+Shift+z')
-    assert.deepEqual((await boardPanel(page)).layers, layers)
-})
+        await drag(page, [600, 300], [pin.dropX, 300])
+        assert.deepEqual(await page.locator('.canvas-objects button[aria-pressed=true]').allTextContents(), ['Arrow'])
+        assert.ok(await page.getByRole('button', {name: 'Send backward'}).isDisabled())
+        await page.keyboard.press('Escape')
+        assert.deepEqual(await shaftPixel(page), [30, 30, 30, 255])
+        const {layers} = await boardPanel(page)
+        assert.deepEqual([layers[0], layers[2]], [diamond, rect])
+        assert.deepEqual(layers[1].groupIds, arrow.groupIds)
+        assert.deepEqual(layers[1][end + 'Binding'], {nodeId: rect.nodeId, mode: 'inside', x: pin.x, y: 0.5})
+        await page.keyboard.press('Control+z')
+        assert.deepEqual((await boardPanel(page)).layers, original)
+        await page.keyboard.press('Control+Shift+z')
+        assert.deepEqual((await boardPanel(page)).layers, layers)
+    })
+}
 
 for (const {end, binding} of cartesian({
     end: ['to', 'from'],

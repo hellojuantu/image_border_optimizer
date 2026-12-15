@@ -35,65 +35,82 @@ for (const {degrees, corner} of cartesian({
     })
 }
 
-test('zoom keeps the rotation handle 24px above the shape and Shift snaps to 15 degrees', async t => {
-    const page = await rectangle(t)
-    await page.locator('#id-canvas').dispatchEvent('wheel', {clientX: 500, clientY: 280, ctrlKey: true, deltaY: -139})
-    await page.keyboard.down('Shift')
-    await drag(page, [500, 176], [575, 202])
-    await page.keyboard.up('Shift')
-    assert.equal((await layers(page))[0].angle, Math.PI / 4)
-    await drag(page, [574, 206], [396, 280])
-    assert.equal((await layers(page))[0].angle, -Math.PI / 2)
-})
+for (const {zoom, direction} of cartesian({
+    zoom: [
+        {percent: 200, deltaY: -139, radius: 104},
+        {percent: 50, deltaY: 139, radius: 44},
+    ],
+    direction: [1, -1],
+})) {
+    test(`zoom keeps the rotation handle 24px above the shape and Shift snaps to 15 degrees [${zoom.percent}%, ${direction * 45}°]`, async t => {
+        const page = await rectangle(t)
+        await page.locator('#id-canvas').dispatchEvent('wheel', {clientX: 500, clientY: 280, ctrlKey: true, deltaY: zoom.deltaY})
+        await page.keyboard.down('Shift')
+        await drag(page, [500, 280 - zoom.radius], [500 + direction * 75, 202])
+        await page.keyboard.up('Shift')
+        assert.equal((await layers(page))[0].angle, direction * Math.PI / 4)
+        const offset = Math.round(zoom.radius / Math.SQRT2)
+        await drag(page, [500 + direction * offset, 280 - offset], [500 - direction * zoom.radius, 280])
+        assert.equal((await layers(page))[0].angle, -direction * Math.PI / 2)
+    })
+}
 
-test('a group rotates about one pivot and Escape rolls back every member', async t => {
-    const page = await rectangle(t)
-    await page.keyboard.press('l')
-    await drag(page, [700, 280], [800, 280])
-    await page.keyboard.press('Control+a')
-    await page.keyboard.press('Control+g')
-    const original = await layers(page)
-    await page.mouse.move(600, 216)
-    await page.mouse.down()
-    await page.mouse.move(660, 280)
-    await page.keyboard.press('Escape')
-    await page.mouse.up()
-    assert.deepEqual(await layers(page), original)
-    await page.keyboard.down('Shift')
-    await drag(page, [600, 216], [660, 280])
-    await page.keyboard.up('Shift')
-    const [line, rect] = await layers(page)
-    assert.equal(rect.angle, Math.PI / 2)
-    assert.deepEqual([rect.x, rect.y], [500, 140])
-    assert.deepEqual([line.fromX, line.fromY, line.toX, line.toY], [600, 380, 600, 480])
-    await page.keyboard.press('Control+z')
-    assert.deepEqual(await layers(page), original)
-})
-
-test('multi-rotation hides the stale bounding box until routed arrows settle', async t => {
-    const page = await rectangle(t)
-    await page.keyboard.press('a')
-    await choose(page, 'Route', 'Elbow')
-    await drag(page, [600, 280], [800, 280])
-    await page.keyboard.press('Control+a')
-    const bluePixels = () => page.locator('#id-canvas').evaluate(async canvas => {
-        await new Promise(requestAnimationFrame)
-        const data = canvas.getContext('2d').getImageData(300, 80, 640, 440).data
-        let blue = 0
-        for (let i = 0; i < data.length; i += 4) {
-            if (data[i + 3] && data[i + 2] - data[i] > 100) {
-                blue++
-            }
-        }
-
-        return blue
+for (const {endX, direction} of cartesian({
+    endX: [800, 840],
+    direction: [1, -1],
+})) {
+    const pivot = (400 + endX) / 2
+    test(`a group rotates about one pivot and Escape rolls back every member [end x=${endX}, ${direction * 90}°]`, async t => {
+        const page = await rectangle(t)
+        await page.keyboard.press('l')
+        await drag(page, [700, 280], [endX, 280])
+        await page.keyboard.press('Control+a')
+        await page.keyboard.press('Control+g')
+        const original = await layers(page)
+        await page.mouse.move(pivot, 216)
+        await page.mouse.down()
+        await page.mouse.move(pivot + direction * 60, 280)
+        await page.keyboard.press('Escape')
+        await page.mouse.up()
+        assert.deepEqual(await layers(page), original)
+        await page.keyboard.down('Shift')
+        await drag(page, [pivot, 216], [pivot + direction * 60, 280])
+        await page.keyboard.up('Shift')
+        const [line, rect] = await layers(page)
+        assert.equal(rect.angle, direction * Math.PI / 2)
+        assert.deepEqual([rect.x, rect.y], [pivot - 100, 240 - direction * (pivot - 500)])
+        const fromY = 280 + direction * (700 - pivot)
+        const toY = 280 + direction * (endX - pivot)
+        assert.deepEqual([line.fromX, line.fromY, line.toX, line.toY], [pivot, fromY, pivot, toY])
+        await page.keyboard.press('Control+z')
+        assert.deepEqual(await layers(page), original)
     })
 
-    assert.ok(await bluePixels() > 500)
-    await page.mouse.move(600, 216)
-    await page.mouse.down()
-    await page.mouse.move(660, 220)
-    assert.ok(await bluePixels() < 150)
-    await page.mouse.up()
-    assert.ok(await bluePixels() > 500)
-})
+    test(`multi-rotation hides the stale bounding box until routed arrows settle [end x=${endX}, ${direction * 45}°]`, async t => {
+        const page = await rectangle(t)
+        await page.keyboard.press('a')
+        await choose(page, 'Route', 'Elbow')
+        await drag(page, [600, 280], [endX, 280])
+        await page.keyboard.press('Control+a')
+        const bluePixels = () => page.locator('#id-canvas').evaluate(async canvas => {
+            await new Promise(requestAnimationFrame)
+            const data = canvas.getContext('2d').getImageData(300, 80, 640, 440).data
+            let blue = 0
+            for (let i = 0; i < data.length; i += 4) {
+                if (data[i + 3] && data[i + 2] - data[i] > 100) {
+                    blue++
+                }
+            }
+
+            return blue
+        })
+
+        assert.ok(await bluePixels() > 500)
+        await page.mouse.move(pivot, 216)
+        await page.mouse.down()
+        await page.mouse.move(pivot + direction * 60, 220)
+        assert.ok(await bluePixels() < 150)
+        await page.mouse.up()
+        assert.ok(await bluePixels() > 500)
+    })
+}

@@ -4,12 +4,14 @@ const {readFile} = require('node:fs/promises')
 const {cartesian} = require('../test-support/cartesian.cjs')
 const {editor, drag} = require('../test-support/editor.cjs')
 
-async function nestedGroup(t) {
+async function nestedGroup(t, innerSize = 2, depth = 2) {
     const page = await editor(t)
-    for (const x of [300, 480, 660]) {
+    for (let i = 0; i < innerSize + depth - 1; i++) {
+        const x = 300 + i % 3 * 180
+        const y = 240 + Math.floor(i / 3) * 180
         await page.keyboard.press('r')
-        await drag(page, [x, 240], [x + 100, 320])
-        if (x !== 300) {
+        await drag(page, [x, y], [x + 100, y + 80])
+        if (i + 1 >= innerSize) {
             await page.keyboard.press('Control+a')
             await page.keyboard.press('Control+g')
         }
@@ -20,35 +22,39 @@ async function nestedGroup(t) {
 
 const selected = page => page.locator('.canvas-objects button[aria-pressed=true]').count()
 
-async function checkInnerGroup(page) {
-    await page.keyboard.press('Control+Shift+g')
-    await page.keyboard.press('Escape')
-    await page.locator('.canvas-objects button').last().press('Space')
-    assert.equal(await selected(page), 2)
-    await page.keyboard.press('Control+Shift+g')
-    await page.keyboard.press('Escape')
-    await page.locator('.canvas-objects button').last().press('Space')
-    assert.equal(await selected(page), 1)
+async function checkInnerGroup(page, count, innerSize) {
+    for (let size = count; size >= innerSize; size--) {
+        await page.keyboard.press('Control+Shift+g')
+        await page.keyboard.press('Escape')
+        await page.locator('.canvas-objects button').last().press('Space')
+        assert.equal(await selected(page), size === innerSize ? 1 : size - 1)
+    }
 }
 
-test('ungroup removes one level at a time after undo, reload and board import', async t => {
-    const page = await nestedGroup(t)
-    await page.keyboard.press('Control+Shift+g')
-    await page.keyboard.press('Control+z')
-    await page.reload()
-    await page.locator('.canvas-objects button').nth(2).waitFor()
-    await page.mouse.click(300, 280)
-    assert.equal(await selected(page), 3)
-    const [download] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Control+s')])
-    const buffer = await readFile(await download.path())
-    await checkInnerGroup(page)
-    const reopened = await editor(t)
-    await reopened.locator('#board-upload').setInputFiles({name: 'nested.board', mimeType: 'application/octet-stream', buffer})
-    await reopened.locator('.canvas-objects button').nth(2).waitFor()
-    await reopened.locator('.canvas-objects button').last().press('Space')
-    assert.equal(await selected(reopened), 3)
-    await checkInnerGroup(reopened)
-})
+for (const {innerSize, depth} of cartesian({
+    innerSize: [2, 3],
+    depth: [2, 3],
+})) {
+    test(`ungroup removes one level at a time after undo, reload and board import [${depth} levels, ${innerSize} inner members]`, async t => {
+        const count = innerSize + depth - 1
+        const page = await nestedGroup(t, innerSize, depth)
+        await page.keyboard.press('Control+Shift+g')
+        await page.keyboard.press('Control+z')
+        await page.reload()
+        await page.locator('.canvas-objects button').nth(count - 1).waitFor()
+        await page.mouse.click(300, 280)
+        assert.equal(await selected(page), count)
+        const [download] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Control+s')])
+        const buffer = await readFile(await download.path())
+        await checkInnerGroup(page, count, innerSize)
+        const reopened = await editor(t)
+        await reopened.locator('#board-upload').setInputFiles({name: 'nested.board', mimeType: 'application/octet-stream', buffer})
+        await reopened.locator('.canvas-objects button').nth(count - 1).waitFor()
+        await reopened.locator('.canvas-objects button').last().press('Space')
+        assert.equal(await selected(reopened), count)
+        await checkInnerGroup(reopened, count, innerSize)
+    })
+}
 
 for (const {method, target} of cartesian({
     method: ['Control+d', 'Alt drag'],

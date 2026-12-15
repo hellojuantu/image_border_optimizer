@@ -4,68 +4,115 @@ const {readFile} = require('node:fs/promises')
 const {cartesian} = require('../test-support/cartesian.cjs')
 const {editor, drag, boardPanel, mouseInput} = require('../test-support/editor.cjs')
 
-test('a single shape has only style controls and moves, resizes and rotates directly on the canvas', async t => {
-    const page = await editor(t)
-    await page.keyboard.press('r')
-    await drag(page, [340, 140], [540, 240])
-    const inspector = page.getByRole('form', {name: 'Rectangle'})
-    await inspector.waitFor()
-    assert.equal(await page.locator('.attr-container').getByRole('heading').count(), 0)
-    assert.equal(await inspector.getByRole('button', {name: 'Transform'}).count(), 0)
-    assert.equal(await inspector.getByRole('spinbutton').count(), 0)
-    assert.ok(await inspector.getByRole('button', {name: '4 px'}).isVisible())
-    await drag(page, [440, 140], [480, 180])
-    await drag(page, [580, 280], [620, 300])
-    await drag(page, [500, 156], [584, 240])
-    const [{x, y, w, h, angle}] = (await boardPanel(page)).layers
-    assert.deepEqual([x, y, w, h, angle], [380, 180, 240, 120, Math.PI / 2])
-})
+const shapes = [{key: 'r', name: 'Rectangle'}, {key: 'o', name: 'Ellipse'}]
 
-test('a fast corner drag preserves the last nonempty resize when the final move hits the opposite edge', async t => {
-    const page = await editor(t)
-    await page.keyboard.press('r')
-    await drag(page, [340, 200], [530, 355])
+for (const {shape, turn} of cartesian({
+    shape: shapes,
+    turn: [{x: 584, angle: Math.PI / 2}, {x: 416, angle: -Math.PI / 2}],
+})) {
+    test(`a single shape has only style controls and moves, resizes and rotates directly on the canvas [${shape.name}, angle=${turn.angle}]`, async t => {
+        const page = await editor(t)
+        await page.keyboard.press(shape.key)
+        await drag(page, [340, 140], [540, 240])
+        const inspector = page.getByRole('form', {name: shape.name})
+        await inspector.waitFor()
+        assert.equal(await page.locator('.attr-container').getByRole('heading').count(), 0)
+        assert.equal(await inspector.getByRole('button', {name: 'Transform'}).count(), 0)
+        assert.equal(await inspector.getByRole('spinbutton').count(), 0)
+        assert.ok(await inspector.getByRole('button', {name: '4 px'}).isVisible())
+        await drag(page, [440, 140], [480, 180])
+        await drag(page, [580, 280], [620, 300])
+        await drag(page, [500, 156], [turn.x, 240])
+        const [{x, y, w, h, angle}] = (await boardPanel(page)).layers
+        assert.deepEqual([x, y, w, h, angle], [380, 180, 240, 120, turn.angle])
+    })
+}
+
+async function dragToFlatEdge(page, corner, edge) {
     const send = await mouseInput(page)
+    const [x, y] = corner
     await send('mousePressed', 530, 355)
-    await send('mouseMoved', 410, 320)
-    await send('mouseMoved', 340, 320)
-    await send('mouseReleased', 300, 320)
-    const bounds = async () => (await boardPanel(page)).layers.map(({x, y, w, h}) => [x, y, w, h])
-    assert.deepEqual(await bounds(), [[340, 200, 70, 120]])
-    await page.keyboard.press('Control+z')
-    assert.deepEqual(await bounds(), [[340, 200, 190, 155]])
-})
+    await send('mouseMoved', x, y)
+    if (edge === 'left') {
+        await send('mouseMoved', 340, y)
+        await send('mouseReleased', 300, y)
+    } else {
+        await send('mouseMoved', x, 200)
+        await send('mouseReleased', x, 160)
+    }
+}
 
-test('zero opacity can be recovered through Layers after saving and reopening a board', async t => {
-    const page = await editor(t)
-    await page.keyboard.press('r')
-    await drag(page, [340, 140], [540, 240])
-    const slider = page.getByRole('slider', {name: 'Opacity'})
-    await slider.press('Home')
-    assert.equal(await slider.getAttribute('aria-valuetext'), '0%')
-    const [download] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Control+s')])
-    await page.keyboard.press('Delete')
-    const file = {name: 'Opacity.board', mimeType: 'application/octet-stream', buffer: await readFile(await download.path())}
-    await page.locator('#board-upload').setInputFiles(file)
-    await page.locator('.canvas-objects button').waitFor()
-    await page.locator('.canvas-objects button').press('Space')
-    assert.equal(await slider.inputValue(), '0')
-    await slider.press('End')
-    assert.equal((await boardPanel(page)).layers[0].opacity, 100)
-})
+for (const {corner, edge} of cartesian({
+    corner: [[410, 320], [625, 510]],
+    edge: ['left', 'top'],
+})) {
+    test(`a fast corner drag preserves the last nonempty resize when the final move hits the opposite edge [corner=${corner}, ${edge}]`, async t => {
+        const page = await editor(t)
+        await page.keyboard.press('r')
+        await drag(page, [340, 200], [530, 355])
+        await dragToFlatEdge(page, corner, edge)
+        const bounds = async () => (await boardPanel(page)).layers.map(({x, y, w, h}) => [x, y, w, h])
+        assert.deepEqual(await bounds(), [[340, 200, corner[0] - 340, corner[1] - 200]])
+        await page.keyboard.press('Control+z')
+        assert.deepEqual(await bounds(), [[340, 200, 190, 155]])
+    })
 
-test('move and resize accept a different release point without a pointermove', async t => {
-    const page = await editor(t)
-    await page.keyboard.press('r')
-    await drag(page, [340, 200], [530, 355])
-    const send = await mouseInput(page)
-    await send('mousePressed', 440, 265)
-    await send('mouseReleased', 590, 365)
-    await send('mousePressed', 680, 455)
-    await send('mouseReleased', 700, 465)
-    const [box] = (await boardPanel(page)).layers
-    assert.deepEqual([box.x, box.y, box.w, box.h], [490, 300, 210, 165])
-})
+    test(`a flat final move preserves the last nonempty resize for a multi-selection [corner=${corner}, ${edge}]`, async t => {
+        const page = await editor(t)
+        for (const x of [340, 460]) {
+            await page.keyboard.press('r')
+            await drag(page, [x, 200], [x + 70, 355])
+        }
+
+        await page.keyboard.press('Control+a')
+        await dragToFlatEdge(page, corner, edge)
+        const [right, left] = (await boardPanel(page)).layers
+        assert.deepEqual([left.x, right.x + right.w, left.h, right.h], [340, corner[0], corner[1] - 200, corner[1] - 200])
+    })
+}
+
+for (const {shape, recovery} of cartesian({
+    shape: shapes,
+    recovery: [{key: 'End', opacity: 100}, {key: 'ArrowRight', opacity: 1}],
+})) {
+    test(`zero opacity can be recovered through Layers after saving and reopening a board [${shape.name}, ${recovery.key}]`, async t => {
+        const page = await editor(t)
+        await page.keyboard.press(shape.key)
+        await drag(page, [340, 140], [540, 240])
+        const slider = page.getByRole('slider', {name: 'Opacity'})
+        await slider.press('Home')
+        assert.equal(await slider.getAttribute('aria-valuetext'), '0%')
+        const [download] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Control+s')])
+        await page.keyboard.press('Delete')
+        const file = {name: 'Opacity.board', mimeType: 'application/octet-stream', buffer: await readFile(await download.path())}
+        await page.locator('#board-upload').setInputFiles(file)
+        await page.locator('.canvas-objects button').waitFor()
+        await page.locator('.canvas-objects button').press('Space')
+        assert.equal(await slider.inputValue(), '0')
+        await slider.press(recovery.key)
+        assert.equal((await boardPanel(page)).layers[0].opacity, recovery.opacity)
+    })
+}
+
+for (const {move, resize} of cartesian({
+    move: [[150, 100], [-40, -40]],
+    resize: [[20, 10], [-30, -15]],
+})) {
+    test(`move and resize accept a different release point without a pointermove [move=${move}, resize=${resize}]`, async t => {
+        const page = await editor(t)
+        await page.keyboard.press('r')
+        await drag(page, [340, 200], [530, 355])
+        const send = await mouseInput(page)
+        const [dx, dy] = move
+        const [dw, dh] = resize
+        await send('mousePressed', 440, 265)
+        await send('mouseReleased', 440 + dx, 265 + dy)
+        await send('mousePressed', 530 + dx, 355 + dy)
+        await send('mouseReleased', 530 + dx + dw, 355 + dy + dh)
+        const [box] = (await boardPanel(page)).layers
+        assert.deepEqual([box.x, box.y, box.w, box.h], [340 + dx, 200 + dy, 190 + dw, 155 + dh])
+    })
+}
 
 for (const {action, sample, axis} of cartesian({
     action: ['move', 'resize'],
@@ -100,31 +147,22 @@ for (const {action, sample, axis} of cartesian({
     })
 }
 
-test('a line endpoint follows a fast release beyond the first move', async t => {
-    const page = await editor(t)
-    await page.keyboard.press('l')
-    await drag(page, [300, 400], [500, 400])
-    const send = await mouseInput(page)
-    await send('mousePressed', 500, 400)
-    await send('mouseMoved', 520, 400)
-    await send('mouseReleased', 620, 400)
-    const [line] = (await boardPanel(page)).layers
-    assert.deepEqual([line.fromX, line.fromY, line.toX, line.toY], [300, 400, 620, 400])
-})
-
-test('a flat final move preserves the last nonempty resize for a multi-selection', async t => {
-    const page = await editor(t)
-    for (const x of [340, 460]) {
-        await page.keyboard.press('r')
-        await drag(page, [x, 200], [x + 70, 355])
-    }
-
-    await page.keyboard.press('Control+a')
-    const send = await mouseInput(page)
-    await send('mousePressed', 530, 355)
-    await send('mouseMoved', 410, 320)
-    await send('mouseMoved', 340, 320)
-    await send('mouseReleased', 300, 320)
-    const [right, left] = (await boardPanel(page)).layers
-    assert.deepEqual([left.x, right.x + right.w, left.h, right.h], [340, 410, 120, 120])
-})
+for (const {endpoint, releaseY} of cartesian({
+    endpoint: ['to', 'from'],
+    releaseY: [400, 480],
+})) {
+    test(`a line endpoint follows a fast release beyond the first move [${endpoint}, y=${releaseY}]`, async t => {
+        const page = await editor(t)
+        await page.keyboard.press('l')
+        await drag(page, [300, 400], [500, 400])
+        const send = await mouseInput(page)
+        const atStart = endpoint === 'from'
+        const x = atStart ? 300 : 500
+        await send('mousePressed', x, 400)
+        await send('mouseMoved', x + 20, 400)
+        await send('mouseReleased', x + 120, releaseY)
+        const [line] = (await boardPanel(page)).layers
+        const expected = atStart ? [420, releaseY, 500, 400] : [300, 400, 620, releaseY]
+        assert.deepEqual([line.fromX, line.fromY, line.toX, line.toY], expected)
+    })
+}

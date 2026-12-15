@@ -4,7 +4,9 @@ const {readFile} = require('node:fs/promises')
 const {cartesian} = require('../test-support/cartesian.cjs')
 const {saveCanvasPng, editor, drag} = require('../test-support/editor.cjs')
 
-async function arrow(page, from, to) {
+async function arrow(page, start, end, direction) {
+    const forward = direction === 'forward'
+    const [from, to] = forward ? [start, end] : [end, start]
     await page.keyboard.press('a')
     await drag(page, from, to)
     await page.keyboard.press('Escape')
@@ -28,39 +30,44 @@ async function pixels(page, bounds) {
     }, bounds)
 }
 
-test('a short arrow label clears both wings, remains editable and is included in the exported bounds', async t => {
-    const page = await editor(t)
-    await arrow(page, [400, 300], [480, 300])
-    const region = [395, 284, 90, 32]
-    const before = await pixels(page, region)
-    const {x, y} = await label(page)
-    assert.ok(Math.abs(x - 440) < 1 && y < 280)
-    assert.deepEqual(await pixels(page, region), before)
-    await page.mouse.dblclick(x, y)
-    assert.equal(await page.locator('#id-text').innerText(), 'Yes')
-    await page.keyboard.press('Escape')
-    const download = await saveCanvasPng(page)
+for (const {span, direction} of cartesian({
+    span: [80, 70],
+    direction: ['forward', 'reverse'],
+})) {
+    test(`a short arrow label clears both wings, remains editable and is included in the exported bounds [${span}px, ${direction}]`, async t => {
+        const page = await editor(t)
+        await arrow(page, [400, 300], [400 + span, 300], direction)
+        const region = [395, 284, span + 10, 32]
+        const before = await pixels(page, region)
+        const {x, y} = await label(page)
+        assert.ok(Math.abs(x - (400 + span / 2)) < 1 && y < 280)
+        assert.deepEqual(await pixels(page, region), before)
+        await page.mouse.dblclick(x, y)
+        assert.equal(await page.locator('#id-text').innerText(), 'Yes')
+        await page.keyboard.press('Escape')
+        const download = await saveCanvasPng(page)
 
-    const png = await readFile(await download.path())
-    assert.ok(png.readUInt32BE(20) > 90)
-    const labelInk = await page.evaluate(async bytes => {
-        const bitmap = await createImageBitmap(new Blob([Uint8Array.from(bytes)]))
-        const ctx = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d')
-        ctx.drawImage(bitmap, 0, 0)
-        return ctx.getImageData(40, 20, 40, 28).data.some((channel, i) => i % 4 === 0 && channel < 100)
-    }, [...png])
+        const png = await readFile(await download.path())
+        assert.ok(png.readUInt32BE(20) > 90)
+        const labelInk = await page.evaluate(async bytes => {
+            const bitmap = await createImageBitmap(new Blob([Uint8Array.from(bytes)]))
+            const ctx = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d')
+            ctx.drawImage(bitmap, 0, 0)
+            return ctx.getImageData(40, 20, 40, 28).data.some((channel, i) => i % 4 === 0 && channel < 100)
+        }, [...png])
 
-    assert.ok(labelInk)
-})
+        assert.ok(labelInk)
+    })
 
-test('short vertical arrows keep their labels beside the shaft', async t => {
-    const page = await editor(t)
-    await arrow(page, [420, 360], [420, 280])
-    const {x, y} = await label(page)
-    assert.ok(x > 440 && Math.abs(y - 320) < 1)
-    await page.mouse.click(x, y)
-    assert.equal(await page.locator('.canvas-objects button').getAttribute('aria-pressed'), 'true')
-})
+    test(`short vertical arrows keep their labels beside the shaft [${span}px, ${direction}]`, async t => {
+        const page = await editor(t)
+        await arrow(page, [420, 360], [420, 360 - span], direction)
+        const {x, y} = await label(page)
+        assert.ok(x > 440 && Math.abs(y - (360 - span / 2)) < 1)
+        await page.mouse.click(x, y)
+        assert.equal(await page.locator('.canvas-objects button').getAttribute('aria-pressed'), 'true')
+    })
+}
 
 for (const {axis, direction} of cartesian({
     axis: [
@@ -73,9 +80,7 @@ for (const {axis, direction} of cartesian({
         const page = await editor(t)
         const start = [400, 300]
         const {end, center: [cx, cy]} = axis
-        const forward = direction === 'forward'
-        const [from, to] = forward ? [start, end] : [end, start]
-        await arrow(page, from, to)
+        await arrow(page, start, end, direction)
         const {x, y} = await label(page)
         assert.ok(Math.abs(x - cx) < 1 && Math.abs(y - cy) < 1)
     })

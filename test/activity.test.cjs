@@ -45,23 +45,38 @@ for (const {first, outcome} of cartesian({
     })
 }
 
-test('a startup failure replaces the pending state and offers a working reload', async t => {
-    const page = await editor(t)
-    await page.addInitScript(() => {
-        if (sessionStorage.failOnce) {
-            sessionStorage.removeItem('failOnce')
-            window.reportError = error => window.failure = error.message
-            HTMLCanvasElement.prototype.getContext = () => {
-                throw new Error('Canvas unavailable')
+for (const {failure, reload} of cartesian({
+    failure: [
+        {method: 'getContext', message: 'Canvas unavailable'},
+        {method: 'setTransform', message: 'Canvas transform unavailable'},
+    ],
+    reload: ['click', 'Enter'],
+})) {
+    test(`a startup failure replaces the pending state and offers a working reload [${failure.method}, ${reload}]`, async t => {
+        const page = await editor(t)
+        await page.addInitScript(({method, message}) => {
+            if (sessionStorage.failOnce) {
+                sessionStorage.removeItem('failOnce')
+                window.reportError = error => window.failure = error.message
+                const target = method === 'getContext' ? HTMLCanvasElement : CanvasRenderingContext2D
+                target.prototype[method] = () => {
+                    throw new Error(message)
+                }
             }
-        }
-    })
+        }, failure)
 
-    await page.evaluate(() => sessionStorage.setItem('failOnce', 'yes'))
-    await page.reload()
-    await page.getByRole('alert').waitFor()
-    assert.equal(await page.evaluate(() => window.failure), 'Canvas unavailable')
-    assert.equal(await page.getByRole('progressbar').count(), 0)
-    await page.getByRole('button', {name: 'Reload'}).click()
-    await page.locator('#app[aria-busy=false] .welcome').waitFor()
-})
+        await page.evaluate(() => sessionStorage.setItem('failOnce', 'yes'))
+        await page.reload()
+        await page.getByRole('alert').waitFor()
+        assert.equal(await page.evaluate(() => window.failure), failure.message)
+        assert.equal(await page.getByRole('progressbar').count(), 0)
+        const button = page.getByRole('button', {name: 'Reload'})
+        if (reload === 'click') {
+            await button.click()
+        } else {
+            await button.press(reload)
+        }
+
+        await page.locator('#app[aria-busy=false] .welcome').waitFor()
+    })
+}

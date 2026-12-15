@@ -46,62 +46,81 @@ for (const {key, direction} of cartesian({
     })
 }
 
-test('Shift-click with only a pen pressure change deselects the arrow without detaching it or adding history', async t => {
-    const page = await diagram(t)
-    await drag(page, [405, 200], [695, 200])
-    const {layers} = await boardPanel(page)
-    assert.ok(layers[0].fromBinding && layers[0].toBinding)
-    const client = await page.context().newCDPSession(page)
-    for (const [type, force] of [['mousePressed', 0.1], ['mouseMoved', 0.7], ['mouseReleased', 0]]) {
-        await client.send('Input.dispatchMouseEvent', {
-            type,
-            force,
-            pointerType: 'pen',
-            x: 550,
-            y: 200,
-            modifiers: 8, // Shift
-            button: 'left',
-            buttons: type === 'mouseReleased' ? 0 : 1,
-            clickCount: 1,
-        })
-    }
+for (const {pressure: [start, change], x} of cartesian({
+    pressure: [[0.1, 0.7], [0.9, 0.2]],
+    x: [550, 475],
+})) {
+    test(`Shift-click with only a pen pressure change deselects the arrow without detaching it or adding history [${start}→${change}, x=${x}]`, async t => {
+        const page = await diagram(t)
+        await drag(page, [405, 200], [695, 200])
+        const {layers} = await boardPanel(page)
+        assert.ok(layers[0].fromBinding && layers[0].toBinding)
+        const client = await page.context().newCDPSession(page)
+        for (const [type, force] of [['mousePressed', start], ['mouseMoved', change], ['mouseReleased', 0]]) {
+            await client.send('Input.dispatchMouseEvent', {
+                type,
+                force,
+                pointerType: 'pen',
+                x,
+                y: 200,
+                modifiers: 8, // Shift
+                button: 'left',
+                buttons: type === 'mouseReleased' ? 0 : 1,
+                clickCount: 1,
+            })
+        }
 
-    assert.equal(await page.locator('.canvas-objects button[aria-pressed=true]').count(), 0)
-    assert.deepEqual((await boardPanel(page)).layers, layers)
-    await page.keyboard.press('Control+z')
-    assert.deepEqual((await boardPanel(page)).layers, layers.slice(1))
-})
+        assert.equal(await page.locator('.canvas-objects button[aria-pressed=true]').count(), 0)
+        assert.deepEqual((await boardPanel(page)).layers, layers)
+        await page.keyboard.press('Control+z')
+        assert.deepEqual((await boardPanel(page)).layers, layers.slice(1))
+    })
+}
 
-test('changing the modifier before release only detaches the end being placed', async t => {
-    const page = await diagram(t)
-    await page.mouse.move(405, 200)
-    await page.mouse.down()
-    await page.mouse.move(750, 200)
-    await page.keyboard.down('Control')
-    assert.deepEqual(await ink(page, 375, 725), [false, true])
-    await page.mouse.up()
-    await page.keyboard.up('Control')
-    await drag(page, [350, 240], [400, 240])
-    assert.deepEqual(await ink(page, 430, 725), [false, true])
-})
+for (const {key, endX} of cartesian({
+    key: ['Control', 'Meta'],
+    endX: [750, 790],
+})) {
+    test(`changing the modifier before release only detaches the end being placed [${key}, x=${endX}]`, async t => {
+        const page = await diagram(t)
+        await page.mouse.move(405, 200)
+        await page.mouse.down()
+        await page.mouse.move(endX, 200)
+        await page.keyboard.down(key)
+        assert.deepEqual(await ink(page, 375, 725), [false, true])
+        await page.mouse.up()
+        await page.keyboard.up(key)
+        const [arrow] = (await boardPanel(page)).layers
+        assert.ok(arrow.fromBinding)
+        assert.equal(arrow.toBinding, undefined)
+        assert.equal(arrow.toX, endX)
+        await drag(page, [350, 240], [400, 240])
+        assert.deepEqual(await ink(page, 430, 725), [false, true])
+    })
+}
 
-test('endpoint edits respond to modifier changes without another pointer move and undo restores the binding', async t => {
-    const page = await diagram(t)
-    await drag(page, [405, 200], [695, 200])
-    await page.keyboard.down('Meta')
-    await page.mouse.move(694, 200)
-    await page.mouse.down()
-    await page.mouse.move(686, 200)
-    assert.deepEqual(await ink(page, 375, 693), [false, false])
-    await page.keyboard.up('Meta')
-    assert.deepEqual(await ink(page, 693), [true])
-    await page.keyboard.down('Meta')
-    await page.mouse.up()
-    await page.keyboard.up('Meta')
-    const [free] = (await boardPanel(page)).layers
-    assert.equal(free.toBinding, undefined)
-    assert.equal(free.toX, 686)
-    await page.keyboard.press('Control+z')
-    await drag(page, [750, 240], [850, 240])
-    assert.deepEqual(await ink(page, 770), [true])
-})
+for (const {key, moveBy} of cartesian({
+    key: ['Meta', 'Control'],
+    moveBy: [100, 200],
+})) {
+    test(`endpoint edits respond to modifier changes without another pointer move and undo restores the binding [${key}, box +${moveBy}px]`, async t => {
+        const page = await diagram(t)
+        await drag(page, [405, 200], [695, 200])
+        await page.keyboard.down(key)
+        await page.mouse.move(694, 200)
+        await page.mouse.down()
+        await page.mouse.move(686, 200)
+        assert.deepEqual(await ink(page, 375, 693), [false, false])
+        await page.keyboard.up(key)
+        assert.deepEqual(await ink(page, 693), [true])
+        await page.keyboard.down(key)
+        await page.mouse.up()
+        await page.keyboard.up(key)
+        const [free] = (await boardPanel(page)).layers
+        assert.equal(free.toBinding, undefined)
+        assert.equal(free.toX, 686)
+        await page.keyboard.press('Control+z')
+        await drag(page, [750, 240], [750 + moveBy, 240])
+        assert.deepEqual(await ink(page, 670 + moveBy), [true])
+    })
+}

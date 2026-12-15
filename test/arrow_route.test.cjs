@@ -15,19 +15,28 @@ function sides(target) {
     ]
 }
 
-test('ordinary elbows use the midpoint and loopbacks keep their 90 pixel offset', () => {
-    const start = {x: 106, y: 40}, end = {x: 294, y: 70}
-    const elbow = [[106, 40, 200, 40], [200, 40, 200, 70], [200, 70, 294, 70]]
-    assert.deepEqual(routeArrow('Elbow', start, end), elbow)
-    const other = {...box, x: 300, y: 30}
-    assert.deepEqual(routeArrow('Elbow', sides(box)[1], {...sides(other)[0], y: 70}), elbow)
-    assert.deepEqual(routeArrow('Elbow', start, {x: 120, y: 40}), [[106, 40, 120, 40]])
-    assert.deepEqual(routeArrow('Loopback', start, end, false), [[106, 40, 106, 160], [106, 160, 294, 160], [294, 160, 294, 70]])
-    assert.deepEqual(routeArrow('Loopback', sides(box)[3], sides(other)[3], false),
-        [[50, 86, 50, 206], [50, 206, 350, 206], [350, 206, 350, 116]])
+for (const {horizontal, vertical} of cartesian({
+    horizontal: [{x: 300, mid: 200, right: 384}, {x: 205, mid: 152.5, right: 289}],
+    vertical: [{y: 30, bottom: 160, below: 206}, {y: -45, bottom: 130, below: 176}],
+})) {
+    test(`ordinary elbows use the midpoint and loopbacks keep their 90 pixel offset [${horizontal.x}, ${vertical.y}]`, () => {
+        const {mid, right} = horizontal
+        const {bottom, below} = vertical
+        const other = {...box, x: horizontal.x, y: vertical.y}
+        const start = {x: 106, y: 40}, end = {x: other.x - 6, y: other.y + 40}
+        const {x, y} = end
+        const elbow = [[106, 40, mid, 40], [mid, 40, mid, y], [mid, y, x, y]]
+        assert.deepEqual(routeArrow('Elbow', start, end), elbow)
+        assert.deepEqual(routeArrow('Elbow', sides(box)[1], {...sides(other)[0], y}), elbow)
+        assert.deepEqual(routeArrow('Elbow', start, {x: 120, y: 40}), [[106, 40, 120, 40]])
+        assert.deepEqual(routeArrow('Loopback', start, end, false), [[106, 40, 106, bottom], [106, bottom, x, bottom], [x, bottom, x, y]])
+        const tail = sides(other)[3]
+        assert.deepEqual(routeArrow('Loopback', sides(box)[3], tail, false),
+            [[50, 86, 50, below], [50, below, tail.x, below], [tail.x, below, tail.x, tail.y]])
 
-    assert.deepEqual(routeArrow('Loopback', end, start, true), [[294, 70, 384, 70], [384, 70, 384, 40], [384, 40, 106, 40]])
-})
+        assert.deepEqual(routeArrow('Loopback', end, start, true), [[x, y, right, y], [right, y, right, 40], [right, 40, 106, 40]])
+    })
+}
 
 function check(route, start, end, obstacles) {
     const shaft = routeArrow(route, start, end, Math.abs(start.y - end.y) > Math.abs(start.x - end.x))
@@ -70,9 +79,13 @@ for (const {route, start, end} of cartesian({
     })
 }
 
-for (const route of routes) {
-    test(route + ' follows a rotated edge and detours around overlapping boxes', () => {
-        const target = {...box, angle: Math.PI / 6}
+for (const {route, degrees, overlapY} of cartesian({
+    route: routes,
+    degrees: [30, 15],
+    overlapY: [-60, -75],
+})) {
+    test(`${route} follows a rotated edge and detours around overlapping boxes [${degrees}°, y=${overlapY}]`, () => {
+        const target = {...box, angle: degrees * Math.PI / 180}
         const direction = {x: Math.cos(target.angle), y: Math.sin(target.angle)}
         const start = {x: 50 + 56 * direction.x, y: 40 + 56 * direction.y, direction, target}
         const shaft = routeArrow(route, start, {x: -150, y: 40}, false)
@@ -80,7 +93,7 @@ for (const route of routes) {
         assert.equal(shaft[0][3], start.y)
         assert.ok(shaft[0][2] > right)
         assert.ok(shaft.some(([, y, , v]) => y === v && Math.abs(y - 40) > 40 * direction.x + 50 * direction.y))
-        const other = {...box, x: -90, y: -60}
+        const other = {...box, x: -90, y: overlapY}
         check(route, sides(box)[0], sides(other)[1], [box, other])
         assert.deepEqual(routeArrow(route, start, start), [[start.x, start.y, start.x, start.y]])
     })

@@ -51,39 +51,59 @@ for (const {horizontal, vertical} of cartesian({
     })
 }
 
-test('align and distribute treat a group as one object without changing member offsets', async t => {
-    const page = await editor(t)
-    await rectangles(page, [[280, 100, 40, 40], [410, 210, 40, 40], [460, 260, 70, 30], [760, 480, 60, 80]])
-    const rows = page.locator('.canvas-objects button')
-    await rows.nth(1).press('Space')
-    await rows.nth(2).press('Shift+Space')
-    assert.ok(await button(page, 'Distribute horizontally').isHidden())
-    assert.ok(await button(page, 'Ungroup').isHidden())
-    await button(page, 'Group').click()
-    assert.ok(await button(page, 'Group').isHidden())
-    assert.equal(await button(page, 'Align left').count(), 0)
-    await rows.last().press('Shift+Space')
-    assert.ok(await button(page, 'Distribute vertically').isHidden())
-    await rows.first().press('Shift+Space')
-    await button(page, 'Distribute horizontally').click()
-    await button(page, 'Distribute vertically').click()
-    await button(page, 'Ungroup').click()
-    assert.deepEqual(await positions(page), [[280, 100], [480, 270], [530, 320], [760, 480]])
-    await page.keyboard.press('Control+z')
-    await page.keyboard.press('Control+a')
-    await button(page, 'Align right').click()
-    await button(page, 'Align vertical centers').click()
-    await button(page, 'Ungroup').click()
-    assert.deepEqual(await positions(page), [[780, 310], [700, 290], [750, 340], [760, 290]])
-})
+for (const {horizontal, vertical} of cartesian({
+    horizontal: [
+        {x: 460, distributed: [480, 530], aligned: [700, 750]},
+        {x: 350, distributed: [550, 490], aligned: [780, 720]},
+    ],
+    vertical: [
+        {y: 260, distributed: [270, 320], aligned: [290, 340]},
+        {y: 160, distributed: [315, 265], aligned: [335, 285]},
+    ],
+})) {
+    test(`align and distribute treat a group as one object without changing member offsets [x=${horizontal.x}, y=${vertical.y}]`, async t => {
+        const page = await editor(t)
+        await rectangles(page, [[280, 100, 40, 40], [410, 210, 40, 40], [horizontal.x, vertical.y, 70, 30], [760, 480, 60, 80]])
+        const rows = page.locator('.canvas-objects button')
+        await rows.nth(1).press('Space')
+        await rows.nth(2).press('Shift+Space')
+        assert.ok(await button(page, 'Distribute horizontally').isHidden())
+        assert.ok(await button(page, 'Ungroup').isHidden())
+        await button(page, 'Group').click()
+        assert.ok(await button(page, 'Group').isHidden())
+        assert.equal(await button(page, 'Align left').count(), 0)
+        await rows.last().press('Shift+Space')
+        assert.ok(await button(page, 'Distribute vertically').isHidden())
+        await rows.first().press('Shift+Space')
+        await button(page, 'Distribute horizontally').click()
+        await button(page, 'Distribute vertically').click()
+        await button(page, 'Ungroup').click()
+        const members = key => horizontal[key].map((x, i) => [x, vertical[key][i]])
+        assert.deepEqual(await positions(page), [[280, 100], ...members('distributed'), [760, 480]])
+        await page.keyboard.press('Control+z')
+        await page.keyboard.press('Control+a')
+        await button(page, 'Align right').click()
+        await button(page, 'Align vertical centers').click()
+        await button(page, 'Ungroup').click()
+        assert.deepEqual(await positions(page), [[780, 310], ...members('aligned'), [760, 290]])
+    })
+}
 
-test('overlapping objects distribute by center when there is no free space', async t => {
-    const page = await editor(t)
-    await rectangles(page, [[340, 100, 100, 40], [360, 210, 80, 40], [430, 300, 100, 40]])
-    await button(page, 'Distribute horizontally').click()
-    assert.deepEqual(await positions(page), [[340, 100], [395, 210], [430, 300]])
-    await page.keyboard.press('Control+a')
-    await button(page, 'Align left').click()
-    await button(page, 'Align top').click()
-    assert.deepEqual(await positions(page), [[340, 100], [340, 100], [340, 100]])
-})
+for (const {width, last} of cartesian({
+    width: [80, 40],
+    last: [{x: 430, wideX: 395, narrowX: 380}, {x: 479, wideX: 419.5, narrowX: 404.5}],
+})) {
+    test(`overlapping objects distribute by center when there is no free space [middle width=${width}, last x=${last.x}]`, async t => {
+        const page = await editor(t)
+        await rectangles(page, [[340, 100, 100, 40], [360, 210, width, 40], [last.x, 300, 100, 40]])
+        await button(page, 'Distribute horizontally').click()
+        const firstX = width === 80 ? 340 : last.narrowX
+        const secondX = width === 80 ? last.wideX : 360
+        assert.deepEqual(await positions(page), [[firstX, 100], [secondX, 210], [last.x, 300]])
+        await page.keyboard.press('Control+a')
+        await button(page, 'Align left').click()
+        await button(page, 'Align top').click()
+        const left = Math.min(firstX, secondX)
+        assert.deepEqual(await positions(page), [[left, 100], [left, 100], [left, 100]])
+    })
+}
