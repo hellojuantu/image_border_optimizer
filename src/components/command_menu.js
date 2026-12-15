@@ -87,7 +87,7 @@ export default class CommandMenu extends GenComponent {
 
         const commands = this.commands
         const index = commands.indexOf(event.target)
-        const positions = {ArrowUp: index - 1, ArrowDown: (index + 1) % commands.length, Home: 0, End: -1}
+        const positions = {ArrowUp: Math.max(0, index) - 1, ArrowDown: (index + 1) % commands.length, Home: 0, End: -1}
         if (event.key === 'Escape') {
             event.preventDefault()
             this.returnToTrigger()

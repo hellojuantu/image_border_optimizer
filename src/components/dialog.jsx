@@ -18,8 +18,8 @@ function Dialog({ref, title, className, children, onClose, signal, action, onSub
     }), [])
 
     useLayoutEffect(() => {
-        signal?.addEventListener('abort', close)
-        return () => signal?.removeEventListener('abort', close)
+        signal.addEventListener('abort', close)
+        return () => signal.removeEventListener('abort', close)
     }, [signal])
 
     function save(event) {
@@ -30,11 +30,7 @@ function Dialog({ref, title, className, children, onClose, signal, action, onSub
     }
 
     return (
-        <dialog ref={dialog} className={className} aria-labelledby={titleId} onClose={onClose} onClick={event => {
-            if (event.target === event.currentTarget) {
-                close()
-            }
-        }}>
+        <dialog ref={dialog} className={className} aria-labelledby={titleId} onClose={onClose} closedby="any">
             <form onSubmit={onSubmit && save}>
                 <header>
                     <h2 id={titleId} tabIndex="-1" autoFocus={action && !compact}>{title}</h2>

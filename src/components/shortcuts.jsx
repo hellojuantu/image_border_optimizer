@@ -23,7 +23,7 @@ function Section({title, entries}) {
     )
 }
 
-export function showShortcuts() {
+export function showShortcuts(signal) {
     const tools = Array.from(document.querySelectorAll('.tools [aria-keyshortcuts]'), button =>
         [button.getAttribute('aria-label'), ...button.getAttribute('aria-keyshortcuts').split(' ').map(key => [key])])
 
@@ -69,6 +69,7 @@ export function showShortcuts() {
     ]
 
     createDialog('Keyboard shortcuts', 'shortcuts', {
+        signal,
         children: (
             <div className="fields">
                 <div>

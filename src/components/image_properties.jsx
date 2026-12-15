@@ -13,7 +13,7 @@ function ImageButton({label, symbol, ...props}) {
     )
 }
 
-function editLink(label, href, save) {
+function editLink(label, href, save, signal) {
     let input
     const dialog = openDialog(label, 'Save', () => {
         const link = parseImageLink(input.value)
@@ -25,6 +25,7 @@ function editLink(label, href, save) {
 
         save(link)
     }, {
+        signal,
         compact: true,
         children: (
             <input type="url" className="gen-input" aria-label="URL" required autoFocus
@@ -54,7 +55,8 @@ export function ImageActions({control, onChange}) {
     return (
         <>
             <div className="image-buttons">
-                <ImageButton label={linkLabel} symbol="link" aria-haspopup="dialog" onClick={() => editLink(linkLabel, href, setLink)}/>
+                <ImageButton label={linkLabel} symbol="link" aria-haspopup="dialog"
+                    onClick={() => editLink(linkLabel, href, setLink, control.scene.lifetime.signal)}/>
                 <ImageButton label="Crop image" symbol="crop" onClick={crop}/>
             </div>
             {href && (

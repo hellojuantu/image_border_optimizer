@@ -62,7 +62,7 @@ class FileMenu extends CommandMenu {
                     <button type="button" className="command" popovertarget="canvas-find" aria-keyshortcuts="Control+F Meta+F">
                         <i data-icon="find">{icon('find')}</i>Find on canvas
                     </button>
-                    <button type="button" className="command" onClick={showShortcuts} aria-label="Keyboard shortcuts" aria-keyshortcuts="?">
+                    <button type="button" className="command" onClick={() => showShortcuts(page.scene.lifetime.signal)} aria-label="Keyboard shortcuts" aria-keyshortcuts="?">
                         <i data-icon="help">{icon('help')}</i>Keyboard shortcuts
                     </button>
                     <button type="button" data-value="action.showSettings" onClick={() => showSettings(page.scene)} className="command" aria-label="Settings" title="Settings">

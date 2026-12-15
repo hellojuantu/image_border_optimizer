@@ -33,6 +33,7 @@ export function showSettings(scene) {
     }
 
     openDialog('Settings', 'Save', save, {
+        signal: scene.lifetime.signal,
         children: <>
             {Object.entries(persistedConfig).map(([name, setting]) =>
                 <SettingRow key={name} name={name} setting={setting}/>)}

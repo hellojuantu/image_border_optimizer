@@ -360,7 +360,7 @@ export default class Viewport {
         optimizer.registerAction('?', (status, event) => {
             if (status === 'down' && !event.defaultPrevented && !event.repeat && !event.isComposing
                 && !event.metaKey && !event.altKey && !event.ctrlKey && !optimizer.drawing && !this.pan) {
-                showShortcuts()
+                showShortcuts(scene.lifetime.signal)
             }
         })
 
