@@ -292,6 +292,33 @@ export default class ShapeControls extends GenControls {
         }
     }
 
+    startMarquee(x, y, additive) {
+        const selection = this.selection.startMarquee(x, y, additive)
+        this.showProperties()
+        return {
+            marquee: true,
+            move: (nx, ny) => {
+                this.marquee = {x, y, w: nx - x, h: ny - y}
+                if (selection.move(nx, ny)) {
+                    this.showProperties()
+                }
+            },
+            finish: type => {
+                if (type !== 'pointerup') {
+                    selection.cancel()
+                } else if (!this.marquee && !additive) {
+                    const shape = this.pointInShape(x, y)
+                    if (shape?.locked) {
+                        this.selection.select(shape)
+                    }
+                }
+
+                this.marquee = null
+                this.showProperties()
+            },
+        }
+    }
+
     startGesture(x, y, {shiftKey: additive, altKey, ctrlKey, metaKey}) {
         const {tool} = this.scene
         if (tool === 'eraser') {
@@ -341,28 +368,7 @@ export default class ShapeControls extends GenControls {
         }
 
         if (tool === 'select') {
-            if (!additive) {
-                this.selection.clear()
-            }
-
-            return {
-                move: (nx, ny) => {
-                    this.marquee = {x, y, w: nx - x, h: ny - y}
-                },
-                finish: type => {
-                    if (this.marquee && type === 'pointerup') {
-                        this.selection.marquee(x, y, x + this.marquee.w, y + this.marquee.h, additive)
-                    } else if (!additive && type === 'pointerup') {
-                        const shape = this.pointInShape(x, y)
-                        if (shape?.locked) {
-                            this.selection.select(shape)
-                        }
-                    }
-
-                    this.marquee = null
-                    this.showProperties()
-                },
-            }
+            return this.startMarquee(x, y, additive)
         }
 
         this.selection.clear()
@@ -526,7 +532,7 @@ export default class ShapeControls extends GenControls {
         })
 
         const remove = status => {
-            if (status === 'down' && this.selection.items.size) {
+            if (status === 'down' && !this.optimizer.drawing && this.selection.items.size) {
                 this.deleteSelection()
             }
         }
@@ -552,7 +558,7 @@ export default class ShapeControls extends GenControls {
         })
 
         this.optimizer.registerAction('g', (status, event) => {
-            if (status !== 'down' || !(event.ctrlKey || event.metaKey) || !this.selection.items.size) {
+            if (status !== 'down' || this.optimizer.drawing || !(event.ctrlKey || event.metaKey) || !this.selection.items.size) {
                 return
             }
 
@@ -719,6 +725,10 @@ export default class ShapeControls extends GenControls {
             }
         }
 
+        if (this.marquee) {
+            this.drawBounds(this.marquee, {shade: true})
+        }
+
         if (lockedBounds) {
             this.drawBounds(lockedBounds)
         } else if (this.single) {
@@ -740,10 +750,6 @@ export default class ShapeControls extends GenControls {
         if (this.guides?.length) {
             drawGuides(this.context, this.guides, config.zoom.value / 100)
         }
-
-        if (this.marquee) {
-            this.drawBounds(this.marquee, {shade: true})
-        }
     }
 
     drawBounds({x, y, w, h}, {shade} = {}) {
@@ -757,9 +763,8 @@ export default class ShapeControls extends GenControls {
         }
 
         if (shade) {
-            context.fillStyle = '#245dd11a'
+            context.fillStyle = '#245dd10d'
             context.fillRect(x, y, w, h)
-            context.setLineDash([4, 3])
         }
 
         context.strokeRect(x, y, w, h)

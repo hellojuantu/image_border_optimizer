@@ -15,6 +15,12 @@ function strokeBounds([x1, y1, x2, y2], radius) {
     return {x: x - h * scale, y: y - w * scale, w: w + 2 * h * scale, h: h + 2 * w * scale}
 }
 
+function encloses(area, bounds) {
+    return area.x <= bounds.x && area.y <= bounds.y
+        && area.x + area.w >= bounds.x + bounds.w
+        && area.y + area.h >= bounds.y + bounds.h
+}
+
 function overlaps(a, b) {
     return a.x <= b.x + b.w && b.x <= a.x + a.w && a.y <= b.y + b.h && b.y <= a.y + a.h
 }
@@ -294,27 +300,50 @@ export default class Selection {
         }
     }
 
-    marquee(x1, y1, x2, y2, additive = false) {
+    startMarquee(x, y, additive) {
+        const {items, editingGroup} = this
+        const base = additive ? items : new Set()
         if (!additive) {
-            this.clear()
+            this.items = base
+            this.editingGroup = null
         }
 
-        const area = rect(x1, y1, x2, y2)
-        const shapes = this.getShapes().filter(shape => this.contains(shape))
-        const hits = new Set()
-        for (const shape of shapes) {
-            if (shape.locked || !intersects(shape, area) || (shape.hollow && insideOutline(shape, area))) {
-                continue
-            }
+        let candidates
+        return {
+            move: (nx, ny) => {
+                candidates ??= this.marqueeCandidates()
+                const area = rect(x, y, nx, ny)
+                const next = new Set(base)
+                for (const {shape, bounds, members} of candidates) {
+                    if (!next.has(shape) && encloses(area, bounds)) {
+                        for (const member of members) {
+                            next.add(member)
+                        }
+                    }
+                }
 
-            hits.add(this.groupKey(shape))
-        }
+                if (next.size === this.items.size && next.isSubsetOf(this.items)) {
+                    return false
+                }
 
-        for (const shape of shapes) {
-            if (hits.has(this.groupKey(shape))) {
-                this.items.add(shape)
-            }
+                this.items = next
+                return true
+            },
+            cancel: () => {
+                this.items = items
+                this.editingGroup = editingGroup
+            },
         }
+    }
+
+    marqueeCandidates() {
+        const shapes = this.getShapes().filter(shape => !shape.locked && this.contains(shape))
+        const groups = Map.groupBy(shapes, shape => this.groupKey(shape))
+        return shapes.map(shape => ({
+            shape,
+            bounds: shapeBounds([shape]),
+            members: groups.get(this.groupKey(shape)),
+        }))
     }
 
     bounds() {

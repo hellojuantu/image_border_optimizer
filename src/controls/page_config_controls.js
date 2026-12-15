@@ -325,7 +325,8 @@ export default class PageConfigControls extends GenControls {
             }
 
             const type = event.type === 'mouseup' ? 'pointerup' : event.type
-            if (type === 'pointerup' && (gesture?.shape?.isCreating() || gesture?.endpoint) && (x !== lastPoint.x || y !== lastPoint.y)) {
+            const useReleasePoint = gesture?.marquee || gesture?.endpoint || gesture?.shape?.isCreating()
+            if (type === 'pointerup' && useReleasePoint && (x !== lastPoint.x || y !== lastPoint.y)) {
                 move(point, event)
             }
 

@@ -1,6 +1,6 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
-const {setWidth, setZoom, boardPanel, editor, drag} = require('../test-support/editor.cjs')
+const {setWidth, setZoom, boardPanel, editor, drag, mouseInput} = require('../test-support/editor.cjs')
 
 function tool(page, name) {
     return page.getByRole('group', {name: 'Drawing tools'}).getByRole('button', {name, exact: true}).click()
@@ -185,4 +185,106 @@ test('the stroke hit area stays in screen pixels across zoom and fill changes', 
         await page.keyboard.press('Delete')
         await layer.waitFor({state: 'detached'})
     }
+})
+
+test('a live marquee contains the diamond without selecting its crossing arrow', async t => {
+    const page = await editor(t)
+    for (const x of [310, 700]) {
+        await page.keyboard.press('d')
+        await drag(page, [x, 200], [x + 180, 360])
+    }
+
+    await page.keyboard.press('a')
+    await drag(page, [420, 280], [780, 280])
+    await page.keyboard.press('Escape')
+    const selected = page.locator('.canvas-objects button[aria-pressed=true]')
+    const panel = page.locator('.attr-container')
+    await page.mouse.move(560, 420)
+    await page.mouse.down()
+    await page.mouse.move(370, 270)
+    assert.deepEqual(await selected.allInnerTexts(), [])
+    await page.mouse.move(290, 180)
+    assert.deepEqual(await selected.allInnerTexts(), ['Diamond'])
+    assert.ok(await panel.isVisible())
+    await page.mouse.move(320, 180)
+    assert.deepEqual(await selected.allInnerTexts(), [])
+    assert.ok(await panel.isHidden())
+    await page.mouse.move(290, 180)
+    await page.mouse.up()
+    assert.deepEqual(await selected.allInnerTexts(), ['Diamond'])
+    await page.keyboard.press('ArrowLeft')
+    const layers = (await boardPanel(page)).layers
+    assert.deepEqual(layers.slice(1).map(shape => shape.x), [700, 309])
+})
+
+test('Shift marquee shrinks back to its starting selection and cancellation restores it', async t => {
+    const page = await editor(t)
+    await page.keyboard.press('r')
+    await drag(page, [305, 180], [420, 300])
+    await page.keyboard.press('o')
+    await drag(page, [600, 180], [750, 300])
+    const selected = page.locator('.canvas-objects button[aria-pressed=true]')
+    await page.keyboard.down('Shift')
+    await page.mouse.move(260, 160)
+    await page.mouse.down()
+    await page.mouse.move(480, 345)
+    assert.deepEqual(await selected.allInnerTexts(), ['Ellipse', 'Rectangle'])
+    await page.mouse.move(380, 245)
+    assert.deepEqual(await selected.allInnerTexts(), ['Ellipse'])
+    await page.mouse.move(475, 345)
+    await page.keyboard.press('Delete')
+    await page.mouse.up()
+    await page.keyboard.up('Shift')
+    assert.deepEqual(await selected.allInnerTexts(), ['Ellipse', 'Rectangle'])
+    await page.mouse.move(260, 150)
+    await page.mouse.down()
+    await page.mouse.move(480, 340)
+    assert.deepEqual(await selected.allInnerTexts(), ['Rectangle'])
+    await page.keyboard.press('Escape')
+    await page.mouse.up()
+    assert.deepEqual(await selected.allInnerTexts(), ['Ellipse', 'Rectangle'])
+    await page.keyboard.press('Control+g')
+    await page.keyboard.press('Escape')
+    await drag(page, [260, 150], [480, 340])
+    assert.deepEqual(await selected.allInnerTexts(), ['Ellipse', 'Rectangle'])
+})
+
+async function checkSelectedFrame(page, left, top, right, bottom) {
+    const edges = await page.locator('#id-canvas').evaluate(async (canvas, [left, top, right, bottom]) => {
+        await new Promise(requestAnimationFrame)
+        const context = canvas.getContext('2d')
+        const pixel = (x, y) => context.getImageData(2 * x, 2 * y, 1, 1).data
+        const edge = (x, y, dx, dy) => {
+            const [r, g, b, alpha] = pixel(x, y)
+            const [inkR, inkG, inkB, opacity] = pixel(x + dx, y + dy)
+            return b > g && g > r && alpha === 255 && inkR > 180 && inkR === inkG && inkG === inkB && opacity === 255
+        }
+
+        return [
+            edge(left, 250, 1, 0), edge(right, 250, -1, 0),
+            edge(420, top, 0, 1), edge(420, bottom, 0, -1),
+        ]
+    }, [left, top, right, bottom])
+
+    assert.deepEqual(edges, [true, true, true, true])
+}
+
+test('fast marquee resolves the release point and leaves the handles on the selected rectangle', async t => {
+    const page = await editor(t, null, {colorScheme: 'dark', deviceScaleFactor: 2})
+    await page.keyboard.press('r')
+    await drag(page, [330, 180], [575, 406])
+    await page.keyboard.press('a')
+    await drag(page, [540, 315], [655, 338])
+    await page.keyboard.press('Escape')
+    const send = await mouseInput(page)
+    await send('mousePressed', 605, 440)
+    await send('mouseMoved', 420, 260)
+    await send('mouseReleased', 300, 155)
+    const selected = page.locator('.canvas-objects button[aria-pressed=true]')
+    assert.deepEqual(await selected.allInnerTexts(), ['Rectangle'])
+    await checkSelectedFrame(page, 330, 180, 575, 406)
+    await drag(page, [330, 180], [300, 160])
+    await checkSelectedFrame(page, 300, 160, 575, 406)
+    const [, box] = (await boardPanel(page)).layers
+    assert.deepEqual([box.x, box.y, box.w, box.h], [300, 160, 275, 246])
 })
