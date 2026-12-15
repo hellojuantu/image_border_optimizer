@@ -24,7 +24,12 @@
 }
 
 #id-canvas-wrapper.grid {
-    background-image: radial-gradient(circle at 1px 1px, #858c9959 1px, transparent 1.15px);
+    --grid-dot: #131b292e;
+    background-image: radial-gradient(circle at 1px 1px, var(--grid-dot) 1px, transparent 1.15px);
+}
+
+#id-canvas-wrapper.grid.light-dots {
+    --grid-dot: #ffffff38;
 }
 
 .content.hand, .content.hand #id-canvas {

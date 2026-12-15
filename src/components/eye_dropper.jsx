@@ -36,11 +36,11 @@ function positionAxis(cursor, size, limit, gap) {
     return Math.max(0, Math.min(position, limit - size))
 }
 
-function sampleBoard(page, surface) {
+function sampleBoard(page, context) {
     const {panel, shapeControl} = page
-    const context = surface.getContext('2d', {willReadFrequently: true})
+    context.resetTransform()
     context.fillStyle = panel.paper.color
-    context.fillRect(0, 0, surface.width, surface.height)
+    context.fillRect(0, 0, context.canvas.width, context.canvas.height)
     setBoardTransform(context, page)
     const view = shapeControl.canvasView()
     paintLayers(panel, shape => {
@@ -49,7 +49,7 @@ function sampleBoard(page, surface) {
         }
     })
 
-    return context
+    page.textControl.drawInput(context)
 }
 
 function centerColor(pixels) {
@@ -60,8 +60,8 @@ function centerColor(pixels) {
 
 export class EyeDropper extends GenComponent {
     componentDidMount() {
-        const {page, onCancel} = this.props
-        this.source = sampleBoard(page, this.snapshot)
+        const {onCancel} = this.props
+        this.source = this.snapshot.getContext('2d', {willReadFrequently: true})
         this.lens = this.zoom.getContext('2d')
         this.listen(window, 'blur', onCancel)
         this.listen(window, 'resize', onCancel)
@@ -114,6 +114,12 @@ export class EyeDropper extends GenComponent {
     sample({clientX, clientY}) {
         if (document.elementFromPoint(clientX, clientY) !== this.surface) {
             return null
+        }
+
+        const {page} = this.props
+        if (this.layerCount !== page.panel.shapes.length) {
+            sampleBoard(page, this.source)
+            this.layerCount = page.panel.shapes.length
         }
 
         const bounds = this.surface.getBoundingClientRect()

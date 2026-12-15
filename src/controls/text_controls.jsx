@@ -4,13 +4,22 @@ import GenControls from '../gen_optimizer/gen_controls'
 import {e, selectAll} from '../gen_optimizer/gen_utils'
 import {config} from '../config/config'
 import GenText, {fontMetrics, textAlignment} from '../gen_optimizer/gen_text'
-import {worldPoint} from '../gen_optimizer/rotation'
-import {labelLayout} from '../gen_optimizer/shape_label'
+import {withRotation, worldPoint} from '../gen_optimizer/rotation'
+import {drawLabelLayout, labelLayout} from '../gen_optimizer/shape_label'
+import {compact} from '../components/mobile'
 import {shortcutLabel} from './shortcuts'
 
 import '../public/css/text_edit.css'
 
 const doubleClickDistance = 35
+
+function caretShift(start, end, min, max) {
+    if (end - start > max - min) {
+        return (start + end - min - max) / 2
+    }
+
+    return Math.min(0, start - min) + Math.max(0, end - max)
+}
 
 function editableText(input) {
     if (!input.querySelector('div')) {
@@ -89,16 +98,21 @@ export default class TextControls extends GenControls {
     }
 
     setupChangeText() {
+        if (window.visualViewport) {
+            this.scene.listen(window.visualViewport, 'resize', this.revealCaret)
+            this.scene.listen(window.visualViewport, 'scroll', this.revealCaret)
+        }
+
         this.optimizer.registerAction('Enter', (status, event) => {
             const shape = this.shapeControl.single
-            if (status !== 'down' || event.defaultPrevented || event.isComposing || event.keyCode === 229
+            if (status !== 'down' || event.repeat || event.defaultPrevented || event.isComposing || event.keyCode === 229
                 || this.inputOpen || this.optimizer.drawing
                 || shape?.locked || !(shape?.isText || shape?.labelBox || shape?.image)) {
                 return
             }
 
             if (!event.target.matches('body, #id-canvas')
-                || (shape.image && (event.repeat || event.ctrlKey || event.metaKey || event.altKey))) {
+                || (shape.image && (event.ctrlKey || event.metaKey || event.altKey))) {
                 return
             }
 
@@ -134,7 +148,15 @@ export default class TextControls extends GenControls {
 
     editAt(event, x, y) {
         const free = event.ctrlKey || event.metaKey || event.altKey
-        const shape = free ? null : this.shapeControl.pointInShape(x, y, {includeInterior: true})
+        let shape
+        if (!free) {
+            if (this.scene.tool === 'select') {
+                shape = this.shapeControl.pointInShape(x, y, {includeLocked: false})
+            }
+
+            shape ??= this.shapeControl.pointInShape(x, y, {includeInterior: true})
+        }
+
         if (shape?.locked) {
             return
         }
@@ -200,6 +222,38 @@ export default class TextControls extends GenControls {
         }
     }
 
+    revealCaret = () => {
+        const input = document.activeElement
+        if (!compact.matches || input?.id !== this.inputId) {
+            return
+        }
+
+        const selection = window.getSelection()
+        if (!selection.rangeCount || !input.contains(selection.focusNode)) {
+            return
+        }
+
+        const range = selection.getRangeAt(0).getBoundingClientRect()
+        const caret = range.height ? range : input.getBoundingClientRect()
+        const {viewport} = this.scene.page
+        const area = viewport.visibleArea()
+        const {offsetTop, offsetLeft, width, height} = window.visualViewport
+            ?? {offsetTop: 0, offsetLeft: 0, width: innerWidth, height: innerHeight}
+
+        const left = Math.max(area.x - area.width / 2, offsetLeft + 8)
+        const right = Math.min(area.x + area.width / 2, offsetLeft + width - 8)
+        const top = Math.max(area.y - area.height / 2, offsetTop + 8)
+        const bottom = Math.min(area.y + area.height / 2, offsetTop + height - 8)
+        const dx = caretShift(caret.left, caret.right, left, right)
+        const dy = caretShift(caret.top, caret.bottom, top, bottom)
+        if (dx || dy) {
+            const {view} = this.panel
+            view.x += dx * 100 / view.zoom
+            view.y += dy * 100 / view.zoom
+            viewport.refresh()
+        }
+    }
+
     updateHint(input) {
         const text = input.getBoundingClientRect()
         const hint = e('#text-edit-hint')
@@ -249,16 +303,33 @@ export default class TextControls extends GenControls {
     insertInput(text) {
         this.inputOpen = true
         this.editor = createRoot(document.getElementById('text-overlay'))
+        let enterStartedHere = false
         const rememberRange = ({currentTarget}) => {
+            enterStartedHere = false
             const selection = window.getSelection()
             if (selection.rangeCount && currentTarget.contains(selection.anchorNode)) {
                 this.range = selection.getRangeAt(0).cloneRange()
             }
         }
 
+        const releaseEnter = event => {
+            if (event.key === 'Enter') {
+                enterStartedHere = false
+            }
+        }
+
         const submit = event => {
             if (event.isComposing || event.keyCode === 229) {
                 return
+            }
+
+            if (event.key === 'Enter') {
+                if (event.repeat && !enterStartedHere) {
+                    event.preventDefault()
+                    return
+                }
+
+                enterStartedHere = true
             }
 
             if (event.key === 'Escape' || (event.key === 'Enter' && (event.metaKey || event.ctrlKey))) {
@@ -275,6 +346,8 @@ export default class TextControls extends GenControls {
             } else {
                 this.updateHint(currentTarget)
             }
+
+            this.revealCaret()
         }
 
         const newText = !this.container && !this.editing
@@ -286,7 +359,7 @@ export default class TextControls extends GenControls {
                     data-x={this.container ? null : text.x} data-y={this.editing?.y}
                     data-anchor-y={newText ? text.y : null}
                     data-value={text.text} data-font={text.font} style={{color: text.color}}
-                    onBlur={rememberRange} onKeyDown={submit} onInput={edit}>
+                    onBlur={rememberRange} onKeyDown={submit} onKeyUp={releaseEnter} onInput={edit}>
                     {text.text.replace(/\n$/, '\n\n')}
                 </div>
                 <div id="text-edit-hint">
@@ -298,6 +371,7 @@ export default class TextControls extends GenControls {
         this.updateFloatTextPosition()
         this.focusInput()
         selectAll(this.inputId)
+        this.revealCaret()
     }
 
     pendingLabel() {
@@ -307,6 +381,26 @@ export default class TextControls extends GenControls {
         }
 
         return {text: value, font, color: config.textColor.value, ...this.alignment}
+    }
+
+    drawInput(context) {
+        if (!this.inputOpen) {
+            return
+        }
+
+        const {container} = this
+        if (container) {
+            withRotation(context, container, () => drawLabelLayout(context, container.editingLayout, config.textColor.value))
+            return
+        }
+
+        const {x, y, value, font} = e('#' + this.inputId).dataset
+        const text = new GenText(this.scene, value, Number(x), Number(y))
+        text.font = font
+        text.textAlign = this.alignment.textAlign
+        text.angle = this.editing?.angle ?? 0
+        text.update()
+        text.render(context)
     }
 
     closeInputAndAddText() {

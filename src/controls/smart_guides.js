@@ -52,7 +52,10 @@ export function snapMove(moving, targets, dx, dy, zoom, axisLocked) {
 
 export function drawGuides(context, guides, zoom) {
     context.save()
-    context.filter = 'none'
+    if ('filter' in context) {
+        context.filter = 'none'
+    }
+
     context.strokeStyle = document.documentElement.dataset.theme === 'dark' ? '#ff80a5' : '#f43f75'
     context.lineWidth = 1.25 / zoom
     const radius = 3 / zoom

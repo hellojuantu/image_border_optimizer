@@ -8,6 +8,7 @@
     outline: 0;
     cursor: text;
     white-space: pre;
+    tab-size: 1;
     transform-origin: top left;
 }
 
@@ -15,7 +16,14 @@
     min-width: 1ch;
 }
 
-#id-text.shape-text {
+.label-measure {
+    position: fixed;
+    visibility: hidden;
+    contain: strict;
+}
+
+#id-text.shape-text, .label-measure {
+    tab-size: 1;
     min-width: 0;
     text-align: center;
     white-space: pre-wrap;

@@ -72,6 +72,82 @@ async function pixel(canvas, x, y) {
     }, [x, y])
 }
 
+async function dropTile(canvas, color, clientX) {
+    await canvas.evaluate(async (element, {color, clientX}) => {
+        const tile = new OffscreenCanvas(80, 60)
+        const context = tile.getContext('2d')
+        context.fillStyle = color
+        context.fillRect(0, 0, 80, 60)
+        const dataTransfer = new DataTransfer()
+        dataTransfer.items.add(new File([await tile.convertToBlob()], 'tile.png', {type: 'image/png'}))
+        element.dispatchEvent(new DragEvent('drop', {dataTransfer, clientX, clientY: 260}))
+    }, {color, clientX})
+}
+
+async function screenPixel(page, x, y) {
+    const shot = await page.screenshot({clip: {x, y, width: 1, height: 1}, scale: 'css'})
+    return page.evaluate(async bytes => {
+        const bitmap = await createImageBitmap(new Blob([Uint8Array.from(bytes)]))
+        const context = new OffscreenCanvas(1, 1).getContext('2d')
+        context.drawImage(bitmap, 0, 0)
+        return Array.from(context.getImageData(0, 0, 1, 1).data)
+    }, Array.from(shot))
+}
+
+for (const {key, native} of cartesian({
+    key: ['Control', 'Meta'],
+    native: [true, false],
+})) {
+    test(`images retain their colors after ${key} alignment and switching themes [native filter=${native}]`, async t => {
+        const disableFilter = () => {
+            delete CanvasRenderingContext2D.prototype.filter
+        }
+
+        const page = await editor(t, native ? null : disableFilter, {colorScheme: 'dark'})
+        const canvas = page.locator('#id-canvas')
+        await page.keyboard.press('r')
+        await drag(page, [340, 150], [460, 230])
+        await page.keyboard.press('r')
+        await drag(page, [550, 150], [670, 230])
+        await page.mouse.move(610, 190)
+        await page.mouse.down()
+        await page.keyboard.down(key)
+        await page.mouse.move(680, 192)
+        assert.ok((await pixel(canvas, 500, 150))[3] > 0)
+        await page.mouse.up()
+        await page.keyboard.up(key)
+        await dropTile(canvas, '#c82255', 500)
+        await page.locator('.canvas-objects button').nth(2).waitFor()
+        await page.keyboard.press('Escape')
+        assert.deepEqual(await screenPixel(page, 510, 270), [200, 34, 85, 255])
+        await page.emulateMedia({colorScheme: 'light'})
+        await appearance(page, 'light')
+        assert.deepEqual(await screenPixel(page, 510, 270), [200, 34, 85, 255])
+    })
+}
+
+for (const {colorScheme, paper} of cartesian({
+    colorScheme: ['light', 'dark'],
+    paper: ['#858c99', '#ced4da'],
+})) {
+    test(`grid dots contrast with ${paper} paper in ${colorScheme} mode`, async t => {
+        const page = await editor(t, null, {colorScheme})
+        await page.keyboard.press('r')
+        await drag(page, [340, 150], [460, 230])
+        await page.keyboard.press('Escape')
+        await menu(page).click()
+        await page.locator('#board-color').click()
+        await page.getByLabel('Hex color').fill(paper)
+        await page.keyboard.press('Enter')
+        await page.locator('#board-grid').click()
+        await page.keyboard.press('Escape')
+        await page.locator('#id-canvas-wrapper.grid').waitFor()
+        const dot = await screenPixel(page, 408, 384)
+        const background = await screenPixel(page, 416, 392)
+        assert.ok(Math.abs(dot[1] - background[1]) >= 15, `Dot ${dot} on paper ${background}`)
+    })
+}
+
 for (const {tile: [color, rgba], clientX} of cartesian({
     tile: [['#c82255', [200, 34, 85, 255]], ['#00ffff', [0, 255, 255, 255]]],
     clientX: [420, 360],
@@ -79,16 +155,7 @@ for (const {tile: [color, rgba], clientX} of cartesian({
     test(`dark ink and map preserve inserted pixels, board data, PNG bytes and undo history [${color}, x=${clientX}]`, async t => {
         const page = await editor(t)
         const canvas = page.locator('#id-canvas')
-        await canvas.evaluate(async (element, {color, clientX}) => {
-            const tile = new OffscreenCanvas(80, 60)
-            const context = tile.getContext('2d')
-            context.fillStyle = color
-            context.fillRect(0, 0, 80, 60)
-            const dataTransfer = new DataTransfer()
-            dataTransfer.items.add(new File([await tile.convertToBlob()], 'tile.png', {type: 'image/png'}))
-            element.dispatchEvent(new DragEvent('drop', {dataTransfer, clientX, clientY: 260}))
-        }, {color, clientX})
-
+        await dropTile(canvas, color, clientX)
         await page.locator('.canvas-objects button').waitFor()
         await page.keyboard.press('r')
         await drag(page, [340, 140], [565, 345])

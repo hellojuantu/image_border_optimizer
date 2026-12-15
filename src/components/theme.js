@@ -1,5 +1,11 @@
 const darkFilter = 'invert(93%) hue-rotate(180deg)'
 
+export function isDarkColor(color) {
+    const rgb = parseInt(color.slice(1), 16)
+    const brightness = (rgb >> 16) * .299 + (rgb >> 8 & 255) * .587 + (rgb & 255) * .114
+    return brightness < 150
+}
+
 export function applyTheme(scene, theme) {
     const root = document.documentElement
     if (root.dataset.theme !== theme) {
@@ -23,5 +29,6 @@ export function applyCanvasTheme(context, panel, wrapper) {
     }
 
     wrapper?.style.setProperty('--ink-filter', filter)
+    wrapper?.classList.toggle('light-dots', panel.paper.grid && isDarkColor(panel.paper.color))
     return panel.paper.color
 }

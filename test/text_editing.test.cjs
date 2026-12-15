@@ -161,6 +161,45 @@ for (const {shape, position} of cartesian({
     })
 }
 
+for (const {target, modifier} of cartesian({
+    target: ['Text', 'Shape label'],
+    modifier: ['Control', 'Meta'],
+})) {
+    test(`held Enter never reopens or overwrites ${target} after ${modifier}+Enter`, async t => {
+        const page = await editor(t)
+        const input = page.getByRole('textbox', {name: target, exact: true})
+        const {keyboard} = page
+        if (target === 'Text') {
+            await page.mouse.dblclick(440, 210)
+        } else {
+            await keyboard.press('r')
+            await drag(page, [320, 160], [560, 410])
+            await keyboard.press('Enter')
+        }
+
+        await input.fill('Original')
+        await keyboard.down(modifier)
+        await keyboard.down('Enter')
+        await keyboard.down('Enter')
+        assert.ok(await input.isHidden())
+        await keyboard.up(modifier)
+        await keyboard.down('Enter')
+        await keyboard.up('Enter')
+        assert.ok(await input.isHidden())
+        await keyboard.down('Enter')
+        await keyboard.down('Enter')
+        await keyboard.up('Enter')
+        assert.equal(await input.innerText(), 'Original')
+        await keyboard.press('ArrowRight')
+        await keyboard.down('Enter')
+        await keyboard.down('Enter')
+        await keyboard.up('Enter')
+        await keyboard.type('Last')
+        await keyboard.press('Escape')
+        assert.deepEqual(await page.locator('.canvas-objects button').allTextContents(), ['Original\n\nLast'])
+    })
+}
+
 for (const {composition, submit} of cartesian({
     composition: [{text: 'ka', result: 'かな'}, {text: 'kanji', result: '漢字'}],
     submit: ['Control+Enter', 'Meta+Enter'],
@@ -229,5 +268,57 @@ for (const {width, height} of cartesian({
         await page.mouse.click(720, 380)
         const drawn = await inkBounds(page, clip)
         assert.ok(drawn.every((value, index) => Math.abs(value - editing[index]) <= 2), JSON.stringify({editing, drawn}))
+    })
+}
+
+for (const {content, rotated} of cartesian({
+    content: ['TODO 明天记得把需求文档发给设计同事', '请确认所有待办事项后，再把文件发给负责人', 'ABCDE one-two-three-four-five-six'],
+    rotated: [false, true],
+})) {
+    test(`a label keeps its soft line breaks after editing [${content}, rotated=${rotated}]`, async t => {
+        const page = await editor(t)
+        await page.keyboard.press('r')
+        await drag(page, [380, 200], [600, 360])
+        if (rotated) {
+            await drag(page, [490, 176], [594, 280])
+        }
+
+        await page.keyboard.press('Enter')
+        const field = page.locator('#id-text')
+        await field.fill(content)
+        await field.press('End')
+        const upright = {x: 385, y: 205, width: 210, height: 150}
+        const clip = rotated ? {x: 415, y: 175, width: 150, height: 210} : upright
+        const editing = await inkBounds(page, clip)
+        await page.mouse.click(900, 500)
+        const drawn = await inkBounds(page, clip)
+        assert.ok(drawn.every((value, i) => Math.abs(value - editing[i]) <= 2), JSON.stringify({editing, drawn}))
+        assert.equal((await boardPanel(page)).layers[0].label.text, content)
+    })
+}
+
+for (const {content, bound} of cartesian({
+    content: ['A\tB\tC\tD', 'שלום\t12!'],
+    bound: [false, true],
+})) {
+    test(`text keeps tab spacing and source on commit [${content}, bound=${bound}]`, async t => {
+        const page = await editor(t)
+        if (bound) {
+            await page.keyboard.press('r')
+            await drag(page, [380, 200], [600, 360])
+            await page.keyboard.press('Enter')
+        } else {
+            await page.mouse.dblclick(400, 280)
+        }
+
+        await page.keyboard.insertText(content)
+        await page.locator('#id-text').press('End')
+        const clip = {x: 385, y: 205, width: 210, height: 150}
+        const editing = await inkBounds(page, clip)
+        await page.mouse.click(900, 500)
+        const drawn = await inkBounds(page, clip)
+        assert.ok(drawn.every((value, i) => Math.abs(value - editing[i]) <= 2), JSON.stringify({editing, drawn}))
+        const [layer] = (await boardPanel(page)).layers
+        assert.equal((layer.label ?? layer).text, content)
     })
 }

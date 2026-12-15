@@ -3,6 +3,7 @@ import {GenComponent} from '@inktack/gen-optimizer'
 import {EyeDropper} from './eye_dropper'
 import {icon} from './icons'
 import {colorFamilies, pinColor, topPicks} from './palette'
+import {isDarkColor} from './theme'
 
 import '../public/css/color_picker.css'
 
@@ -17,9 +18,7 @@ function isClear(color) {
 }
 
 function Swatch({color, label, shortcut, pressed, choose}) {
-    const rgb = parseInt(color.slice(1), 16)
-    const brightness = (rgb >> 16) * .299 + (rgb >> 8 & 255) * .587 + (rgb & 255) * .114
-    const dark = !isClear(color) && brightness < 150
+    const dark = !isClear(color) && isDarkColor(color)
     return (
         <button type="button" className="swatch" style={{'--ink': color, color: dark ? 'white' : '#17171b'}}
             value={color} aria-pressed={pressed} aria-label={label} title={label + ' · ' + shortcut}

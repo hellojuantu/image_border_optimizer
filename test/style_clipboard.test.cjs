@@ -141,3 +141,32 @@ for (const {shape, opacity} of cartesian({
         assert.deepEqual(await layers(page), [image, {...target, color: image.color, opacity: opacity || target.opacity}])
     })
 }
+
+for (const {opacity, shape} of cartesian({
+    opacity: [100, 0],
+    shape: ['r', 'l'],
+})) {
+    test(`a clear borderless image preserves ink on mixed text and ${shape} [${opacity}%]`, async t => {
+        const page = await editor(t)
+        await page.keyboard.press(shape)
+        await drag(page, [350, 180], [550, 240])
+        await page.keyboard.press('t')
+        await page.mouse.click(350, 400)
+        await page.locator('#id-text').fill('Note')
+        await page.keyboard.press('Escape')
+        await page.locator('#layer-upload').setInputFiles('test/fixtures/tile.png')
+        await page.locator('.canvas-objects button').first().getByText('tile.png').waitFor()
+        await button(page, 'Stroke color').click()
+        await page.keyboard.press('q')
+        await page.keyboard.press('Escape')
+        await page.getByLabel('Opacity').fill(String(opacity))
+        await page.locator('#id-canvas').focus()
+        await page.keyboard.press('Control+Alt+c')
+        await page.keyboard.press('Control+a')
+        const original = await layers(page)
+        assert.equal(original[0].color, 'transparent')
+        assert.equal(original[0].border, 0)
+        await page.keyboard.press('Control+Alt+v')
+        assert.deepEqual(await layers(page), original)
+    })
+}

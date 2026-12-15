@@ -55,6 +55,47 @@ for (const {member, label} of cartesian({
     })
 }
 
+for (const {outline, grouped} of cartesian({
+    outline: ['r', 'o'],
+    grouped: [false, true],
+})) {
+    test(`double-click edits visible text through a hollow group [outline=${outline}, grouped=${grouped}]`, async t => {
+        const page = await editor(t)
+        const input = page.locator('#id-text')
+        await page.mouse.dblclick(340, 220)
+        await input.fill('Visible')
+        await input.press('Escape')
+        if (grouped) {
+            await page.keyboard.press('r')
+            await drag(page, [875, 180], [975, 260])
+            await page.keyboard.press('Control+a')
+            await page.keyboard.press('Control+g')
+        }
+
+        await page.keyboard.press(outline)
+        await drag(page, [300, 160], [500, 300])
+        await page.keyboard.press('r')
+        await drag(page, [600, 160], [800, 300])
+        await page.locator('#id-canvas').click({position: {x: 300, y: 230}, modifiers: ['Shift']})
+        await page.keyboard.press('Control+g')
+        await page.keyboard.press('Escape')
+        await page.mouse.click(360, 230)
+        const before = await layers(page)
+        if (grouped) {
+            await page.mouse.dblclick(360, 230)
+            assert.ok(await input.isHidden())
+            assert.deepEqual(await page.locator('.canvas-objects button[aria-pressed=true]').allTextContents(), ['Visible'])
+        }
+
+        await page.mouse.dblclick(360, 230)
+        assert.equal(await input.innerText(), 'Visible')
+        await input.fill('Edited')
+        await input.press('Escape')
+        before.at(-1).text = 'Edited'
+        assert.deepEqual(await layers(page), before)
+    })
+}
+
 const members = [
     {left: 320, sibling: 500, siblingIndex: 0},
     {left: 500, sibling: 320, siblingIndex: 1},

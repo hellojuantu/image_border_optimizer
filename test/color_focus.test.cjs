@@ -551,3 +551,86 @@ for (const {theme, outcome} of cartesian({
         await menu.waitFor()
     })
 }
+
+for (const {target, deviceScaleFactor} of cartesian({
+    target: ['new text', 'existing text', 'shape label'],
+    deviceScaleFactor: [1, 2],
+})) {
+    test(`the eyedropper samples the current editing overlay [${target}, ${deviceScaleFactor}x]`, async t => {
+        const page = await editor(t, null, {deviceScaleFactor})
+        if (target === 'shape label') {
+            await page.keyboard.press('r')
+            await drag(page, [260, 180], [480, 320])
+            await page.mouse.dblclick(370, 250)
+        } else {
+            await page.keyboard.press('t')
+            await page.mouse.click(350, 250)
+            if (target === 'existing text') {
+                await page.keyboard.type('A')
+                await page.keyboard.press('Escape')
+                await page.mouse.dblclick(355, 250)
+            }
+        }
+
+        const input = page.locator('#id-text')
+        await input.fill('████')
+        const box = await input.boundingBox()
+        const x = Math.round(box.x + box.width / 2 + 5)
+        const y = Math.round(box.y + box.height / 2)
+        await page.getByLabel('Text color').click()
+        await page.keyboard.press('i')
+        await page.mouse.move(x, y)
+        assert.equal(await page.locator('.eye-dropper-preview').innerText(), '#1E1E1E')
+        await page.mouse.click(x, y)
+        assert.equal(await input.evaluate(node => getComputedStyle(node).color), 'rgb(30, 30, 30)')
+        await page.keyboard.press('Escape')
+        await page.keyboard.press('Escape')
+        assert.ok(await page.locator('#id-text:focus').isVisible())
+        assert.equal(await input.innerText(), '████')
+    })
+}
+
+for (const {content, button} of cartesian({
+    content: [{type: 'text/plain', hex: '#1e1e1e'}, {type: 'image/png', hex: '#c82255'}],
+    button: ['left', 'right'],
+})) {
+    test(`the eyedropper refreshes after a delayed paste [${content.type}, ${button}]`, async t => {
+        const page = await editor(t, () => {
+            navigator.clipboard.read = () => new Promise(resolve => {
+                window.finishPaste = type => resolve([{
+                    types: [type],
+                    getType() {
+                        if (type === 'text/plain') {
+                            return new Blob(['████'])
+                        }
+
+                        const tile = new OffscreenCanvas(80, 60)
+                        const context = tile.getContext('2d')
+                        context.fillStyle = '#c82255'
+                        context.fillRect(0, 0, 80, 60)
+                        return tile.convertToBlob()
+                    },
+                }])
+            })
+        })
+
+        await page.keyboard.press('r')
+        await drag(page, [120, 200], [275, 305])
+        await page.mouse.click(400, 350, {button: 'right'})
+        await page.getByRole('menuitem', {name: 'Paste', exact: true}).click()
+        await page.mouse.click(180, 200)
+        const stroke = page.getByLabel('Stroke color')
+        await stroke.click()
+        await page.keyboard.press('i')
+        const lens = page.locator('.eye-dropper-preview')
+        await page.mouse.move(410, 360)
+        assert.equal(await lens.innerText(), '#FFFFFF')
+        await page.evaluate(type => window.finishPaste(type), content.type)
+        await page.locator('.canvas-objects button').nth(1).waitFor()
+        await page.locator('#app[aria-busy=false]').waitFor({state: 'attached'})
+        await page.mouse.move(412, 360)
+        assert.equal(await lens.innerText(), content.hex.toUpperCase())
+        await page.mouse.click(410, 360, {button})
+        assert.equal(await stroke.getAttribute('value'), content.hex)
+    })
+}

@@ -217,6 +217,48 @@ const resizeKeyboard = (page, height, offsetTop) => page.evaluate(([height, offs
     view.dispatchEvent(new Event('resize'))
 }, [height, offsetTop])
 
+for (const {screen, x} of cartesian({
+    screen: ['landscape', 'keyboard', 'portrait'],
+    x: [260, 310],
+})) {
+    test(`typing at the bottom keeps the caret visible and the canvas tappable [${screen}, ${x}]`, async t => {
+        const page = await phone(t)
+        await tap(page, 'Text')
+        await page.touchscreen.tap(x, 702)
+        await page.keyboard.type('Draft')
+        if (screen === 'landscape') {
+            await page.setViewportSize({width: 844, height: 390})
+            await page.waitForFunction(() => document.getElementById('id-canvas').clientWidth === 844)
+        } else if (screen === 'keyboard') {
+            await resizeKeyboard(page, 420, 75)
+        }
+
+        const checkCaret = async () => {
+            assert.ok(await page.locator('#id-text').evaluate(input => {
+                const caret = getSelection().getRangeAt(0).getBoundingClientRect()
+                const {height, offsetTop} = visualViewport
+                return input === document.activeElement && caret.top >= offsetTop && caret.bottom <= offsetTop + height
+                    && input.contains(document.elementFromPoint(caret.x - 2, caret.y + caret.height / 2))
+            }))
+        }
+
+        await checkCaret()
+        for (let i = 0; i < 8; i++) {
+            await page.keyboard.press('Enter')
+            await page.keyboard.type('abc')
+        }
+
+        await checkCaret()
+        const canvas = await page.locator('#id-canvas').boundingBox()
+        assert.deepEqual([canvas.x, canvas.y], [0, 0])
+        await page.touchscreen.tap(130, 180)
+        await page.locator('#id-text').waitFor({state: 'detached'})
+        const [layer] = (await boardPanel(page)).layers
+        assert.equal(layer.text, 'Draft' + '\nabc'.repeat(8))
+        assert.equal(layer.x, x)
+    })
+}
+
 for (const {height, offset} of cartesian({
     height: [190, 230],
     offset: [110, 75],

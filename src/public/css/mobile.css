@@ -11,6 +11,10 @@
         grid-template-columns: minmax(0, 1fr);
     }
 
+    .board #id-canvas-wrapper {
+        overflow: clip;
+    }
+
     .home .toolbar {
         grid-template-columns: auto 1fr auto;
         height: var(--top);

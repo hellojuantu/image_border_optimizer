@@ -32,7 +32,8 @@ export function pasteStyle(shape, style) {
             continue
         }
 
-        if (key === 'opacity' && style.opacity === 0 && style.fromImage && !shape.image) {
+        if (style.fromImage && !shape.image && ((key === 'opacity' && style.opacity === 0)
+            || (key === 'color' && style.color === 'transparent' && style.border === 0))) {
             continue
         }
 
