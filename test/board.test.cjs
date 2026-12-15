@@ -546,3 +546,27 @@ for (const {colorScheme, checked} of cartesian({
         assert.equal(await grid.getAttribute('aria-checked'), String(!checked))
     })
 }
+
+for (const {modifier, axis, shiftKey} of cartesian({
+    modifier: ['metaKey', 'ctrlKey'],
+    axis: ['x', 'y'],
+    shiftKey: [true, false],
+})) {
+    test(`wheel mappings preserve the scroll axis [${modifier}, ${axis}, shift=${shiftKey}]`, async t => {
+        const page = await editor(t)
+        const deltaX = axis === 'x' ? 48 : 0
+        const deltaY = axis === 'y' ? 48 : 0
+        const options = {deltaX, deltaY, shiftKey, [modifier]: true, clientX: 440, clientY: 200}
+        await page.locator('#id-canvas').dispatchEvent('wheel', options)
+        if (!shiftKey && deltaY) {
+            assert.ok(Number(await zoomPercent(page)) < 100)
+            return
+        }
+
+        assert.equal(await zoomPercent(page), '100')
+        await page.keyboard.press('r')
+        await drag(page, [400, 200], [500, 280])
+        const [box] = (await boardPanel(page)).layers
+        assert.deepEqual([box.x, box.y], shiftKey ? [400, 248] : [448, 200])
+    })
+}

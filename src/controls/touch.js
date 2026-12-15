@@ -116,11 +116,11 @@ export function bindTouch(viewport) {
             return
         }
 
-        page.setZoom(Math.round(anchor.zoom * distance / anchor.distance))
+        page.setZoom(Math.round(anchor.zoom * distance / anchor.distance), {viewOnly: true})
         const {view} = page.panel
         view.x = anchor.x - x * 100 / view.zoom
         view.y = anchor.y - y * 100 / view.zoom
-        viewport.refresh()
+        viewport.refresh({viewOnly: true})
     }, {capture: true})
 
     function reset() {

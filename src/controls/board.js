@@ -310,25 +310,40 @@ export default class Viewport {
             return
         }
 
-        if (event.ctrlKey || event.metaKey) {
+        const {deltaX, deltaY, shiftKey} = event
+        if (!deltaX && !deltaY) {
+            return
+        }
+
+        const primary = event.ctrlKey || event.metaKey
+        if (primary && !shiftKey && deltaY) {
             const rect = this.area.getBoundingClientRect()
-            this.zoomAt(zoomStep(Math.exp(-event.deltaY * 0.005)), {
+            this.zoomAt(zoomStep(Math.exp(-deltaY * 0.005)), {
                 x: event.clientX - rect.left,
                 y: event.clientY - rect.top,
             }, {viewOnly: true})
-        } else {
-            const {view} = this.page.panel
-            let distance = 1
-            if (event.deltaMode === WheelEvent.DOM_DELTA_LINE) {
-                distance = 16
-            } else if (event.deltaMode === WheelEvent.DOM_DELTA_PAGE) {
-                distance = this.area.clientHeight
-            }
 
-            view.x += (event.deltaX || (event.shiftKey ? event.deltaY : 0)) * distance / scale()
-            view.y += (event.shiftKey ? 0 : event.deltaY) * distance / scale()
-            this.refresh({viewOnly: true})
+            return
         }
+
+        let distance = 1
+        if (event.deltaMode === WheelEvent.DOM_DELTA_LINE) {
+            distance = 16
+        } else if (event.deltaMode === WheelEvent.DOM_DELTA_PAGE) {
+            distance = this.area.clientHeight
+        }
+
+        const {view} = this.page.panel
+        const step = distance / scale()
+        if (shiftKey) {
+            const axis = primary ? 'y' : 'x'
+            view[axis] += (deltaY || deltaX) * step
+        } else {
+            view.x += deltaX * step
+            view.y += deltaY * step
+        }
+
+        this.refresh({viewOnly: true})
     }
 
     centerItem(width, height) {
