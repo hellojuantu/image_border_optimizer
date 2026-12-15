@@ -22,13 +22,16 @@ async function checkFieldFocus(input) {
 
 const colorSchemes = ['light', 'dark']
 
-for (const colorScheme of colorSchemes) {
-    test(colorScheme + ' keeps the board clear until a tool or selection needs the right inspector', async t => {
+for (const {colorScheme, tool} of cartesian({
+    colorScheme: colorSchemes,
+    tool: ['r', 'o'],
+})) {
+    test(`${colorScheme} keeps the board clear until a tool or selection needs the right inspector [${tool}]`, async t => {
         const page = await editor(t)
         await page.emulateMedia({colorScheme})
         const inspector = page.locator('.attr-container')
         assert.ok(await inspector.isHidden())
-        await page.keyboard.press('r')
+        await page.keyboard.press(tool)
         await drag(page, [330, 210], [450, 320])
         const box = await inspector.boundingBox()
         assert.equal(box.x + box.width, page.viewportSize().width - 16)
@@ -36,8 +39,13 @@ for (const colorScheme of colorSchemes) {
         await page.keyboard.press('Escape')
         assert.ok(await inspector.isHidden())
     })
+}
 
-    test(colorScheme + ' returns focus after Escape and highlights the font stepper as a unit', async t => {
+for (const {colorScheme, entry} of cartesian({
+    colorScheme: colorSchemes,
+    entry: [{key: 'ArrowDown', command: 'in'}, {key: 'ArrowUp', command: 'reset'}],
+})) {
+    test(`${colorScheme} returns focus after Escape and highlights the font stepper as a unit [${entry.key}]`, async t => {
         const page = await editor(t)
         await page.emulateMedia({colorScheme})
         await page.keyboard.press('r')
@@ -45,7 +53,8 @@ for (const colorScheme of colorSchemes) {
         await page.getByTitle('Minimap').click()
         const zoom = page.locator('[data-zoom-menu]')
         const idle = await style(zoom)
-        await zoom.press('ArrowDown')
+        await zoom.press(entry.key)
+        await page.locator(`[data-zoom=${entry.command}]:focus`).waitFor()
         await page.keyboard.press('Escape')
         assert.ok(await zoom.evaluate(button => button === document.activeElement))
         assert.deepEqual(await style(zoom), idle)
@@ -107,8 +116,11 @@ for (const {colorScheme, control} of cartesian({
     })
 }
 
-for (const colorScheme of colorSchemes) {
-    test(colorScheme + ' link and search fields keep their fill on focus and zoom frames the percent sign', async t => {
+for (const {colorScheme, width} of cartesian({
+    colorScheme: colorSchemes,
+    width: [390, 700],
+})) {
+    test(`${colorScheme} link and search fields keep their fill on focus and zoom frames the percent sign [${width}px]`, async t => {
         const page = await editor(t, null, {colorScheme})
         await page.locator('#layer-upload').setInputFiles('test/fixtures/tile.png')
         await page.getByRole('button', {name: 'Add link'}).click()
@@ -122,7 +134,7 @@ for (const colorScheme of colorSchemes) {
         await checkFieldFocus(page.getByRole('searchbox'))
 
         await page.keyboard.press('Escape')
-        await page.setViewportSize({width: 390, height: 844})
+        await page.setViewportSize({width, height: 844})
         const zoom = page.getByLabel('Zoom percentage')
         await zoom.focus()
         assert.equal((await style(zoom)).backgroundColor, 'rgba(0, 0, 0, 0)')

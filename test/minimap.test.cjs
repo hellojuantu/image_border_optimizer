@@ -2,7 +2,7 @@ const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
 const {cartesian} = require('../test-support/cartesian.cjs')
-const {saveCanvasPng, boardPanel, editor, drag, zoomAction} = require('../test-support/editor.cjs')
+const {saveCanvasPng, boardPanel, editor, drag, setZoom, zoomAction} = require('../test-support/editor.cjs')
 
 const toggle = page => page.getByRole('button', {name: 'Minimap', exact: true})
 const viewport = page => page.locator('.minimap-viewport')
@@ -40,37 +40,42 @@ async function boardInk(page) {
     })
 }
 
-test('the map sits above zoom, reserves space for layers and yields Escape to an open menu', async t => {
-    const page = await editor(t)
-    await rectangle(page)
-    const map = page.locator('.minimap')
-    assert.ok(await map.isHidden())
-    await toggle(page).click()
-    assert.equal(await toggle(page).getAttribute('aria-pressed'), 'true')
-    for (const width of [1280, 701]) {
-        await page.setViewportSize({width, height: 600})
-        const box = await map.boundingBox()
-        const tools = await page.locator('.view-controls').boundingBox()
-        assert.equal(box.x, tools.x)
-        assert.ok(box.y + box.height < tools.y)
-        assert.equal(await page.locator('.canvas-panel').count(), 0)
-    }
+for (const {widths, height} of cartesian({
+    widths: [[1280, 701], [931, 930]],
+    height: [600, 500],
+})) {
+    test(`the map sits above zoom, reserves space for layers and yields Escape to an open menu [width ${widths.join('→')}, height ${height}]`, async t => {
+        const page = await editor(t)
+        await rectangle(page)
+        const map = page.locator('.minimap')
+        assert.ok(await map.isHidden())
+        await toggle(page).click()
+        assert.equal(await toggle(page).getAttribute('aria-pressed'), 'true')
+        for (const width of widths) {
+            await page.setViewportSize({width, height})
+            const box = await map.boundingBox()
+            const tools = await page.locator('.view-controls').boundingBox()
+            assert.equal(box.x, tools.x)
+            assert.ok(box.y + box.height < tools.y)
+            assert.equal(await page.locator('.canvas-panel').count(), 0)
+        }
 
-    await page.locator('[data-zoom-menu]').click()
-    await page.keyboard.press('Escape')
-    assert.ok(await map.isVisible())
-    await page.getByRole('button', {name: 'Main menu'}).click()
-    await page.keyboard.press('Escape')
-    assert.ok(await map.isVisible())
-    await page.keyboard.press('Escape')
-    assert.ok(await map.isHidden())
-    assert.equal(await toggle(page).getAttribute('aria-pressed'), 'false')
-    await toggle(page).click()
-    await toggle(page).click()
-    assert.ok(await map.isHidden())
-    await page.setViewportSize({width: 390, height: 844})
-    assert.ok(await toggle(page).isHidden())
-})
+        await page.locator('[data-zoom-menu]').click()
+        await page.keyboard.press('Escape')
+        assert.ok(await map.isVisible())
+        await page.getByRole('button', {name: 'Main menu'}).click()
+        await page.keyboard.press('Escape')
+        assert.ok(await map.isVisible())
+        await page.keyboard.press('Escape')
+        assert.ok(await map.isHidden())
+        assert.equal(await toggle(page).getAttribute('aria-pressed'), 'false')
+        await toggle(page).click()
+        await toggle(page).click()
+        assert.ok(await map.isHidden())
+        await page.setViewportSize({width: 390, height: 844})
+        assert.ok(await toggle(page).isHidden())
+    })
+}
 
 for (const {axis, distance} of cartesian({
     axis: [
@@ -113,44 +118,60 @@ for (const {axis, distance} of cartesian({
     })
 }
 
-test('dragging the viewport tracks pointer movement and idle hover leaves the overview alone', async t => {
-    const page = await editor(t)
-    await rectangle(page)
-    await toggle(page).click()
-    const box = await viewport(page).boundingBox()
-    const x = box.x + box.width / 2, y = box.y + box.height / 2
-    await page.mouse.move(x, y)
-    await page.mouse.down()
-    await page.mouse.move(x + 24, y, {steps: 4})
-    await page.evaluate(() => new Promise(requestAnimationFrame))
-    const moved = await viewport(page).boundingBox()
-    assert.ok(Math.abs(moved.x - box.x - 24) < 1)
-    await page.mouse.up()
-    await page.mouse.click(520, 280)
-    assert.equal(await page.locator('.canvas-objects button').getAttribute('aria-pressed'), 'true')
-    assert.equal((await boardPanel(page)).layers[0].x, 630)
-    const canvas = page.locator('.minimap canvas')
-    await canvas.evaluate(async element => {
-        await new Promise(requestAnimationFrame)
-        const context = element.getContext('2d')
-        context.fillStyle = '#00ff00'
-        context.fillRect(0, 0, 1, 1)
+for (const {axis, distance} of cartesian({
+    axis: ['x', 'y'],
+    distance: [24, -24],
+})) {
+    test(`dragging the viewport tracks pointer movement and idle hover leaves the overview alone [${axis}=${distance}px]`, async t => {
+        const page = await editor(t)
+        await rectangle(page)
+        await toggle(page).click()
+        const box = await viewport(page).boundingBox()
+        const x = box.x + box.width / 2, y = box.y + box.height / 2
+        const horizontal = axis === 'x'
+        const dx = horizontal ? distance : 0
+        const dy = horizontal ? 0 : distance
+        await page.mouse.move(x, y)
+        await page.mouse.down()
+        await page.mouse.move(x + dx, y + dy, {steps: 4})
+        await page.evaluate(() => new Promise(requestAnimationFrame))
+        const moved = await viewport(page).boundingBox()
+        assert.ok(Math.abs(moved.x - box.x - dx) < 1)
+        assert.ok(Math.abs(moved.y - box.y - dy) < 1)
+        await page.mouse.up()
+        const {width, height} = page.viewportSize()
+        await page.mouse.click(687 - Math.round(dx * width / box.width), 280 - Math.round(dy * height / box.height))
+        assert.equal(await page.locator('.canvas-objects button').getAttribute('aria-pressed'), 'true')
+        assert.equal((await boardPanel(page)).layers[0].x, 630)
+        const canvas = page.locator('.minimap canvas')
+        await canvas.evaluate(async element => {
+            await new Promise(requestAnimationFrame)
+            const context = element.getContext('2d')
+            context.fillStyle = '#00ff00'
+            context.fillRect(0, 0, 1, 1)
+        })
+
+        await page.mouse.move(640, 440, {steps: 10})
+        assert.deepEqual(await canvas.evaluate(element => Array.from(element.getContext('2d').getImageData(0, 0, 1, 1).data)), [0, 255, 0, 255])
     })
+}
 
-    await page.mouse.move(640, 440, {steps: 10})
-    assert.deepEqual(await canvas.evaluate(element => Array.from(element.getContext('2d').getImageData(0, 0, 1, 1).data)), [0, 255, 0, 255])
-})
-
-test('the overview follows the active board and its image layers and is released with its scene', async t => {
-    const page = await editor(t)
-    await toggle(page).click()
-    assert.equal(await boardInk(page), null)
-    await page.locator('#layer-upload').setInputFiles('test/fixtures/tile.png')
-    await page.locator('.canvas-objects button').waitFor()
-    assert.ok(await boardInk(page))
-    await page.keyboard.press('Control+z')
-    assert.equal(await boardInk(page), null)
-    await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide', {persisted: false})))
-    assert.equal(await page.locator('.minimap').count(), 0)
-    assert.equal(await page.locator('[data-minimap]').count(), 0)
-})
+for (const {zoom, deviceScaleFactor} of cartesian({
+    zoom: [100, 200],
+    deviceScaleFactor: [1, 2],
+})) {
+    test(`the overview follows the active board and its image layers and is released with its scene [${zoom}%, DPR ${deviceScaleFactor}]`, async t => {
+        const page = await editor(t, null, {deviceScaleFactor})
+        await setZoom(page, zoom)
+        await toggle(page).click()
+        assert.equal(await boardInk(page), null)
+        await page.locator('#layer-upload').setInputFiles('test/fixtures/tile.png')
+        await page.locator('.canvas-objects button').waitFor()
+        assert.ok(await boardInk(page))
+        await page.keyboard.press('Control+z')
+        assert.equal(await boardInk(page), null)
+        await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide', {persisted: false})))
+        assert.equal(await page.locator('.minimap').count(), 0)
+        assert.equal(await page.locator('[data-minimap]').count(), 0)
+    })
+}

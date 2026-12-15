@@ -21,14 +21,20 @@ for (const {width, height} of cartesian({
     })
 }
 
-test('empty board guidance stays centered and clear of the toolbar', async t => {
-    const page = await editor(t)
-    for (const width of [1011, 1080, 1081, 1440]) {
-        await page.setViewportSize({width, height: 800})
-        const logo = await page.locator('.welcome .ink-logo').boundingBox()
-        const tools = await page.locator('.tools').boundingBox()
-        assert.equal(await page.locator('.welcome > :not(.welcome-content)').count(), 0)
-        assert.ok(Math.abs(logo.x + logo.width / 2 - width / 2) < 1)
-        assert.ok(logo.y > tools.y + tools.height)
-    }
-})
+const desktopWidths = [1011, 1080, 1081, 1440]
+for (const {widths, height} of cartesian({
+    widths: [desktopWidths, [...desktopWidths].reverse()],
+    height: [460, 800],
+})) {
+    test(`empty board guidance stays centered and clear of the toolbar [${widths.join('→')}, height=${height}]`, async t => {
+        const page = await editor(t)
+        for (const width of widths) {
+            await page.setViewportSize({width, height})
+            const logo = await page.locator('.welcome .ink-logo').boundingBox()
+            const tools = await page.locator('.tools').boundingBox()
+            assert.equal(await page.locator('.welcome > :not(.welcome-content)').count(), 0)
+            assert.ok(Math.abs(logo.x + logo.width / 2 - width / 2) < 1)
+            assert.ok(logo.y > tools.y + tools.height)
+        }
+    })
+}
