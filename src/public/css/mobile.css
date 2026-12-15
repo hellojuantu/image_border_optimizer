@@ -118,7 +118,7 @@
         display: flex;
         align-items: center;
         padding-right: 8px;
-        border: 0;
+        border-radius: 6px;
         gap: 1px;
     }
 

@@ -24,6 +24,7 @@ node --test .agent/skills/editor-ui/layout.test.cjs
 
 ## Gotchas
 
+- In each theme, focus **Font size** and the phone's **Zoom percentage**. The outline should enclose the whole control, including the step buttons or percentage sign. **Find on canvas** and the image link **URL** field should keep their fill as focus moves. Submit an invalid URL to check the error border.
 - Block local storage before opening the editor. **Light** and **Dark** should still work for the session. Browsers without canvas filter support keep the original paper and ink together on canvases containing images.
 - At widths of 1280, 701, 390 and 320 px check that **Theme** and [Background](main-menu.md) have equal control sizes, aligned labels and an 8 px gap between rows. Check both grid thumb positions in each appearance.
 - Open **Release flow** at 1280 × 500 and scroll to the bottom of the inspector. Check the action buttons in both themes. In forced colors check that the scrollbar remains visible.

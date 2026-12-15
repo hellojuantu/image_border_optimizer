@@ -366,7 +366,7 @@ input[type=number]::-webkit-outer-spin-button {
     height: var(--control-height);
     font: inherit;
     font-variant-numeric: tabular-nums;
-    background: #f6f6f7;
+    background: var(--control-bg);
     border: 1px solid var(--line);
     border-radius: 6px;
     color: inherit;
@@ -379,7 +379,7 @@ input[type=number]::-webkit-outer-spin-button {
         outline: none;
     }
 
-    [data-navigating] :is(button, a):focus-visible:not(.primary, .danger, .ink-palette button, dialog [aria-pressed], .gen-attribute [aria-pressed]) {
+    [data-navigating] :is(button, a):focus-visible:not(.primary, .danger, .dropper, .ink-palette button, dialog [aria-pressed], .gen-attribute [aria-pressed]) {
         background-color: var(--active-bg);
         color: var(--accent);
     }
@@ -395,9 +395,36 @@ input[type=number]::-webkit-outer-spin-button {
         outline-offset: 1px;
     }
 
-    :is(.gen-input, footer input, .color-picker input[type=text]):focus {
-        background-color: color-mix(in srgb, var(--active-bg) 65%, white);
+    input::placeholder {
+        color: var(--muted);
+        opacity: 1;
+    }
+
+    input::selection {
+        color: var(--surface, white);
+        background: var(--accent);
+    }
+
+    input:focus {
         caret-color: var(--accent);
+    }
+
+    .gen-input:where(:focus) {
+        border-color: var(--accent);
+    }
+
+    .gen-input:where(:user-invalid) {
+        border-color: var(--danger, #c53030);
+    }
+
+    .font-stepper:has(input:focus), #zoom-options label:focus-within {
+        outline: 1px solid var(--accent);
+        outline-offset: -1px;
+    }
+
+    .font-stepper:has(input:invalid), #zoom-options label:has(input:invalid) {
+        outline: 1px solid var(--danger, #c53030);
+        outline-offset: -1px;
     }
 
     [data-navigating] :is(.ink-palette button, .swatch):focus-visible {

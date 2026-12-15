@@ -154,9 +154,13 @@
     height: 18px;
 }
 
-.hex-input .dropper:hover {
+.hex-input .dropper:is(:hover, :focus-visible) {
     color: var(--accent);
-    background: var(--active-bg);
+}
+
+.hex-input .dropper:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -4px;
 }
 
 @media (max-width: 930px) {

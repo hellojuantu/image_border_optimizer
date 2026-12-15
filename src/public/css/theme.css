@@ -87,14 +87,6 @@
     background: #c6c3ff;
 }
 
-[data-theme=dark] :is(.gen-input, .color-picker input[type=text]) {
-    background-color: var(--control-bg);
-}
-
-[data-theme=dark] :is(.gen-input, .color-picker input[type=text]):focus {
-    background-color: var(--active-bg);
-}
-
 [data-theme=dark] .layer-menu button:enabled:is(:hover, :focus-visible) {
     background: var(--active-bg);
 }

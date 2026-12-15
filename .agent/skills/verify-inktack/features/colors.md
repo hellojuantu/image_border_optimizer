@@ -19,9 +19,10 @@ Press R for **Rectangle** and open the last swatch under **Stroke** or **Backgro
 5. On white paper open **Background**. Enter `#1234` and press Enter. The picker stays open and marks the field invalid. Click Yellow, press Shift+1 and confirm the first shade is `#fff9db`.
 6. On a rectangle, open the stroke picker and press C, then Shift+2. Press Right Arrow to reach the third yellow shade, `#ffd43b`. Press W for white, then V for orange. Expect the third orange shade, `#ffa94d`. Drag a shade onto a top pick, reload and check that the slot retained the color. The background picks stay unchanged.
 7. In Chrome, press I in the color grid to pick a screen color. The eyedropper icon sits in the center of its button. Escape cancels sampling. With the HEX field focused, shortcuts must leave typing alone.
+8. In both themes, focus **Hex code** and hover the eyedropper. The prefix, digits and button share one background. Select two digits and check that only those digits are highlighted. Type `zz` and check the outer border turns red. Enter `1e1e1e` and Tab to the eyedropper to check keyboard focus.
 
 ```sh
-node --test test/color_focus.test.cjs test/selection_style.test.cjs test/board.test.cjs
+node --test test/focus.test.cjs test/color_focus.test.cjs test/selection_style.test.cjs test/board.test.cjs
 ```
 
 ## Gotchas

@@ -9,6 +9,16 @@ async function style(locator) {
     })
 }
 
+async function checkFieldFocus(input) {
+    await input.waitFor()
+    const focused = await style(input)
+    await input.press('Tab')
+    const idle = await style(input)
+    assert.equal(focused.backgroundColor, idle.backgroundColor)
+    assert.notEqual(focused.borderColor, idle.borderColor)
+    return focused
+}
+
 for (const colorScheme of ['light', 'dark']) {
     test(colorScheme + ' keeps the board clear until a tool or selection needs the right inspector', async t => {
         const page = await editor(t)
@@ -24,7 +34,7 @@ for (const colorScheme of ['light', 'dark']) {
         assert.ok(await inspector.isHidden())
     })
 
-    test(colorScheme + ' returns focus after Escape without outlining zoom, history, menus or fields', async t => {
+    test(colorScheme + ' returns focus after Escape and highlights the font stepper as a unit', async t => {
         const page = await editor(t)
         await page.emulateMedia({colorScheme})
         await page.keyboard.press('r')
@@ -48,11 +58,66 @@ for (const colorScheme of ['light', 'dark']) {
 
         await page.keyboard.press('t')
         const size = page.getByLabel('Font size', {exact: true})
+        const stepper = page.locator('.font-stepper')
         const before = await style(size)
+        const idleStepper = await style(stepper)
         await size.click()
         const focused = await style(size)
+        assert.equal(focused.backgroundColor, 'rgba(0, 0, 0, 0)')
+        assert.notEqual((await style(stepper)).outlineStyle, idleStepper.outlineStyle)
         assert.equal(focused.outlineStyle, 'none')
         assert.equal(focused.borderColor, before.borderColor)
         assert.equal(focused.boxShadow, before.boxShadow)
+    })
+
+    test(colorScheme + ' HEX focus and sampling keep a continuous field background', async t => {
+        const page = await editor(t, null, {colorScheme})
+        await page.keyboard.press('r')
+        await page.getByRole('button', {name: 'Stroke color', exact: true}).click()
+        const field = page.locator('.hex-input')
+        const input = page.getByLabel('Hex color')
+        const dropper = page.getByRole('button', {name: 'Pick color from screen'})
+        const idle = await style(field)
+        await input.click()
+        await input.selectText()
+        const focused = await style(field)
+        assert.equal((await style(input)).backgroundColor, 'rgba(0, 0, 0, 0)')
+        assert.equal(focused.backgroundColor, idle.backgroundColor)
+        assert.notEqual(focused.borderColor, idle.borderColor)
+        if (await dropper.count()) {
+            await dropper.hover()
+            assert.equal((await style(dropper)).backgroundColor, 'rgba(0, 0, 0, 0)')
+            await input.press('Tab')
+            assert.ok(await dropper.evaluate(node => node === document.activeElement))
+            assert.equal((await style(dropper)).backgroundColor, 'rgba(0, 0, 0, 0)')
+            assert.notEqual((await style(dropper)).outlineStyle, 'none')
+        }
+
+        await input.fill('bad')
+        assert.equal(await input.getAttribute('aria-invalid'), 'true')
+        assert.notEqual((await style(field)).borderColor, focused.borderColor)
+        await input.fill('1e1e1e')
+        assert.equal((await style(field)).borderColor, focused.borderColor)
+    })
+
+    test(colorScheme + ' link and search fields keep their fill on focus and zoom frames the percent sign', async t => {
+        const page = await editor(t, null, {colorScheme})
+        await page.locator('#layer-upload').setInputFiles('test/fixtures/tile.png')
+        await page.getByRole('button', {name: 'Add link'}).click()
+        const url = page.getByLabel('URL', {exact: true})
+        const focused = await checkFieldFocus(url)
+        await url.fill('bad')
+        await url.press('Enter')
+        assert.notEqual((await style(url)).borderColor, focused.borderColor)
+        await page.getByRole('button', {name: 'Cancel'}).click()
+        await page.keyboard.press('Control+f')
+        await checkFieldFocus(page.getByRole('searchbox'))
+
+        await page.keyboard.press('Escape')
+        await page.setViewportSize({width: 390, height: 844})
+        const zoom = page.getByLabel('Zoom percentage')
+        await zoom.focus()
+        assert.equal((await style(zoom)).backgroundColor, 'rgba(0, 0, 0, 0)')
+        assert.notEqual((await style(page.locator('#zoom-options label'))).outlineStyle, 'none')
     })
 }
