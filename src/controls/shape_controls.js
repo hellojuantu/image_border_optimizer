@@ -421,7 +421,7 @@ export default class ShapeControls extends GenControls {
         return !!layers[tool] && tool !== 'pen' && !page.toolLocked
     }
 
-    finishGesture({shape, finish, resizing}, eventType = 'pointerup') {
+    finishGesture({shape, finish, resizing, endpoint}, eventType = 'pointerup') {
         this.rotation = null
         finish?.(eventType)
         if (resizing) {
@@ -446,6 +446,10 @@ export default class ShapeControls extends GenControls {
             }
 
             return
+        }
+
+        if (endpoint && eventType === 'pointerup') {
+            this.panel.shapes = this.selection.bindingOrder(shape)
         }
 
         shape.update()
@@ -642,7 +646,7 @@ export default class ShapeControls extends GenControls {
             }
 
             if (!items.has(this.shapes[index])) {
-                this.selection.moveLayer(shape, index)
+                this.panel.shapes = this.selection.layerOrder(shape, index)
             }
         }
 
@@ -721,7 +725,7 @@ export default class ShapeControls extends GenControls {
 
     draw() {
         const crop = this.crop
-        const {shapes} = this
+        const shapes = this.selection.bindingOrder(this.single)
         const view = this.canvasView()
         for (let i = shapes.length - 1; i >= 0; i--) {
             const shape = shapes[i]

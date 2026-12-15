@@ -465,12 +465,22 @@ export default class Selection {
         this.items = items
     }
 
-    moveLayer(shape, to) {
+    bindingOrder(arrow) {
+        const shapes = this.getShapes()
+        if (!arrow?.candidate) {
+            return shapes
+        }
+
+        const to = shapes.indexOf(arrow.candidate.binding.target)
+        return to < shapes.indexOf(arrow) ? this.layerOrder(arrow, to) : shapes
+    }
+
+    layerOrder(shape, to) {
         const shapes = this.getShapes()
         const from = shapes.indexOf(shape)
         const target = shapes[to]
         if (shape.locked || from < 0 || !target || !this.contains(target) || this.groupKey(target) === this.groupKey(shape)) {
-            return false
+            return shapes
         }
 
         const members = shapes.filter(item => this.groupKey(item) === this.groupKey(shape))
@@ -478,8 +488,7 @@ export default class Selection {
         const inTarget = item => this.groupKey(item) === this.groupKey(target)
         const index = from < to ? rest.findLastIndex(inTarget) + 1 : rest.findIndex(inTarget)
         rest.splice(index, 0, ...members)
-        shapes.splice(0, shapes.length, ...rest)
-        return true
+        return rest
     }
 }
 

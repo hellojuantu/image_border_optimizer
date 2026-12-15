@@ -26,6 +26,7 @@ node --test .agent/skills/verify-inktack/geometry.test.cjs .agent/skills/verify-
 
 ## Gotchas
 
+- Draw an arrow first and a filled rectangle beside it. Drag the tip inside. The shaft should stay visible over the fill during the drag and after release. Escape before release cancels the change. Undo after release restores both position and layer order.
 - Check the middle of a rectangle edge. At 100% zoom the highlight appears 14 pixels outside it and disappears at 15. A straight arrow snapped to the midpoint leaves 5 canvas units plus half the target stroke width, 6 with the default stroke. [Move guides](snapping.md) have a separate threshold.
 - Group the original side-by-side boxes and their Loopback arrow. Rotate the group 90° and reload. The return path should run to the right of the stacked boxes without crossing either one.
 - Draw both ends inside one box. They stay inside as the box moves or rotates. Dragging a bound arrow by its shaft alone detaches it from both boxes.
