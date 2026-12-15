@@ -23,8 +23,8 @@ SOFTWARE.
 */
 import {createPortal, GenComponent} from '@inktack/gen-optimizer'
 
-import {paintLayers} from '../scene/render'
-import {setBoardTransform} from '../controls/board'
+import {paintLayers, relativeShape} from '../scene/render'
+import {boardOrigin, setBoardTransform} from '../controls/board'
 import {styleProperties} from '../controls/layer_style'
 
 const radius = 5
@@ -41,13 +41,19 @@ function sampleBoard(page, context) {
     context.resetTransform()
     context.fillStyle = panel.paper.color
     context.fillRect(0, 0, context.canvas.width, context.canvas.height)
-    setBoardTransform(context, page)
+    const origin = boardOrigin(page)
+    setBoardTransform(context, page, origin)
     const view = shapeControl.canvasView()
     paintLayers(panel, shape => {
         if (!shape.editing && !shape.outside?.(view)) {
-            shape.render(context)
+            const painted = origin ? relativeShape(shape, origin) : shape
+            painted.render(context)
         }
     })
+
+    if (origin) {
+        setBoardTransform(context, page)
+    }
 
     page.textControl.drawInput(context)
 }
@@ -60,9 +66,10 @@ function centerColor(pixels) {
 
 export class EyeDropper extends GenComponent {
     componentDidMount() {
-        const {onCancel} = this.props
+        const {onCancel, page} = this.props
         this.source = this.snapshot.getContext('2d', {willReadFrequently: true})
         this.lens = this.zoom.getContext('2d')
+        this.listen(page.canvas, 'layerschange', this.refreshAfterPaint)
         this.listen(window, 'blur', onCancel)
         this.listen(window, 'resize', onCancel)
         this.listen(window, 'pointerdown', event => {
@@ -98,11 +105,27 @@ export class EyeDropper extends GenComponent {
         }, {passive: false})
     }
 
+    refreshAfterPaint = () => {
+        this.snapshotReady = false
+        if (!this.lastMove || this.refreshFrame != null) {
+            return
+        }
+
+        this.refreshFrame = requestAnimationFrame(() => {
+            this.refreshFrame = null
+            if (this.lastMove && !this.snapshotReady) {
+                this.move(this.lastMove)
+            }
+        })
+    }
+
     componentWillUnmount() {
+        cancelAnimationFrame(this.refreshFrame)
         this.clearPreview()
     }
 
     clearPreview = () => {
+        this.lastMove = null
         this.preview.hidePopover()
         const {page} = this.props
         if (page.shapeControl.colorPreview) {
@@ -116,10 +139,9 @@ export class EyeDropper extends GenComponent {
             return null
         }
 
-        const {page} = this.props
-        if (this.layerCount !== page.panel.shapes.length) {
-            sampleBoard(page, this.source)
-            this.layerCount = page.panel.shapes.length
+        if (!this.snapshotReady) {
+            sampleBoard(this.props.page, this.source)
+            this.snapshotReady = true
         }
 
         const bounds = this.surface.getBoundingClientRect()
@@ -142,6 +164,7 @@ export class EyeDropper extends GenComponent {
             return
         }
 
+        this.lastMove = event
         const {x, y, bounds, pixels, color} = sample
         const {preview} = this
         if (!preview.matches(':popover-open')) {
@@ -183,7 +206,7 @@ export class EyeDropper extends GenComponent {
     render({page}) {
         return createPortal(
             <div className="eye-dropper" ref={node => this.surface = node} aria-hidden="true"
-                onPointerMove={this.move} onPointerUp={this.release} onPointerLeave={this.clearPreview}>
+                onPointerEnter={this.move} onPointerMove={this.move} onPointerUp={this.release} onPointerLeave={this.clearPreview}>
                 <canvas hidden width={page.canvas.width} height={page.canvas.height} ref={node => this.snapshot = node}/>
                 <div className="eye-dropper-preview" popover="manual" ref={node => this.preview = node}>
                     <div className="eye-dropper-lens">

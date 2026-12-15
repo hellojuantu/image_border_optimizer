@@ -6,12 +6,31 @@ import {config} from '../config/config'
 import GenText, {fontMetrics, textAlignment} from '../gen_optimizer/gen_text'
 import {withRotation, worldPoint} from '../gen_optimizer/rotation'
 import {drawLabelLayout, labelLayout} from '../gen_optimizer/shape_label'
-import {compact} from '../components/mobile'
 import {shortcutLabel} from './shortcuts'
 
 import '../public/css/text_edit.css'
 
 const doubleClickDistance = 35
+const mobileEditor = matchMedia('(max-width: 700px), (pointer: coarse)')
+
+function caretBounds(input, {focusNode, focusOffset}) {
+    const range = document.createRange()
+    range.setStart(focusNode, focusOffset)
+    const caret = range.getBoundingClientRect()
+    if (caret.height) {
+        return caret
+    }
+
+    if (focusOffset < (focusNode.length ?? focusNode.childNodes.length)) {
+        range.setEnd(focusNode, focusOffset + 1)
+        const next = range.getBoundingClientRect()
+        if (next.height) {
+            return next
+        }
+    }
+
+    return input.getBoundingClientRect()
+}
 
 function caretShift(start, end, min, max) {
     if (end - start > max - min) {
@@ -98,6 +117,7 @@ export default class TextControls extends GenControls {
     }
 
     setupChangeText() {
+        this.scene.listen(document, 'selectionchange', this.revealCaret)
         if (window.visualViewport) {
             this.scene.listen(window.visualViewport, 'resize', this.revealCaret)
             this.scene.listen(window.visualViewport, 'scroll', this.revealCaret)
@@ -224,7 +244,7 @@ export default class TextControls extends GenControls {
 
     revealCaret = () => {
         const input = document.activeElement
-        if (!compact.matches || input?.id !== this.inputId) {
+        if (!mobileEditor.matches || input?.id !== this.inputId) {
             return
         }
 
@@ -233,8 +253,7 @@ export default class TextControls extends GenControls {
             return
         }
 
-        const range = selection.getRangeAt(0).getBoundingClientRect()
-        const caret = range.height ? range : input.getBoundingClientRect()
+        const caret = caretBounds(input, selection)
         const {viewport} = this.scene.page
         const area = viewport.visibleArea()
         const {offsetTop, offsetLeft, width, height} = window.visualViewport
@@ -389,18 +408,73 @@ export default class TextControls extends GenControls {
         }
 
         const {container} = this
+        const input = e('#' + this.inputId)
+        const {x, y, value, font} = input.dataset
+        if (value.includes('\t')) {
+            this.drawTabbedInput(context, input)
+            return
+        }
+
         if (container) {
             withRotation(context, container, () => drawLabelLayout(context, container.editingLayout, config.textColor.value))
             return
         }
 
-        const {x, y, value, font} = e('#' + this.inputId).dataset
         const text = new GenText(this.scene, value, Number(x), Number(y))
         text.font = font
         text.textAlign = this.alignment.textAlign
         text.angle = this.editing?.angle ?? 0
         text.update()
         text.render(context)
+    }
+
+    drawTabbedInput(context, input) {
+        const {container, editing} = this
+        const {x, y, value, font} = input.dataset
+        const layout = container?.editingLayout
+        const metrics = layout ?? fontMetrics(context, font)
+        const lines = layout?.lines ?? value.split('\n')
+        // Canvas treats tabs as single spaces. Measure each run at the editor's CSS tab stops.
+        const box = input.cloneNode(false)
+        box.removeAttribute('id')
+        box.className = 'label-measure'
+        box.style.transform = 'none'
+        box.style.whiteSpace = 'pre'
+        box.style.width = getComputedStyle(input).width
+        box.textContent = lines.join('\n')
+        document.body.append(box)
+        const bounds = box.getBoundingClientRect()
+        const origin = layout ?? {
+            x: Number(x),
+            y: Number(y),
+            w: bounds.width,
+            h: metrics.lineHeight * lines.length,
+            angle: editing?.angle,
+        }
+
+        const range = document.createRange()
+        context.save()
+        context.font = metrics.font
+        context.fillStyle = config.textColor.value
+        context.textAlign = 'left'
+        context.textBaseline = 'alphabetic'
+        withRotation(context, container ?? origin, () => {
+            let start = 0
+            lines.forEach((line, index) => {
+                const baseline = origin.y + (metrics.baseline ?? metrics.ascent) + index * metrics.lineHeight
+                for (const match of line.matchAll(/[^\t]+/g)) {
+                    range.setStart(box.firstChild, start + match.index)
+                    range.setEnd(box.firstChild, start + match.index + match[0].length)
+                    const left = range.getBoundingClientRect().left - bounds.left
+                    context.fillText(match[0], origin.x + left, baseline)
+                }
+
+                start += line.length + 1
+            })
+        })
+
+        context.restore()
+        box.remove()
     }
 
     closeInputAndAddText() {

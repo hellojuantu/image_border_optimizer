@@ -60,6 +60,10 @@
 }
 
 @media (max-width: 700px), (pointer: coarse) {
+    .board #id-canvas-wrapper {
+        overflow: clip;
+    }
+
     #text-edit-hint {
         display: none;
     }

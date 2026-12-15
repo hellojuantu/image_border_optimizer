@@ -590,11 +590,47 @@ for (const {target, deviceScaleFactor} of cartesian({
     })
 }
 
-for (const {content, button} of cartesian({
+for (const {bound, prefix} of cartesian({
+    bound: [false, true],
+    prefix: ['A\t', 'A\tM\tM\t'],
+})) {
+    test(`the eyedropper follows the editor's tab stops [bound=${bound}, prefix=${prefix}]`, async t => {
+        const page = await editor(t)
+        if (bound) {
+            await page.keyboard.press('r')
+            await drag(page, [220, 180], [500, 320])
+            await page.keyboard.press('Enter')
+        } else {
+            await page.keyboard.press('t')
+            await page.mouse.click(250, 250)
+        }
+
+        const input = page.locator('#id-text')
+        await page.keyboard.insertText(prefix + '████')
+        await input.press('End')
+        const {x, y} = await input.evaluate(node => {
+            const range = document.createRange()
+            range.setStart(node.firstChild, node.textContent.indexOf('█'))
+            range.setEnd(node.firstChild, node.textContent.length)
+            const rect = range.getBoundingClientRect()
+            return {x: Math.ceil(rect.left), y: Math.round(rect.top + rect.height / 2)}
+        })
+
+        await page.getByLabel('Text color').click()
+        await page.keyboard.press('i')
+        await page.mouse.move(x, y)
+        assert.equal(await page.locator('.eye-dropper-preview').innerText(), '#1E1E1E')
+        await page.mouse.click(x, y)
+        assert.equal(await input.evaluate(node => getComputedStyle(node).color), 'rgb(30, 30, 30)')
+    })
+}
+
+for (const {content, button, held} of cartesian({
     content: [{type: 'text/plain', hex: '#1e1e1e'}, {type: 'image/png', hex: '#c82255'}],
     button: ['left', 'right'],
+    held: [true, false],
 })) {
-    test(`the eyedropper refreshes after a delayed paste [${content.type}, ${button}]`, async t => {
+    test(`the eyedropper refreshes after a delayed paste [${content.type}, ${button}, held=${held}]`, async t => {
         const page = await editor(t, () => {
             navigator.clipboard.read = () => new Promise(resolve => {
                 window.finishPaste = type => resolve([{
@@ -624,13 +660,24 @@ for (const {content, button} of cartesian({
         await page.keyboard.press('i')
         const lens = page.locator('.eye-dropper-preview')
         await page.mouse.move(410, 360)
+        if (held) {
+            await page.mouse.down({button})
+        }
+
         assert.equal(await lens.innerText(), '#FFFFFF')
         await page.evaluate(type => window.finishPaste(type), content.type)
         await page.locator('.canvas-objects button').nth(1).waitFor()
         await page.locator('#app[aria-busy=false]').waitFor({state: 'attached'})
-        await page.mouse.move(412, 360)
+        await lens.getByText(content.hex.toUpperCase(), {exact: true}).waitFor()
         assert.equal(await lens.innerText(), content.hex.toUpperCase())
-        await page.mouse.click(410, 360, {button})
+        if (held) {
+            await page.mouse.up({button})
+        } else {
+            await page.mouse.move(412, 360)
+            assert.equal(await lens.innerText(), content.hex.toUpperCase())
+            await page.mouse.click(410, 360, {button})
+        }
+
         assert.equal(await stroke.getAttribute('value'), content.hex)
     })
 }

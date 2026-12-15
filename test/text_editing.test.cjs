@@ -272,10 +272,17 @@ for (const {width, height} of cartesian({
 }
 
 for (const {content, rotated} of cartesian({
-    content: ['TODO 明天记得把需求文档发给设计同事', '请确认所有待办事项后，再把文件发给负责人', 'ABCDE one-two-three-four-five-six'],
+    content: [
+        'TODO 明天记得把需求文档发给设计同事',
+        '请确认所有待办事项后，再把文件发给负责人',
+        'ABCDE one-two-three-four-five-six',
+        'Design\tSend reminders',
+        '待审核\u3000\u3000',
+        'Hello     \nWorld',
+    ],
     rotated: [false, true],
 })) {
-    test(`a label keeps its soft line breaks after editing [${content}, rotated=${rotated}]`, async t => {
+    test(`a label keeps its soft line breaks and alignment after editing [${JSON.stringify(content)}, rotated=${rotated}]`, async t => {
         const page = await editor(t)
         await page.keyboard.press('r')
         await drag(page, [380, 200], [600, 360])

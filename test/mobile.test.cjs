@@ -218,17 +218,22 @@ const resizeKeyboard = (page, height, offsetTop) => page.evaluate(([height, offs
 }, [height, offsetTop])
 
 for (const {screen, x} of cartesian({
-    screen: ['landscape', 'keyboard', 'portrait'],
+    screen: ['landscape', 'keyboard', 'portrait', 'tablet'],
     x: [260, 310],
 })) {
     test(`typing at the bottom keeps the caret visible and the canvas tappable [${screen}, ${x}]`, async t => {
         const page = await phone(t)
+        if (screen === 'tablet') {
+            await page.setViewportSize({width: 633, height: 1024})
+        }
+
         await tap(page, 'Text')
         await page.touchscreen.tap(x, 702)
         await page.keyboard.type('Draft')
-        if (screen === 'landscape') {
-            await page.setViewportSize({width: 844, height: 390})
-            await page.waitForFunction(() => document.getElementById('id-canvas').clientWidth === 844)
+        if (screen === 'landscape' || screen === 'tablet') {
+            const size = screen === 'tablet' ? {width: 1024, height: 633} : {width: 844, height: 390}
+            await page.setViewportSize(size)
+            await page.waitForFunction(width => document.getElementById('id-canvas').clientWidth === width, size.width)
         } else if (screen === 'keyboard') {
             await resizeKeyboard(page, 420, 75)
         }
@@ -251,11 +256,56 @@ for (const {screen, x} of cartesian({
         await checkCaret()
         const canvas = await page.locator('#id-canvas').boundingBox()
         assert.deepEqual([canvas.x, canvas.y], [0, 0])
-        await page.touchscreen.tap(130, 180)
+        if (screen === 'tablet') {
+            await page.touchscreen.tap(540, 490)
+        } else {
+            await page.touchscreen.tap(130, 180)
+        }
+
         await page.locator('#id-text').waitFor({state: 'detached'})
         const [layer] = (await boardPanel(page)).layers
         assert.equal(layer.text, 'Draft' + '\nabc'.repeat(8))
         assert.equal(layer.x, x)
+    })
+}
+
+for (const {height, key} of cartesian({
+    height: [320, 420],
+    key: ['Home', 'Shift+Home'],
+})) {
+    test(`moving the caret keeps the active end and empty lines visible [${height}, ${key}]`, async t => {
+        const page = await phone(t)
+        await tap(page, 'Text')
+        await page.touchscreen.tap(160, 280)
+        await resizeKeyboard(page, height, 0)
+        const line = 'ABCDEFGHIJ'.repeat(7)
+        await page.keyboard.insertText(line)
+        const input = page.locator('#id-text')
+        await page.keyboard.press(key)
+        await page.waitForFunction(() => document.getElementById('id-text').getBoundingClientRect().left >= 0)
+        assert.equal(await page.evaluate(() => getSelection().toString()), key === 'Home' ? '' : line)
+        await page.keyboard.press('End')
+        await page.waitForFunction(() => document.getElementById('id-text').getBoundingClientRect().right <= innerWidth)
+        for (let i = 0; i < 20; i++) {
+            await page.keyboard.press('Enter')
+        }
+
+        const box = await input.boundingBox()
+        assert.ok(box.x >= 0 && box.y + box.height <= height)
+        await page.keyboard.type('Z')
+        for (let i = 0; i < 20; i++) {
+            await page.keyboard.press('ArrowUp')
+        }
+
+        await page.waitForFunction(() => {
+            const caret = getSelection().getRangeAt(0).getBoundingClientRect()
+            return caret.top >= document.querySelector('.center').getBoundingClientRect().top
+                && caret.bottom <= visualViewport.height
+        })
+
+        await page.keyboard.press('Escape')
+        const [layer] = (await boardPanel(page)).layers
+        assert.equal(layer.text, line + '\n'.repeat(20) + 'Z')
     })
 }
 
