@@ -360,3 +360,27 @@ for (const {edge, trim} of cartesian({
         assert.equal((await layer(page)).w, 120 - trim)
     })
 }
+
+for (const {entry, left} of cartesian({
+    entry: ['Control+z', 'Meta+z', 'toolbar'],
+    left: [30, 60],
+})) {
+    test(`undoing a pending crop keeps the image and redo restores the crop [${entry}, ${left}]`, async t => {
+        const page = await fixture(t)
+        const initial = await layer(page)
+        await page.keyboard.press('Enter')
+        await drag(page, [440, 260], [440 + left, 260])
+        if (entry === 'toolbar') {
+            await page.locator('[data-history=undo]').click()
+        } else {
+            await page.keyboard.press(entry)
+        }
+
+        assert.ok(await page.locator('.image-crop').isHidden())
+        assert.deepEqual(await layer(page), initial)
+        await page.keyboard.press('Control+Shift+z')
+        const restored = await layer(page)
+        assert.equal(restored.w, 120 - left)
+        assert.equal(restored.crop.x, left / 120)
+    })
+}
