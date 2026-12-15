@@ -204,10 +204,10 @@ export default class GenArrow extends GenLine {
         return !ink || ink.x + ink.w < left || ink.x > right || ink.y + ink.h < top || ink.y > bottom
     }
 
-    pointInShapeFrame(x, y) {
+    pointInShapeFrame(x, y, options) {
         const box = this.labelBounds()
         return (box && x >= box.x && x <= box.x + box.w && y >= box.y && y <= box.y + box.h)
-            || super.pointInShapeFrame(x, y)
+            || super.pointInShapeFrame(x, y, options)
     }
 
     strokeWidth(segments) {

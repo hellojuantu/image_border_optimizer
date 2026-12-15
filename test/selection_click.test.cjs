@@ -448,3 +448,22 @@ for (const {copy, dx} of cartesian({copy: [false, true], dx: [1, 30]})) {
         assert.deepEqual(layers.map(({x, y}) => [x, y]), copy ? [expected, [300, 160]] : [expected])
     })
 }
+
+for (const {edge, distance} of cartesian({
+    edge: ['Round', 'Sharp'],
+    distance: [2, 4],
+})) {
+    test(`overlap picks the ${edge} outline only within half the normal tolerance at ${distance}px`, async t => {
+        const page = await editor(t)
+        await page.keyboard.press('o')
+        await page.getByRole('button', {name: 'Fill Sky'}).click()
+        await drag(page, [400, 160], [600, 360])
+        await page.keyboard.press('r')
+        await page.getByRole('button', {name: edge, exact: true}).click()
+        await drag(page, [400, 250], [600, 390])
+        await page.keyboard.press('Escape')
+        await page.mouse.click(500, 250 - distance)
+        const expected = distance === 2 ? 'Rectangle' : 'Ellipse'
+        assert.deepEqual(await selected(page), [expected])
+    })
+}

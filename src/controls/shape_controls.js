@@ -127,8 +127,8 @@ export default class ShapeControls extends GenControls {
 
     selectionTarget(x, y, {includeLocked = true, preferSelected = false} = {}) {
         const hits = this.shapesAt(x, y)
-        const shape = hits.next().value
-        if (!includeLocked && shape?.locked) {
+        const top = hits.next().value
+        if (!includeLocked && top?.locked) {
             for (const candidate of hits) {
                 if (!candidate.locked) {
                     return candidate
@@ -138,13 +138,7 @@ export default class ShapeControls extends GenControls {
             return null
         }
 
-        if (preferSelected && shape && !shape.locked && !this.selection.items.has(shape)) {
-            for (const candidate of hits) {
-                if (this.selection.items.has(candidate)) {
-                    return candidate
-                }
-            }
-        }
+        const shape = this.pickHit(top, hits, x, y, {preferSelected})
 
         if (shape || !this.selection.items.size || (!includeLocked && this.selection.hasLocked)) {
             return shape
@@ -747,8 +741,42 @@ export default class ShapeControls extends GenControls {
         })
     }
 
-    pointInShape(x, y, options) {
-        return this.shapesAt(x, y, options).next().value ?? null
+    pointInShape(x, y, options = {}) {
+        const hits = this.shapesAt(x, y, options)
+        const top = hits.next().value
+        return this.pickHit(top, hits, x, y, options)
+    }
+
+    pickHit(top, hits, x, y, {preferSelected, includeInterior}) {
+        if (!top || top.locked || includeInterior) {
+            return top ?? null
+        }
+
+        const selected = this.selection.items
+        if (preferSelected && selected.has(top)) {
+            return top
+        }
+
+        const point = localPoint(top, x, y)
+        const precise = top.pointInShapeFrame(point.x, point.y, {precise: true})
+        if (precise && !preferSelected) {
+            return top
+        }
+
+        let next = null
+        for (const candidate of hits) {
+            if (!preferSelected || selected.has(candidate)) {
+                return candidate
+            }
+
+            next ??= candidate
+        }
+
+        if (precise) {
+            return top
+        }
+
+        return next ?? top
     }
 
     *shapesAt(x, y, {includeLocked = true, includeInterior = false} = {}) {

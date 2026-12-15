@@ -4,9 +4,9 @@ import {newId} from '../gen_optimizer/gen_utils'
 import GenArrow from '../gen_optimizer/gen_arrow'
 import GenCircle from '../gen_optimizer/gen_circle'
 import GenDiamond from '../gen_optimizer/gen_diamond'
-import {rectOuterRadius} from '../gen_optimizer/round_rect'
-import {diamondEdge, diamondExtent} from '../gen_optimizer/round_diamond'
-import {localPoint, rotatePoint, worldPoint} from '../gen_optimizer/rotation'
+import GenRect from '../gen_optimizer/gen_rect'
+import {roundedEdge, roundedExtent} from '../gen_optimizer/rounded_outline'
+import {localPoint, rotatePoint} from '../gen_optimizer/rotation'
 
 function rect(x1, y1, x2, y2) {
     return {x: Math.min(x1, x2), y: Math.min(y1, y2), w: Math.abs(x2 - x1), h: Math.abs(y2 - y1)}
@@ -93,21 +93,20 @@ function worldBounds(shape) {
     const cos = Math.abs(Math.cos(angle))
     const sin = Math.abs(Math.sin(angle))
     const stroke = shape.tiny ? 0 : border
-    const diameter = 2 * rectOuterRadius(shape)
     function extent(u, v) {
         if (shape instanceof GenCircle) {
             return Math.hypot((w - stroke) * u, (h - stroke) * v) + stroke
         }
 
-        if (shape instanceof GenDiamond) {
-            if (shape.rounded) {
-                return 2 * diamondExtent(shape, u, v)
-            }
+        if (shape instanceof GenRect && shape.rounded) {
+            return 2 * roundedExtent(shape, u, v)
+        }
 
+        if (shape instanceof GenDiamond) {
             return Math.max((w - stroke) * u, (h - stroke) * v) + stroke
         }
 
-        return (w - diameter) * u + (h - diameter) * v + diameter
+        return w * u + h * v
     }
 
     const width = extent(cos, sin)
@@ -146,27 +145,7 @@ function rotatedIntersection(shape, area) {
     })
 }
 
-function roundedIntersection(shape, area, radius) {
-    const {x, y, w, h, angle} = shape
-    const horizontal = {x, y: y + radius, w, h: h - 2 * radius, angle}
-    const vertical = {x: x + radius, y, w: w - 2 * radius, h, angle}
-    if (rotatedIntersection(horizontal, area) || rotatedIntersection(vertical, area)) {
-        return true
-    }
-
-    for (const px of [x + radius, x + w - radius]) {
-        for (const py of [y + radius, y + h - radius]) {
-            const center = worldPoint(shape, px, py)
-            if (touchesDisk(area, center.x, center.y, radius)) {
-                return true
-            }
-        }
-    }
-
-    return false
-}
-
-function roundDiamondIntersection(shape, area) {
+function roundedIntersection(shape, area) {
     if (!overlaps(worldBounds(shape), area)) {
         return false
     }
@@ -177,7 +156,7 @@ function roundDiamondIntersection(shape, area) {
             const x = area.x + (1 - sx) * area.w / 2
             const y = area.y + (1 - sy) * area.h / 2
             const point = localPoint(shape, x, y)
-            const edge = diamondEdge(shape, point.x - cx, point.y - cy)
+            const edge = roundedEdge(shape, point.x - cx, point.y - cy)
             if (edge.distance <= 0) {
                 return true
             }
@@ -204,13 +183,8 @@ export function intersects(shape, area) {
         return overlaps(bounds, area) && curves.some(curve => crossesCurve(curve, shape.border / 2, area))
     }
 
-    if (shape instanceof GenDiamond && shape.rounded) {
-        return roundDiamondIntersection(shape, area)
-    }
-
-    const radius = rectOuterRadius(shape)
-    if (radius) {
-        return overlaps(worldBounds(shape), area) && roundedIntersection(shape, area, radius)
+    if (shape instanceof GenRect && shape.rounded) {
+        return roundedIntersection(shape, area)
     }
 
     if (shape.angle) {

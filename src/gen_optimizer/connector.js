@@ -4,8 +4,7 @@ import {fitRouteEndpoint} from './arrow_route'
 import {diamondMidpoints, insideDiamondGap, rectangleIntersection, sharpDiamondExit} from './binding_contour'
 import GenCircle from './gen_circle'
 import GenDiamond from './gen_diamond'
-import {rectOuterRadius} from './round_rect'
-import {diamondEdge, diamondExit, diamondExtent} from './round_diamond'
+import {roundedEdge, roundedExit, roundedExtent} from './rounded_outline'
 import {localPoint, rotatePoint, withRotation, worldPoint} from './rotation'
 
 const shortArrowLength = 10
@@ -15,38 +14,18 @@ const maxBindingRange = 30
 const bindingRange = () => Math.min(maxBindingRange, Math.max(minBindingRange, 1000 / config.zoom.value))
 const clamp = x => Math.max(0, Math.min(1, x))
 
-function cornerAt(shape, x, y, gap = 0) {
-    const radius = rectOuterRadius(shape)
-    if (!radius && !gap) {
-        return null
-    }
-
-    const cx = shape.w / 2 - radius, cy = shape.h / 2 - radius
-    if (Math.abs(x) > cx && Math.abs(y) > cy) {
-        return {x: Math.sign(x) * cx, y: Math.sign(y) * cy, radius}
-    }
-
-    return null
-}
-
 export function radiusAt(target, x, y, edge) {
     if (target instanceof GenCircle) {
         return anchorRadius('circle', x, y)
     }
 
-    if (target instanceof GenDiamond) {
-        if (target.rounded) {
-            const point = edge ?? diamondEdge(target, x * target.w / 2, y * target.h / 2)
-            return 1 + point.distance / Math.min(target.w, target.h)
-        }
-
-        return anchorRadius('diamond', x, y)
+    if (target.rounded) {
+        const point = edge ?? roundedEdge(target, x * target.w / 2, y * target.h / 2)
+        return 1 + point.distance / Math.min(target.w, target.h)
     }
 
-    const px = x * target.w / 2, py = y * target.h / 2
-    const corner = cornerAt(target, px, py)
-    if (corner) {
-        return Math.hypot(px - corner.x, py - corner.y) / corner.radius
+    if (target instanceof GenDiamond) {
+        return anchorRadius('diamond', x, y)
     }
 
     return anchorRadius('rect', x, y)
@@ -91,18 +70,12 @@ function outlinePoint(shape, x, y) {
         return ellipseProjection(x, y, rx, ry)
     }
 
-    if (shape instanceof GenDiamond) {
-        if (shape.rounded) {
-            return diamondEdge(shape, x, y)
-        }
-
-        return projectDiamondEdge(x, y, rx, ry)
+    if (shape.rounded) {
+        return roundedEdge(shape, x, y)
     }
 
-    const corner = cornerAt(shape, x, y)
-    if (corner) {
-        const scale = corner.radius / Math.hypot(x - corner.x, y - corner.y)
-        return {x: corner.x + (x - corner.x) * scale, y: corner.y + (y - corner.y) * scale}
+    if (shape instanceof GenDiamond) {
+        return projectDiamondEdge(x, y, rx, ry)
     }
 
     if (dx >= rx || dy >= ry) {
@@ -144,7 +117,7 @@ function projectFocus(target, x, y, other) {
 
 function outlineSize(target) {
     if (target instanceof GenDiamond && target.rounded) {
-        return {width: 2 * diamondExtent(target, 1, 0), height: 2 * diamondExtent(target, 0, 1)}
+        return {width: 2 * roundedExtent(target, 1, 0), height: 2 * roundedExtent(target, 0, 1)}
     }
 
     return {width: target.w, height: target.h}
@@ -311,16 +284,12 @@ export function focusPoint({target, x, y}) {
 }
 
 function normal(shape, edge) {
-    if (shape instanceof GenDiamond && shape.rounded) {
+    if (shape.rounded) {
         return rotatePoint(edge.nx, edge.ny, 0, 0, shape.angle)
     }
 
     let x = edge.x / shape.w, y = edge.y / shape.h
-    const corner = cornerAt(shape, edge.x, edge.y)
-    if (corner) {
-        x = edge.x - corner.x
-        y = edge.y - corner.y
-    } else if (shape instanceof GenCircle) {
+    if (shape instanceof GenCircle) {
         x /= shape.w
         y /= shape.h
     } else if (shape instanceof GenDiamond) {
@@ -365,11 +334,11 @@ function ellipseGapExit(shape, offset, direction, rx, ry, exit) {
 }
 
 function exitDistance(shape, px, py, direction, gap, length) {
-    if (shape instanceof GenDiamond) {
-        if (shape.rounded) {
-            return diamondExit(shape, px, py, direction, gap)
-        }
+    if (shape.rounded) {
+        return roundedExit(shape, px, py, direction, gap)
+    }
 
+    if (shape instanceof GenDiamond) {
         return sharpDiamondExit(shape, px, py, direction, gap, length)
     }
 
@@ -383,11 +352,12 @@ function exitDistance(shape, px, py, direction, gap, length) {
     }
 
     const distance = Math.max(0, Math.min(axisExit(x, dx), axisExit(y, dy)))
-    const corner = cornerAt(shape, px + distance * direction.x, py + distance * direction.y, gap)
-    if (corner) {
-        // A focus in the cutout can lie beyond the gap. Extend the shaft back to the arc.
+    const endX = px + distance * direction.x
+    const endY = py + distance * direction.y
+    if (gap && Math.abs(endX) > shape.w / 2 && Math.abs(endY) > shape.h / 2) {
+        const corner = {x: Math.sign(endX) * shape.w / 2, y: Math.sign(endY) * shape.h / 2}
         const u = px - corner.x, v = py - corner.y
-        const t = circleExit(u, v, direction.x, direction.y, corner.radius + gap)
+        const t = circleExit(u, v, direction.x, direction.y, gap)
         if (t === null || (u + t * direction.x) * corner.x < 0 || (v + t * direction.y) * corner.y < 0) {
             return null
         }
@@ -441,7 +411,7 @@ function outlineEndpoint(binding, point, other, {route, loopbackOnRight, sameTar
         }
     }
 
-    if (route === 'Straight' && !(target instanceof GenCircle || target instanceof GenDiamond)) {
+    if (route === 'Straight' && !target.rounded && !(target instanceof GenCircle || target instanceof GenDiamond)) {
         const intersection = rectangleIntersection(target, point, other, bindingGap(target))
         if (intersection) {
             return intersection

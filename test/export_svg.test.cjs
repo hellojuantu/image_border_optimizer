@@ -319,8 +319,8 @@ for (const {offset, stroke} of cartesian({
 
 for (const {rect, diamond} of cartesian({
     rect: [
-        {width: 120, height: 80, radius: '20'},
-        {width: 160, height: 160, radius: '32'},
+        {width: 120, height: 80, radius: 19.5},
+        {width: 160, height: 160, radius: 32},
     ],
     diamond: [
         {width: 140, height: 80},
@@ -342,9 +342,13 @@ for (const {rect, diamond} of cartesian({
         const svg = await saveSVG(page, dialog, 'Whiteboard.svg')
         const result = await page.evaluate(source => {
             const doc = new DOMParser().parseFromString(source, 'image/svg+xml')
-            return [doc.querySelector('rect').getAttribute('rx'), doc.querySelector('path').getAttribute('d').match(/C/g).length]
+            const paths = Array.from(doc.querySelectorAll('path'), path => path.getAttribute('d'))
+            const rectangle = paths.find(path => path.includes('Q'))
+            const diamond = paths.find(path => path.includes('C'))
+            const [startX, , endX, , right] = rectangle.match(/-?[\d.]+/g).map(Number)
+            return [rectangle.match(/Q/g).length, right - endX, startX, diamond.match(/C/g).length]
         }, svg)
 
-        assert.deepEqual(result, [rect.radius, 4])
+        assert.deepEqual(result, [4, rect.radius, 330 + 1 + rect.radius, 4])
     })
 }

@@ -53,19 +53,15 @@ function closedShape(shape, type) {
         return svg('ellipse', {...attrs, cx, cy, rx: w / 2 - inset, ry: h / 2 - inset})
     }
 
-    if (type === 'diamond') {
-        if (shape.rounded) {
-            const path = new SvgPath()
-            shape.outline(path, inset)
-            return svg('path', {...attrs, d: path.d})
-        }
-
-        const points = `${cx},${y + inset} ${x + w - inset},${cy} ${cx},${y + h - inset} ${x + inset},${cy}`
-        return svg('polygon', {...attrs, points, 'stroke-linejoin': 'round'})
+    if (shape.rounded) {
+        const path = new SvgPath()
+        shape.outline(path, inset)
+        return svg('path', {...attrs, d: path.d})
     }
 
-    if (shape.rounded) {
-        attrs.rx = shape.cornerRadius
+    if (type === 'diamond') {
+        const points = `${cx},${y + inset} ${x + w - inset},${cy} ${cx},${y + h - inset} ${x + inset},${cy}`
+        return svg('polygon', {...attrs, points, 'stroke-linejoin': 'round'})
     }
 
     return svg('rect', {...attrs, x: x + inset, y: y + inset, width: w - 2 * inset, height: h - 2 * inset})

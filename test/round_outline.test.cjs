@@ -42,7 +42,7 @@ async function rotatedSquare(t) {
     return page
 }
 
-for (const {nearY, insideY} of cartesian({nearY: [171, 167], insideY: [200, 183]})) {
+for (const {nearY, insideY} of cartesian({nearY: [171, 167], insideY: [200, 179, 183]})) {
     test(`the transparent cutout can attract a straight arrow without binding it inside [near ${nearY}, inside ${insideY}]`, async t => {
         const page = await rotatedSquare(t)
         await page.keyboard.press('a')
@@ -52,8 +52,8 @@ for (const {nearY, insideY} of cartesian({nearY: [171, 167], insideY: [200, 183]
         const [inside, near, square] = (await boardPanel(page)).layers
         assert.equal(near.toBinding.nodeId, square.nodeId)
         assert.equal(near.toBinding.mode, 'orbit')
-        const radius = 32 + square.border / 2
-        const top = 280 - (80 - radius) * Math.SQRT2 - radius
+        const inset = square.border / 2
+        const top = 280 - (80 - inset - 32 / 4) * Math.SQRT2 - inset
         assert.ok(Math.abs(top - near.toY - 5 - square.border / 2) < 0.01)
         assert.equal(inside.toBinding.mode, 'inside')
         assert.deepEqual([inside.toX, inside.toY].map(Math.round), [480, insideY])
@@ -79,15 +79,21 @@ for (const {y, border} of cartesian({y: [250, 410], border: [2, 4]})) {
         assert.equal(arrow.toBinding.nodeId, square.nodeId)
         assert.equal(square.border, border)
         assert.equal(arrow.toY, y)
-        const radius = 32 + border / 2
-        const cx = 500 + radius
-        const cy = y === 250 ? y + radius : y - radius
-        assert.ok(arrow.toX > 500 && arrow.toX < cx)
-        assert.ok(Math.abs(Math.hypot(cx - arrow.toX, cy - arrow.toY) - radius - 5 - border / 2) < 0.01)
+        const inset = border / 2
+        let distance = Infinity
+        for (let i = 0; i <= 1000; i++) {
+            const t = i / 1000
+            const dx = 500 + inset + 32 * t ** 2 - arrow.toX
+            const dy = inset + 32 * (1 - t) ** 2
+            distance = Math.min(distance, Math.hypot(dx, dy))
+        }
+
+        assert.ok(arrow.toX > 500 && arrow.toX < 500 + inset + 32)
+        assert.ok(Math.abs(distance - border - 5) < 0.01)
     })
 }
 
-for (const {route, tipY} of cartesian({route: ['Straight', 'Elbow'], tipY: [171, 179]})) {
+for (const {route, tipY} of cartesian({route: ['Straight', 'Elbow'], tipY: [171, 177]})) {
     test(`${route} arrow follows the rounded corner with the usual gap [y=${tipY}]`, async t => {
         const page = await rotatedSquare(t)
         await page.keyboard.press('a')
@@ -97,8 +103,8 @@ for (const {route, tipY} of cartesian({route: ['Straight', 'Elbow'], tipY: [171,
 
         await drag(page, [480, 110], [480, tipY])
         const [arrow, square] = (await boardPanel(page)).layers
-        const radius = 32 + square.border / 2
-        const top = 280 - (80 - radius) * Math.SQRT2 - radius
+        const inset = square.border / 2
+        const top = 280 - (80 - inset - 32 / 4) * Math.SQRT2 - inset
         assert.equal(arrow.toBinding.mode, 'orbit')
         assert.ok(Math.abs(arrow.toX - 480) < 0.01)
         assert.ok(Math.abs(top - arrow.toY - 5 - square.border / 2) < 0.01)
@@ -183,7 +189,7 @@ for (const {width, height} of cartesian({width: [100, 240], height: [3, 2]})) {
 }
 
 for (const {scale, corner, fill} of cartesian({
-    scale: [{zoom: 400, miss: 30, hit: 33}, {zoom: 800, miss: 32, hit: 36}],
+    scale: [{zoom: 400, miss: 23, hit: 30}, {zoom: 800, miss: 24, hit: 32}],
     corner: ['left', 'right'],
     fill: ['filled', 'hollow'],
 })) {
@@ -212,6 +218,28 @@ for (const {scale, corner, fill} of cartesian({
         await page.mouse.click(x(miss), 160 + miss)
         assert.equal(await selected.count(), 0)
         await page.mouse.click(x(hit), 160 + hit)
+        assert.equal(await selected.count(), 1)
+    })
+}
+
+for (const {scale, fill} of cartesian({
+    scale: [{zoom: 400, first: 3}, {zoom: 800, first: 5}],
+    fill: ['Sky', 'Clear'],
+})) {
+    const {zoom, first} = scale
+    test(`the diagonal hit distance at a sharp corner is independent of fill [${zoom}%, ${fill}]`, async t => {
+        const page = await editor(t)
+        await setZoom(page, zoom)
+        await page.keyboard.press('r')
+        await page.getByRole('button', {name: 'Sharp', exact: true}).click()
+        await page.getByRole('button', {name: 'Fill ' + fill, exact: true}).click()
+        await setWidth(page, 4)
+        await drag(page, [400, 160], [800, 560])
+        await page.keyboard.press('Escape')
+        const selected = page.locator('.canvas-objects button[aria-pressed=true]')
+        await page.mouse.click(400 + first - 1, 160 + first - 1)
+        assert.equal(await selected.count(), 0)
+        await page.mouse.click(400 + first, 160 + first)
         assert.equal(await selected.count(), 1)
     })
 }

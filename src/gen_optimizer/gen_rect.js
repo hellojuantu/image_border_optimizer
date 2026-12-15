@@ -1,3 +1,4 @@
+import {roundedEdge} from './rounded_outline'
 import {newId} from './gen_utils'
 import {drawLabel, innerLabelBox} from './shape_label'
 import GenBox from './gen_box'
@@ -38,12 +39,25 @@ export default class GenRect extends GenBox {
     }
 
     get cornerRadius() {
-        const side = Math.min(this.w, this.h)
-        return Math.min(32, side / 4, side / 2 - this.outlineInset)
+        const side = Math.min(this.w, this.h) - 2 * this.outlineInset
+        return Math.min(32, side / 4)
     }
 
-    get outerRadius() {
-        return this.cornerRadius + this.outlineInset
+    roundedSupport(nx, ny, gap) {
+        const inset = this.outlineInset
+        const radius = this.cornerRadius
+        const t = Math.abs(nx) / (Math.abs(nx) + Math.abs(ny))
+        const dx = this.w / 2 - inset - radius * (1 - t) ** 2
+        const dy = this.h / 2 - inset - radius * t ** 2
+        return {
+            x: Math.sign(nx) * dx + (inset + gap) * nx,
+            y: Math.sign(ny) * dy + (inset + gap) * ny,
+        }
+    }
+
+    edgeAt(x, y) {
+        const dx = x - this.x - this.w / 2, dy = y - this.y - this.h / 2
+        return roundedEdge(this, dx, dy)
     }
 
     pointInFrame(x, y) {
@@ -51,15 +65,26 @@ export default class GenRect extends GenBox {
             return super.pointInFrame(x, y)
         }
 
-        const radius = this.outerRadius
-        const dx = Math.max(0, this.x + radius - x, x - this.x - this.w + radius)
-        const dy = Math.max(0, this.y + radius - y, y - this.y - this.h + radius)
-        return Math.hypot(dx, dy) <= radius
+        return this.edgeAt(x, y).distance <= 0
     }
 
     outline(context, inset) {
         if (this.rounded) {
-            context.roundRect(this.x + inset, this.y + inset, this.w - inset * 2, this.h - inset * 2, this.cornerRadius)
+            const r = this.cornerRadius
+            const left = this.x + inset
+            const right = this.x + this.w - inset
+            const top = this.y + inset
+            const bottom = this.y + this.h - inset
+            context.moveTo(left + r, top)
+            context.lineTo(right - r, top)
+            context.quadraticCurveTo(right, top, right, top + r)
+            context.lineTo(right, bottom - r)
+            context.quadraticCurveTo(right, bottom, right - r, bottom)
+            context.lineTo(left + r, bottom)
+            context.quadraticCurveTo(left, bottom, left, bottom - r)
+            context.lineTo(left, top + r)
+            context.quadraticCurveTo(left, top, left + r, top)
+            context.closePath()
             return
         }
 
@@ -91,31 +116,34 @@ export default class GenRect extends GenBox {
     }
 
     inSelectionBox(x, y) {
-        return super.pointInFrame(x, y)
+        const margin = this.hitRadius() - this.outlineInset
+        return x >= this.x - margin && x <= this.x + this.w + margin
+            && y >= this.y - margin && y <= this.y + this.h + margin
     }
 
-    pointInShapeFrame(x, y, {includeInterior = false} = {}) {
-        if (includeInterior) {
+    pointInShapeFrame(x, y, options = {}) {
+        if (options.includeInterior) {
             return this.pointInFrame(x, y)
         }
 
-        const pixel = 100 / config.zoom.value
-        const radius = Math.max(this.outlineInset + 0.1, 7.1 * pixel)
+        const radius = this.hitRadius(options)
         if (x < this.x - radius || x > this.x + this.w + radius || y < this.y - radius || y > this.y + this.h + radius) {
             return false
         }
 
-        if (!this.hollow && this.pointInFrame(x, y)) {
-            return true
+        if (this.rounded) {
+            const edge = this.edgeAt(x, y)
+            const distance = edge.distance + this.outlineInset
+            return distance <= radius && (!this.hollow || distance >= -radius)
         }
 
+        const path = this.outlinePath()
         const {context} = this
         context.save()
         context.resetTransform()
         context.lineWidth = 2 * radius
-        const squareCorner = this.constructor === GenRect && !this.rounded && this.inSelectionBox(x, y)
-        context.lineJoin = squareCorner ? 'miter' : 'round'
-        const hit = context.isPointInStroke(this.outlinePath(), x, y)
+        context.lineJoin = 'round'
+        const hit = (!this.hollow && context.isPointInPath(path, x, y)) || context.isPointInStroke(path, x, y)
         context.restore()
         return hit
     }

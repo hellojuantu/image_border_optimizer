@@ -192,9 +192,9 @@ export default class GenStroke extends GenBox {
         return path
     }
 
-    pointInShapeFrame(x, y) {
+    pointInShapeFrame(x, y, options) {
         const {context} = this
-        const width = Math.max(this.border, 800 / config.zoom.value)
+        const width = this.border + 2 * this.hitRadius(options)
         if (!this.verticesOutsideFrame && (x < this.x - width || x > this.x + this.w + width || y < this.y - width || y > this.y + this.h + width)) {
             return false
         }

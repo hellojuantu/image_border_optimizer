@@ -213,7 +213,9 @@ for (const {zoom, shape, width} of cartesian({
         for (const name of ['Fill Clear', 'Fill Sky']) {
             await page.getByRole('button', {name}).click()
             await page.keyboard.press('Escape')
-            for (const [y, expected] of [[190, 'default'], [197, 'move']]) {
+            const outside = zoom === 200 && width === 4
+            const cursor = outside ? 'default' : 'move'
+            for (const [y, expected] of [[190, 'default'], [197, cursor], [198, 'move']]) {
                 await canvas.hover({position: {x: 520, y}})
                 assert.equal(await canvas.evaluate(node => getComputedStyle(node).cursor), expected)
             }

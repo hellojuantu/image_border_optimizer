@@ -8,7 +8,7 @@ import GenDiamond from '../gen_optimizer/gen_diamond'
 import GenLine from '../gen_optimizer/gen_line'
 import GenStroke from '../gen_optimizer/gen_stroke'
 import {worldPoint} from '../gen_optimizer/rotation'
-import {diamondExtent} from '../gen_optimizer/round_diamond'
+import {roundedExtent} from '../gen_optimizer/rounded_outline'
 
 import '../public/css/board.css'
 
@@ -44,7 +44,7 @@ function pointOnShape(shape) {
     }
 
     if (shape instanceof GenDiamond && shape.rounded) {
-        return [shape.x + shape.w / 2, shape.y + shape.h / 2 - diamondExtent(shape, 0, -1)]
+        return [shape.x + shape.w / 2, shape.y + shape.h / 2 - roundedExtent(shape, 0, -1)]
     }
 
     return [shape.x + shape.w / 2, shape.y]

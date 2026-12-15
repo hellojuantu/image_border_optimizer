@@ -1,4 +1,3 @@
-import {rectOuterRadius} from './round_rect'
 import {localPoint, worldPoint} from './rotation'
 
 const diamondContours = new WeakMap()
@@ -111,7 +110,7 @@ export function rectangleIntersection(target, point, other, gap) {
     const end = localPoint(target, other.x, other.y)
     const left = target.x, top = target.y
     const right = left + target.w, bottom = top + target.h
-    const radius = rectOuterRadius(target) || sharpRectangleRadius
+    const radius = sharpRectangleRadius
     const a = end.y - start.y
     const b = start.x - end.x
     const length = Math.hypot(a, b)

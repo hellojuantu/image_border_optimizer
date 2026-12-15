@@ -2,7 +2,7 @@ const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
 const {cartesian} = require('../test-support/cartesian.cjs')
-const {editor, drag, setWidth, setZoom, zoomPercent} = require('../test-support/editor.cjs')
+const {editor, boardPanel, drag, setWidth, setZoom, zoomPercent} = require('../test-support/editor.cjs')
 
 async function sample(page, points) {
     return page.locator('#id-canvas').evaluate(async (canvas, points) => {
@@ -84,8 +84,11 @@ for (const {width, fill} of cartesian({
     })
 }
 
-for (const {x, y} of cartesian({x: [442, 798], y: [262, 498]})) {
-    test(`dragging the painted square corner at ${x},${y} moves the hollow rectangle above an ellipse`, async t => {
+for (const {left, top, inset} of cartesian({left: [true, false], top: [true, false], inset: [2, 10, 11]})) {
+    const x = left ? 440 + inset : 800 - inset
+    const y = top ? 260 + inset : 500 - inset
+    const expected = inset < 11 ? 'Ellipse' : 'Rectangle'
+    test(`dragging the painted square corner at ${x},${y} picks the ${expected} at 800%`, async t => {
         const page = await editor(t)
         await setZoom(page, 800)
         await page.keyboard.press('o')
@@ -101,10 +104,20 @@ for (const {x, y} of cartesian({x: [442, 798], y: [262, 498]})) {
         const end = [x + 48, y + 48]
         const stroke = [30, 30, 30, 255]
         assert.deepEqual(await sample(page, [corner]), [stroke])
+        const before = (await boardPanel(page)).layers
         await drag(page, corner, end)
-        assert.deepEqual(await page.locator('.canvas-objects button[aria-pressed=true]').allInnerTexts(), ['Rectangle'])
+        assert.deepEqual(await page.locator('.canvas-objects button[aria-pressed=true]').allInnerTexts(), [expected])
+        const after = (await boardPanel(page)).layers
+        const moved = expected === 'Rectangle' ? 0 : 1
+        assert.deepEqual(after[1 - moved], before[1 - moved])
+        assert.equal(after[moved].x, before[moved].x + 6)
+        assert.equal(after[moved].y, before[moved].y + 6)
         await page.keyboard.press('Escape')
-        assert.deepEqual(await sample(page, [corner, end]), [[165, 216, 255, 255], stroke])
+        if (expected === 'Rectangle') {
+            assert.deepEqual(await sample(page, [corner, end]), [[165, 216, 255, 255], stroke])
+        } else {
+            assert.deepEqual(await sample(page, [corner]), [stroke])
+        }
     })
 }
 

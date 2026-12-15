@@ -2,6 +2,8 @@ import {withRotation} from './rotation'
 import {config} from '../config/config'
 import GenControls from './gen_controls'
 
+const collisionThreshold = 0.85 * (8 - 0.00001)
+
 export default class GenShape extends GenControls {
     constructor(scene) {
         super(scene)
@@ -54,6 +56,12 @@ export default class GenShape extends GenControls {
     moveTo(x, y) {
         this.x = x
         this.y = y
+    }
+
+    hitRadius({precise = false} = {}) {
+        const pixel = 100 / config.zoom.value
+        const radius = Math.max(this.border / 2 + 0.1, collisionThreshold * pixel)
+        return precise ? radius / 2 : radius
     }
 
     pointInShapeFrame(x, y) {

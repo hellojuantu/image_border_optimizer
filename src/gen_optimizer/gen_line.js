@@ -149,7 +149,7 @@ export default class GenLine extends GenShape {
         applyStroke(context, this)
     }
 
-    pointInShapeFrame(x, y) {
+    pointInShapeFrame(x, y, options) {
         const {context} = this
         const segments = this.segments()
         context.save()
@@ -157,7 +157,7 @@ export default class GenLine extends GenShape {
         this.applyLineStroke(context, segments)
         // Keep the gaps between dashes selectable.
         context.setLineDash([])
-        context.lineWidth = Math.max(context.lineWidth, 800 / config.zoom.value)
+        context.lineWidth = 2 * this.hitRadius(options)
         const hit = context.isPointInStroke(this.path(segments), x, y)
         context.restore()
         return hit
