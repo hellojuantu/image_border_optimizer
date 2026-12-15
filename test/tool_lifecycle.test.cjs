@@ -248,3 +248,69 @@ test('a locked text tool leaves no resize handles after editing a label', async 
     assert.deepEqual(await selected(page), ['First'])
     assert.equal((await boardPanel(page)).layers.at(-1).w, 100)
 })
+
+test('a mouse release alone cannot pull a shape or a marquee back across its preview', async t => {
+    const page = await editor(t, null, {colorScheme: 'dark', deviceScaleFactor: 2})
+    const send = await mouseInput(page)
+    await page.keyboard.press('r')
+    await send('mousePressed', 300, 150)
+    await send('mouseMoved', 500, 460)
+    await send('mouseReleased', 480, 325)
+    const [box] = (await boardPanel(page)).layers
+    assert.deepEqual([box.x, box.y, box.w, box.h], [300, 150, 200, 310])
+    await page.keyboard.press('o')
+    await drag(page, [630, 155], [840, 415])
+    await page.keyboard.press('a')
+    await drag(page, [400, 290], [638, 260])
+    const all = ['Arrow', 'Ellipse', 'Rectangle']
+    for (const [x, y] of [[900, 440], [267, 140]]) {
+        await page.keyboard.press('Escape')
+        await send('mousePressed', 250, 115)
+        await send('mouseMoved', 900, 510)
+        assert.deepEqual(await selected(page), all)
+        await send('mouseReleased', x, y)
+        assert.deepEqual(await selected(page), all)
+    }
+
+    await page.keyboard.press('Escape')
+    await send('mousePressed', 250, 115)
+    await send('mouseMoved', 900, 510)
+    await send('mouseMoved', 900, 440)
+    await send('mouseReleased', 900, 440)
+    assert.deepEqual(await selected(page), ['Arrow', 'Ellipse'])
+})
+
+test('a released mouse keeps the last preview when both up events are intercepted', async t => {
+    const page = await editor(t, () => {
+        for (const type of ['pointerup', 'mouseup']) {
+            window.addEventListener(type, event => event.stopImmediatePropagation(), true)
+        }
+    })
+
+    await page.keyboard.press('r')
+    await drag(page, [300, 150], [500, 460])
+    const layer = page.locator('.canvas-objects button[aria-pressed=true]')
+    await layer.waitFor({state: 'attached'})
+    await page.keyboard.press('Escape')
+    await drag(page, [250, 115], [600, 510])
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+    assert.deepEqual(await selected(page), ['Rectangle'])
+    await page.keyboard.press('Control+z')
+    assert.equal(await page.locator('.canvas-objects button').count(), 0)
+})
+
+test('a fast reverse drag uses a real move to shrink and accepts a release after a flat preview', async t => {
+    const page = await editor(t)
+    const send = await mouseInput(page)
+    await page.keyboard.press('d')
+    await send('mousePressed', 600, 400)
+    await send('mouseMoved', 300, 400)
+    await send('mouseReleased', 350, 200)
+    await page.keyboard.press('o')
+    await send('mousePressed', 600, 400)
+    await send('mouseMoved', 300, 150)
+    await send('mouseMoved', 400, 250)
+    await send('mouseReleased', 420, 270)
+    const {layers} = await boardPanel(page)
+    assert.deepEqual(layers.map(({x, y, w, h}) => [x, y, w, h]), [[400, 250, 200, 150], [350, 200, 250, 200]])
+})

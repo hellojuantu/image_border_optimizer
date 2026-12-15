@@ -16,6 +16,12 @@ import {layers} from '../scene/layers'
 
 const temporaryTools = new Set(['hand', 'eraser'])
 
+function retreatsOnRelease(start, last, end) {
+    const dx = last.x - start.x
+    const dy = last.y - start.y
+    return dx * (end.x - last.x) + dy * (end.y - last.y) < 0
+}
+
 function toolCursor(tool) {
     if (tool === 'select') {
         return 'default'
@@ -280,6 +286,7 @@ export default class PageConfigControls extends GenControls {
 
     setupCanvasGestures() {
         let gesture
+        let startPoint
         let lastPoint
         let modifierPoint
         const move = (point, event) => {
@@ -305,6 +312,33 @@ export default class PageConfigControls extends GenControls {
             })
         }
 
+        const resolveRelease = (event, point) => {
+            const type = event.type === 'mouseup' ? 'pointerup' : event.type
+            const creating = gesture?.marquee || gesture?.shape?.isCreating()
+            if (!creating && !gesture?.endpoint) {
+                return type
+            }
+
+            const mouse = event.pointerType === 'mouse' || event.type === 'mouseup'
+            if (type === 'lostpointercapture' && mouse && !event.buttons && !this.canvas.hasPointerCapture(event.pointerId)
+                && creating && lastPoint !== startPoint) {
+                return 'pointerup'
+            }
+
+            if (type !== 'pointerup' || (point.x === lastPoint.x && point.y === lastPoint.y)) {
+                return type
+            }
+
+            const {shape, marquee} = gesture
+            const hasPreview = marquee || shape.segments || (shape.w && shape.h)
+            const preservePreview = mouse && creating && hasPreview && this.scene.tool !== 'pen'
+            if (!preservePreview || !retreatsOnRelease(startPoint, lastPoint, point)) {
+                move(point, event)
+            }
+
+            return type
+        }
+
         this.cancelGesture = () => {
             modifierPoint = null
             if (gesture) {
@@ -324,12 +358,7 @@ export default class PageConfigControls extends GenControls {
                 return
             }
 
-            const type = event.type === 'mouseup' ? 'pointerup' : event.type
-            const useReleasePoint = gesture?.marquee || gesture?.endpoint || gesture?.shape?.isCreating()
-            if (type === 'pointerup' && useReleasePoint && (x !== lastPoint.x || y !== lastPoint.y)) {
-                move(point, event)
-            }
-
+            const type = action === 'up' ? resolveRelease(event, point) : event.type
             if (action === 'down' || action === 'up' || (action === 'mouseleave' && !gesture)) {
                 modifierPoint = null
                 this.shapeControl.previewConnection()
@@ -346,6 +375,7 @@ export default class PageConfigControls extends GenControls {
                 const cursor = toolCursor(tool)
                 this.optimizer.setCursor(hit?.target.cursor || cursor)
             } else if (action === 'down') {
+                startPoint = point
                 lastPoint = point
                 gesture = null
                 if (!this.textControl.inputOpen) {
