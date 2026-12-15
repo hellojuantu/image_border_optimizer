@@ -52,9 +52,9 @@ function encodeVisiblePixels(shape, {width, height, tooLarge}) {
     return url
 }
 
-export function svgImage(shape, id, images) {
+export function svgImage(shape, placement, id, images) {
     const {border, color} = shape
-    const frame = imageRect(shape)
+    const frame = imageRect(placement)
     const size = embeddedPngSize(shape)
     if (!size) {
         return svg('rect', {...frame, fill: color})
@@ -73,7 +73,7 @@ export function svgImage(shape, id, images) {
     }
 
     const clearBorder = border && color === 'transparent'
-    const clip = svg('clipPath', {id}, svg('rect', clearBorder ? imageRect(shape, border) : frame))
+    const clip = svg('clipPath', {id}, svg('rect', clearBorder ? imageRect(placement, border) : frame))
     const group = svg('g', {'clip-path': `url(#${id})`}, clip, image)
     if (border && !clearBorder) {
         group.append(svg('rect', {...frame, fill: 'none', stroke: color, 'stroke-width': 2 * border}))

@@ -1,6 +1,6 @@
 import {textAlignment, textOffset} from '../gen_optimizer/gen_text'
 import {labelLayout} from '../gen_optimizer/shape_label'
-import {drawingBounds, exportSize, paintLayers} from './render'
+import {drawingBounds, exportSize, paintLayers, relativeShape} from './render'
 import {svg} from './svg_element'
 import {svgGeometry} from './svg_geometry'
 import {svgImage} from './svg_image'
@@ -87,14 +87,10 @@ function textNode(context, style, layout) {
     return node
 }
 
-function layer(shape, id, images) {
+function vectorLayer(shape, id) {
     if (shape.isText) {
         const {x, y, w, lines, lineHeight, ascent, resolvedFont} = shape
         return textNode(shape.context, shape, {x, y, w, lines, lineHeight, baseline: ascent, font: resolvedFont})
-    }
-
-    if (shape.image) {
-        return svgImage(shape, id, images)
     }
 
     const node = svgGeometry(shape, id)
@@ -108,19 +104,20 @@ function layer(shape, id, images) {
 
 export function renderSvg(panel, images = new WeakMap()) {
     const bounds = drawingBounds(panel)
-    const {x, y} = bounds
+    // Preserve world coordinates until SVG float precision drops below 1/64 px.
+    const local = Math.max(Math.abs(bounds.x), Math.abs(bounds.y)) >= 2 ** 18
+    const x = local ? 0 : bounds.x
+    const y = local ? 0 : bounds.y
     const {width, height} = exportSize(bounds, 1)
     const root = svg('svg', {width, height, viewBox: `${x} ${y} ${width} ${height}`})
     if (panel.paper.color) {
         root.append(svg('rect', {x, y, width, height, fill: panel.paper.color}))
     }
 
-    paintLayers(panel, (shape, index) => {
-        if (shape.opacity === 0) {
-            return
-        }
-
-        const node = layer(shape, 'layer-' + index, images)
+    paintLayers(panel, (source, index) => {
+        const shape = local ? relativeShape(source, bounds) : source
+        const id = 'layer-' + index
+        const node = shape.image ? svgImage(source, shape, id, images) : vectorLayer(shape, id)
         if (shape.opacity < 100) {
             const alpha = shape.opacity / 100
             if (shape.image) {

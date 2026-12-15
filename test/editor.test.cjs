@@ -357,6 +357,7 @@ for (const {tool, strokeY} of cartesian({tool: ['Rectangle', 'Ellipse'], strokeY
         await page.getByTitle('Text', {exact: true}).click()
         await page.locator('#id-canvas').click({position: {x: 455, y: 385}})
         await page.locator('#id-text').fill('Draft')
+        await page.waitForFunction(() => window.dispatchEvent(new Event('beforeunload', {cancelable: true})))
         await page.reload()
         await page.locator('.canvas-objects button').nth(4).waitFor()
         assert.deepEqual(dialogs, [])
@@ -569,6 +570,27 @@ for (const {display, fixed, pan} of cartesian({
         assert.deepEqual(await dimensions(), expected)
         assert.equal(png.readUInt32BE(16), Math.ceil(150 * scale))
         assert.equal(png.readUInt32BE(20), Math.ceil(115 * scale))
+    })
+}
+
+for (const {ratio, frame} of cartesian({
+    ratio: [1.5625, 1.5626],
+    frame: [
+        {zoom: 100, end: [480, 272], width: 160, height: 112},
+        {zoom: 5, end: [614, 454], width: 5120, height: 5120},
+    ],
+})) {
+    test(`fractional display scale preserves the PNG size and pixel limit [${ratio}×, ${frame.width}px]`, async t => {
+        const page = await editor(t, null, {deviceScaleFactor: ratio})
+        await setZoom(page, frame.zoom)
+        await drawShape(page, 'Rectangle', [360, 200], frame.end)
+        await page.keyboard.press('Control+Shift+e')
+        const dialog = page.getByRole('dialog', {name: 'Export image'})
+        const width = Math.ceil(frame.width * ratio)
+        const height = Math.ceil(frame.height * ratio)
+        assert.equal(await dialog.getByRole('status').textContent(), `${width} × ${height} px`)
+        assert.equal(await dialog.getByRole('button', {name: 'Save PNG'}).isEnabled(), width * height <= 64000000)
+        assert.ok(await dialog.getByRole('button', {name: ratio + '×', pressed: true, exact: true}).isVisible())
     })
 }
 

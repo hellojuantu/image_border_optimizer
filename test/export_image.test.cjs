@@ -517,6 +517,20 @@ for (const {axis, distance, method} of cartesian({
     })
 }
 
+async function uploadLayers(page, layers) {
+    const paper = {color: '#ffffff', grid: false}
+    const header = Buffer.from(JSON.stringify({format: 'inktack', version: 5, name: 'Box', layers, paper}))
+    const size = Buffer.alloc(4)
+    size.writeUInt32BE(header.length)
+    await page.locator('#board-upload').setInputFiles({
+        name: 'box.board',
+        mimeType: 'application/octet-stream',
+        buffer: Buffer.concat([size, header]),
+    })
+
+    await page.locator('.canvas-objects button').nth(layers.length - 1).waitFor()
+}
+
 for (const {origin, scale} of cartesian({
     origin: [999999800, -1000000000],
     scale: [1, 3],
@@ -530,17 +544,7 @@ for (const {origin, scale} of cartesian({
                 {...style, type: 'arrow', route: 'Elbow', fromX: x + 10, fromY: x + 10, toX: x + 98, toY: x + 85},
             ]
 
-            const paper = {color: '#ffffff', grid: false}
-            const header = Buffer.from(JSON.stringify({format: 'inktack', version: 5, name: 'Box', layers, paper}))
-            const size = Buffer.alloc(4)
-            size.writeUInt32BE(header.length)
-            await page.locator('#board-upload').setInputFiles({
-                name: 'box.board',
-                mimeType: 'application/octet-stream',
-                buffer: Buffer.concat([size, header]),
-            })
-
-            await page.locator('.canvas-objects button').nth(1).waitFor()
+            await uploadLayers(page, layers)
             await page.keyboard.press('Control+Shift+e')
             const dialog = page.getByRole('dialog', {name: 'Export image'})
             await dialog.getByRole('button', {name: 'Transparent'}).click()
@@ -580,5 +584,64 @@ for (const {tool, content} of cartesian({
         assert.equal(await dialog.locator('output').innerText(), '160 × 140 px')
         assert.ok(await dialog.locator('canvas').evaluate(canvas =>
             canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data.some(Boolean)))
+    })
+}
+
+for (const {axis, size} of cartesian({
+    axis: ['w', 'h'],
+    size: [32727, 32727.01],
+})) {
+    test(`PNG limits account for fractional world coordinates [${axis}, ${size}]`, async t => {
+        const page = await editor(t)
+        const style = {color: '#1e1e1e', fill: 'none', border: 2, opacity: 100, pattern: 'Solid', groupIds: []}
+        const rect = {type: 'rect', nodeId: 'box', x: 128072.004, y: 128072.004, w: 100, h: 100, [axis]: size}
+        await uploadLayers(page, [{...rect, ...style}])
+
+        await page.keyboard.press('Control+Shift+e')
+        const dialog = page.getByRole('dialog', {name: 'Export image'})
+        const pixels = Math.ceil(size + 40)
+        const dimensions = axis === 'w' ? [pixels, 140] : [140, pixels]
+        assert.equal(await dialog.locator('output').innerText(), dimensions.join(' × ') + ' px')
+        for (const name of ['Save PNG', 'Copy PNG']) {
+            assert.equal(await dialog.getByRole('button', {name}).isEnabled(), pixels <= 32767)
+        }
+    })
+}
+
+for (const {type, scale} of cartesian({
+    type: ['arrow', 'rect'],
+    scale: [2, 3],
+})) {
+    test(`PNG reuses the measured label layout at every scale [${type}, ${scale}×]`, async t => {
+        const page = await editor(t)
+        const arrow = type === 'arrow'
+        const text = arrow ? 'ok' : 'This diagram label wraps to multiple lines'
+        const label = {text, font: '20px system-ui', color: '#ff0000'}
+        const style = {type, label, color: '#1e1e1e', border: 2, opacity: 100, pattern: 'Solid', groupIds: []}
+        const arrowAtLabelThreshold = {...style, route: 'Straight', fromX: -584, fromY: 0, toX: -482.3123875858736, toY: 0}
+        const box = {...style, nodeId: 'box', x: 100, y: 100, w: 132, h: 100, fill: 'none'}
+        await uploadLayers(page, [arrow ? arrowAtLabelThreshold : box])
+        await page.keyboard.press('Control+Shift+e')
+        const dialog = page.getByRole('dialog', {name: 'Export image'})
+        await dialog.getByRole('button', {name: 'Transparent'}).click()
+        await page.evaluate(() => {
+            const measure = CanvasRenderingContext2D.prototype.measureText
+            window.labelMeasurements = 0
+            CanvasRenderingContext2D.prototype.measureText = function (line) {
+                window.labelMeasurements++
+                return measure.call(this, line)
+            }
+        })
+
+        await dialog.getByRole('button', {name: scale + '×', exact: true}).click()
+        const firstRow = await dialog.locator('canvas').evaluate(canvas => {
+            const {width, height} = canvas
+            const {data} = canvas.getContext('2d').getImageData(0, 0, width, height)
+            const red = data.findIndex((channel, i) => i % 4 === 0 && channel > 200 && data[i + 3] > 0)
+            return Math.floor(red / (4 * width))
+        })
+
+        assert.ok(firstRow >= 20 * scale, 'label must stay inside the PNG padding')
+        assert.equal(await page.evaluate(() => window.labelMeasurements), 0)
     })
 }

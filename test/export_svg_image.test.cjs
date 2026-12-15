@@ -117,6 +117,19 @@ async function savedPixels(page, format, points, scale = 1) {
     }, {src: 'data:' + mime + ';base64,' + bytes.toString('base64'), points})
 }
 
+for (const {origin, angle} of cartesian({
+    origin: [999999800, -1000000000],
+    angle: [Math.PI / 2, -Math.PI / 2],
+})) {
+    test(`rotated SVG crop at the board limits preserves flipped quadrants [${origin}, ${angle}]`, async t => {
+        const page = await imageBoard(t, 100, {x: origin, y: origin, angle})
+        const points = [[40, 50], [80, 50], [40, 110], [80, 110], [22, 80], [19, 80]]
+        const png = await savedPixels(page, 'PNG', points)
+        assert.deepEqual(png.map(pixel => pixel[3]), [255, 255, 255, 255, 255, 0])
+        assert.deepEqual(await savedPixels(page, 'SVG', points), png)
+    })
+}
+
 for (const {rounded, flipX} of cartesian({rounded: [false, true], flipX: [true, false]})) {
     test(`transparent borders clip all four crop edges in PNG and SVG (rounded=${rounded}, flipX=${flipX})`, async t => {
         const page = await imageBoard(t, 100, {color: 'transparent', border: 4, rounded, flipX})

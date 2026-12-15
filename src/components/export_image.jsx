@@ -130,6 +130,18 @@ function ExportImage({page, panel, selection, displayScale}) {
     )
 }
 
+function displayScale(ratio) {
+    // Chromium can expose a float32 DPR. Keep the shortest decimal that round-trips.
+    for (let digits = 1; digits <= 9; digits++) {
+        const scale = Number(ratio.toPrecision(digits))
+        if (Math.fround(scale) === ratio) {
+            return scale
+        }
+    }
+
+    return ratio
+}
+
 export function showExportImage(page) {
     const {name, paper} = page.panel
     const originals = page.panel.shapes.filter(shape => shape.isIdle())
@@ -139,6 +151,6 @@ export function showExportImage(page) {
     createDialog('Export image', 'export-image', {
         signal: page.scene.lifetime.signal,
         children: <ExportImage page={page} panel={panel} selection={selection}
-            displayScale={Number(page.ratio.toFixed(3))}/>,
+            displayScale={displayScale(page.ratio)}/>,
     }).show()
 }

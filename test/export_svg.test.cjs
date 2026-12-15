@@ -205,6 +205,65 @@ for (const {prefix, fontSize} of cartesian({
     })
 }
 
+for (const {origin, route} of cartesian({
+    origin: [999999800, -1000000000],
+    route: ['Straight', 'Elbow'],
+})) {
+    test(`SVG at the board limits keeps the frame and labelled ${route} arrow aligned with PNG [${origin}]`, async t => {
+        const page = await editor(t)
+        const style = {color: '#1e1e1e', border: 2, opacity: 100, pattern: 'Solid', groupIds: []}
+        const layers = [
+            {...style, type: 'rect', nodeId: 'box', x: origin, y: origin, w: 180, h: 140, fill: 'none'},
+            {
+                ...style,
+                type: 'arrow',
+                route,
+                fromX: origin + 10,
+                fromY: origin + 10,
+                toX: origin + 170,
+                toY: origin + 130,
+                label: {text: 'go', font: '24px Arial', color: '#111111'},
+            },
+        ]
+
+        const paper = {color: '#ffffff', grid: false}
+        const header = Buffer.from(JSON.stringify({format: 'inktack', version: 5, name: 'Box', layers, paper}))
+        const size = Buffer.alloc(4)
+        size.writeUInt32BE(header.length)
+        await page.locator('#board-upload').setInputFiles({
+            name: 'box.board',
+            mimeType: 'application/octet-stream',
+            buffer: Buffer.concat([size, header]),
+        })
+
+        await page.locator('.canvas-objects button').nth(1).waitFor()
+        await page.keyboard.press('Control+Shift+e')
+        const dialog = page.getByRole('dialog', {name: 'Export image'})
+        await dialog.getByRole('button', {name: 'Transparent'}).click()
+        const png = await dialog.locator('canvas').evaluateHandle(canvas =>
+            canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height))
+
+        await dialog.getByRole('button', {name: 'SVG', exact: true}).click()
+        const svg = await saveSVG(page, dialog, 'Box.svg')
+        const difference = await page.evaluate(async ({svg, png}) => {
+            const image = new Image()
+            image.src = 'data:image/svg+xml,' + encodeURIComponent(svg)
+            await image.decode()
+            const context = new OffscreenCanvas(png.width, png.height).getContext('2d')
+            context.drawImage(image, 0, 0)
+            const data = context.getImageData(0, 0, png.width, png.height).data
+            let error = 0
+            for (let i = 3; i < data.length; i += 4) {
+                error += Math.abs(data[i] - png.data[i])
+            }
+
+            return error / 255
+        }, {svg, png})
+
+        assert.ok(difference < 2, 'Equivalent opaque pixels changed: ' + difference)
+    })
+}
+
 for (const {offset, stroke} of cartesian({
     offset: [50, -2],
     stroke: [
