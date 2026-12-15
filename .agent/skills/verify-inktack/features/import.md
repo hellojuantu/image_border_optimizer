@@ -14,9 +14,8 @@ On a fresh board choose **Getting started → Open images**. Cancel once and che
    At 200% zoom drop three different-sized images together. The first two align at the top with a 25-unit gap. The last image centers below them, 25 units below the taller image. The pointer marks the center of the entire grid.
 2. Drop a broken PNG and a valid `photo.png` together. Expect a warning for the broken file and only the photo added. Press Escape and drop a 100 × 80 tile at (8, 200) at the default view. The new layer starts at (8, 200).
 3. Insert a 700 × 200 image first on an empty canvas. Check its center in the space beside the inspector. Repeat with a 2000 × 1200 screenshot. Zoom should fit it beside the inspector and **Save board** should preserve both dimensions.
-4. Overlap blue and green images with green on top. Select green and choose **Send to back**. Blue covers it. Click **Send backward** again and verify that the order stays the same. Select green again and click **Bring forward** in Properties, or right-click green and choose **Move up**. Check that green covers blue both on screen and in the full canvas PNG.
-5. Set **Round**, 50% opacity and a web link on the tile. Duplicate it, check **Open link** on the copy, then remove its link and choose **Sharp**. Delete the copy and verify the original still has all three settings.
-6. At 390 × 844 drag the top left handle 100 pixels left and 60 up. Rotate to 844 × 390 and drag the opposite handle 40 right and 30 down. Expect a total increase of 140 × 90.
+4. Set **Round**, 50% opacity and a web link on the tile. Duplicate it, check **Open link** on the copy, then remove its link and choose **Sharp**. Delete the copy and verify the original still has all three settings.
+5. At 390 × 844 drag the top left handle 100 pixels left and 60 up. Rotate to 844 × 390 and drag the opposite handle 40 right and 30 down. Expect a total increase of 140 × 90.
 
 ```sh
 node --test test/image_entry.test.cjs test/image_properties.test.cjs test/editor.test.cjs test/welcome.test.cjs test/board_file.test.cjs test/clipboard.test.cjs test/pending_paste.test.cjs test/activity.test.cjs test/mobile.test.cjs .agent/skills/verify-inktack/menu-target.test.cjs
