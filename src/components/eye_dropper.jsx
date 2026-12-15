@@ -99,6 +99,11 @@ export class EyeDropper extends GenComponent {
     }
 
     componentWillUnmount() {
+        this.clearPreview()
+    }
+
+    clearPreview = () => {
+        this.preview.hidePopover()
         const {page} = this.props
         if (page.shapeControl.colorPreview) {
             page.shapeControl.colorPreview = null
@@ -106,14 +111,14 @@ export class EyeDropper extends GenComponent {
         }
     }
 
-    sample(event) {
-        const bounds = this.surface.getBoundingClientRect()
-        const x = event.clientX - bounds.left
-        const y = event.clientY - bounds.top
-        if (x < 0 || x >= bounds.width || y < 0 || y >= bounds.height) {
+    sample({clientX, clientY}) {
+        if (document.elementFromPoint(clientX, clientY) !== this.surface) {
             return null
         }
 
+        const bounds = this.surface.getBoundingClientRect()
+        const x = clientX - bounds.left
+        const y = clientY - bounds.top
         const column = Math.floor(x * this.snapshot.width / bounds.width)
         const row = Math.floor(y * this.snapshot.height / bounds.height)
         const pixels = this.source.getImageData(column - radius, row - radius, diameter, diameter)
@@ -127,7 +132,7 @@ export class EyeDropper extends GenComponent {
 
         const sample = this.sample(event)
         if (!sample) {
-            this.preview.hidePopover()
+            this.clearPreview()
             return
         }
 
@@ -172,7 +177,7 @@ export class EyeDropper extends GenComponent {
     render({page}) {
         return createPortal(
             <div className="eye-dropper" ref={node => this.surface = node} aria-hidden="true"
-                onPointerMove={this.move} onPointerUp={this.release} onPointerLeave={() => this.preview.hidePopover()}>
+                onPointerMove={this.move} onPointerUp={this.release} onPointerLeave={this.clearPreview}>
                 <canvas hidden width={page.canvas.width} height={page.canvas.height} ref={node => this.snapshot = node}/>
                 <div className="eye-dropper-preview" popover="manual" ref={node => this.preview = node}>
                     <div className="eye-dropper-lens">

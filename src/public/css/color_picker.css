@@ -93,7 +93,7 @@
     cursor: pointer;
 }
 
-.swatch[aria-pressed=true], .swatch:hover {
+.swatch:is([aria-pressed=true], :hover, :focus-visible) {
     outline: 1.5px solid var(--accent);
     outline-offset: 1px;
 }
@@ -351,8 +351,13 @@
     box-shadow: var(--halo, none);
 }
 
+.home:has(.eye-dropper) .welcome {
+    visibility: hidden;
+}
+
 .eye-dropper {
     position: absolute;
+    z-index: 7;
     inset: 0;
     touch-action: none;
     pointer-events: auto;

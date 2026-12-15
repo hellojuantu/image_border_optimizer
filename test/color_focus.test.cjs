@@ -1,5 +1,6 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
+const {cartesian} = require('../test-support/cartesian.cjs')
 const {editor, drag, setZoom} = require('../test-support/editor.cjs')
 
 test('committing a custom or preset HEX keeps keyboard focus on the same stroke button', async t => {
@@ -252,6 +253,70 @@ for (const colorScheme of ['light', 'dark']) {
     })
 }
 
+for (const interruption of ['blur', 'resize']) {
+    test(interruption + ' during paper sampling discards the pending HEX without adding history', async t => {
+        const page = await editor(t)
+        await page.keyboard.press('r')
+        await drag(page, [310, 150], [490, 240])
+        await page.getByRole('button', {name: 'Main menu'}).click()
+        const paper = page.locator('#board-color')
+        await paper.click()
+        await page.getByLabel('Hex color').fill('abcdef')
+        await page.getByRole('button', {name: 'Pick color from canvas'}).click()
+        await page.mouse.move(720, 350)
+        await page.mouse.down({button: 'right'})
+        if (interruption === 'resize') {
+            await page.setViewportSize({width: 1260, height: 712})
+        } else {
+            await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+        }
+
+        await page.locator('.eye-dropper').waitFor({state: 'detached'})
+        await page.mouse.up({button: 'right'})
+        assert.ok(await paper.isHidden())
+        assert.equal(await paper.getAttribute('value'), '#ffffff')
+        await page.keyboard.press('Control+z')
+        assert.equal(await page.locator('.canvas-objects button').count(), 0)
+    })
+}
+
+test('sampling keeps focus on Cancel until the picker resumes keyboard navigation', async t => {
+    const page = await editor(t)
+    await page.keyboard.press('r')
+    await page.getByRole('button', {name: 'Blue', exact: true}).click()
+    await drag(page, [310, 150], [490, 240])
+    const stroke = page.getByLabel('Stroke color')
+    await stroke.click()
+    await page.keyboard.press('i')
+    for (const key of ['Shift+Tab', 'Tab', 'c', 'ArrowRight', 'Shift+3']) {
+        await page.keyboard.press(key)
+        assert.ok(await page.locator('.dropper[aria-pressed=true]:focus').isVisible(), key)
+    }
+
+    await page.keyboard.press('i')
+    await page.keyboard.press('Shift+Tab')
+    assert.ok(await page.getByLabel('Hex color').evaluate(node => node === document.activeElement))
+    await page.keyboard.press('Escape')
+    assert.equal(await stroke.getAttribute('value'), '#1971c2')
+    await page.keyboard.press('Control+z')
+    assert.equal(await page.locator('.canvas-objects button').count(), 0)
+})
+
+test('a hidden phone palette ignores color shortcuts while sampling', async t => {
+    const page = await editor(t, null, {isMobile: true, hasTouch: true, viewport: {width: 390, height: 844}})
+    await page.getByRole('button', {name: 'Rectangle', exact: true}).tap()
+    await drag(page, [80, 200], [280, 380])
+    await page.getByRole('button', {name: 'Properties', exact: true}).tap()
+    const stroke = page.getByLabel('Stroke color')
+    await stroke.tap()
+    await page.getByRole('button', {name: 'Pick color from canvas'}).tap()
+    await page.keyboard.press('c')
+    assert.ok(await page.getByRole('button', {name: 'Cancel picking'}).isVisible())
+    await page.keyboard.press('Escape')
+    assert.ok(await page.getByLabel('Hex color').isVisible())
+    assert.equal(await stroke.getAttribute('value'), '#1e1e1e')
+})
+
 test('the paper picker samples an imported image in dark mode without closing the menu', async t => {
     const page = await editor(t, null, {colorScheme: 'dark'})
     await page.locator('#id-canvas').evaluate(async canvas => {
@@ -293,6 +358,9 @@ test('drag preview changes the selected fill without feeding it back into the le
     await page.mouse.move(160, 210)
     assert.deepEqual(await pixel(), [255, 255, 255, 255])
     assert.equal(await fill.getAttribute('value'), '#a5d8ff')
+    await page.mouse.move(-20, 210)
+    assert.ok(await page.locator('.eye-dropper-preview').isHidden())
+    assert.deepEqual(await pixel(), [165, 216, 255, 255])
     await page.mouse.move(400, 240)
     assert.equal(await page.locator('.eye-dropper-preview').innerText(), '#A5D8FF')
     await page.mouse.move(160, 210)
@@ -364,3 +432,48 @@ test('text previews the sampled color before release and the picker permits undo
     await page.keyboard.press('Control+z')
     assert.ok(await ink())
 })
+
+for (const {theme, outcome} of cartesian({
+    theme: ['light', 'dark'],
+    outcome: ['release', 'Escape', 'blur', 'resize'],
+})) {
+    test(`${theme} right-button sampling ignores one delayed context menu after ${outcome}`, async t => {
+        const page = await editor(t, null, {colorScheme: theme})
+        await page.keyboard.press('r')
+        await drag(page, [300, 180], [500, 300])
+        await page.getByLabel('Stroke color').click()
+        await page.keyboard.press('i')
+        await page.mouse.move(400, 240)
+        await page.mouse.down({button: 'right'})
+        if (outcome === 'release') {
+            await page.mouse.up({button: 'right'})
+        } else if (outcome === 'Escape') {
+            await page.keyboard.press('Escape')
+        } else if (outcome === 'blur') {
+            await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+        } else if (outcome === 'resize') {
+            await page.setViewportSize({width: 1260, height: 712})
+        }
+
+        await page.locator('.eye-dropper').waitFor({state: 'detached'})
+        if (outcome !== 'release') {
+            await page.mouse.up({button: 'right'})
+        }
+
+        const canvas = page.locator('#id-canvas')
+        const menu = page.locator('.layer-menu')
+        const nativeMenu = await canvas.evaluate(node => node.dispatchEvent(new MouseEvent('contextmenu', {
+            bubbles: true,
+            cancelable: true,
+            clientX: 400,
+            clientY: 240,
+            button: 2,
+        })))
+
+        assert.equal(nativeMenu, false)
+        assert.equal(await menu.count(), 0)
+        await page.keyboard.press('Escape')
+        await page.mouse.click(400, 240, {button: 'right'})
+        await menu.waitFor()
+    })
+}

@@ -31,48 +31,64 @@ export function colorFamilies(fill, paper) {
     return Object.entries({...first, ...families})
 }
 
-function invalidPick(value, fill) {
-    if (typeof value !== 'string') {
-        return true
+function pickColor(value, fill) {
+    if (typeof value === 'string' && /^#[a-f0-9]{6}$/i.test(value)) {
+        return value.toLowerCase()
     }
 
     const clear = fill ? 'none' : 'transparent'
-    return value !== clear && !/^#[a-f0-9]{6}$/i.test(value)
+    return value === clear ? clear : null
 }
 
-export function topPicks(fill) {
-    const defaults = Object.entries(fill ? fills : inks)
-    try {
-        const pinned = JSON.parse(localStorage.getItem('inktack.picks.' + fill))
-        if (Array.isArray(pinned)) {
-            return defaults.map(([label, color], index) => {
-                const value = pinned[index]
-                if (value === color || invalidPick(value, fill)) {
-                    return [label, color]
-                }
-
-                return [value.startsWith('#') ? value : 'Clear', value]
-            })
-        }
-    } catch {
-        return defaults
-    }
-
-    return defaults
-}
-
-export function pinColor(fill, picks, index, value) {
-    if (invalidPick(value, fill)) {
-        return false
-    }
-
-    const colors = picks.map(([, color]) => color)
+function placeColor(colors, index, value) {
     const previous = colors.indexOf(value)
     if (previous >= 0) {
         colors[previous] = colors[index]
     }
 
     colors[index] = value
+}
+
+export function topPicks(fill) {
+    const defaults = Object.entries(fill ? fills : inks)
+    let pinned
+    try {
+        pinned = JSON.parse(localStorage.getItem('inktack.picks.' + fill))
+    } catch {
+        return defaults
+    }
+
+    if (!Array.isArray(pinned)) {
+        return defaults
+    }
+
+    const colors = defaults.map(([, color]) => color)
+    const seen = new Set()
+    for (let index = 0; index < colors.length; index++) {
+        const value = pickColor(pinned[index], fill)
+        if (value && !seen.has(value)) {
+            seen.add(value)
+            placeColor(colors, index, value)
+        }
+    }
+
+    return colors.map((value, index) => {
+        if (value === defaults[index][1]) {
+            return defaults[index]
+        }
+
+        return [value.startsWith('#') ? value : 'Clear', value]
+    })
+}
+
+export function pinColor(fill, picks, index, value) {
+    const color = pickColor(value, fill)
+    if (!color) {
+        return false
+    }
+
+    const colors = picks.map(([, color]) => color)
+    placeColor(colors, index, color)
     try {
         localStorage.setItem('inktack.picks.' + fill, JSON.stringify(colors))
     } catch {

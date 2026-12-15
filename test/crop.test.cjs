@@ -1,7 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
-const {editor, drag} = require('../test-support/editor.cjs')
+const {editor, drag, mouseInput} = require('../test-support/editor.cjs')
 
 async function fixture(t) {
     const page = await editor(t)
@@ -72,6 +72,25 @@ test('several crop drags commit as one edit and re-opening can recover the entir
     await page.mouse.click(600, 380)
     assert.deepEqual(await layer(page), initial)
 })
+
+for (const moves of [[], [545]]) {
+    test(`the right crop edge follows release after ${moves.length ? 'one move' : 'no moves'}`, async t => {
+        const page = await fixture(t)
+        const initial = await layer(page)
+        await page.keyboard.press('Enter')
+        const send = await mouseInput(page)
+        await send('mousePressed', 560, 260)
+        for (const x of moves) {
+            await send('mouseMoved', x, 260)
+        }
+
+        await send('mouseReleased', 500, 260)
+        await page.keyboard.press('Enter')
+        assert.deepEqual(await layer(page), {...initial, w: 60, crop: {x: 0, y: 0, w: .5, h: 1}})
+        await page.keyboard.press('Control+z')
+        assert.deepEqual(await layer(page), initial)
+    })
+}
 
 test('crop previews can be cancelled even mid-drag, and rotated handles track zoom and local axes', async t => {
     const page = await fixture(t)
@@ -159,6 +178,16 @@ test('opening a different layer menu applies the pending crop', async t => {
     await drag(page, [440, 260], [500, 260])
     await page.mouse.click(480, 340, {button: 'right'})
     await page.locator('.layer-menu').waitFor()
+    await page.keyboard.press('Escape')
+    assert.equal((await layer(page)).w, 60)
+})
+
+test('a context click in the discarded area targets the canvas after applying the crop', async t => {
+    const page = await fixture(t)
+    await page.getByRole('button', {name: 'Crop image'}).click()
+    await drag(page, [560, 260], [500, 260])
+    await page.mouse.click(530, 260, {button: 'right'})
+    assert.equal(await page.locator('.layer-menu').getAttribute('aria-label'), 'Canvas actions')
     await page.keyboard.press('Escape')
     assert.equal((await layer(page)).w, 60)
 })

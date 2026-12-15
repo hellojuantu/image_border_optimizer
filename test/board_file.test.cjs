@@ -150,6 +150,71 @@ test('a labeled line survives opening, saving and reopening a board', async t =>
     assert.deepEqual((await boardPanel(target)).layers, [line])
 })
 
+for (const source of ['board', 'draft']) {
+    test('a ' + source + ' with mixed-case hex colors selects one palette shade across layers', async t => {
+        const page = await editor(t)
+        const rect = {
+            type: 'rect',
+            groupIds: [],
+            x: 310,
+            y: 100,
+            w: 160,
+            h: 100,
+            border: 2,
+            pattern: 'Solid',
+            opacity: 100,
+            color: '#1971C2',
+            fill: '#A5d8FF',
+            label: {text: 'Note', font: '20px Arial', color: '#AbCdEf'},
+        }
+
+        const panel = {
+            name: 'Colors.png',
+            paper: {color: '#FFFFFF', grid: false},
+            layers: [{...rect, nodeId: 'a'}, {...rect, nodeId: 'b', x: 620, color: '#1971c2', fill: '#a5d8ff'}],
+        }
+
+        if (source === 'board') {
+            const header = Buffer.from(JSON.stringify({format: 'inktack', version: 5, ...panel}))
+            const size = Buffer.alloc(4)
+            size.writeUInt32BE(header.length)
+            await open(page, {name: 'Colors.board', mimeType: 'application/octet-stream', buffer: Buffer.concat([size, header])})
+        } else {
+            await page.route('https://editor.test/', route => route.fulfill({contentType: 'text/html', body: ''}), {times: 1})
+            await page.reload()
+            await page.evaluate(data => new Promise((resolve, reject) => {
+                const request = indexedDB.open('inktack')
+                request.onsuccess = () => {
+                    const transaction = request.result.transaction('workspace', 'readwrite')
+                    transaction.oncomplete = () => resolve()
+                    transaction.onabort = () => reject(transaction.error)
+                    transaction.objectStore('workspace').put({...data, view: {x: 0, y: 0, zoom: 1}}, 'current')
+                    request.result.close()
+                }
+
+                request.onerror = () => reject(request.error)
+            }), panel)
+
+            await page.reload()
+        }
+
+        const button = name => page.getByRole('button', {name, exact: true})
+        const objects = page.locator('.canvas-objects button')
+        await objects.first().press('Space')
+        await button('Stroke color').click()
+        assert.equal(await button('Blue color').getAttribute('aria-pressed'), 'true')
+        assert.equal(await button('Shade 5').getAttribute('aria-pressed'), 'true')
+        await page.keyboard.press('Escape')
+        await objects.last().press('Shift+Space')
+        assert.equal(await page.locator('.canvas-objects button[aria-pressed=true]').count(), 2)
+        assert.equal(await button('Blue').getAttribute('aria-pressed'), 'true')
+        assert.equal(await button('Fill Sky').getAttribute('aria-pressed'), 'true')
+        const saved = await boardPanel(page)
+        assert.equal(saved.paper.color, '#ffffff')
+        assert.deepEqual(saved.layers.map(layer => layer.label.color), ['#abcdef', '#abcdef'])
+    })
+}
+
 test('board import and draft reload preserve independent inside and outline anchors', async t => {
     const source = await editor(t)
     await draw(source, 'r', [300, 160], [400, 240])

@@ -158,9 +158,21 @@ class ColorPicker extends GenComponent {
         }
 
         event.stopPropagation()
-        if (event.key === 'Escape' && this.state.sampling) {
+        const shortcut = event.target !== this.code && !event.metaKey && !event.ctrlKey && !event.altKey
+        if (shortcut && event.key === 'i' && !event.repeat) {
             event.preventDefault()
-            this.stopSampling()
+            this.sample()
+            return
+        }
+
+        if (this.state.sampling) {
+            if (event.key === 'Escape') {
+                event.preventDefault()
+                this.stopSampling()
+            } else if (event.key === 'Tab') {
+                event.preventDefault()
+            }
+
             return
         }
 
@@ -177,13 +189,7 @@ class ColorPicker extends GenComponent {
             return
         }
 
-        if (event.target === this.code || event.metaKey || event.ctrlKey || event.altKey) {
-            return
-        }
-
-        if (event.key === 'i' && !event.repeat) {
-            event.preventDefault()
-            this.sample()
+        if (!shortcut) {
             return
         }
 
@@ -215,7 +221,7 @@ class ColorPicker extends GenComponent {
 
     toggle = event => {
         if (event.newState === 'closed') {
-            const commit = this.state.code && !this.cancelled && !this.invalid && this.props.trigger.isConnected
+            const commit = this.state.code && !this.state.sampling && !this.cancelled && !this.invalid && this.props.trigger.isConnected
             this.props.onClose(commit ? this.color : null)
         }
     }

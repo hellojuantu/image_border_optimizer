@@ -18,6 +18,36 @@ async function pair(page) {
     await drag(page, [550, 150], [670, 230])
 }
 
+test('saved palettes keep distinct valid colors when pins repeat or are invalid', async t => {
+    const page = await editor(t, () => {
+        localStorage.setItem('inktack.picks.false', JSON.stringify(['#E03131', '#e03131', null, '#1971C2', 'transparent']))
+        localStorage.setItem('inktack.picks.true', JSON.stringify([123, 'transparent', '#AbCdEf', 'none', 'bad']))
+    })
+
+    await page.keyboard.press('r')
+    const palettes = page.locator('.ink-palette')
+    const colors = palette => palette.locator('button').evaluateAll(nodes => nodes.map(node => node.value))
+    assert.deepEqual(await colors(palettes.first()), ['#e03131', '#1e1e1e', '#2f9e44', '#1971c2', 'transparent'])
+    assert.deepEqual(await colors(palettes.last()), ['#a5d8ff', '#ffc9c9', '#abcdef', 'none', '#ffec99'])
+    await button(page, 'Blue').click()
+    await drag(page, [340, 150], [460, 230])
+    assert.equal((await layers(page))[0].color, '#1971c2')
+})
+
+test('dropping an uppercase pin swaps it with the matching preset', async t => {
+    const page = await editor(t)
+    await page.keyboard.press('r')
+    const dataTransfer = await page.evaluateHandle(() => {
+        const data = new DataTransfer()
+        data.setData('application/x-inktack-color', '#1971C2')
+        return data
+    })
+
+    await button(page, 'Graphite').dispatchEvent('drop', {dataTransfer})
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('inktack.picks.false')))
+    assert.deepEqual(saved, ['#1971c2', '#e03131', '#2f9e44', '#1e1e1e', '#f08c00'])
+})
+
 test('mixed selection styles show differences and apply each change in one undo step', async t => {
     const page = await editor(t)
     await pair(page)

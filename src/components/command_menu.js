@@ -27,7 +27,7 @@ export default class CommandMenu extends GenComponent {
 
     setTrigger = node => this.trigger = node
     setMenu = node => this.menu = node
-    toggle = () => this.setState(({open}) => ({open: !open, initialIndex: 0}))
+    toggle = () => this.state.open ? this.close() : this.setState({open: true, initialIndex: 0})
 
     get commands() {
         return Array.from(this.menu.querySelectorAll('.command:not(:disabled, [hidden])'))
@@ -37,13 +37,12 @@ export default class CommandMenu extends GenComponent {
         const {open, initialIndex} = this.state
         if (open && (!previousState.open || initialIndex !== previousState.initialIndex)) {
             this.commands.at(initialIndex)?.focus()
-        } else if (!open && previousState.open) {
-            this.menu.querySelector(':popover-open')?.hidePopover()
         }
     }
 
-    close() {
+    close = () => {
         if (this.state.open) {
+            this.menu.querySelector(':popover-open')?.hidePopover()
             this.setState({open: false})
         }
     }
@@ -106,7 +105,7 @@ export default class CommandMenu extends GenComponent {
 
     componentDidMount() {
         if (this.inline) {
-            this.listen(this.inline, 'change', () => this.setState({open: false}))
+            this.listen(this.inline, 'change', this.close)
         }
 
         const dismissOutside = event => {
@@ -117,7 +116,7 @@ export default class CommandMenu extends GenComponent {
 
         this.listen(document, 'pointerdown', dismissOutside, {capture: true})
         this.listen(document, 'focusin', dismissOutside)
-        this.listen(window, 'blur', () => this.close())
-        this.listen(window, 'resize', () => this.close())
+        this.listen(window, 'blur', this.close)
+        this.listen(window, 'resize', this.close)
     }
 }

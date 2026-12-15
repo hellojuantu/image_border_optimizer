@@ -16,7 +16,18 @@ export default class CanvasObjects extends GenComponent {
 
     componentDidMount() {
         const {canvas, canvasArea, shapeControl} = this.control
+        let sampling = false
+        this.listen(window, 'pointerdown', event => {
+            sampling = event.button === 2 && canvasArea.contains(event.target) && event.target.classList.contains('eye-dropper')
+        }, {capture: true})
+
         this.listen(canvasArea, 'contextmenu', event => {
+            if (sampling && event.button === 2 && event.target === canvas) {
+                sampling = false
+                event.preventDefault()
+                return
+            }
+
             // Panning captures the pointer on the area instead of the canvas.
             if (event.target === canvas || (event.target === canvasArea && this.control.viewport.pan)) {
                 this.openMenu(event, null, canvas)
@@ -59,17 +70,18 @@ export default class CanvasObjects extends GenComponent {
             return
         }
 
+        const cropping = !!shapeControl.crop
+        if (cropping) {
+            shapeControl.finishCrop(true)
+        }
+
         const point = keyboard ? null : this.scene.coordinates(event)
         if (point) {
-            shape = shapeControl.selectionTarget(point.x, point.y, {preferSelected: !shapeControl.crop})
+            shape = shapeControl.selectionTarget(point.x, point.y, {preferSelected: !cropping})
         }
 
         if (shape?.isDeleted()) {
             return
-        }
-
-        if (shapeControl.crop) {
-            shapeControl.finishCrop(true)
         }
 
         if (shape) {

@@ -379,7 +379,7 @@ input[type=number]::-webkit-outer-spin-button {
         outline: none;
     }
 
-    [data-navigating] :is(button, a):focus-visible:not(.primary, .danger, .dropper, .ink-palette button, dialog [aria-pressed], .gen-attribute [aria-pressed]) {
+    [data-navigating] :is(button, a):focus-visible:not(.primary, .danger, .dropper, .swatch, .ink-palette button, dialog [aria-pressed], .gen-attribute [aria-pressed]) {
         background-color: var(--active-bg);
         color: var(--accent);
     }

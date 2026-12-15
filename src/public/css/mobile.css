@@ -261,6 +261,10 @@
         transform: translateX(-50%);
     }
 
+    .home:has(.eye-dropper) .view-controls {
+        visibility: hidden;
+    }
+
     .home #properties {
         --panel-bottom: calc(100dvh - var(--bottom));
     }

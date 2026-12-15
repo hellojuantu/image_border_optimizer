@@ -221,7 +221,23 @@ function restoreHistory(scene, data) {
 }
 
 export async function decodeBoard(scene, data) {
-    const sources = data.layers.filter(layer => layer.type === 'image').map(layer => layer.source)
+    data.paper.color = data.paper.color.toLowerCase()
+    const sources = []
+    for (const layer of data.layers) {
+        layer.color = layer.color.toLowerCase()
+        if (layer.fill) {
+            layer.fill = layer.fill.toLowerCase()
+        }
+
+        if (layer.label) {
+            layer.label.color = layer.label.color.toLowerCase()
+        }
+
+        if (layer.type === 'image') {
+            sources.push(layer.source)
+        }
+    }
+
     await Promise.all(sources.map(async source => {
         images.set(source, await decodeImage(source.file, source.name))
     }))
