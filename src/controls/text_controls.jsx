@@ -12,7 +12,8 @@ import '../public/css/text_edit.css'
 
 const doubleClickDistance = 35
 
-function caretBounds(input, {focusNode, focusOffset}) {
+function caretBounds(input, selection) {
+    const {focusNode, focusOffset} = selection
     const range = document.createRange()
     range.setStart(focusNode, focusOffset)
     const caret = range.getBoundingClientRect()
@@ -25,6 +26,13 @@ function caretBounds(input, {focusNode, focusOffset}) {
         const next = range.getBoundingClientRect()
         if (next.height) {
             return next
+        }
+    }
+
+    if (!selection.isCollapsed && input.contains(selection.anchorNode)) {
+        const selected = selection.getRangeAt(0).getBoundingClientRect()
+        if (selected.height) {
+            return selected
         }
     }
 
