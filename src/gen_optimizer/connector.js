@@ -1,5 +1,6 @@
 import {config} from '../config/config'
 import {anchorRadius} from './anchor'
+import {worldBounds} from './shape_bounds'
 import {fitRouteEndpoint} from './arrow_route'
 import {diamondMidpoints, insideDiamondGap, rectangleIntersection, sharpDiamondExit} from './binding_contour'
 import GenCircle from './gen_circle'
@@ -155,16 +156,37 @@ function snapMidpoint({target, dx, dy, radius, edge}, straight) {
         Math.abs(point.x - edge.x) <= toleranceX && Math.abs(point.y - edge.y) <= toleranceY)
 }
 
+function smallerOverlap(container, target) {
+    const bounds = worldBounds(target)
+    const area = bounds.w * bounds.h
+    if (area >= container.w * container.h * 0.75) {
+        return false
+    }
+
+    const right = Math.min(container.x + container.w, bounds.x + bounds.w)
+    const bottom = Math.min(container.y + container.h, bounds.y + bounds.h)
+    const width = Math.max(0, right - Math.max(container.x, bounds.x))
+    const height = Math.max(0, bottom - Math.max(container.y, bounds.y))
+    return width * height > area * 0.25
+}
+
 function bindingTarget(shapes, x, y) {
     const range = bindingRange()
-    let best = null
-    let closest = Infinity
+    const candidates = []
     for (const target of shapes) {
-        if (!target.nodeId || target.locked || target.isDeleted() || !target.w || !target.h) {
+        if ((!target.nodeId && !target.image) || target.isDeleted() || !target.w || !target.h) {
             continue
         }
 
         const point = localPoint(target, x, y)
+        if (target.image) {
+            if (target.opacity && target.pointInFrame(point.x, point.y)) {
+                break
+            }
+
+            continue
+        }
+
         const {w, h} = target
         const dx = point.x - target.x - w / 2, dy = point.y - target.y - h / 2
         if (Math.abs(dx) >= w / 2 + range || Math.abs(dy) >= h / 2 + range) {
@@ -174,18 +196,28 @@ function bindingTarget(shapes, x, y) {
         const edge = outlinePoint(target, dx, dy)
         const radius = radiusAt(target, dx * 2 / w, dy * 2 / h, edge)
         const distance = Math.hypot(edge.x - dx, edge.y - dy)
-        if (distance >= closest || (radius > 1 && distance >= range)) {
-            continue
+        const inside = radius <= 1
+        if (!target.locked && (inside || distance < range)) {
+            candidates.push({target, dx, dy, radius, edge, distance})
         }
 
-        closest = distance
-        best = {target, dx, dy, radius, edge}
-        if (radius <= 1 && target.fill !== 'none' && target.opacity) {
+        if (inside && target.fill !== 'none' && target.opacity) {
             break
         }
     }
 
-    return best
+    if (candidates.length < 2) {
+        return candidates[0]
+    }
+
+    candidates.sort((a, b) => a.distance - b.distance)
+    const closest = candidates[0]
+    if (closest.radius > 1) {
+        return closest
+    }
+
+    const bounds = worldBounds(closest.target)
+    return candidates.find(candidate => candidate.radius <= 1 && smallerOverlap(bounds, candidate.target)) ?? closest
 }
 
 function sharesInterior(target, other, otherBinding) {

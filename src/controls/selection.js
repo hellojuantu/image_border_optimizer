@@ -5,7 +5,8 @@ import GenArrow from '../gen_optimizer/gen_arrow'
 import GenCircle from '../gen_optimizer/gen_circle'
 import GenDiamond from '../gen_optimizer/gen_diamond'
 import GenRect from '../gen_optimizer/gen_rect'
-import {roundedEdge, roundedExtent} from '../gen_optimizer/rounded_outline'
+import {roundedEdge} from '../gen_optimizer/rounded_outline'
+import {worldBounds} from '../gen_optimizer/shape_bounds'
 import {localPoint, rotatePoint} from '../gen_optimizer/rotation'
 
 function rect(x1, y1, x2, y2) {
@@ -79,32 +80,6 @@ function crossesCurve([x, y, cx, cy, nx, ny], radius, area, depth = 0) {
 
     return crossesCurve([x, y, (x + cx) / 2, (y + cy) / 2, hx, hy], radius, area, depth + 1)
         || crossesCurve([hx, hy, (cx + nx) / 2, (cy + ny) / 2, nx, ny], radius, area, depth + 1)
-}
-
-function worldBounds(shape) {
-    const {x, y, w, h, border, angle} = shape
-    const cos = Math.abs(Math.cos(angle))
-    const sin = Math.abs(Math.sin(angle))
-    const stroke = shape.tiny ? 0 : border
-    function extent(u, v) {
-        if (shape instanceof GenCircle) {
-            return Math.hypot((w - stroke) * u, (h - stroke) * v) + stroke
-        }
-
-        if (shape instanceof GenRect && shape.rounded) {
-            return 2 * roundedExtent(shape, u, v)
-        }
-
-        if (shape instanceof GenDiamond) {
-            return Math.max((w - stroke) * u, (h - stroke) * v) + stroke
-        }
-
-        return w * u + h * v
-    }
-
-    const width = extent(cos, sin)
-    const height = extent(sin, cos)
-    return {x: x + (w - width) / 2, y: y + (h - height) / 2, w: width, h: height}
 }
 
 function crossesUnitCircle([x, y], [endX, endY]) {
