@@ -39,7 +39,8 @@ test('the menu and the stroke picker leave the right inspector clear', async t =
         const button = page.getByRole('button', {name: 'Stroke color', exact: true})
         await button.click()
         const picker = await page.getByRole('dialog', {name: 'Custom color'}).boundingBox()
-        assert.ok(picker.x >= 8 && picker.x + picker.width < panel.x)
+        assert.ok(picker.x >= 8)
+        assert.equal(panel.x - picker.x - picker.width, 8)
         await page.keyboard.press('Escape')
     }
 })
@@ -237,7 +238,19 @@ test('the stroke picker fits beside compact properties or centers below the row 
     const panel = await page.locator('.attr-container').boundingBox()
     const picker = page.locator('.color-picker')
     const side = await picker.boundingBox()
-    assert.ok(side.x >= 8 && side.x + side.width <= panel.x - 12)
+    assert.ok(side.x >= 8)
+    assert.equal(panel.x - side.x - side.width, 8)
+    for (const colorScheme of ['light', 'dark']) {
+        await page.emulateMedia({colorScheme})
+        await page.locator(`html[data-theme="${colorScheme}"]`).waitFor({state: 'attached'})
+        const surface = node => {
+            const {borderWidth, borderRadius, backgroundColor, boxShadow} = getComputedStyle(node)
+            return {borderWidth, borderRadius, backgroundColor, boxShadow}
+        }
+
+        assert.deepEqual(await picker.evaluate(surface), await page.locator('.attr-container').evaluate(surface))
+    }
+
     await page.setViewportSize({width: 390, height: 674})
     await page.evaluate(() => new Promise(requestAnimationFrame))
     const below = await picker.boundingBox()

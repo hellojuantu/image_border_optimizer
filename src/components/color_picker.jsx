@@ -10,7 +10,6 @@ const hexPattern = /^#?([0-9a-f]{6})$/i
 const keys = 'qwertasdfgzxcvb'
 const dragType = 'application/x-inktack-color'
 const margin = 8
-const panelGap = 20
 const compactWidth = 196
 
 function isClear(color) {
@@ -108,7 +107,7 @@ class ColorPicker extends GenComponent {
         const {offsetLeft: x, offsetTop: y} = view
         const bottom = y + view.height
         const available = menu ? x + view.width - bounds.right : bounds.left - x
-        const sideWidth = Math.floor(available) - margin - panelGap
+        const sideWidth = Math.floor(available) - 2 * margin
         const beside = sideWidth >= compactWidth
         const above = rect.top - y
         const below = bottom - rect.bottom
@@ -117,7 +116,7 @@ class ColorPicker extends GenComponent {
         this.popup.style.maxHeight = maxHeight + 'px'
         this.popup.style.maxWidth = maxWidth + 'px'
         const {offsetWidth: width, offsetHeight: height} = this.popup
-        let left = menu ? bounds.right + panelGap : bounds.left - width - panelGap
+        let left = menu ? bounds.right + margin : bounds.left - width - margin
         let top = rect.top - 16
         if (!beside) {
             left = x + (view.width - width) / 2

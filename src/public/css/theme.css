@@ -63,12 +63,12 @@
     background-color: var(--paper);
 }
 
-[data-theme=dark] :is(.tools, .attr-container, .minimap),
+[data-theme=dark] :is(.tools, .attr-container, .color-picker, .minimap),
 [data-theme=dark] #zoom-options:not([hidden]) {
     background-color: var(--surface);
 }
 
-[data-theme=dark] :is(.file-menu, .layer-menu, .choice-list, .color-picker, dialog) {
+[data-theme=dark] :is(.file-menu, .layer-menu, .choice-list, dialog) {
     color: #e3e3e8;
     background-color: var(--surface);
     box-shadow: var(--popup-shadow);
