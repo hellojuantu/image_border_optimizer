@@ -54,10 +54,11 @@ async function dragOnCanvas(page, from, to, steps = 5) {
 }
 
 // Unlike page.mouse.up(), a protocol release can land beyond the last move.
-async function mouseInput(page) {
+async function mouseInput(page, modifiers = 0) {
     const client = await page.context().newCDPSession(page)
-    return (type, x, y) => client.send('Input.dispatchMouseEvent', {
+    return (type, x, y, keys = modifiers) => client.send('Input.dispatchMouseEvent', {
         type,
+        modifiers: keys,
         x,
         y,
         button: 'left',
