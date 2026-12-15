@@ -18,7 +18,7 @@ import {nearestHandle} from '../gen_optimizer/gen_dragger'
 import {boardOrigin, setBoardTransform} from './board'
 import {relativeShape} from '../scene/render'
 
-export function belowDragThreshold(origin, point, axisLocked, threshold = 10) {
+export function belowDragThreshold(origin, point, {axisLocked = false, threshold = 10} = {}) {
     const dx = Math.abs(point.clientX - origin.clientX)
     const dy = Math.abs(point.clientY - origin.clientY)
     const distance = axisLocked ? Math.max(dx, dy) : Math.hypot(dx, dy)
@@ -318,7 +318,7 @@ export default class ShapeControls extends GenControls {
             moving,
             resizing: !moving,
             move: (nx, ny, shift, alt, snap, point) => {
-                if (!drag && belowDragThreshold(origin, point, moving && shift)) {
+                if (!drag && belowDragThreshold(origin, point, {axisLocked: moving && shift})) {
                     return false
                 }
 
@@ -367,8 +367,8 @@ export default class ShapeControls extends GenControls {
                     }
                 }
 
-                const shiftClick = event.shiftKey && belowDragThreshold(event, point, event.shiftKey, 3)
-                const altClick = (event.altKey || alt) && belowDragThreshold(event, point, shift)
+                const shiftClick = event.shiftKey && belowDragThreshold(event, point, {axisLocked: event.shiftKey, threshold: 3})
+                const altClick = (event.altKey || alt) && belowDragThreshold(event, point, {axisLocked: shift})
                 if (!dragged && (shiftClick || altClick || (nx === x && ny === y))) {
                     return false
                 }

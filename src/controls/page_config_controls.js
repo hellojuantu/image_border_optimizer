@@ -451,6 +451,11 @@ export default class PageConfigControls extends GenControls {
                 return type
             }
 
+            if (gesture.endpoint && lastPoint === startPoint
+                && belowDragThreshold(startPoint, point, {threshold: 3})) {
+                return type
+            }
+
             const {shape, marquee} = gesture
             const resizing = gesture.resizing || (shape && !creating)
             if (resizing && lastPoint !== startPoint && modifierPoint !== lastPoint) {
@@ -460,7 +465,7 @@ export default class PageConfigControls extends GenControls {
             const preview = marquee || (creating && shape.hasPreview)
             const releasedShift = mouse && lastPoint !== startPoint && previewConstrained && !event.shiftKey
             if (releasedShift && (gesture.moving || resizing || (preview && shape?.segments))
-                && belowDragThreshold(lastPoint, point, event.shiftKey, 3)) {
+                && belowDragThreshold(lastPoint, point, {axisLocked: event.shiftKey, threshold: 3})) {
                 return type
             }
 
@@ -516,7 +521,8 @@ export default class PageConfigControls extends GenControls {
                     gesture = {
                         moving: canDrag,
                         move: (nx, ny, shift, alt, snap, pointer) => {
-                            if (!canDrag || this.textControl.editor !== editor || belowDragThreshold(event, pointer, shift)) {
+                            if (!canDrag || this.textControl.editor !== editor
+                                || belowDragThreshold(event, pointer, {axisLocked: shift})) {
                                 return false
                             }
 
