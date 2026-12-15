@@ -64,13 +64,18 @@ function fitContent(shapes, area) {
     return fitView({...worldPoint(first, x, y), w: 0, h: 0}, area)
 }
 
+export function setBoardTransform(context, page) {
+    const {view} = page.panel
+    const unit = scale() * page.ratio
+    context.setTransform(unit, 0, 0, unit, -view.x * unit, -view.y * unit)
+}
+
 export function prepareBoard(page) {
-    const {panel, canvasArea, optimizer, context, ratio} = page
+    const {panel, canvasArea, optimizer, context} = page
     const {paper, view} = panel
     const zoom = scale()
     optimizer.updateCanvasHW(Math.max(1, canvasArea.clientHeight), Math.max(1, canvasArea.clientWidth))
-    const unit = zoom * ratio
-    context.setTransform(unit, 0, 0, unit, -view.x * unit, -view.y * unit)
+    setBoardTransform(context, page)
     const {canvasWrapper} = optimizer
     const style = canvasWrapper.style
     style.backgroundColor = applyCanvasTheme(context, panel, canvasWrapper)

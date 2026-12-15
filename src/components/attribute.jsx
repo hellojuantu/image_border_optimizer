@@ -126,12 +126,12 @@ function FieldInput({field, id, fieldKey, name, onChange}) {
     )
 }
 
-function Property({fieldKey, field, change}) {
+function Property({fieldKey, field, change, page}) {
     const id = fieldKey.replace('.', '-')
     const name = fieldKey.split('.')[1]
     const onChange = value => change(name, field, value)
     if (field.type === 'color') {
-        return <ColorControl id={id} fieldKey={fieldKey} field={field} onChange={onChange}/>
+        return <ColorControl page={page} id={id} fieldKey={fieldKey} field={field} onChange={onChange}/>
     }
 
     return (
@@ -276,7 +276,7 @@ export default class Attribute extends GenComponent {
                 )
             }
 
-            return <Property key={key} fieldKey={key} field={field} change={this.change}/>
+            return <Property page={this.control} key={key} fieldKey={key} field={field} change={this.change}/>
         })
     }
 

@@ -666,6 +666,23 @@ export default class ShapeControls extends GenControls {
         }
     }
 
+    drawShape(shape) {
+        const preview = this.colorPreview
+        if (!preview || !this.selection.items.has(shape) || shape[preview.property] == null) {
+            shape.render()
+            return
+        }
+
+        const {property, color} = preview
+        const original = shape[property]
+        try {
+            shape[property] = color
+            shape.render()
+        } finally {
+            shape[property] = original
+        }
+    }
+
     draw() {
         const crop = this.crop
         const {shapes} = this
@@ -675,7 +692,7 @@ export default class ShapeControls extends GenControls {
             if (this.eraser) {
                 this.eraser.draw(shape)
             } else if (!shape.editing && shape !== crop?.shape && !shape.outside?.(view)) {
-                shape.render()
+                this.drawShape(shape)
             }
         }
 

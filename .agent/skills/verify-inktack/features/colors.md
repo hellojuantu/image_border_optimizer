@@ -18,14 +18,16 @@ Press R for **Rectangle** and open the last swatch under **Stroke** or **Backgro
 4. While editing `AB`, move left once. Set **Text color** to `#abcdef` and press Enter. Press Escape from the color button, type `!` and finish with Escape. The layer reads `A!B` in the new color.
 5. On white paper open **Background**. Enter `#1234` and press Enter. The picker stays open and marks the field invalid. Click Yellow, press Shift+1 and confirm the first shade is `#fff9db`.
 6. On a rectangle, open the stroke picker and press C, then Shift+2. Press Right Arrow to reach the third yellow shade, `#ffd43b`. Press W for white, then V for orange. Expect the third orange shade, `#ffa94d`. Drag a shade onto a top pick, reload and check that the slot retained the color. The background picks stay unchanged.
-7. In Chrome, press I in the color grid to pick a screen color. The eyedropper icon sits in the center of its button. Escape cancels sampling. With the HEX field focused, shortcuts must leave typing alone.
+7. Press I in the color grid and move over a filled shape. Check the magnified center pixel and HEX value. Hold either mouse button, drag to a second color and release. The selection should use the second color without opening a menu. One undo restores the original. Repeat with Escape or window blur to cancel before release. On a phone, sampling hides the panels until you tap the canvas or **Cancel**.
 8. In both themes, focus **Hex code** and hover the eyedropper. The prefix, digits and button share one background. Select two digits and check that only those digits are highlighted. Type `zz` and check the outer border turns red. Enter `1e1e1e` and Tab to the eyedropper to check keyboard focus.
 
 ```sh
-node --test test/focus.test.cjs test/color_focus.test.cjs test/selection_style.test.cjs test/board.test.cjs
+node --test test/focus.test.cjs test/color_focus.test.cjs test/selection_style.test.cjs test/board.test.cjs test/mobile.test.cjs .agent/skills/editor-ui/layout.test.cjs
 ```
 
 ## Gotchas
 
+- At 538 × 674, open **Stroke color**. The picker fits to the left of **Properties**. At 390 × 674 it opens below the row. Check that adding shades leaves the trigger visible.
+- The eyedropper samples the drawing and paper in the original colors. The dark theme, grid, selection handles and temporary color preview do not affect the sample.
 - Type `#abcdef` in **Background**, click the padding inside the picker and press Escape. The previous paper color and button focus must return. Repeat with a click outside on the board to commit the valid value.
 - Enable forced colors and select **Red**, then **Blue**. Move the pointer and focus away after each choice. The selected swatch must remain distinguishable without hover or focus.

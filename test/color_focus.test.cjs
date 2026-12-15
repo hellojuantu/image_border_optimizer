@@ -136,18 +136,13 @@ test('palette keys, shades and pinned top picks keep stroke and fill independent
 })
 
 test('the eyedropper is centered in its own cell and applies a sampled color', async t => {
-    const page = await editor(t, () => {
-        window.EyeDropper = class {
-            async open() {
-                return {sRGBHex: '#365172'}
-            }
-        }
-    })
-
+    const page = await editor(t)
     await page.keyboard.press('r')
+    await page.getByRole('button', {name: 'Fill Sky'}).click()
+    await drag(page, [105, 150], [230, 275])
     const stroke = page.getByLabel('Stroke color')
     await stroke.click()
-    const dropper = page.getByRole('button', {name: 'Pick color from screen'})
+    const dropper = page.getByRole('button', {name: 'Pick color from canvas'})
     for (const width of [1280, 780]) {
         await page.setViewportSize({width, height: 680})
         const spacing = await dropper.evaluate(async node => {
@@ -166,8 +161,19 @@ test('the eyedropper is centered in its own cell and applies a sampled color', a
         assert.equal(await page.locator('.color-picker > small').count(), 0)
     }
 
+    await page.setViewportSize({width: 1280, height: 720})
+    await page.evaluate(() => new Promise(requestAnimationFrame))
     await dropper.click()
-    assert.equal(await stroke.getAttribute('value'), '#365172')
+    const preview = page.locator('.eye-dropper-preview')
+    for (const [x, color] of [[104, '#FFFFFF'], [105, '#1E1E1E'], [106, '#1E1E1E'], [107, '#A5D8FF']]) {
+        await page.mouse.move(x, 205)
+        assert.equal(await preview.innerText(), color)
+    }
+
+    await page.mouse.click(165, 205)
+    assert.equal(await stroke.getAttribute('value'), '#a5d8ff')
+    assert.equal(await dropper.getAttribute('aria-pressed'), 'false')
+    assert.equal(await page.getByLabel('Hex color').inputValue(), 'a5d8ff')
 })
 
 test('arrow navigation keeps the active shade and transparent stroke preserves the fill', async t => {
@@ -192,4 +198,109 @@ test('arrow navigation keeps the active shade and transparent stroke preserves t
     await page.locator('.canvas-objects button').press('Space')
     assert.equal(await trigger.getAttribute('value'), 'transparent')
     assert.equal(await page.getByRole('button', {name: 'Fill', exact: true}).getAttribute('value'), '#a5d8ff')
+})
+
+for (const colorScheme of ['light', 'dark']) {
+    test(colorScheme + ' eyedropper samples on right release and cancels without a history entry', async t => {
+        const page = await editor(t, null, {colorScheme, deviceScaleFactor: 2})
+        await setZoom(page, 150)
+        await page.keyboard.press('r')
+        await page.getByRole('button', {name: 'Fill Rose'}).click()
+        await drag(page, [305, 180], [510, 300])
+        const stroke = page.getByLabel('Stroke color')
+        const dropper = page.locator('.dropper')
+        await stroke.click()
+        await page.keyboard.press('i')
+        await page.mouse.move(405, 220)
+        const preview = page.locator('.eye-dropper-preview')
+        assert.equal(await preview.innerText(), '#FFC9C9')
+        const center = await preview.locator('canvas').evaluate(node => {
+            const point = Math.floor(node.width / 2)
+            return [...node.getContext('2d').getImageData(point, point, 1, 1).data]
+        })
+
+        assert.deepEqual(center, [255, 201, 201, 255])
+        await page.mouse.move(1276, 716)
+        const box = await preview.boundingBox()
+        assert.ok(box.x + box.width < 1276 && box.y + box.height < 716)
+        await page.keyboard.press('Escape')
+        assert.ok(await preview.isHidden())
+        assert.ok(await dropper.isVisible())
+        await dropper.click()
+        await dropper.click()
+        assert.equal(await page.locator('.eye-dropper').count(), 0)
+        await dropper.click()
+        await page.mouse.move(200, 200)
+        await page.mouse.down({button: 'right'})
+        await page.mouse.move(405, 220)
+        assert.equal(await stroke.getAttribute('value'), '#1e1e1e')
+        await page.mouse.up({button: 'right'})
+        assert.equal(await stroke.getAttribute('value'), '#ffc9c9')
+        assert.equal(await page.locator('.layer-menu').count(), 0)
+        await dropper.click()
+        await page.mouse.move(190, 310)
+        await page.mouse.down()
+        await page.mouse.move(150, 230)
+        await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+        await page.mouse.up()
+        assert.ok(await preview.isHidden())
+        assert.equal(await stroke.getAttribute('value'), '#ffc9c9')
+        await page.keyboard.press('Escape')
+        await page.keyboard.press('Control+z')
+        await page.mouse.click(405, 220)
+        assert.equal(await stroke.getAttribute('value'), '#1e1e1e')
+    })
+}
+
+test('the paper picker samples an imported image in dark mode without closing the menu', async t => {
+    const page = await editor(t, null, {colorScheme: 'dark'})
+    await page.locator('#id-canvas').evaluate(async canvas => {
+        const tile = new OffscreenCanvas(80, 60)
+        const context = tile.getContext('2d')
+        context.fillStyle = '#c82255'
+        context.fillRect(0, 0, 80, 60)
+        const dataTransfer = new DataTransfer()
+        dataTransfer.items.add(new File([await tile.convertToBlob()], 'tile.png', {type: 'image/png'}))
+        canvas.dispatchEvent(new DragEvent('drop', {dataTransfer, clientX: 720, clientY: 350}))
+    })
+
+    await page.locator('.canvas-objects button').waitFor()
+    await page.getByRole('button', {name: 'Main menu'}).click()
+    const paper = page.locator('#board-color')
+    await paper.click()
+    await page.getByRole('button', {name: 'Pick color from canvas'}).click()
+    await page.mouse.click(725, 355)
+    assert.ok(await paper.isVisible())
+    assert.equal(await paper.getAttribute('value'), '#c82255')
+    assert.equal(await page.getByLabel('Hex color').inputValue(), 'c82255')
+})
+
+test('drag preview changes the selected fill without feeding it back into the lens', async t => {
+    const page = await editor(t)
+    await page.keyboard.press('r')
+    await page.getByRole('button', {name: 'Fill Sky'}).click()
+    await drag(page, [325, 170], [530, 310])
+    const fill = page.getByRole('button', {name: 'Fill', exact: true})
+    const pixel = () => page.locator('#id-canvas').evaluate(async canvas => {
+        await new Promise(requestAnimationFrame)
+        return [...canvas.getContext('2d').getImageData(400, 240, 1, 1).data]
+    })
+
+    await fill.click()
+    await page.keyboard.press('i')
+    await page.mouse.move(140, 210)
+    await page.mouse.down()
+    await page.mouse.move(160, 210)
+    assert.deepEqual(await pixel(), [255, 255, 255, 255])
+    assert.equal(await fill.getAttribute('value'), '#a5d8ff')
+    await page.mouse.move(400, 240)
+    assert.equal(await page.locator('.eye-dropper-preview').innerText(), '#A5D8FF')
+    await page.mouse.move(160, 210)
+    await page.keyboard.press('Escape')
+    await page.mouse.up()
+    assert.deepEqual(await pixel(), [165, 216, 255, 255])
+    assert.ok(await page.getByLabel('Hex color').isVisible())
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('Control+z')
+    assert.equal(await page.locator('.canvas-objects button').count(), 0)
 })

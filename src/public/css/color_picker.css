@@ -37,7 +37,7 @@
     position: fixed;
     inset: auto;
     margin: 0;
-    padding: 16px 20px;
+    padding: 16px 8px;
     border: 1px solid var(--line);
     border-radius: 10px;
     box-shadow: var(--panel-shadow);
@@ -51,6 +51,8 @@
 
 .color-picker:popover-open {
     display: grid;
+    grid-template-columns: minmax(0, 180px);
+    justify-content: center;
     gap: 18px;
 }
 
@@ -149,12 +151,16 @@
     border-left: 1px solid var(--divider);
 }
 
+.dropper span {
+    display: none;
+}
+
 .dropper .icon {
     width: 18px;
     height: 18px;
 }
 
-.hex-input .dropper:is(:hover, :focus-visible) {
+.hex-input .dropper:is(:hover, :focus-visible, [aria-pressed=true]) {
     color: var(--accent);
 }
 
@@ -343,4 +349,74 @@
 
 .opacity-slider:has(input[aria-valuetext=Mixed])::before {
     box-shadow: var(--halo, none);
+}
+
+.eye-dropper {
+    position: absolute;
+    inset: 0;
+    touch-action: none;
+    pointer-events: auto;
+    cursor: url('../img/eye-dropper.svg') 3 27, crosshair;
+}
+
+.eye-dropper-preview {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    border: 0;
+    padding: 0;
+    overflow: visible;
+    background: transparent;
+    pointer-events: none;
+    filter: drop-shadow(0 2px 5px #10182842);
+}
+
+.eye-dropper-lens {
+    position: relative;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--sample);
+    padding: 6px;
+    outline: 1px solid #0003;
+    box-shadow: inset 0 0 0 1px white;
+}
+
+.eye-dropper-lens canvas {
+    width: 77px;
+    height: 77px;
+    border-radius: inherit;
+    image-rendering: pixelated;
+    background: #ddd;
+    box-shadow: 0 0 0 1px #0004;
+}
+
+.eye-dropper-lens::after {
+    content: '';
+    position: absolute;
+    width: 7px;
+    height: 7px;
+    box-shadow: 0 0 0 1px #12141b, 0 0 0 2px white;
+}
+
+.eye-dropper-preview span {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    margin-top: 5px;
+    padding: 5px 0;
+    border-radius: 14px;
+    color: white;
+    background: #202124;
+    font: 12px/14px ui-monospace, monospace;
+}
+
+.eye-dropper-preview span::before {
+    content: '';
+    width: 12px;
+    height: 12px;
+    border-radius: 3px;
+    background: var(--sample);
+    box-shadow: inset 0 0 0 1px #fff6;
 }

@@ -1,5 +1,6 @@
 import {GenComponent} from '@inktack/gen-optimizer'
 
+import {EyeDropper} from './eye_dropper'
 import {icon} from './icons'
 import {colorFamilies, pinColor, topPicks} from './palette'
 
@@ -8,6 +9,9 @@ import '../public/css/color_picker.css'
 const hexPattern = /^#?([0-9a-f]{6})$/i
 const keys = 'qwertasdfgzxcvb'
 const dragType = 'application/x-inktack-color'
+const margin = 8
+const panelGap = 20
+const compactWidth = 196
 
 function isClear(color) {
     return color === 'none' || color === 'transparent'
@@ -78,6 +82,10 @@ class ColorPicker extends GenComponent {
 
         this.listen(document, 'pointerdown', dismiss, {capture: true})
         this.listen(document, 'focusin', dismiss)
+        const observer = new ResizeObserver(this.place)
+        observer.observe(this.popup)
+        observer.observe(this.scroller)
+        this.onCleanup(() => observer.disconnect())
         this.popup.showPopover()
         this.place()
         this.field.focus({preventScroll: true})
@@ -98,26 +106,30 @@ class ColorPicker extends GenComponent {
         const bounds = panel.getBoundingClientRect()
         const view = window.visualViewport ?? {offsetLeft: 0, offsetTop: 0, width: innerWidth, height: innerHeight}
         const {offsetLeft: x, offsetTop: y} = view
-        const right = x + view.width
         const bottom = y + view.height
-        this.popup.style.maxHeight = view.height - 16 + 'px'
-        this.popup.style.maxWidth = view.width - 16 + 'px'
+        const available = menu ? x + view.width - bounds.right : bounds.left - x
+        const sideWidth = Math.floor(available) - margin - panelGap
+        const beside = sideWidth >= compactWidth
+        const above = rect.top - y
+        const below = bottom - rect.bottom
+        const maxHeight = beside ? view.height - 2 * margin : Math.max(above, below) - 2 * margin
+        const maxWidth = beside ? sideWidth : view.width - 2 * margin
+        this.popup.style.maxHeight = maxHeight + 'px'
+        this.popup.style.maxWidth = maxWidth + 'px'
         const {offsetWidth: width, offsetHeight: height} = this.popup
-        const left = menu ? bounds.right + 12 : bounds.left - width - 12
-        const fits = left >= x + 8 && left + width <= right - 8
-        let top = rect.top
-        if (!fits) {
-            const spaceAbove = rect.top - y
-            const spaceBelow = bottom - rect.bottom
-            top = spaceAbove > spaceBelow ? rect.top - height - 6 : rect.bottom + 6
+        let left = menu ? bounds.right + panelGap : bounds.left - width - panelGap
+        let top = rect.top - 16
+        if (!beside) {
+            left = x + (view.width - width) / 2
+            top = above > below ? rect.top - height - margin : rect.bottom + margin
         }
 
-        this.popup.style.left = Math.max(x + 8, Math.min(left, right - width - 8)) + 'px'
-        this.popup.style.top = Math.max(y + 8, Math.min(top, bottom - height - 8)) + 'px'
+        this.popup.style.left = left + 'px'
+        this.popup.style.top = Math.max(y + margin, Math.min(top, bottom - height - margin)) + 'px'
     }
 
     choose = color => {
-        this.setState({color, code: null, shade: this.shade, sampleFailed: false})
+        this.setState({color, code: null, shade: this.shade, sampling: false})
         this.props.onPick(color)
     }
 
@@ -132,21 +144,21 @@ class ColorPicker extends GenComponent {
         this.setState(match ? {code, color: '#' + match[1].toLowerCase()} : {code})
     }
 
-    sample = async () => {
-        try {
-            const {sRGBHex} = await new EyeDropper().open()
-            if (this.popup?.matches(':popover-open')) {
-                this.choose(sRGBHex)
-            }
-        } catch (error) {
-            if (error.name !== 'AbortError') {
-                this.setState({sampleFailed: true})
-            }
-        }
+    sample = () => {
+        this.dropper.focus({preventScroll: true})
+        this.setState(({sampling}) => ({sampling: !sampling}))
     }
+
+    stopSampling = () => this.setState({sampling: false})
 
     keyDown = event => {
         event.stopPropagation()
+        if (event.key === 'Escape' && this.state.sampling) {
+            event.preventDefault()
+            this.stopSampling()
+            return
+        }
+
         if (event.key === 'Escape' || (event.key === 'Enter' && event.target.tagName !== 'BUTTON')) {
             event.preventDefault()
             this.cancelled = event.key === 'Escape'
@@ -164,7 +176,7 @@ class ColorPicker extends GenComponent {
             return
         }
 
-        if (event.key === 'i' && window.EyeDropper) {
+        if (event.key === 'i' && !event.repeat) {
             event.preventDefault()
             this.sample()
             return
@@ -207,6 +219,8 @@ class ColorPicker extends GenComponent {
         const [family, shades] = this.family ?? []
         const hasShades = shades?.length === 5
         const shade = this.shade
+        const sampling = Boolean(this.state.sampling)
+        const action = sampling ? 'Cancel picking' : 'Pick color from canvas'
         const hex = isClear(this.color) ? '' : this.color.slice(1)
         return (
             <div className="color-picker" popover="manual" role="dialog" aria-label="Custom color"
@@ -238,13 +252,14 @@ class ColorPicker extends GenComponent {
                         <input type="text" id={this.props.trigger.id + '-hex'} aria-label="Hex color" autoComplete="off"
                             spellCheck="false" maxLength="7" ref={node => this.code = node} aria-invalid={this.invalid}
                             value={this.state.code ?? hex} onInput={this.typeHex}/>
-                        {window.EyeDropper && (
-                            <button type="button" className="dropper" aria-label="Pick color from screen"
-                                title="Pick color from screen (I)" onClick={this.sample}>{icon('dropper')}</button>
-                        )}
+                        <button type="button" className="dropper" aria-label={action} ref={node => this.dropper = node}
+                            aria-pressed={sampling} title={action + ' (I)'} onClick={this.sample}>
+                            {icon('dropper')}<span>Cancel</span>
+                        </button>
                     </div>
-                    {this.state.sampleFailed && <small role="alert">Could not pick a screen color.</small>}
                 </div>
+                {sampling && <EyeDropper page={this.props.page} name={this.props.trigger.name}
+                    onSelect={this.choose} onCancel={this.stopSampling}/>}
             </div>
         )
     }
@@ -321,7 +336,7 @@ export class ColorControl extends GenComponent {
                     ref={node => this.trigger = node} style={{'--chosen': swatch(field)}} onClick={this.state.open ? null : this.open}
                     aria-label={field.label} aria-description={text} title={palette ? 'Custom color · ' + text : null}
                     aria-haspopup="dialog" aria-expanded={this.state.open}>{!palette && text}</button>
-                {this.state.open && <ColorPicker key="picker" trigger={this.trigger} initial={field.value} fill={fill} paper={!palette}
+                {this.state.open && <ColorPicker key="picker" page={this.props.page} trigger={this.trigger} initial={field.value} fill={fill} paper={!palette}
                     onPick={color => this.set(color)} onClose={this.close}/>}
             </div>
         )

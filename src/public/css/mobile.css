@@ -64,6 +64,36 @@
         pointer-events: none;
     }
 
+    .home:has(.eye-dropper) :is(.file-menu, .attr-container, .color-picker) {
+        visibility: hidden;
+    }
+
+    .home .hex-input .dropper[aria-pressed=true] {
+        visibility: visible;
+        position: fixed;
+        top: var(--safe-top);
+        left: 50%;
+        transform: translateX(-50%);
+        display: flex;
+        justify-content: center;
+        gap: 6px;
+        width: 100px;
+        height: 40px;
+        background: var(--active-bg);
+        border-radius: 20px;
+        box-shadow: var(--panel-shadow);
+        font: 500 14px system-ui, sans-serif;
+    }
+
+    .home .dropper[aria-pressed=true] span {
+        display: block;
+        pointer-events: none;
+    }
+
+    .home .dropper[aria-pressed=true]::before {
+        display: none;
+    }
+
     .home .toolbar [data-panel][aria-expanded=true] {
         color: var(--accent);
         background: var(--active-bg);

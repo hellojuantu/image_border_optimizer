@@ -12,7 +12,7 @@ export default class BoardSettings extends GenComponent {
 
         return (
             <div className="board-settings">
-                <ColorControl id="board-color" fieldKey="board.color" field={{label: 'Background', value: paper.color}}
+                <ColorControl page={scene.page} id="board-color" fieldKey="board.color" field={{label: 'Background', value: paper.color}}
                     onChange={value => set('color', value)}/>
                 <div className="property-row">
                     <label htmlFor="board-grid">Grid</label>

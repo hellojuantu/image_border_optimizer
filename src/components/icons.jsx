@@ -36,7 +36,7 @@ const paths = {
     copy: 'M8 8h12v13H8zM4 16V3h12',
     group: 'M3 3h5v5H3zM16 3h5v5h-5zM3 16h5v5H3zM16 16h5v5h-5zM8 5.5h8M8 18.5h8M5.5 8v8M18.5 8v8',
     ungroup: 'M3 3h11v11H3zM10 17v4h11V10h-4',
-    dropper: 'm14 5 5 5M16 7l3-3a1.5 1.5 0 0 1 2 2l-3 3M14 6 4 16l-1 5 5-1 10-10',
+    dropper: 'M3 21l1-4 9-9 3 3-9 9-4 1Zm8-15 2-2 2 2 3-3a2.1 2.1 0 0 1 3 3l-3 3 2 2-2 2Z',
     sharp: 'M5 19V5h14M19 9v1m0 4v1m0 4h-1m-4 0h-1m-4 0H8',
     round: 'M5 19v-3A11 11 0 0 1 16 5h3M19 9v1m0 4v1m0 4h-1m-4 0h-1m-4 0H8',
     back: 'M12 3v13m-5-5 5 5 5-5M4 21h16',
