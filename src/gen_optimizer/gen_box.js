@@ -69,7 +69,7 @@ export default class GenBox extends GenShape {
                     }
 
                     if (width === 0 || height === 0) {
-                        return
+                        return false
                     }
 
                     let center = {x: cx, y: cy}

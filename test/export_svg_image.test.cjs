@@ -3,7 +3,7 @@ const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
 const {editor, drag} = require('../test-support/editor.cjs')
 
-async function imageBoard(t, opacity, sizePx = 160) {
+async function imageBoard(t, opacity, {sizePx = 160, ...frame} = {}) {
     const page = await editor(t)
     const asset = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${sizePx}" height="${sizePx}">
         <rect width="${sizePx}" height="${sizePx}" fill="yellow"/>
@@ -22,6 +22,7 @@ async function imageBoard(t, opacity, sizePx = 160) {
         flipX: true,
         flipY: true,
         crop: {x: 0.25, y: 0.25, w: 0.5, h: 0.5},
+        ...frame,
     })
 }
 
@@ -91,12 +92,12 @@ test('SVG embeds only the cropped pixels and preserves flips, rounded borders an
     ])
 })
 
-async function savedPixels(page, format, points) {
+async function savedPixels(page, format, points, scale = 1) {
     await page.keyboard.press('Control+Shift+e')
     const dialog = page.getByRole('dialog', {name: 'Export image'})
     const button = name => dialog.getByRole('button', {name, exact: true})
     await button('Transparent').click()
-    await button(format === 'SVG' ? 'SVG' : '3×').click()
+    await button(format === 'SVG' ? 'SVG' : scale + '×').click()
     const [download] = await Promise.all([page.waitForEvent('download'), button('Save ' + format).click()])
     const bytes = await readFile(await download.path())
     const mime = format === 'SVG' ? 'image/svg+xml' : 'image/png'
@@ -108,6 +109,21 @@ async function savedPixels(page, format, points) {
         context.drawImage(image, 0, 0)
         return points.map(([x, y]) => [...context.getImageData(x, y, 1, 1).data])
     }, {src: 'data:' + mime + ';base64,' + bytes.toString('base64'), points})
+}
+
+for (const rounded of [false, true]) {
+    test(`transparent borders clip all four edges of mirrored crops in PNG and SVG (rounded=${rounded})`, async t => {
+        const page = await imageBoard(t, 100, {color: 'transparent', border: 4, rounded})
+        const points = [[23, 40], [136, 40], [40, 23], [40, 96], [24, 40], [135, 40], [40, 24], [40, 95], [25, 25]]
+        const white = [255, 255, 255, 255]
+        const clear = [0, 0, 0, 0]
+        const png = await savedPixels(page, 'PNG', points)
+        assert.deepEqual(png, [
+            clear, clear, clear, clear, white, [0, 0, 255, 255], white, [0, 255, 0, 255], rounded ? clear : white,
+        ])
+
+        assert.deepEqual(await savedPixels(page, 'SVG', points), png)
+    })
 }
 
 test('a fractional crop keeps alternating single-pixel stripes distinct in the downloaded SVG', async t => {
@@ -172,7 +188,7 @@ test('3× PNG filtering stays inside the crop on every edge', async t => {
         crop: {x: 0.25, y: 0.25, w: 0.5, h: 0.5},
     })
 
-    const pixels = await savedPixels(page, 'PNG', [[60, 150], [239, 150], [150, 60], [150, 239]])
+    const pixels = await savedPixels(page, 'PNG', [[60, 150], [239, 150], [150, 60], [150, 239]], 3)
     assert.deepEqual(pixels, Array(4).fill([0, 0, 255, 255]))
 })
 
@@ -186,7 +202,7 @@ test('fully transparent images leave no recoverable pixels inside SVG', async t 
 })
 
 test('an oversized embedded image clears the old SVG preview until the selection is restored', async t => {
-    const page = await imageBoard(t, 100, 18000)
+    const page = await imageBoard(t, 100, {sizePx: 18000})
     await page.keyboard.press('r')
     await drag(page, [360, 180], [470, 280])
     await page.keyboard.press('Control+Shift+e')

@@ -41,18 +41,19 @@ export default class GenRect extends GenBox {
         return Math.min(32, this.w / 4, this.h / 4)
     }
 
+    get outerRadius() {
+        return this.cornerRadius + (this.tiny ? 0 : this.border / 2)
+    }
+
     pointInFrame(x, y) {
         if (!this.rounded) {
             return super.pointInFrame(x, y)
         }
 
-        const path = new Path2D()
-        this.outline(path, 0)
-        this.context.save()
-        this.context.resetTransform()
-        const hit = this.context.isPointInPath(path, x, y)
-        this.context.restore()
-        return hit
+        const radius = this.outerRadius
+        const dx = Math.max(0, this.x + radius - x, x - this.x - this.w + radius)
+        const dy = Math.max(0, this.y + radius - y, y - this.y - this.h + radius)
+        return Math.hypot(dx, dy) <= radius
     }
 
     outline(context, inset) {
@@ -79,7 +80,7 @@ export default class GenRect extends GenBox {
 
     outlinePath() {
         const path = new Path2D()
-        this.outline(path, this.border / 2)
+        this.outline(path, this.tiny ? 0 : this.border / 2)
         return path
     }
 

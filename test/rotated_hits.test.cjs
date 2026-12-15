@@ -1,7 +1,8 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
-const {boardPanel, setWidth, saveCanvasPng, editor, drag} = require('../test-support/editor.cjs')
+const {inkBounds} = require('../test-support/ink_bounds.cjs')
+const {boardPanel, setWidth, setZoom, saveCanvasPng, editor, drag} = require('../test-support/editor.cjs')
 
 async function turn(page, tool, end) {
     await page.keyboard.press(tool)
@@ -70,7 +71,11 @@ for (const [tool, name, size] of [['r', 'rectangle', 238], ['o', 'ellipse', 193]
         assert.equal(await selected.count(), 0)
         await drag(page, [415, 195], [444, 226])
         assert.equal(await selected.count(), 0)
-        await drag(page, [380, 160], [620, 400])
+        const [left, top, right, bottom] = await inkBounds(page, {x: 380, y: 160, width: 240, height: 240})
+        const start = [380 + right + 2, 160 + top - 2]
+        await drag(page, start, [380 + left + 2, 160 + bottom + 2])
+        assert.equal(await selected.count(), 0)
+        await drag(page, start, [380 + left - 2, 160 + bottom + 2])
         assert.equal(await selected.count(), 1)
         const {width, height, margins} = await exportBounds(page)
         assert.equal(width, size)
@@ -78,6 +83,25 @@ for (const [tool, name, size] of [['r', 'rectangle', 238], ['o', 'ellipse', 193]
         assert.ok(margins.every(value => Math.abs(value - 20) <= 1), String(margins))
     })
 }
+
+test('a tight marquee follows the rotated curve of a rounded diamond at double zoom', async t => {
+    const page = await editor(t)
+    await setZoom(page, 200)
+    await page.keyboard.press('d')
+    await page.getByRole('button', {name: 'Round', exact: true}).click()
+    await setWidth(page, 4)
+    await drag(page, [380, 240], [860, 440])
+    await drag(page, [620, 216], [744, 216])
+    await page.keyboard.press('Escape')
+
+    const selected = page.locator('.canvas-objects button[aria-pressed=true]')
+    const [left, top, right, bottom] = await inkBounds(page, {x: 420, y: 140, width: 400, height: 400})
+    const start = [420 + right + 2, 140 + top - 2]
+    await drag(page, start, [420 + left - 2, 140 + bottom - 2])
+    assert.equal(await selected.count(), 0)
+    await drag(page, start, [420 + left - 2, 140 + bottom + 2])
+    assert.equal(await selected.count(), 1)
+})
 
 const alpha = (page, x, y) => page.locator('#id-canvas').evaluate(async (canvas, [x, y]) => {
     await new Promise(requestAnimationFrame)

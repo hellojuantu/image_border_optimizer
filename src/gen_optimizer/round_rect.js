@@ -5,5 +5,5 @@ export function rectOuterRadius(shape) {
         return 0
     }
 
-    return shape.cornerRadius + (shape.tiny ? 0 : shape.border / 2)
+    return shape.outerRadius
 }

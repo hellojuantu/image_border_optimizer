@@ -1,6 +1,6 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
-const {editor, drag, choose, boardPanel} = require('../test-support/editor.cjs')
+const {editor, drag, choose, boardPanel, mouseInput} = require('../test-support/editor.cjs')
 
 async function startArrow(t, route) {
     const page = await editor(t)
@@ -18,6 +18,38 @@ function insideArrow([arrow, rect], route, y) {
     assert.deepEqual(arrow.fromBinding, {nodeId: rect.nodeId, mode: 'inside', x: 0.6, y: 0.5})
     assert.deepEqual(arrow.toBinding, {nodeId: rect.nodeId, mode: 'inside', x: 0.8, y: (y - 170) / 200})
 }
+
+test('a straight arrow near a midpoint discards a drag back but keeps a preview on release alone', async t => {
+    const page = await editor(t)
+    const send = await mouseInput(page)
+    await page.keyboard.press('r')
+    await drag(page, [300, 160], [400, 240])
+    await page.keyboard.press('a')
+    await send('mousePressed', 405, 210)
+    await send('mouseMoved', 660, 210)
+    await send('mouseReleased', 405, 210)
+    const [preview] = (await boardPanel(page)).layers
+    assert.equal(preview.toX, 660)
+    await page.keyboard.press('Control+z')
+    await page.keyboard.press('a')
+    await send('mousePressed', 405, 210)
+    await send('mouseMoved', 660, 210)
+    await send('mouseMoved', 405, 210)
+    await send('mouseReleased', 405, 210)
+    assert.deepEqual((await boardPanel(page)).layers.map(layer => layer.type), ['rect'])
+    await page.keyboard.press('Control+z')
+    assert.equal((await boardPanel(page)).layers.length, 0)
+})
+
+test('a straight arrow across two midpoints on one box keeps both anchors when switching route', async t => {
+    const page = await startArrow(t, 'Straight')
+    await drag(page, [565, 270], [355, 270])
+    await choose(page, 'Route', 'Elbow')
+    const [arrow, rect] = (await boardPanel(page)).layers
+    assert.deepEqual(arrow.fromBinding, {nodeId: rect.nodeId, mode: 'inside', x: 1, y: 0.5})
+    assert.deepEqual(arrow.toBinding, {nodeId: rect.nodeId, mode: 'inside', x: 0, y: 0.5})
+    assert.deepEqual([arrow.fromX, arrow.fromY, arrow.toX, arrow.toY], [560, 270, 360, 270])
+})
 
 for (const route of ['Elbow', 'Loopback']) {
     test(route + ' keeps distinct points inside one box through save, reload and a box move', async t => {

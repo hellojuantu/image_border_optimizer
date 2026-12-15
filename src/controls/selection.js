@@ -1,17 +1,31 @@
 import {labelLayout} from '../gen_optimizer/shape_label'
 import {textOffset} from '../gen_optimizer/gen_text'
 import {newId} from '../gen_optimizer/gen_utils'
+import GenArrow from '../gen_optimizer/gen_arrow'
 import GenCircle from '../gen_optimizer/gen_circle'
 import GenDiamond from '../gen_optimizer/gen_diamond'
 import {rectOuterRadius} from '../gen_optimizer/round_rect'
-import {localPoint, worldPoint} from '../gen_optimizer/rotation'
+import {diamondEdge, diamondExtent} from '../gen_optimizer/round_diamond'
+import {localPoint, rotatePoint, worldPoint} from '../gen_optimizer/rotation'
 
 function rect(x1, y1, x2, y2) {
     return {x: Math.min(x1, x2), y: Math.min(y1, y2), w: Math.abs(x2 - x1), h: Math.abs(y2 - y1)}
 }
 
-function strokeBounds([x1, y1, x2, y2], radius) {
+function segmentStroke(shape) {
+    const segments = shape.segments()
+    const arrow = shape instanceof GenArrow
+    const radius = (arrow ? shape.strokeWidth(segments) : shape.border) / 2
+    const round = arrow || shape.pattern === 'Dotted'
+    return {segments, radius, round}
+}
+
+function strokeBounds([x1, y1, x2, y2], radius, round) {
     const {x, y, w, h} = rect(x1, y1, x2, y2)
+    if (round) {
+        return {x: x - radius, y: y - radius, w: w + 2 * radius, h: h + 2 * radius}
+    }
+
     const scale = radius / (Math.hypot(w, h) || 1)
     return {x: x - h * scale, y: y - w * scale, w: w + 2 * h * scale, h: h + 2 * w * scale}
 }
@@ -26,12 +40,22 @@ function overlaps(a, b) {
     return a.x <= b.x + b.w && b.x <= a.x + a.w && a.y <= b.y + b.h && b.y <= a.y + a.h
 }
 
-function crosses(segment, radius, area) {
-    if (!overlaps(strokeBounds(segment, radius), area)) {
+function touchesDisk(area, x, y, radius) {
+    const dx = Math.max(0, area.x - x, x - area.x - area.w)
+    const dy = Math.max(0, area.y - y, y - area.y - area.h)
+    return Math.hypot(dx, dy) <= radius
+}
+
+function crosses(segment, radius, area, round) {
+    if (!overlaps(strokeBounds(segment, radius, round), area)) {
         return false
     }
 
     const [x1, y1, x2, y2] = segment
+    if (round && (touchesDisk(area, x1, y1, radius) || touchesDisk(area, x2, y2, radius))) {
+        return true
+    }
+
     const dx = x2 - x1
     const dy = y2 - y1
     const x = area.x + area.w / 2 - (x1 + x2) / 2
@@ -82,6 +106,10 @@ function worldBounds(shape) {
         }
 
         if (shape instanceof GenDiamond) {
+            if (shape.rounded) {
+                return 2 * diamondExtent(shape, u, v)
+            }
+
             return Math.max((w - stroke) * u, (h - stroke) * v) + stroke
         }
 
@@ -135,9 +163,7 @@ function roundedIntersection(shape, area, radius) {
     for (const px of [x + radius, x + w - radius]) {
         for (const py of [y + radius, y + h - radius]) {
             const center = worldPoint(shape, px, py)
-            const dx = Math.max(0, area.x - center.x, center.x - area.x - area.w)
-            const dy = Math.max(0, area.y - center.y, center.y - area.y - area.h)
-            if (Math.hypot(dx, dy) <= radius) {
+            if (touchesDisk(area, center.x, center.y, radius)) {
                 return true
             }
         }
@@ -146,10 +172,37 @@ function roundedIntersection(shape, area, radius) {
     return false
 }
 
+function roundDiamondIntersection(shape, area) {
+    if (!overlaps(worldBounds(shape), area)) {
+        return false
+    }
+
+    const cx = shape.x + shape.w / 2, cy = shape.y + shape.h / 2
+    for (const sx of [-1, 1]) {
+        for (const sy of [-1, 1]) {
+            const x = area.x + (1 - sx) * area.w / 2
+            const y = area.y + (1 - sy) * area.h / 2
+            const point = localPoint(shape, x, y)
+            const edge = diamondEdge(shape, point.x - cx, point.y - cy)
+            if (edge.distance <= 0) {
+                return true
+            }
+
+            const normal = rotatePoint(edge.nx, edge.ny, 0, 0, shape.angle)
+            if (normal.x * sx >= 0 && normal.y * sy >= 0) {
+                return false
+            }
+        }
+    }
+
+    return true
+}
+
 export function intersects(shape, area) {
     if (shape.segments) {
         const label = shape.labelBounds?.()
-        return (label && overlaps(label, area)) || shape.segments().some(segment => crosses(segment, shape.border / 2, area))
+        const {segments, radius, round} = segmentStroke(shape)
+        return (label && overlaps(label, area)) || segments.some(segment => crosses(segment, radius, area, round))
     }
 
     if (shape.vertices) {
@@ -160,6 +213,10 @@ export function intersects(shape, area) {
         const radius = shape.border / 2
         const hit = {x: area.x - radius, y: area.y - radius, w: area.w + shape.border, h: area.h + shape.border}
         return penPoints(shape).some((point, i, points) => crosses([...(points[i - 1] || point), ...point], 0, hit))
+    }
+
+    if (shape instanceof GenDiamond && shape.rounded) {
+        return roundDiamondIntersection(shape, area)
     }
 
     const radius = rectOuterRadius(shape)
@@ -182,7 +239,8 @@ export function intersects(shape, area) {
 
 function layerBounds(shape) {
     if (shape.segments) {
-        const bounds = shape.segments().map(segment => strokeBounds(segment, shape.border / 2))
+        const {segments, radius, round} = segmentStroke(shape)
+        const bounds = segments.map(segment => strokeBounds(segment, radius, round))
         const label = shape.labelBounds?.()
         if (label) {
             bounds.push(label)
@@ -191,7 +249,7 @@ function layerBounds(shape) {
         return bounds
     }
 
-    if (shape.angle || shape.verticesOutsideFrame) {
+    if (shape.angle || shape.verticesOutsideFrame || (shape instanceof GenDiamond && shape.rounded)) {
         return [worldBounds(shape)]
     }
 

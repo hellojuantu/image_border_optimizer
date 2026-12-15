@@ -1,5 +1,6 @@
 import {innerLabelBox} from './shape_label'
 import GenRect from './gen_rect'
+import {diamondEdge, tipFraction} from './round_diamond'
 
 export default class GenDiamond extends GenRect {
     labelBox() {
@@ -8,7 +9,8 @@ export default class GenDiamond extends GenRect {
 
     pointInFrame(x, y) {
         if (this.rounded) {
-            return super.pointInFrame(x, y)
+            const dx = x - this.x - this.w / 2, dy = y - this.y - this.h / 2
+            return diamondEdge(this, dx, dy).distance <= 0
         }
 
         const dx = (x - this.x) * 2 / this.w - 1
@@ -21,8 +23,8 @@ export default class GenDiamond extends GenRect {
         context.lineJoin = 'round'
         if (this.rounded) {
             const cx = x + w / 2, cy = y + h / 2
-            const dx = (w / 2 - inset) / 4
-            const dy = (h / 2 - inset) / 4
+            const dx = (w / 2 - inset) * tipFraction
+            const dy = (h / 2 - inset) * tipFraction
             const right = x + w - inset, bottom = y + h - inset
             const left = x + inset, top = y + inset
             context.moveTo(cx + dx, top + dy)

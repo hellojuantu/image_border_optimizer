@@ -207,12 +207,14 @@ test('dragging the endpoint across a border reveals a separate focus handle that
 
     const pixels = await guide()
     assert.ok(pixels.some(v => v > 0) && pixels.some(v => !v))
+    await keyboard.down('Shift')
     await mouse.down()
     for (const [u, v] of [[403, 225], [379, 251], [401, 245], [405, 242]]) {
         await mouse.move(u, v)
     }
 
     await mouse.up()
+    await keyboard.up('Shift')
     const adjusted = await latest()
     assert.deepEqual(focus(adjusted).map(Math.round), [405, 242])
     assert.equal(adjusted.fromBinding.mode, 'orbit')
@@ -298,13 +300,63 @@ test('Shift uses the same angle constraint for drawing and adjusting either endp
     }
 })
 
+test('Shift snaps about the opposite binding focus regardless of drag samples', async t => {
+    const page = await editor(t)
+    await page.keyboard.press('r')
+    await drag(page, [340, 180], [540, 380])
+    for (const end of ['from', 'to']) {
+        const bound = [544, 300]
+        const free = [730, 300]
+        const points = end === 'to' ? [bound, free] : [free, bound]
+        const results = []
+        for (const steps of [1, 20]) {
+            await connect(page, ...points)
+            await page.keyboard.down('Shift')
+            await drag(page, free, [670, 450], steps)
+            await page.keyboard.up('Shift')
+            results.push((await boardPanel(page)).layers[0])
+            await page.keyboard.press('Delete')
+        }
+
+        const [arrow, sampled] = results
+        assert.deepEqual(arrow, sampled)
+        const slope = (arrow.toY - arrow.fromY) / (arrow.toX - arrow.fromX)
+        assert.ok(Math.abs(slope - Math.tan(Math.PI / 6)) < 1e-9)
+    }
+})
+
+function pixel(page, x, y) {
+    return page.locator('#id-canvas').evaluate(async (canvas, [x, y]) => {
+        await new Promise(requestAnimationFrame)
+        return Array.from(canvas.getContext('2d').getImageData(x, y, 1, 1).data)
+    }, [x, y])
+}
+
+test('rebinding a focus handle lifts the arrow without highlighting the target outline', async t => {
+    const page = await editor(t)
+    await page.keyboard.press('r')
+    await drag(page, [340, 180], [540, 380])
+    await connect(page, [544, 300], [730, 300])
+    await page.keyboard.press('r')
+    await page.getByRole('button', {name: 'Fill Sky'}).click()
+    await drag(page, [580, 240], [680, 360])
+    const original = (await boardPanel(page)).layers
+    await page.locator('.canvas-objects button').nth(1).press('Space')
+    await page.mouse.move(460, 300)
+    await page.mouse.down()
+    await page.mouse.move(630, 300)
+    assert.deepEqual(await pixel(page, 630, 240), [30, 30, 30, 255])
+    await page.mouse.up()
+    const [arrow, target] = (await boardPanel(page)).layers
+    assert.equal(arrow.type, 'arrow')
+    assert.equal(target.nodeId, original[0].nodeId)
+    assert.deepEqual(arrow.fromBinding, {nodeId: target.nodeId, mode: 'orbit', x: 0.5, y: 0.5})
+    await page.keyboard.press('Control+z')
+    assert.deepEqual((await boardPanel(page)).layers, original)
+})
+
 test('rebinding lifts an older arrow just over its filled target in the same undo step', async t => {
     const page = await editor(t)
-    const shaftPixel = () => page.locator('#id-canvas').evaluate(async canvas => {
-        await new Promise(requestAnimationFrame)
-        return Array.from(canvas.getContext('2d').getImageData(750, 300, 1, 1).data)
-    })
-
     await connect(page, [500, 300], [650, 300])
     await page.keyboard.press('r')
     await page.getByRole('button', {name: 'Fill Sky'}).click()
@@ -316,7 +368,7 @@ test('rebinding lifts an older arrow just over its filled target in the same und
     await page.mouse.move(650, 300)
     await page.mouse.down()
     await page.mouse.move(780, 300)
-    assert.deepEqual(await shaftPixel(), [30, 30, 30, 255])
+    assert.deepEqual(await pixel(page, 750, 300), [30, 30, 30, 255])
     await page.keyboard.press('Escape')
     await page.mouse.up()
     assert.deepEqual((await boardPanel(page)).layers, original)
@@ -325,11 +377,26 @@ test('rebinding lifts an older arrow just over its filled target in the same und
     const {layers} = await boardPanel(page)
     assert.deepEqual(layers.map(shape => shape.type), ['diamond', 'arrow', 'rect'])
     assert.equal(layers[1].toBinding.nodeId, layers[2].nodeId)
-    assert.deepEqual(await shaftPixel(), [30, 30, 30, 255])
+    assert.deepEqual(await pixel(page, 750, 300), [30, 30, 30, 255])
     await page.keyboard.press('Control+z')
     assert.deepEqual((await boardPanel(page)).layers, original)
     await page.keyboard.press('Control+Shift+z')
     await page.reload()
     await page.locator('.canvas-objects button').nth(2).waitFor({state: 'attached'})
     assert.deepEqual((await boardPanel(page)).layers, layers)
+})
+
+test('pressing Shift during creation constrains the shaft from its snapped midpoint', async t => {
+    const page = await editor(t)
+    await page.keyboard.press('r')
+    await drag(page, [340, 180], [540, 380])
+    await page.keyboard.press('a')
+    await page.mouse.move(545, 290)
+    await page.mouse.down()
+    await page.mouse.move(740, 310)
+    await page.keyboard.down('Shift')
+    await page.mouse.move(750, 300)
+    await page.mouse.up()
+    await page.keyboard.up('Shift')
+    assert.deepEqual(endpoints((await boardPanel(page)).layers[0]), [546, 280, 750, 280])
 })

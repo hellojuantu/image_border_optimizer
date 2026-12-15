@@ -29,23 +29,29 @@ export default class GenArrow extends GenLine {
         const binding = pickBinding(this.panel.shapes, this.fromX, this.fromY, this.route, modifiers)
         this.fromBinding = binding
         this.toBinding = binding
-        const outside = this.route === 'Straight' && binding?.mode === 'orbit' && radiusAt(binding.target, binding.x * 2 - 1, binding.y * 2 - 1) > 1 + 1e-9
+        const orbit = this.route === 'Straight' && binding?.mode === 'orbit'
         const inside = this.route !== 'Straight' && binding?.mode === 'inside' && !modifiers.fixed
-        if (outside || inside) {
-            this.origin = {x: this.fromX, y: this.fromY, modifiers, binding}
+        if (orbit || inside) {
+            const project = inside || radiusAt(binding.target, binding.x * 2 - 1, binding.y * 2 - 1) > 1 + 1e-9
+            this.origin = {x: this.fromX, y: this.fromY, modifiers, binding, project}
         }
+    }
+
+    anchorPoint(end, binding = this[end + 'Binding']) {
+        return binding ? focusPoint(binding) : super.anchorPoint(end)
     }
 
     setEndpoint(end, x, y, modifiers) {
         const {route, origin} = this
         const opposite = end === 'from' ? 'to' : 'from'
         const binding = origin ? origin.binding : this[opposite + 'Binding']
-        const other = binding ? focusPoint(binding) : {x: this[opposite + 'X'], y: this[opposite + 'Y']}
+        const other = this.anchorPoint(opposite, binding)
         const picked = pickBinding(this.panel.shapes, x, y, route, {...modifiers, other, otherBinding: binding})
-        const showTarget = picked && !modifiers.focus
-        this.candidate = showTarget ? {binding: picked, x, y, route, constrained: modifiers.constrained} : null
+        this.candidate = picked ? {binding: picked, x, y, route, constrained: modifiers.constrained} : null
         this[end + 'Binding'] = picked
-        if (origin) {
+        if (origin && !origin.project && picked?.target !== binding.target) {
+            this.fromBinding = binding
+        } else if (origin) {
             this.fromBinding = pickBinding([origin.binding.target], origin.x, origin.y, route, {
                 ...origin.modifiers,
                 otherBinding: picked,
@@ -86,8 +92,8 @@ export default class GenArrow extends GenLine {
         }
 
         const {fromBinding, toBinding, route} = this
-        const from = fromBinding ? focusPoint(fromBinding) : {x: this.fromX, y: this.fromY}
-        const to = toBinding ? focusPoint(toBinding) : {x: this.toX, y: this.toY}
+        const from = this.anchorPoint('from')
+        const to = this.anchorPoint('to')
         const same = fromBinding && fromBinding.target === toBinding?.target
         const loopbackOnRight = Math.abs(to.y - from.y) > Math.abs(to.x - from.x)
         const start = resolveEndpoint(fromBinding, from, to, route, loopbackOnRight, same)
@@ -169,7 +175,7 @@ export default class GenArrow extends GenLine {
     }
 
     draw(context = this.context) {
-        if (this.candidate && context === this.context) {
+        if (this.candidate && !this.dragHandle?.focus && context === this.context) {
             drawTarget(context, this.candidate)
         }
 

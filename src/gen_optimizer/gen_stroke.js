@@ -77,6 +77,17 @@ export default class GenStroke extends GenBox {
         }
     }
 
+    resizeTo(width, height, original) {
+        super.resizeTo(width, height)
+        const flipX = width < 0
+        const flipY = height < 0
+        if (flipX || flipY) {
+            this.vertices = original.vertices.map(([u, v]) => [flipX ? 1 - u : u, flipY ? 1 - v : v])
+        } else {
+            this.vertices = original.vertices
+        }
+    }
+
     checkStatus() {
         if (this.border <= 0) {
             this.deleted()

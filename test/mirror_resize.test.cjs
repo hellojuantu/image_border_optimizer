@@ -2,6 +2,44 @@ const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {boardPanel, drag, editor} = require('../test-support/editor.cjs')
 
+for (const grouped of [false, true]) {
+    test(`a ${grouped ? 'grouped' : 'single'} pen stroke mirrors from its initial vertices across each axis`, async t => {
+        const page = await editor(t)
+        await page.keyboard.press('p')
+        await drag(page, [400, 200], [500, 300], 1)
+        await page.keyboard.press('v')
+        if (grouped) {
+            await page.keyboard.press('r')
+            await drag(page, [420, 220], [460, 260])
+        }
+
+        await page.keyboard.press('Control+a')
+        if (grouped) {
+            await page.keyboard.press('Control+g')
+        }
+
+        const original = (await boardPanel(page)).layers
+        await page.mouse.move(500, 300)
+        await page.mouse.down()
+        await page.mouse.move(300, 100)
+        await page.mouse.move(500, 300)
+        await page.mouse.up()
+        assert.deepEqual((await boardPanel(page)).layers, original)
+
+        const checkMirror = async (corner, expected) => {
+            await page.keyboard.press('Control+a')
+            await drag(page, [500, 300], corner)
+            const stroke = (await boardPanel(page)).layers.find(layer => layer.vertices)
+            assert.deepEqual(stroke.vertices, expected)
+            await page.keyboard.press('Control+z')
+            assert.deepEqual((await boardPanel(page)).layers, original)
+        }
+
+        await checkMirror([300, 300], [[1, 0], [0, 1]])
+        await checkMirror([500, 100], [[0, 1], [1, 0]])
+    })
+}
+
 async function imagePage(t) {
     const page = await editor(t)
     await page.locator('#id-canvas').evaluate(async canvas => {
@@ -86,6 +124,27 @@ test('resizing about a stationary tip keeps it bound to the unselected target', 
     await drag(page, [750, 160], [800, 160])
     const [moved] = (await boardPanel(page)).layers
     assert.deepEqual([moved.toX, moved.toY], [775, 200])
+})
+
+test('resizing from the left keeps a bound arrow tip at the fixed right edge', async t => {
+    const page = await selectArrowAndLeftBox(t, 200, 200)
+    const original = (await boardPanel(page)).layers
+    await drag(page, [300, 160], [350, 160])
+    const [arrow, right, left] = (await boardPanel(page)).layers
+    assert.equal(left.x, 350)
+    assert.equal(arrow.fromBinding.nodeId, left.nodeId)
+    assert.equal(arrow.toBinding?.nodeId, right.nodeId)
+    assert.deepEqual([arrow.toX, arrow.toY], [725, 200])
+    await page.keyboard.press('Control+z')
+    assert.deepEqual((await boardPanel(page)).layers, original)
+})
+
+test('moving the tip along the fixed right edge by half a pixel releases its binding', async t => {
+    const page = await selectArrowAndLeftBox(t, 200, 200)
+    await drag(page, [300, 160], [350, 161])
+    const [arrow] = (await boardPanel(page)).layers
+    assert.equal(arrow.toY, 200.5)
+    assert.equal(arrow.toBinding, undefined)
 })
 
 test('reflecting an arrow with one target releases only the external binding and undo restores it', async t => {

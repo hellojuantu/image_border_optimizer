@@ -62,7 +62,7 @@ function scaleFont(context, font, factor) {
     return normalized.replace(/([\d.]+)px/, (_, size) => Math.max(1, size * factor) + 'px')
 }
 
-function resize(before, anchorX, anchorY, sx, sy, proportional) {
+function resize(before, {anchorX, anchorY, sx, sy, proportional, capRadii}) {
     const mapX = x => x + (x - anchorX) * (sx - 1)
     const mapY = y => y + (y - anchorY) * (sy - 1)
     const fontScale = proportional ? Math.abs(sx) : 1
@@ -89,8 +89,11 @@ function resize(before, anchorX, anchorY, sx, sy, proportional) {
                         y: flipY ? 1 - binding.y : binding.y,
                     }
                 } else if (binding) {
-                    const moved = shape[x] !== original[x] || shape[y] !== original[y]
-                    shape[key] = moved ? null : binding
+                    const tolerance = (capRadii?.get(shape) ?? 0) + 1e-9
+                    const fixed = (sx === 1 || Math.abs(original[x] - anchorX) <= tolerance)
+                        && (sy === 1 || Math.abs(original[y] - anchorY) <= tolerance)
+
+                    shape[key] = fixed ? binding : null
                 }
             }
 
@@ -105,14 +108,6 @@ function resize(before, anchorX, anchorY, sx, sy, proportional) {
         } else {
             shape.resizeTo(original.w * sx, original.h * sy, original)
         }
-
-        if (original.vertices) {
-            if (flipX || flipY) {
-                shape.vertices = original.vertices.map(([u, v]) => [flipX ? 1 - u : u, flipY ? 1 - v : v])
-            } else {
-                shape.vertices = original.vertices
-            }
-        }
     }
 
     for (const shape of before.keys()) {
@@ -125,6 +120,13 @@ export function resizeHandles({x, y, w, h}) {
         const position = () => ({x: x + right * w, y: y + bottom * h})
         const start = (px, py, before) => {
             const fixedRatio = Array.from(before.keys()).some(shape => shape.groupId || shape.isText || shape.angle)
+            const capRadii = new Map()
+            for (const shape of before.keys()) {
+                if (shape.fromBinding || shape.toBinding) {
+                    capRadii.set(shape, shape.strokeWidth(shape.segments()) / 2)
+                }
+            }
+
             return (nx, ny, shift, alt) => {
                 const anchorX = x + (alt ? 0.5 : 1 - right) * w
                 const anchorY = y + (alt ? 0.5 : 1 - bottom) * h
@@ -140,9 +142,11 @@ export function resizeHandles({x, y, w, h}) {
                     sy = sy < 0 ? -scale : scale
                 }
 
-                if (sx && sy) {
-                    resize(before, anchorX, anchorY, sx, sy, proportional)
+                if (!sx || !sy) {
+                    return false
                 }
+
+                resize(before, {anchorX, anchorY, sx, sy, proportional, capRadii: alt ? null : capRadii})
             }
         }
 

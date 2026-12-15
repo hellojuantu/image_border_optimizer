@@ -2,8 +2,15 @@ import GenBox from './gen_box'
 import {config} from '../config/config'
 import {exportSize} from '../scene/render'
 
-export function imageRadius({rounded, w, h}) {
-    return rounded ? Math.min(20, w / 5, h / 5) : 0
+export function imageRect({x, y, w, h, rounded}, inset = 0) {
+    const radius = rounded ? Math.min(20, w / 5, h / 5) : 0
+    return {
+        x: x + inset,
+        y: y + inset,
+        width: w - 2 * inset,
+        height: h - 2 * inset,
+        rx: Math.max(0, radius - inset),
+    }
 }
 
 // Normalized crop coordinates can round just across a source pixel boundary.
@@ -117,7 +124,7 @@ export default class GenImage extends GenBox {
     }
 
     draw(context = this.context, frame = this) {
-        const {x, y, w, h, rounded, border, color, opacity} = frame
+        const {w, h, rounded, border, color, opacity} = frame
         if (!opacity || !w || !h) {
             return
         }
@@ -128,13 +135,13 @@ export default class GenImage extends GenBox {
             context.filter = 'none'
         }
 
-        const radius = imageRadius(frame)
         const needsClip = rounded || border
         const path = needsClip ? new Path2D() : null
         if (Math.min(w, h) > 2 * border) {
             context.save()
             if (path) {
-                path.roundRect(x + border, y + border, w - 2 * border, h - 2 * border, Math.max(0, radius - border))
+                const inner = imageRect(frame, border)
+                path.roundRect(inner.x, inner.y, inner.width, inner.height, inner.rx)
                 context.clip(path)
             }
 
@@ -143,7 +150,8 @@ export default class GenImage extends GenBox {
         }
 
         if (border && rounded) {
-            path.roundRect(x, y, w, h, radius)
+            const outer = imageRect(frame)
+            path.roundRect(outer.x, outer.y, outer.width, outer.height, outer.rx)
             context.fillStyle = color
             context.fill(path, 'evenodd')
         } else if (border) {

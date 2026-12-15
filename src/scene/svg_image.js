@@ -1,4 +1,4 @@
-import {imageRadius, imageSource} from '../gen_optimizer/gen_image'
+import {imageRect, imageSource} from '../gen_optimizer/gen_image'
 import {exportSize} from './render'
 import {svg} from './svg_element'
 
@@ -53,9 +53,8 @@ function encodeVisiblePixels(shape, {width, height, tooLarge}) {
 }
 
 export function svgImage(shape, id, images) {
-    const {x, y, w, h, border, color} = shape
-    const bounds = {x, y, width: w, height: h}
-    const frame = {...bounds, rx: imageRadius(shape)}
+    const {border, color} = shape
+    const frame = imageRect(shape)
     const size = embeddedPngSize(shape)
     if (!size) {
         return svg('rect', {...frame, fill: color})
@@ -67,14 +66,16 @@ export function svgImage(shape, id, images) {
         images.set(shape, href)
     }
 
-    const image = svg('image', {...bounds, preserveAspectRatio: 'none', href})
+    const {x, y, width, height} = frame
+    const image = svg('image', {x, y, width, height, preserveAspectRatio: 'none', href})
     if (!frame.rx && !border) {
         return image
     }
 
-    const clip = svg('clipPath', {id}, svg('rect', frame))
+    const clearBorder = border && color === 'transparent'
+    const clip = svg('clipPath', {id}, svg('rect', clearBorder ? imageRect(shape, border) : frame))
     const group = svg('g', {'clip-path': `url(#${id})`}, clip, image)
-    if (border) {
+    if (border && !clearBorder) {
         group.append(svg('rect', {...frame, fill: 'none', stroke: color, 'stroke-width': 2 * border}))
     }
 

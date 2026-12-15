@@ -67,10 +67,15 @@ export default class GenLine extends GenShape {
         this[end + 'Y'] = y
     }
 
+    anchorPoint(end) {
+        return {x: this[end + 'X'], y: this[end + 'Y']}
+    }
+
     dragEndpoint(end, x, y, modifiers) {
         if (modifiers.constrained && !modifiers.focus) {
             const opposite = end === 'to' ? 'from' : 'to'
-            const point = snapAngle(this[opposite + 'X'], this[opposite + 'Y'], x, y)
+            const anchor = this.anchorPoint(opposite)
+            const point = snapAngle(anchor.x, anchor.y, x, y)
             this.setEndpoint(end, ...point, modifiers)
         } else {
             this.setEndpoint(end, x, y, modifiers)
@@ -79,7 +84,7 @@ export default class GenLine extends GenShape {
 
     setupDraggers() {
         for (const end of ['from', 'to']) {
-            const position = () => ({x: this[end + 'X'], y: this[end + 'Y']})
+            const position = () => this.anchorPoint(end)
             const start = () => (x, y, shift, alt, skipBinding) => this.dragEndpoint(end, x, y, {skip: skipBinding, fixed: alt, constrained: shift})
             this.draggers.push(new GenDragger(position, start))
         }
