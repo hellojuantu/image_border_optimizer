@@ -93,38 +93,48 @@ for (const {shape, nudge} of cartesian({
     })
 }
 
-test('Back keeps an unfinished text edit available for completion and undo', async t => {
-    const page = await openEditor(t)
-    await page.keyboard.press('t')
-    await page.mouse.click(400, 250)
-    const text = page.locator('#id-text')
-    await text.fill('Before')
-    await navigateBack(page)
-    assert.equal(await text.innerText(), 'Before')
-    await text.press('End')
-    await page.keyboard.type(' after')
-    await page.keyboard.press('Escape')
-    const row = page.locator('.canvas-objects button')
-    assert.deepEqual(await row.allInnerTexts(), ['Before after'])
-    await page.keyboard.press('Control+z')
-    assert.equal(await row.count(), 0)
-})
+for (const {draft, finish} of cartesian({
+    draft: ['Before', '0'],
+    finish: ['Escape', 'Control+Enter'],
+})) {
+    test(`Back keeps an unfinished text edit available for completion and undo [draft=${draft}, ${finish}]`, async t => {
+        const page = await openEditor(t)
+        await page.keyboard.press('t')
+        await page.mouse.click(400, 250)
+        const text = page.locator('#id-text')
+        await text.fill(draft)
+        await navigateBack(page)
+        assert.equal(await text.innerText(), draft)
+        await text.press('End')
+        await page.keyboard.type(' after')
+        await page.keyboard.press(finish)
+        const row = page.locator('.canvas-objects button')
+        assert.deepEqual(await row.allInnerTexts(), [draft + ' after'])
+        await page.keyboard.press('Control+z')
+        assert.equal(await row.count(), 0)
+    })
+}
 
-test('Back after leaving a resize mid-gesture keeps the last completed bounds', async t => {
-    const page = await openEditor(t)
-    await page.keyboard.press('r')
-    await page.mouse.move(340, 160)
-    await page.mouse.down()
-    await page.mouse.move(460, 270, {steps: 4})
-    await page.mouse.up()
-    await page.mouse.move(340, 160)
-    await page.mouse.down()
-    await page.mouse.move(280, 110, {steps: 4})
-    await page.waitForFunction(() => document.querySelector('#id-canvas').getContext('2d')
-        .getImageData(320, 110, 1, 1).data[3] > 0)
+for (const {width, target} of cartesian({
+    width: [120, 180],
+    target: [{x: 280, y: 110}, {x: 370, y: 190}],
+})) {
+    test(`Back after leaving a resize mid-gesture keeps the last completed bounds [width=${width}, corner=${target.x},${target.y}]`, async t => {
+        const page = await openEditor(t)
+        await page.keyboard.press('r')
+        await page.mouse.move(340, 160)
+        await page.mouse.down()
+        await page.mouse.move(340 + width, 270, {steps: 4})
+        await page.mouse.up()
+        await page.mouse.move(340, 160)
+        await page.mouse.down()
+        await page.mouse.move(target.x, target.y, {steps: 4})
+        await page.waitForFunction(({x, y}) => document.querySelector('#id-canvas').getContext('2d')
+            .getImageData(x + 40, y, 1, 1).data[3] > 0, target)
 
-    await navigateBack(page, true)
-    await page.mouse.move(520, 290)
-    const [rect] = await savedLayers(page)
-    assert.deepEqual([rect.x, rect.y, rect.w, rect.h], [340, 160, 120, 110])
-})
+        await navigateBack(page, true)
+        await page.mouse.move(520, 290)
+        const [rect] = await savedLayers(page)
+        assert.deepEqual([rect.x, rect.y, rect.w, rect.h], [340, 160, width, 110])
+    })
+}

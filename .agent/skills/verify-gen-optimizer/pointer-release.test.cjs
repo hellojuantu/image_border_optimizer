@@ -59,41 +59,61 @@ for (const {capture, destination} of cartesian({
     })
 }
 
-test('a missing pointerup falls back to mouseup or cancels once if both are lost', async t => {
-    const page = await openRuntime(t)
-    await page.evaluate(async () => {
-        const {GenOptimizer, GenScene} = await import('/index.js')
-        let releases = 0
-        window.addEventListener('pointerup', event => {
-            if (++releases <= 2) {
-                event.stopImmediatePropagation()
-            }
-        }, true)
+for (const {start, end} of cartesian({
+    start: [
+        {name: 'inside', x: 32, y: 32},
+        {name: 'corner', x: 0, y: 0},
+    ],
+    end: [
+        {name: 'inside', x: 112, y: 82},
+        {name: 'outside', x: 256, y: 156},
+    ],
+})) {
+    test(`a missing pointerup falls back to mouseup or cancels once if both are lost [${start.name} to ${end.name}]`, async t => {
+        const page = await openRuntime(t)
+        await page.evaluate(async () => {
+            const {GenOptimizer, GenScene} = await import('/index.js')
+            let releases = 0
+            window.addEventListener('pointerup', event => {
+                if (++releases <= 2) {
+                    event.stopImmediatePropagation()
+                }
+            }, true)
 
-        window.addEventListener('mouseup', event => {
-            if (releases === 2) {
-                event.stopImmediatePropagation()
-            }
-        }, true)
+            window.addEventListener('mouseup', event => {
+                if (releases === 2) {
+                    event.stopImmediatePropagation()
+                }
+            }, true)
 
-        const engine = new GenOptimizer(document.querySelector('canvas'))
-        window.ends = []
-        engine.registerPointer((event, action) => {
-            if (action === 'up') {
-                window.ends.push(event.type)
-            }
+            const engine = new GenOptimizer(document.querySelector('canvas'))
+            window.ends = []
+            window.points = []
+            engine.registerPointer((event, action, point) => {
+                if (action === 'down' || (action === 'up' && event.type !== 'lostpointercapture')) {
+                    window.points.push([point.x, point.y])
+                }
+
+                if (action === 'up') {
+                    window.ends.push(event.type)
+                }
+            })
+
+            await engine.runWithScene(new GenScene(engine))
         })
 
-        await engine.runWithScene(new GenScene(engine))
+        const box = await page.locator('canvas').boundingBox()
+        for (const count of [1, 2, 3]) {
+            await page.mouse.move(box.x + start.x, box.y + start.y)
+            await page.mouse.down()
+            await page.mouse.move(box.x + end.x, box.y + end.y)
+            await page.mouse.up()
+            await page.waitForFunction(n => window.ends.length >= n, count, {timeout: 2000})
+        }
+
+        assert.deepEqual(await page.evaluate(() => window.ends), ['mouseup', 'lostpointercapture', 'pointerup'])
+        const down = [start.x, start.y]
+        const up = [end.x, end.y]
+        assert.deepEqual(await page.evaluate(() => window.points), [down, up, down, down, up])
     })
-
-    for (const count of [1, 2, 3]) {
-        await page.mouse.move(40, 40)
-        await page.mouse.down()
-        await page.mouse.move(120, 90)
-        await page.mouse.up()
-        await page.waitForFunction(n => window.ends.length >= n, count, {timeout: 2000})
-    }
-
-    assert.deepEqual(await page.evaluate(() => window.ends), ['mouseup', 'lostpointercapture', 'pointerup'])
-})
+}

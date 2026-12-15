@@ -48,57 +48,78 @@ for (const {defaultChecked, option} of cartesian({
     })
 }
 
-test('multiple selections restore controlled options and preserve uncontrolled edits', async t => {
-    const page = await openRuntime(t, '<main></main>')
-    const result = await page.evaluate(async () => {
-        const {createRoot, h} = await import('/index.js')
-        const root = createRoot(document.querySelector('main'))
-        const select = (props, ids) => h('select', {multiple: true, ...props},
-            ids.map(id => h('option', {key: id, value: id}, 'Item ', id)))
+for (const {controlled, order} of cartesian({
+    controlled: [
+        {name: 'mixed', value: [1, '3'], selected: ['1', '3']},
+        {name: 'empty', value: [], selected: []},
+    ],
+    order: [
+        {ids: [2, 3, 4], selected: ['2', '4']},
+        {ids: [4, 3, 2], selected: ['4', '2']},
+    ],
+})) {
+    test(`multiple selections restore controlled options and preserve uncontrolled edits [${controlled.name}, ${order.ids.join(',')}]`, async t => {
+        const page = await openRuntime(t, '<main></main>')
+        const result = await page.evaluate(async ({value, ids}) => {
+            const {createRoot, h} = await import('/index.js')
+            const root = createRoot(document.querySelector('main'))
+            const select = (props, ids) => h('select', {multiple: true, ...props},
+                ids.map(id => h('option', {key: id, value: id}, 'Item ', id)))
 
-        const view = h('form', null, select({value: [1, '3']}, [1, 2, 3]), select({defaultValue: [1, 3]}, [1, 2, 3]))
-        root.render(view)
-        const form = document.querySelector('form')
-        const read = () => Array.from(form.elements, field => Array.from(field.selectedOptions, option => option.value))
-        const initial = read()
-        for (const field of form.elements) {
-            field.value = '2'
-        }
+            const view = h('form', null, select({value}, [1, 2, 3]), select({defaultValue: [1, 3]}, [1, 2, 3]))
+            root.render(view)
+            const form = document.querySelector('form')
+            const read = () => Array.from(form.elements, field => Array.from(field.selectedOptions, option => option.value))
+            const initial = read()
+            for (const field of form.elements) {
+                field.value = '2'
+            }
 
-        root.render(view)
-        const edited = read()
-        form.reset()
-        const reset = read()[1]
-        root.render(h('form', null, select({value: [4, 2]}, [2, 3, 4])))
-        const changed = read()
-        root.render(h('form', null, select({value: []}, [2, 3, 4])))
-        return {initial, edited, reset, changed, cleared: read()}
+            root.render(view)
+            const edited = read()
+            form.reset()
+            const reset = read()[1]
+            root.render(h('form', null, select({value: [4, 2]}, ids)))
+            const changed = read()
+            root.render(h('form', null, select({value: []}, ids)))
+            return {initial, edited, reset, changed, cleared: read()}
+        }, {value: controlled.value, ids: order.ids})
+
+        assert.deepEqual(result, {
+            initial: [controlled.selected, ['1', '3']],
+            edited: [controlled.selected, ['2']],
+            reset: ['1', '3'],
+            changed: [order.selected],
+            cleared: [[]],
+        })
     })
+}
 
-    assert.deepEqual(result, {
-        initial: [['1', '3'], ['1', '3']],
-        edited: [['1', '3'], ['2']],
-        reset: ['1', '3'],
-        changed: [['2', '4']],
-        cleared: [[]],
+for (const {encoding, native} of cartesian({
+    encoding: ['boolean', 'string'],
+    native: ['hidden', 'inert'],
+})) {
+    test(`enumerated HTML attributes keep explicit false and native flags use presence [${encoding}, ${native}]`, async t => {
+        const page = await openRuntime(t, '<main></main>')
+        const result = await page.evaluate(async ({encoding, native}) => {
+            const {createRoot, h} = await import('/index.js')
+            const root = createRoot(document.querySelector('main'))
+            const render = flag => {
+                const useString = encoding === 'string' && flag !== null
+                const value = useString ? String(flag) : flag
+                root.render(h('a', {href: '#', draggable: value, spellCheck: value, contentEditable: value, [native]: flag}))
+            }
+
+            render(false)
+            const link = document.querySelector('a')
+            const read = () => [link.draggable, link.spellcheck, link.contentEditable, link[native]]
+            const off = read()
+            render(true)
+            const on = read()
+            render(null)
+            return [off, on, read()]
+        }, {encoding, native})
+
+        assert.deepEqual(result, [[false, false, 'false', false], [true, true, 'true', true], [true, true, 'inherit', false]])
     })
-})
-
-test('enumerated HTML attributes keep explicit false and native flags use presence', async t => {
-    const page = await openRuntime(t, '<main></main>')
-    const result = await page.evaluate(async () => {
-        const {createRoot, h} = await import('/index.js')
-        const root = createRoot(document.querySelector('main'))
-        const render = flag => root.render(h('a', {href: '#', draggable: flag, spellCheck: flag, contentEditable: flag, hidden: flag}))
-        render(false)
-        const link = document.querySelector('a')
-        const read = () => [link.draggable, link.spellcheck, link.contentEditable, link.hidden]
-        const off = read()
-        render(true)
-        const on = read()
-        render(null)
-        return [off, on, read()]
-    })
-
-    assert.deepEqual(result, [[false, false, 'false', false], [true, true, 'true', true], [true, true, 'inherit', false]])
-})
+}

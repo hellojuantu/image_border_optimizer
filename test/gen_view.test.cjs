@@ -33,69 +33,89 @@ for (const {reuse, selected} of cartesian({
     })
 }
 
-test('selection and locking only write to changed layer fields', async t => {
-    const page = await editor(t)
-    await page.keyboard.press('r')
-    await drag(page, [340, 160], [460, 270])
-    await page.keyboard.press('o')
-    await drag(page, [600, 190], [720, 320])
+for (const {tool, index} of cartesian({
+    tool: ['o', 'd'],
+    index: [0, 1],
+})) {
+    test(`selection and locking only write to changed layer fields [${tool}, row=${index}]`, async t => {
+        const page = await editor(t)
+        await page.keyboard.press('r')
+        await drag(page, [340, 160], [460, 270])
+        await page.keyboard.press(tool)
+        await drag(page, [600, 190], [720, 320])
 
-    const changes = await page.locator('.canvas-objects').evaluate(list => {
-        const [first, last] = list.children
-        const observer = new MutationObserver(() => {})
-        observer.observe(list, {subtree: true, attributes: true, childList: true})
-        first.click()
-        const repeated = observer.takeRecords().length
-        document.querySelector('[aria-label="Lock"]').click()
-        const writes = observer.takeRecords().map(record => [record.target === first, record.attributeName])
-        observer.disconnect()
-        return {repeated, writes, sibling: last.getAttribute('aria-pressed')}
+        const changes = await page.locator('.canvas-objects').evaluate((list, index) => {
+            const selected = list.children[index]
+            const sibling = list.children[1 - index]
+            if (index) {
+                selected.click()
+            }
+
+            const observer = new MutationObserver(() => {})
+            observer.observe(list, {subtree: true, attributes: true, childList: true})
+            selected.click()
+            const repeated = observer.takeRecords().length
+            document.querySelector('[aria-label="Lock"]').click()
+            const writes = observer.takeRecords().map(record => [record.target === selected, record.attributeName])
+            observer.disconnect()
+            return {repeated, writes, sibling: sibling.getAttribute('aria-pressed')}
+        }, index)
+
+        assert.deepEqual(changes, {repeated: 0, writes: [[true, 'aria-description']], sibling: 'false'})
     })
+}
 
-    assert.deepEqual(changes, {repeated: 0, writes: [[true, 'aria-description']], sibling: 'false'})
-})
+for (const {field, rows} of cartesian({
+    field: ['input', 'textarea'],
+    rows: [['first', 'second'], ['first', 'second', 'third']],
+})) {
+    test(`reordering a focused row keeps its input when moveBefore is unavailable [${field}, ${rows.length} rows]`, async t => {
+        const page = await openRuntime(t)
+        const result = await page.evaluate(async ({field, rows}) => {
+            const {GenList} = await import('/index.js')
+            const parent = document.createElement('div')
+            document.body.append(parent)
+            parent.moveBefore = undefined
+            const list = new GenList(parent, {
+                create: () => {
+                    const row = document.createElement('div')
+                    row.append(document.createElement(field))
+                    return row
+                },
+                update: (row, key) => row.title = key,
+            })
 
-test('reordering a focused row keeps its input when moveBefore is unavailable', async t => {
-    const page = await openRuntime(t)
-    const result = await page.evaluate(async () => {
-        const {GenList} = await import('/index.js')
-        const parent = document.createElement('div')
-        document.body.append(parent)
-        parent.moveBefore = undefined
-        const list = new GenList(parent, {
-            create: () => {
-                const row = document.createElement('div')
-                row.append(document.createElement('input'))
-                return row
-            },
-            update: (row, key) => row.title = key,
-        })
+            list.render(rows)
+            const input = parent.lastChild.firstChild
+            input.value = 'Draft'
+            input.focus()
+            list.render([rows.at(-1), ...rows.slice(0, -1)])
+            return {
+                focused: document.activeElement === input,
+                moved: parent.firstChild.firstChild === input,
+                value: input.value,
+            }
+        }, {field, rows})
 
-        list.render(['first', 'second'])
-        const input = parent.lastChild.firstChild
-        input.value = 'Draft'
-        input.focus()
-        list.render(['second', 'first'])
-        return {
-            focused: document.activeElement === input,
-            moved: parent.firstChild.firstChild === input,
-            value: input.value,
-        }
+        assert.deepEqual(result, {focused: true, moved: true, value: 'Draft'})
     })
+}
 
-    assert.deepEqual(result, {focused: true, moved: true, value: 'Draft'})
-})
-
-test('removed objects cannot change selection after Clear or after teardown', async t => {
-    const page = await editor(t)
-    await page.keyboard.press('r')
-    await drag(page, [340, 160], [460, 270])
-    const old = await page.locator('.canvas-objects button').elementHandle()
-    await command(page, 'Clear')
-    await page.keyboard.press('o')
-    await drag(page, [600, 190], [720, 320])
-    await old.evaluate(button => button.click())
-    assert.deepEqual(await page.locator('.canvas-objects button[aria-pressed=true]').allInnerTexts(), ['Ellipse'])
-    await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide')))
-    await old.evaluate(button => button.click())
-})
+for (const {removed, replacement} of cartesian({
+    removed: ['r', 'd'],
+    replacement: [{key: 'o', label: 'Ellipse'}, {key: 'r', label: 'Rectangle'}],
+})) {
+    test(`removed objects cannot change selection after Clear or after teardown [${removed}, ${replacement.key}]`, async t => {
+        const page = await editor(t)
+        await page.keyboard.press(removed)
+        await drag(page, [340, 160], [460, 270])
+        const old = await page.locator('.canvas-objects button').elementHandle()
+        await command(page, 'Clear')
+        await page.keyboard.press(replacement.key)
+        await drag(page, [600, 190], [720, 320])
+        await old.evaluate(button => button.click())
+        assert.deepEqual(await page.locator('.canvas-objects button[aria-pressed=true]').allInnerTexts(), [replacement.label])
+        await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide')))
+        await old.evaluate(button => button.click())
+    })
+}

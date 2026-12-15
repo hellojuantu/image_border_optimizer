@@ -38,65 +38,79 @@ for (const {fieldType, direction} of cartesian({
     })
 }
 
-test('an object ref stays with its committed input until a failed keyed transfer succeeds', async t => {
-    const page = await openRuntime(t, '<main></main>')
-    const result = await page.evaluate(async () => {
-        const {createRef, createRoot, h} = await import('/index.js')
-        const host = document.querySelector('main')
-        const root = createRoot(host)
-        const ref = createRef()
-        function Broken() {
-            throw new Error('sibling failed')
-        }
-
-        root.render([h('input', {key: 'a', ref}), h('input', {key: 'b'})])
-        const [a, b] = host.children
-        const mounted = ref.current === a
-        const next = h('input', {key: 'b', ref})
-        let failure
-        try {
-            root.render([next, h(Broken)])
-        } catch (error) {
-            failure = error.message
-        }
-
-        const retained = ref.current === a && a.isConnected
-        root.render(next)
-        const transferred = ref.current === b && b.isConnected && !a.isConnected
-        root.unmount()
-        return {mounted, failure, retained, transferred, released: ref.current === null}
-    })
-
-    assert.deepEqual(result, {mounted: true, failure: 'sibling failed', retained: true, transferred: true, released: true})
-})
-
-test('batched reducer actions append digits in dispatch order with the incoming radix', async t => {
-    const page = await openRuntime(t, '<main></main>')
-    const result = await page.evaluate(async () => {
-        const {createRoot, h, useReducer, useState} = await import('/index.js')
-        const host = document.querySelector('main')
-        function Digits({radix, setRadix}) {
-            const [value, append] = useReducer((n, digit) => n * radix + digit, 4)
-            function click() {
-                append(3)
-                setRadix(10)
-                append(1)
-                append(2)
+for (const {fieldType, source} of cartesian({
+    fieldType: ['input', 'textarea'],
+    source: [0, 1],
+})) {
+    test(`an object ref stays with its committed input until a failed keyed transfer succeeds [${fieldType}, ${source}]`, async t => {
+        const page = await openRuntime(t, '<main></main>')
+        const result = await page.evaluate(async ({fieldType, source}) => {
+            const {createRef, createRoot, h} = await import('/index.js')
+            const host = document.querySelector('main')
+            const root = createRoot(host)
+            const ref = createRef()
+            function Broken() {
+                throw new Error('sibling failed')
             }
 
-            return h('button', {onClick: click}, value)
-        }
+            const from = h(fieldType, {key: 'a', ref})
+            const to = h(fieldType, {key: 'b'})
+            root.render(source ? [to, from] : [from, to])
+            const a = host.children[source]
+            const b = host.children[1 - source]
+            const mounted = ref.current === a
+            const next = h(fieldType, {key: 'b', ref})
+            let failure
+            try {
+                root.render([next, h(Broken)])
+            } catch (error) {
+                failure = error.message
+            }
 
-        function App() {
-            const [radix, setRadix] = useState(8)
-            return h(Digits, {radix, setRadix})
-        }
+            const retained = ref.current === a && a.isConnected
+            root.render(next)
+            const transferred = ref.current === b && b.isConnected && !a.isConnected
+            root.unmount()
+            return {mounted, failure, retained, transferred, released: ref.current === null}
+        }, {fieldType, source})
 
-        createRoot(host).render(h(App))
-        host.firstChild.click()
-        await Promise.resolve()
-        return host.textContent
+        assert.deepEqual(result, {mounted: true, failure: 'sibling failed', retained: true, transferred: true, released: true})
     })
+}
 
-    assert.equal(result, '4312')
-})
+for (const {incoming, digits} of cartesian({
+    incoming: [10, 16],
+    digits: ['312', '021'],
+})) {
+    test(`batched reducer actions append digits in dispatch order with the incoming radix [${incoming}, ${digits}]`, async t => {
+        const page = await openRuntime(t, '<main></main>')
+        const result = await page.evaluate(async ({incoming, digits}) => {
+            const {createRoot, h, useReducer, useState} = await import('/index.js')
+            const host = document.querySelector('main')
+            function Digits({radix, setRadix}) {
+                const [value, append] = useReducer((n, digit) => n * radix + digit, 4)
+                function click() {
+                    const [first, second, third] = digits.split('').map(Number)
+                    append(first)
+                    setRadix(incoming)
+                    append(second)
+                    append(third)
+                }
+
+                return h('button', {onClick: click}, value)
+            }
+
+            function App() {
+                const [radix, setRadix] = useState(8)
+                return h(Digits, {radix, setRadix})
+            }
+
+            createRoot(host).render(h(App))
+            host.firstChild.click()
+            await Promise.resolve()
+            return host.textContent
+        }, {incoming, digits})
+
+        assert.equal(result, String(parseInt('4' + digits, incoming)))
+    })
+}

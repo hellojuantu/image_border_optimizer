@@ -3,66 +3,90 @@ const assert = require('node:assert/strict')
 const {openRuntime} = require('../test-support/runtime.cjs')
 const {cartesian} = require('../test-support/cartesian.cjs')
 
-test('only one scene may start, including while the first is restoring', async t => {
-    const page = await openRuntime(t)
-    const events = await page.evaluate(async () => {
-        const {GenOptimizer, GenScene} = await import('/index.js')
-        const engine = new GenOptimizer(document.querySelector('canvas'))
-        const first = new GenScene(engine)
-        const next = new GenScene(engine)
-        const gate = Promise.withResolvers()
-        const calls = []
-        first.restore = () => gate.promise
-        first.draw = () => calls.push('first')
-        next.restore = () => calls.push('replacement')
-        const start = engine.runWithScene(first)
-        const replace = () => engine.runWithScene(next).catch(error => calls.push(error.message))
-        await replace()
-        gate.resolve()
-        await start
-        engine.requestDraw()
-        await replace()
-        await new Promise(requestAnimationFrame)
-        engine.destroy()
-        await replace()
-        return calls
+for (const {retry, ratio} of cartesian({
+    retry: ['replacement', 'same scene'],
+    ratio: [1, 2],
+})) {
+    test(`only one scene may start, including while the first is restoring [${retry}, ${ratio}×]`, async t => {
+        const page = await openRuntime(t)
+        const events = await page.evaluate(async ({retry, ratio}) => {
+            const {GenOptimizer, GenScene} = await import('/index.js')
+            let resolution = 1
+            const engine = new GenOptimizer(document.querySelector('canvas'), {pixelRatio: () => resolution})
+            const first = new GenScene(engine)
+            const next = new GenScene(engine)
+            const gate = Promise.withResolvers()
+            const calls = []
+            first.restore = () => gate.promise
+            first.draw = () => calls.push('first')
+            first.onResolutionChange = () => calls.push('resolution')
+            next.restore = () => calls.push('replacement')
+            const start = engine.runWithScene(first)
+            first.restore = () => calls.push('restarted')
+            resolution = ratio
+            engine.applyResolution()
+            const candidate = retry === 'replacement' ? next : first
+            const replace = () => engine.runWithScene(candidate).catch(error => calls.push(error.message))
+            await replace()
+            gate.resolve()
+            await start
+            engine.requestDraw()
+            await replace()
+            await new Promise(requestAnimationFrame)
+            engine.destroy()
+            await replace()
+            return calls
+        }, {retry, ratio})
+
+        const resized = ratio === 2 ? ['resolution'] : []
+        assert.deepEqual(events, ['Scene already started', ...resized, 'first', 'Scene already started', 'first', 'Engine destroyed'])
     })
+}
 
-    assert.deepEqual(events, ['Scene already started', 'first', 'Scene already started', 'first', 'Engine destroyed'])
-})
-
-test('failed startup releases the scene, input and frames without masking the failure', async t => {
-    const page = await openRuntime(t)
-    const result = await page.evaluate(async () => {
-        const {GenOptimizer, GenScene} = await import('/index.js')
-        const canvas = document.querySelector('canvas')
-        const calls = []
-        for (const stage of ['restore', 'draw']) {
-            const engine = new GenOptimizer(canvas)
-            const scene = new GenScene(engine)
-            scene.listen(document, 'ping', () => calls.push('leaked'))
-            const fail = () => {
-                engine.requestDraw()
-                throw new Error(stage)
+for (const {stages, tabIndex} of cartesian({
+    stages: [['restore', 'draw'], ['draw', 'restore']],
+    tabIndex: [null, '-1'],
+})) {
+    test(`failed startup releases the scene, input and frames without masking the failure [${stages.join(' then ')}, tabindex=${tabIndex}]`, async t => {
+        const page = await openRuntime(t)
+        const result = await page.evaluate(async ({stages, tabIndex}) => {
+            const {GenOptimizer, GenScene} = await import('/index.js')
+            const canvas = document.querySelector('canvas')
+            if (tabIndex !== null) {
+                canvas.setAttribute('tabindex', tabIndex)
             }
 
-            scene[stage] = stage === 'restore' ? async () => fail() : fail
-            await engine.runWithScene(scene).catch(error => calls.push(error.message))
-            calls.push(scene.lifetime.signal.aborted && !engine.scene && engine.frame == null && !canvas.hasAttribute('tabindex'))
-            document.dispatchEvent(new Event('ping'))
-            await new Promise(requestAnimationFrame)
-        }
+            const calls = []
+            for (const stage of stages) {
+                const engine = new GenOptimizer(canvas)
+                const scene = new GenScene(engine)
+                scene.listen(document, 'ping', () => calls.push('leaked'))
+                const fail = () => {
+                    engine.requestDraw()
+                    throw new Error(stage)
+                }
 
-        return calls
+                scene[stage] = stage === 'restore' ? async () => fail() : fail
+                await engine.runWithScene(scene).catch(error => calls.push(error.message))
+                calls.push(scene.lifetime.signal.aborted && !engine.scene && engine.frame == null, canvas.getAttribute('tabindex'))
+                document.dispatchEvent(new Event('ping'))
+                await new Promise(requestAnimationFrame)
+            }
+
+            return calls
+        }, {stages, tabIndex})
+
+        assert.deepEqual(result, stages.flatMap(stage => [stage, true, tabIndex]))
     })
+}
 
-    assert.deepEqual(result, ['restore', true, 'draw', true])
-})
-
-for (const stage of ['update', 'draw']) {
-    test('destroy during ' + stage + ' stops the current frame', async t => {
+for (const {stage, trigger} of cartesian({
+    stage: ['update', 'draw'],
+    trigger: ['requestDraw', 'keydown'],
+})) {
+    test(`destroy during ${stage} stops the current frame [${trigger}]`, async t => {
         const page = await openRuntime(t)
-        const result = await page.evaluate(async stage => {
+        const result = await page.evaluate(async ({stage, trigger}) => {
             const {GenOptimizer, GenScene} = await import('/index.js')
             const engine = new GenOptimizer(document.querySelector('canvas'))
             const scene = new GenScene(engine)
@@ -78,95 +102,162 @@ for (const stage of ['update', 'draw']) {
                 }
             }
 
-            engine.requestDraw()
+            if (trigger === 'keydown') {
+                engine.registerAction('k', action => calls.push(action))
+                engine.canvas.dispatchEvent(new KeyboardEvent('keydown', {key: 'k'}))
+            } else {
+                engine.requestDraw()
+            }
+
             await new Promise(requestAnimationFrame)
             await new Promise(requestAnimationFrame)
             return calls
-        }, stage)
+        }, {stage, trigger})
 
-        assert.deepEqual(result, stage === 'update' ? ['update'] : ['update', 'draw'])
+        const frame = stage === 'update' ? ['update'] : ['update', 'draw']
+        assert.deepEqual(result, trigger === 'keydown' ? ['down', ...frame] : frame)
     })
 }
 
-test('startup and cleanup errors both reach the caller and input stays closed', async t => {
-    const page = await openRuntime(t)
-    const result = await page.evaluate(async () => {
-        const {GenOptimizer, GenScene} = await import('/index.js')
-        const engine = new GenOptimizer(document.querySelector('canvas'))
-        const scene = new GenScene(engine)
-        scene.restore = () => {
-            throw new Error('restore')
-        }
-
-        scene.bindComponent('broken', {
-            unmount() {
-                throw new Error('cleanup')
-            },
-        })
-
-        const errors = await engine.runWithScene(scene).catch(error => error.errors.map(issue => issue.message))
-        for (const attach of [() => engine.registerPointer(() => 0), () => engine.registerAction('k', () => 0)]) {
-            try {
-                attach()
-            } catch (error) {
-                errors.push(error.message)
+for (const {stage, cleanup} of cartesian({
+    stage: ['restore', 'draw'],
+    cleanup: ['component', 'scene'],
+})) {
+    test(`startup and cleanup errors both reach the caller and input stays closed [${stage}, ${cleanup}]`, async t => {
+        const page = await openRuntime(t)
+        const result = await page.evaluate(async ({stage, cleanup}) => {
+            const {GenOptimizer, GenScene} = await import('/index.js')
+            const engine = new GenOptimizer(document.querySelector('canvas'))
+            const scene = new GenScene(engine)
+            scene[stage] = () => {
+                throw new Error(stage)
             }
-        }
 
-        return errors
+            const failCleanup = () => {
+                throw new Error('cleanup')
+            }
+
+            if (cleanup === 'component') {
+                scene.bindComponent('broken', {unmount: failCleanup})
+            } else {
+                scene.unmount = failCleanup
+            }
+
+            const errors = await engine.runWithScene(scene).catch(error => error.errors.map(issue => issue.message))
+            for (const attach of [() => engine.registerPointer(() => 0), () => engine.registerAction('k', () => 0)]) {
+                try {
+                    attach()
+                } catch (error) {
+                    errors.push(error.message)
+                }
+            }
+
+            return errors
+        }, {stage, cleanup})
+
+        assert.deepEqual(result, [stage, 'cleanup', 'Engine destroyed', 'Engine destroyed'])
     })
+}
 
-    assert.deepEqual(result, ['restore', 'cleanup', 'Engine destroyed', 'Engine destroyed'])
-})
-
-test('teardown stops sibling elements and cancels a pointer press during focus', async t => {
-    const page = await openRuntime(t)
-    await page.evaluate(async () => {
-        const {GenOptimizer, GenScene} = await import('/index.js')
-        for (const phase of ['update', 'draw']) {
+for (const {phase, frame} of cartesian({
+    phase: ['update', 'draw'],
+    frame: ['startup', 'requested'],
+})) {
+    test(`teardown stops sibling elements and cancels a pointer press during focus [siblings, ${phase}, ${frame}]`, async t => {
+        const page = await openRuntime(t)
+        const calls = await page.evaluate(async ({phase, frame}) => {
+            const {GenOptimizer, GenScene} = await import('/index.js')
             const engine = new GenOptimizer(document.createElement('canvas'))
             const scene = new GenScene(engine)
-            scene.elements.push({update() {}, draw() {}, [phase]: () => engine.destroy()}, {
-                [phase]: () => document.querySelector('output').append(phase),
+            if (frame === 'requested') {
+                await engine.runWithScene(scene)
+            }
+
+            const calls = []
+            scene.elements.push({
+                update() {},
+                draw() {},
+                [phase]() {
+                    calls.push('destroy')
+                    engine.destroy()
+                },
+            }, {
+                [phase]: () => calls.push('sibling'),
                 ...phase === 'draw' && {update() {}},
             })
 
-            await engine.runWithScene(scene)
-        }
+            if (frame === 'startup') {
+                await engine.runWithScene(scene)
+            } else {
+                engine.requestDraw()
+                await new Promise(requestAnimationFrame)
+            }
 
-        const canvas = document.querySelector('canvas')
-        const engine = new GenOptimizer(canvas)
-        await engine.runWithScene(new GenScene(engine))
-        canvas.addEventListener('focus', () => engine.destroy())
-        canvas.addEventListener('pointerdown', () => document.querySelector('output').append(String(engine.drawing)))
+            return calls
+        }, {phase, frame})
+
+        assert.deepEqual(calls, ['destroy'])
     })
+}
 
-    await page.locator('canvas').click()
-    assert.equal(await page.locator('output').textContent(), 'false')
-})
+for (const {keyboard, focusEvent} of cartesian({
+    keyboard: ['canvas', 'document'],
+    focusEvent: [
+        {canvas: 'focus', document: 'blur'},
+        {canvas: 'focusin', document: 'focusout'},
+    ],
+})) {
+    test(`teardown stops sibling elements and cancels a pointer press during focus [pointer, ${keyboard}, ${focusEvent[keyboard]}]`, async t => {
+        const page = await openRuntime(t)
+        await page.evaluate(async ({keyboard, event}) => {
+            const {GenOptimizer, GenScene} = await import('/index.js')
+            const canvas = document.querySelector('canvas')
+            const keyboardTarget = keyboard === 'canvas' ? canvas : document
+            const engine = new GenOptimizer(canvas, {keyboardTarget})
+            await engine.runWithScene(new GenScene(engine))
+            const target = keyboardTarget === canvas ? canvas : document.querySelector('button')
+            if (target !== canvas) {
+                target.focus()
+            }
 
-test('scene listeners honor capture, once and lifetime for both options and boolean callers', async t => {
-    const page = await openRuntime(t)
-    const events = await page.evaluate(async () => {
-        const {GenOptimizer, GenScene} = await import('/index.js')
-        const canvas = document.querySelector('canvas')
-        const engine = new GenOptimizer(canvas)
-        const scene = new GenScene(engine)
-        const calls = []
-        scene.listen(document, 'ping', () => calls.push('bubble'), {capture: false, once: true})
-        scene.listen(document, 'ping', () => calls.push('capture'), true)
-        scene.listen(canvas, 'ping', () => calls.push('target'))
-        const ping = () => canvas.dispatchEvent(new Event('ping', {bubbles: true}))
-        ping()
-        ping()
-        scene.unmount()
-        ping()
-        engine.destroy()
-        return calls
+            target.addEventListener(event, () => engine.destroy())
+            canvas.addEventListener('pointerdown', () => document.querySelector('output').append(String(engine.drawing)))
+        }, {keyboard, event: focusEvent[keyboard]})
+
+        await page.locator('canvas').click()
+        assert.equal(await page.locator('output').textContent(), 'false')
     })
+}
 
-    assert.deepEqual(events, ['capture', 'target', 'bubble', 'capture', 'target'])
-})
+for (const {capture, once} of cartesian({
+    capture: [true, false],
+    once: [true, false],
+})) {
+    test(`scene listeners honor capture, once and lifetime for both options and boolean callers [capture=${capture}, once=${once}]`, async t => {
+        const page = await openRuntime(t)
+        const events = await page.evaluate(async ({capture, once}) => {
+            const {GenOptimizer, GenScene} = await import('/index.js')
+            const canvas = document.querySelector('canvas')
+            const engine = new GenOptimizer(canvas)
+            const scene = new GenScene(engine)
+            const calls = []
+            scene.listen(document, 'ping', () => calls.push('bubble'), {capture: false, once})
+            scene.listen(document, 'ping', () => calls.push('boolean'), capture)
+            scene.listen(canvas, 'ping', () => calls.push('target'))
+            const ping = () => canvas.dispatchEvent(new Event('ping', {bubbles: true}))
+            ping()
+            ping()
+            scene.unmount()
+            ping()
+            engine.destroy()
+            return calls
+        }, {capture, once})
+
+        const first = capture ? ['boolean', 'target', 'bubble'] : ['target', 'bubble', 'boolean']
+        const second = once ? first.filter(call => call !== 'bubble') : first
+        assert.deepEqual(events, [...first, ...second])
+    })
+}
 
 for (const {ownerType, abortedAtRegistration} of cartesian({
     ownerType: ['scene', 'component'],

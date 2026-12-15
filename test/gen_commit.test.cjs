@@ -3,226 +3,302 @@ const assert = require('node:assert/strict')
 const {cartesian} = require('../test-support/cartesian.cjs')
 const {openRuntime} = require('../test-support/runtime.cjs')
 
-test('a pending effect can unmount the root before the next render', async t => {
-    const page = await openRuntime(t)
-    const events = await page.evaluate(async () => {
-        const {createRoot, h, useEffect} = await import('/index.js')
-        const host = document.querySelector('output')
-        const root = createRoot(host)
-        const log = []
+for (const {nested, sibling} of cartesian({
+    nested: [false, true],
+    sibling: [false, true],
+})) {
+    test(`a pending effect can unmount the root before the next render [nested=${nested}, sibling=${sibling}]`, async t => {
+        const page = await openRuntime(t)
+        const events = await page.evaluate(async ({nested, sibling}) => {
+            const {createRoot, h, useEffect} = await import('/index.js')
+            const host = document.querySelector('output')
+            const root = createRoot(host)
+            const log = []
 
-        function Child() {
-            useEffect(() => root.unmount(), [])
-            return 'first'
-        }
+            function Child() {
+                useEffect(() => root.unmount(), [])
+                return 'first'
+            }
 
-        root.render(h(Child))
-        log.push(host.textContent)
-        for (const text of ['second', 'third']) {
-            try {
-                root.render(text)
-            } catch (error) {
-                if (error.message !== 'Cannot render an unmounted root') {
-                    throw error
+            const view = nested ? h('section', null, h(Child)) : h(Child)
+            root.render(sibling ? [view, h('span', null, '!')] : view)
+            log.push(host.textContent)
+            for (const text of ['second', 'third']) {
+                try {
+                    root.render(text)
+                } catch (error) {
+                    if (error.message !== 'Cannot render an unmounted root') {
+                        throw error
+                    }
+                }
+
+                log.push(host.textContent)
+            }
+
+            return log
+        }, {nested, sibling})
+
+        assert.deepEqual(events, [sibling ? 'first!' : 'first', '', ''])
+    })
+}
+
+for (const {parentFirst, cancelUpdates} of cartesian({
+    parentFirst: [false, true],
+    cancelUpdates: [false, true],
+})) {
+    test(`a no-op hook update preserves child-first callbacks when the parent skips rendering [parentFirst=${parentFirst}, cancelUpdates=${cancelUpdates}]`, async t => {
+        const page = await openRuntime(t)
+        const result = await page.evaluate(async ({parentFirst, cancelUpdates}) => {
+            const {createRoot, GenComponent, h, useState} = await import('/index.js')
+            const host = document.querySelector('output')
+            const root = createRoot(host)
+            const events = []
+            let parent, child, dispatch
+
+            class Parent extends GenComponent {
+                componentDidMount() {
+                    parent = this
+                }
+
+                shouldComponentUpdate() {
+                    return false
+                }
+
+                render() {
+                    return h(Middle)
                 }
             }
 
-            log.push(host.textContent)
-        }
+            function Middle() {
+                dispatch = useState(0)[1]
+                return h(Child)
+            }
 
-        return log
+            class Child extends GenComponent {
+                componentDidMount() {
+                    child = this
+                }
+
+                componentDidUpdate() {
+                    events.push('child')
+                }
+
+                render() {
+                    return this.state.n
+                }
+            }
+
+            root.render(h(Parent))
+            const updateParent = () => parent.setState({}, () => events.push('parent'))
+            if (parentFirst) {
+                updateParent()
+            }
+
+            child.setState({n: 1})
+            if (cancelUpdates) {
+                dispatch(n => n + 1)
+                dispatch(n => n - 1)
+            } else {
+                dispatch(n => n)
+            }
+
+            if (!parentFirst) {
+                updateParent()
+            }
+
+            await Promise.resolve()
+            return {events, text: host.textContent}
+        }, {parentFirst, cancelUpdates})
+
+        assert.deepEqual(result, {events: ['child', 'parent'], text: '1'})
     })
+}
 
-    assert.deepEqual(events, ['first', '', ''])
-})
+for (const {keyedSiblings, keyedRetry} of cartesian({
+    keyedSiblings: [false, true],
+    keyedRetry: [false, true],
+})) {
+    test(`retry after a mount error replaces the failed row between its siblings [keyedSiblings=${keyedSiblings}, keyedRetry=${keyedRetry}]`, async t => {
+        const page = await openRuntime(t)
+        const result = await page.evaluate(async ({keyedSiblings, keyedRetry}) => {
+            const {createRoot, GenComponent, h, useState} = await import('/index.js')
+            const host = document.querySelector('output')
+            const root = createRoot(host)
+            let retry, failure
 
-test('a no-op hook update preserves child-first callbacks when the parent skips rendering', async t => {
-    const page = await openRuntime(t)
-    const result = await page.evaluate(async () => {
-        const {createRoot, GenComponent, h, useState} = await import('/index.js')
-        const host = document.querySelector('output')
-        const root = createRoot(host)
-        const events = []
-        let parent, child, dispatch
+            class Row extends GenComponent {
+                componentDidMount() {
+                    throw new Error('mount')
+                }
 
-        class Parent extends GenComponent {
-            componentDidMount() {
-                parent = this
+                render() {
+                    return 'A'
+                }
             }
 
-            shouldComponentUpdate() {
-                return false
+            function List() {
+                const [ready, setReady] = useState(false)
+                retry = setReady
+                const replacement = keyedRetry ? h('i', {key: 'a'}, 'ok') : 'ok'
+                return ready ? replacement : h(Row, {key: 'a'})
             }
 
-            render() {
-                return h(Middle)
-            }
-        }
-
-        function Middle() {
-            dispatch = useState(0)[1]
-            return h(Child)
-        }
-
-        class Child extends GenComponent {
-            componentDidMount() {
-                child = this
+            try {
+                const left = keyedSiblings ? h('span', {key: 'left'}, '[') : '['
+                const right = keyedSiblings ? h('span', {key: 'right'}, ']') : ']'
+                root.render([left, h(List, {key: 'list'}), right])
+            } catch (error) {
+                failure = error.message
             }
 
-            componentDidUpdate() {
-                events.push('child')
-            }
+            retry(true)
+            await Promise.resolve()
+            return {failure, text: host.textContent}
+        }, {keyedSiblings, keyedRetry})
 
-            render() {
-                return this.state.n
-            }
-        }
-
-        root.render(h(Parent))
-        child.setState({n: 1})
-        dispatch(n => n)
-        parent.setState({}, () => events.push('parent'))
-        await Promise.resolve()
-        return {events, text: host.textContent}
+        assert.deepEqual(result, {failure: 'mount', text: '[ok]'})
     })
+}
 
-    assert.deepEqual(result, {events: ['child', 'parent'], text: '1'})
-})
+for (const {sibling, lateCleanup} of cartesian({
+    sibling: [false, true],
+    lateCleanup: [false, true],
+})) {
+    test(`unmount from a layout effect cleans up earlier layout effects [sibling=${sibling}, lateCleanup=${lateCleanup}]`, async t => {
+        const page = await openRuntime(t)
+        const result = await page.evaluate(async ({sibling, lateCleanup}) => {
+            const {createRoot, h, useLayoutEffect} = await import('/index.js')
+            const host = document.querySelector('output')
+            const root = createRoot(host)
+            const events = []
 
-test('retry after a mount error replaces the failed row between its siblings', async t => {
-    const page = await openRuntime(t)
-    const result = await page.evaluate(async () => {
-        const {createRoot, GenComponent, h, useState} = await import('/index.js')
-        const host = document.querySelector('output')
-        const root = createRoot(host)
-        let retry, failure
+            function Sibling() {
+                useLayoutEffect(() => {
+                    events.push('mount')
+                    return () => events.push('unmount')
+                }, [])
 
-        class Row extends GenComponent {
-            componentDidMount() {
-                throw new Error('mount')
+                return 'sibling'
             }
 
-            render() {
-                return 'A'
+            function Panel() {
+                useLayoutEffect(() => {
+                    events.push('open')
+                    return () => events.push('close')
+                }, [])
+
+                useLayoutEffect(() => {
+                    root.unmount()
+                    if (lateCleanup) {
+                        return () => events.push('late')
+                    }
+                }, [])
+
+                return 'panel'
             }
+
+            root.render(sibling ? [h(Sibling), h(Panel)] : h(Panel))
+            return {events, text: host.textContent}
+        }, {sibling, lateCleanup})
+
+        const events = sibling ? ['mount', 'open', 'unmount', 'close'] : ['open', 'close']
+        if (lateCleanup) {
+            events.push('late')
         }
 
-        function List() {
-            const [ready, setReady] = useState(false)
-            retry = setReady
-            return ready ? 'ok' : h(Row, {key: 'a'})
-        }
-
-        try {
-            root.render(['[', h(List, {key: 'list'}), ']'])
-        } catch (error) {
-            failure = error.message
-        }
-
-        retry(true)
-        await Promise.resolve()
-        return {failure, text: host.textContent}
+        assert.deepEqual(result, {events, text: ''})
     })
+}
 
-    assert.deepEqual(result, {failure: 'mount', text: '[ok]'})
-})
+for (const {handler, existing} of cartesian({
+    handler: ['onClick', 'onClickCapture'],
+    existing: [false, true],
+})) {
+    test(`failed child rendering cannot install parent handlers or styles [${handler}, existing=${existing}]`, async t => {
+        const page = await openRuntime(t)
+        const result = await page.evaluate(async ({handler, existing}) => {
+            const {h, createRoot} = await import('/index.js')
+            const host = document.querySelector('output')
+            const root = createRoot(host)
+            const log = []
+            const props = existing ? {[handler]: () => log.push('saved'), style: {color: 'blue'}} : null
+            const view = h('button', props, 'Retry')
+            root.render(view)
+            function Broken() {
+                throw new Error('failed')
+            }
 
-test('unmount from a layout effect cleans up earlier layout effects', async t => {
-    const page = await openRuntime(t)
-    const result = await page.evaluate(async () => {
-        const {createRoot, h, useLayoutEffect} = await import('/index.js')
-        const host = document.querySelector('output')
-        const root = createRoot(host)
-        const events = []
+            try {
+                root.render(h('button', {[handler]: () => log.push('stale'), style: {color: 'red'}}, h(Broken)))
+            } catch (error) {
+                log.push(error.message)
+            }
 
-        function Panel() {
-            useLayoutEffect(() => {
-                events.push('open')
-                return () => events.push('close')
-            }, [])
+            root.render(view)
+            host.firstChild.click()
+            return [log, host.firstChild.style.color]
+        }, {handler, existing})
 
-            useLayoutEffect(() => root.unmount(), [])
-            return 'panel'
-        }
-
-        root.render(h(Panel))
-        return {events, text: host.textContent}
+        assert.deepEqual(result, existing ? [['failed', 'saved'], 'blue'] : [['failed'], ''])
     })
+}
 
-    assert.deepEqual(result, {events: ['open', 'close'], text: ''})
-})
+for (const {ownerFirst, retainOwner} of cartesian({
+    ownerFirst: [true, false],
+    retainOwner: [false, true],
+})) {
+    test(`a failed keyed ref transfer keeps the old owner until a successful retry [ownerFirst=${ownerFirst}, retainOwner=${retainOwner}]`, async t => {
+        const page = await openRuntime(t)
+        const result = await page.evaluate(async ({ownerFirst, retainOwner}) => {
+            const {h, createRoot} = await import('/index.js')
+            const root = createRoot(document.querySelector('output'))
+            const events = []
+            const ref = node => events.push(node?.id ?? null)
+            function Broken() {
+                throw new Error('failed')
+            }
 
-test('failed child rendering cannot install parent handlers or styles', async t => {
-    const page = await openRuntime(t)
-    const result = await page.evaluate(async () => {
-        const {h, createRoot} = await import('/index.js')
-        const host = document.querySelector('output')
-        const root = createRoot(host)
-        const log = []
-        const view = h('button', null, 'Retry')
-        root.render(view)
-        function Broken() {
-            throw new Error('failed')
-        }
+            const next = h('input', {key: 'b', id: 'b', ref})
+            const owner = h('input', {key: 'a', id: 'a', ref})
+            const target = h('input', {key: 'b', id: 'b'})
+            root.render(ownerFirst ? [owner, target] : [target, owner])
+            try {
+                root.render([next, h(Broken)])
+            } catch (error) {
+                events.push(error.message)
+            }
 
-        try {
-            root.render(h('button', {onClick: () => log.push('stale'), style: {color: 'red'}}, h(Broken)))
-        } catch (error) {
-            log.push(error.message)
-        }
+            root.render(retainOwner ? [next, h('input', {key: 'a', id: 'a'})] : next)
+            root.unmount()
+            return events
+        }, {ownerFirst, retainOwner})
 
-        root.render(view)
-        host.firstChild.click()
-        return [log, host.firstChild.style.color]
+        assert.deepEqual(result, ['a', 'failed', null, 'b', null])
     })
+}
 
-    assert.deepEqual(result, [['failed'], ''])
-})
+for (const {value, checked} of cartesian({
+    value: ['abc', ''],
+    checked: [true, false],
+})) {
+    test(`reused function output restores controlled inputs after edits [value="${value}", checked=${checked}]`, async t => {
+        const page = await openRuntime(t)
+        const result = await page.evaluate(async ({value, checked}) => {
+            const {h, createRoot} = await import('/index.js')
+            const host = document.querySelector('output')
+            const root = createRoot(host)
+            const view = h(() => [h('input', {value}), h('input', {type: 'checkbox', checked})])
+            root.render(view)
+            const [text, check] = host.children
+            text.value = 'edit'
+            check.checked = !checked
+            root.render(view)
+            return [text.value, check.checked]
+        }, {value, checked})
 
-test('a failed keyed ref transfer keeps the old owner until a successful retry', async t => {
-    const page = await openRuntime(t)
-    const result = await page.evaluate(async () => {
-        const {h, createRoot} = await import('/index.js')
-        const root = createRoot(document.querySelector('output'))
-        const events = []
-        const ref = node => events.push(node?.id ?? null)
-        function Broken() {
-            throw new Error('failed')
-        }
-
-        const next = h('input', {key: 'b', id: 'b', ref})
-        root.render([h('input', {key: 'a', id: 'a', ref}), h('input', {key: 'b', id: 'b'})])
-        try {
-            root.render([next, h(Broken)])
-        } catch (error) {
-            events.push(error.message)
-        }
-
-        root.render(next)
-        root.unmount()
-        return events
+        assert.deepEqual(result, [value, checked])
     })
-
-    assert.deepEqual(result, ['a', 'failed', null, 'b', null])
-})
-
-test('reused function output restores controlled inputs after edits', async t => {
-    const page = await openRuntime(t)
-    const result = await page.evaluate(async () => {
-        const {h, createRoot} = await import('/index.js')
-        const host = document.querySelector('output')
-        const root = createRoot(host)
-        const view = h(() => [h('input', {value: 'abc'}), h('input', {type: 'checkbox', checked: true})])
-        root.render(view)
-        const [text, check] = host.children
-        text.value = 'edit'
-        check.checked = false
-        root.render(view)
-        return [text.value, check.checked]
-    })
-
-    assert.deepEqual(result, ['abc', true])
-})
+}
 
 for (const {edge, scale} of cartesian({
     edge: ['column', 'row'],
@@ -254,79 +330,100 @@ for (const {edge, scale} of cartesian({
     })
 }
 
-test('nullable control props preserve initial form defaults', async t => {
-    const page = await openRuntime(t)
-    const result = await page.evaluate(async () => {
-        const {h, createRoot} = await import('/index.js')
-        const host = document.querySelector('output')
-        createRoot(host).render(h('form', null,
-            h('input', {value: null, defaultValue: 'A'}),
-            h('textarea', {value: null, defaultValue: 'A'}),
-            h('input', {type: 'checkbox', checked: null, defaultChecked: true}),
-            h('input', {type: 'radio', checked: null, defaultChecked: true})))
+for (const {control, defaultValue} of cartesian({
+    control: [null, undefined],
+    defaultValue: ['A', 0],
+})) {
+    test(`nullable control props preserve initial form defaults [control=${control}, defaultValue=${defaultValue}]`, async t => {
+        const page = await openRuntime(t)
+        const result = await page.evaluate(async ({control, defaultValue}) => {
+            const {h, createRoot} = await import('/index.js')
+            const host = document.querySelector('output')
+            createRoot(host).render(h('form', null,
+                h('input', {value: control, defaultValue}),
+                h('textarea', {value: control, defaultValue}),
+                h('input', {type: 'checkbox', checked: control, defaultChecked: true}),
+                h('input', {type: 'radio', checked: control, defaultChecked: true})))
 
-        const form = host.firstChild
-        const read = () => Array.from(form.elements, field => {
-            const checkable = field.type === 'checkbox' || field.type === 'radio'
-            return checkable ? field.checked : field.value
-        })
+            const form = host.firstChild
+            const read = () => Array.from(form.elements, field => {
+                const checkable = field.type === 'checkbox' || field.type === 'radio'
+                return checkable ? field.checked : field.value
+            })
 
-        const initial = read()
-        form.reset()
-        return [initial, read()]
+            const initial = read()
+            form.reset()
+            return [initial, read()]
+        }, {control, defaultValue})
+
+        const defaults = [String(defaultValue), String(defaultValue), true, true]
+        assert.deepEqual(result, [defaults, defaults])
     })
+}
 
-    assert.deepEqual(result, [['A', 'A', true, true], ['A', 'A', true, true]])
-})
+for (const {priorAction, recovery} of cartesian({
+    priorAction: [false, true],
+    recovery: [2, 0],
+})) {
+    test(`a rejected reducer action does not poison later batches [priorAction=${priorAction}, recovery=${recovery}]`, async t => {
+        const page = await openRuntime(t)
+        const result = await page.evaluate(async ({priorAction, recovery}) => {
+            const {h, createRoot, useReducer} = await import('/index.js')
+            const host = document.querySelector('output')
+            const root = createRoot(host)
+            const events = []
+            let dispatch
+            function Counter() {
+                const [value, send] = useReducer((n, action) => {
+                    events.push(action)
+                    if (action < 0) {
+                        throw new Error('negative')
+                    }
 
-test('a rejected reducer action does not poison later batches', async t => {
-    const page = await openRuntime(t)
-    const result = await page.evaluate(async () => {
-        const {h, createRoot, useReducer} = await import('/index.js')
-        const host = document.querySelector('output')
-        const root = createRoot(host)
-        const events = []
-        let dispatch
-        function Counter() {
-            const [value, send] = useReducer((n, action) => {
-                events.push(action)
-                if (action < 0) {
-                    throw new Error('negative')
-                }
+                    return n + action
+                }, 1)
 
-                return n + action
-            }, 1)
+                dispatch = send
+                return value
+            }
 
-            dispatch = send
-            return value
-        }
+            window.addEventListener('error', event => {
+                events.push(event.error.message)
+                event.preventDefault()
+            })
 
-        window.addEventListener('error', event => {
-            events.push(event.error.message)
-            event.preventDefault()
-        })
+            root.render(h(Counter))
+            if (priorAction) {
+                dispatch(5)
+            }
 
-        root.render(h(Counter))
-        dispatch(-1)
-        await Promise.resolve()
-        dispatch(2)
-        await Promise.resolve()
-        return [events, host.textContent]
+            dispatch(-1)
+            await Promise.resolve()
+            dispatch(recovery)
+            await Promise.resolve()
+            return [events, host.textContent]
+        }, {priorAction, recovery})
+
+        const actions = priorAction ? [5, -1] : [-1]
+        assert.deepEqual(result, [[...actions, 'negative', recovery], String(1 + recovery)])
     })
+}
 
-    assert.deepEqual(result, [[-1, 'negative', 2], '3'])
-})
+for (const {jsx, initial} of cartesian({
+    jsx: [true, false],
+    initial: [
+        {order: 'abcdef', minimum: [0, 1, 1, 2, 2, 3, 5, 3]},
+        {order: 'fedcba', minimum: [5, 4, 4, 4, 4, 4, 0, 3]},
+    ],
+})) {
+    test(`a keyed reorder moves only the rows outside the longest ordered subsequence [jsx=${jsx}, ${initial.order}]`, async t => {
+        const page = await openRuntime(t)
+        const moves = await page.evaluate(async ({jsx, start}) => {
+            const {h, createRoot, useState, GenList} = await import('/index.js')
+            function Row({id}) {
+                return h('i', null, useState(id)[0])
+            }
 
-test('a keyed reorder moves only the rows outside the longest ordered subsequence', async t => {
-    const page = await openRuntime(t)
-    const results = await page.evaluate(async () => {
-        const {h, createRoot, useState, GenList} = await import('/index.js')
-        const results = []
-        function Row({id}) {
-            return h('i', null, useState(id)[0])
-        }
-
-        for (const jsx of [true, false]) {
             const host = document.createElement('div')
             const root = createRoot(host)
             const list = new GenList(host, {
@@ -345,10 +442,11 @@ test('a keyed reorder moves only the rows outside the longest ordered subsequenc
 
             const observer = new MutationObserver(() => {})
             observer.observe(host, {childList: true})
-            render('abcdef')
+            render(start)
             const nodes = [...host.children]
+            const results = []
             for (const order of ['abcdef', 'bcdefa', 'fabcde', 'cdefab', 'efabcd', 'badcfe', 'fedcba', 'cafbed']) {
-                render('abcdef')
+                render(start)
                 observer.takeRecords()
                 render(order)
                 if (host.textContent !== order || nodes.some(node => node.parentNode !== host)) {
@@ -357,74 +455,91 @@ test('a keyed reorder moves only the rows outside the longest ordered subsequenc
 
                 results.push(observer.takeRecords().reduce((n, entry) => n + entry.addedNodes.length, 0))
             }
-        }
 
-        return results
+            return results
+        }, {jsx, start: initial.order})
+
+        assert.deepEqual(moves, initial.minimum)
     })
+}
 
-    const minimum = [0, 1, 1, 2, 2, 3, 5, 3]
-    assert.deepEqual(results, [...minimum, ...minimum])
-})
+for (const {field, key} of cartesian({
+    field: ['input', 'textarea'],
+    key: ['k', '7'],
+})) {
+    test(`page shortcuts ignore edits inside a shadow root [${field}, ${key}]`, async t => {
+        const page = await openRuntime(t)
+        await page.evaluate(async ({field, key}) => {
+            const {GenOptimizer, GenScene} = await import('/index.js')
+            const engine = new GenOptimizer(document.querySelector('canvas'), {keyboardTarget: window})
+            const output = document.querySelector('output')
+            engine.registerAction(key, action => output.append(action))
+            await engine.runWithScene(new GenScene(engine))
+            const shadow = document.body.appendChild(document.createElement('div')).attachShadow({mode: 'open'})
+            shadow.appendChild(document.createElement(field)).focus()
+        }, {field, key})
 
-test('page shortcuts ignore edits inside a shadow root', async t => {
-    const page = await openRuntime(t)
-    await page.evaluate(async () => {
-        const {GenOptimizer, GenScene} = await import('/index.js')
-        const engine = new GenOptimizer(document.querySelector('canvas'), {keyboardTarget: window})
-        const output = document.querySelector('output')
-        engine.registerAction('k', action => output.append(action))
-        await engine.runWithScene(new GenScene(engine))
-        const shadow = document.body.appendChild(document.createElement('div')).attachShadow({mode: 'open'})
-        shadow.appendChild(document.createElement('input')).focus()
+        await page.keyboard.press(key)
+        assert.equal(await page.locator(field).inputValue(), key)
+        assert.equal(await page.locator('output').innerText(), '')
+        await page.locator('button').focus()
+        await page.keyboard.press(key)
+        assert.equal(await page.locator('output').innerText(), 'downup')
     })
+}
 
-    await page.keyboard.press('k')
-    assert.equal(await page.locator('input').inputValue(), 'k')
-    assert.equal(await page.locator('output').innerText(), '')
-    await page.locator('button').focus()
-    await page.keyboard.press('k')
-    assert.equal(await page.locator('output').innerText(), 'downup')
-})
+for (const {batchCount, step} of cartesian({
+    batchCount: [false, true],
+    step: [1, -1],
+})) {
+    test(`a child render error drops only the failed parent batch [batchCount=${batchCount}, step=${step}]`, async t => {
+        const page = await openRuntime(t)
+        const result = await page.evaluate(async ({batchCount, step}) => {
+            const {h, createRoot, useState} = await import('/index.js')
+            const host = document.querySelector('output')
+            const root = createRoot(host)
+            const events = []
+            window.addEventListener('error', event => {
+                events.push(event.error.message)
+                event.preventDefault()
+            })
 
-test('a child render error drops only the failed parent batch', async t => {
-    const page = await openRuntime(t)
-    const result = await page.evaluate(async () => {
-        const {h, createRoot, useState} = await import('/index.js')
-        const host = document.querySelector('output')
-        const root = createRoot(host)
-        const events = []
-        window.addEventListener('error', event => {
-            events.push(event.error.message)
-            event.preventDefault()
-        })
+            function Child({value}) {
+                if (value) {
+                    throw new Error('child')
+                }
 
-        function Child({value}) {
-            if (value) {
-                throw new Error('child')
+                return value
             }
 
-            return value
-        }
+            function Parent() {
+                const [value, setValue] = useState(0)
+                const [count, setCount] = useState(0)
+                events.push([value, count])
+                function fail() {
+                    setValue(1)
+                    if (batchCount) {
+                        setCount(5)
+                    }
+                }
 
-        function Parent() {
-            const [value, setValue] = useState(0)
-            const [count, setCount] = useState(0)
-            events.push([value, count])
-            return [
-                h('button', {id: 'bad', onClick: () => setValue(1)}),
-                h('button', {id: 'ok', onClick: () => setCount(n => n + 1)}, count),
-                h(Child, {value}),
-            ]
-        }
+                return [
+                    h('button', {id: 'bad', onClick: fail}),
+                    h('button', {id: 'ok', onClick: () => setCount(n => n + step)}, count),
+                    h(Child, {value}),
+                ]
+            }
 
-        root.render(h(Parent))
-        for (const target of ['#bad', '#ok', '#ok']) {
-            host.querySelector(target).click()
-            await Promise.resolve()
-        }
+            root.render(h(Parent))
+            for (const target of ['#bad', '#ok', '#ok']) {
+                host.querySelector(target).click()
+                await Promise.resolve()
+            }
 
-        return [events, host.textContent]
+            return [events, host.textContent]
+        }, {batchCount, step})
+
+        const events = [[0, 0], [1, batchCount ? 5 : 0], 'child', [0, step], [0, 2 * step]]
+        assert.deepEqual(result, [events, `${2 * step}0`])
     })
-
-    assert.deepEqual(result, [[[0, 0], [1, 0], 'child', [0, 1], [0, 2]], '20'])
-})
+}
