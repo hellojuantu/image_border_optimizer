@@ -3,6 +3,7 @@ import {textOffset} from '../gen_optimizer/gen_text'
 import {newId} from '../gen_optimizer/gen_utils'
 import GenCircle from '../gen_optimizer/gen_circle'
 import GenDiamond from '../gen_optimizer/gen_diamond'
+import {rectOuterRadius} from '../gen_optimizer/round_rect'
 import {localPoint, worldPoint} from '../gen_optimizer/rotation'
 
 function rect(x1, y1, x2, y2) {
@@ -74,6 +75,7 @@ function worldBounds(shape) {
     const sin = Math.abs(Math.sin(angle))
     const hasInterior = Math.min(w, h) > 2 * border
     const stroke = hasInterior ? border : 0
+    const diameter = 2 * rectOuterRadius(shape)
     function extent(u, v) {
         if (shape instanceof GenCircle) {
             return Math.hypot((w - stroke) * u, (h - stroke) * v) + stroke
@@ -83,7 +85,7 @@ function worldBounds(shape) {
             return Math.max((w - stroke) * u, (h - stroke) * v) + stroke
         }
 
-        return w * u + h * v
+        return (w - diameter) * u + (h - diameter) * v + diameter
     }
 
     const width = extent(cos, sin)
@@ -122,6 +124,28 @@ function rotatedIntersection(shape, area) {
     })
 }
 
+function roundedIntersection(shape, area, radius) {
+    const {x, y, w, h, angle} = shape
+    const horizontal = {x, y: y + radius, w, h: h - 2 * radius, angle}
+    const vertical = {x: x + radius, y, w: w - 2 * radius, h, angle}
+    if (rotatedIntersection(horizontal, area) || rotatedIntersection(vertical, area)) {
+        return true
+    }
+
+    for (const px of [x + radius, x + w - radius]) {
+        for (const py of [y + radius, y + h - radius]) {
+            const center = worldPoint(shape, px, py)
+            const dx = Math.max(0, area.x - center.x, center.x - area.x - area.w)
+            const dy = Math.max(0, area.y - center.y, center.y - area.y - area.h)
+            if (Math.hypot(dx, dy) <= radius) {
+                return true
+            }
+        }
+    }
+
+    return false
+}
+
 export function intersects(shape, area) {
     if (shape.segments) {
         const label = shape.labelBounds?.()
@@ -136,6 +160,11 @@ export function intersects(shape, area) {
         const radius = shape.border / 2
         const hit = {x: area.x - radius, y: area.y - radius, w: area.w + shape.border, h: area.h + shape.border}
         return penPoints(shape).some((point, i, points) => crosses([...(points[i - 1] || point), ...point], 0, hit))
+    }
+
+    const radius = rectOuterRadius(shape)
+    if (radius) {
+        return overlaps(worldBounds(shape), area) && roundedIntersection(shape, area, radius)
     }
 
     if (shape.angle) {
@@ -258,17 +287,17 @@ export default class Selection {
         this.items.clear()
     }
 
-    contains(shape) {
-        return !this.editingGroup || shape.groupIds.includes(this.editingGroup)
+    contains(shape, parent = this.editingGroup) {
+        return !parent || shape.groupIds.includes(parent)
     }
 
-    groupDepth(shape) {
-        const depth = shape.groupIds.indexOf(this.editingGroup)
+    groupDepth(shape, parent = this.editingGroup) {
+        const depth = shape.groupIds.indexOf(parent)
         return depth < 0 ? shape.groupIds.length : depth
     }
 
-    groupKey(shape) {
-        return shape.groupIds[this.groupDepth(shape) - 1] ?? shape
+    groupKey(shape, parent) {
+        return shape.groupIds[this.groupDepth(shape, parent) - 1] ?? shape
     }
 
     enterGroup(shape) {
@@ -302,7 +331,7 @@ export default class Selection {
 
     startMarquee(x, y, additive) {
         const {items, editingGroup} = this
-        const base = additive ? [...items].filter(shape => !shape.locked) : []
+        let initialSelection = additive ? [...items].filter(shape => !shape.locked) : null
         if (!additive) {
             this.items = new Set()
             this.editingGroup = null
@@ -313,6 +342,12 @@ export default class Selection {
             move: (nx, ny, shift) => {
                 candidates ??= this.marqueeCandidates()
                 const area = rect(x, y, nx, ny)
+                // Shift held from pointerdown keeps a fixed base. A later press adds to the live preview.
+                if (!shift) {
+                    initialSelection = null
+                }
+
+                const base = initialSelection ?? this.items
                 const next = shift ? new Set(base) : new Set()
                 for (const {shape, bounds, members} of candidates) {
                     if (!next.has(shape) && encloses(area, bounds)) {
@@ -471,21 +506,34 @@ export default class Selection {
             return shapes
         }
 
-        const to = shapes.indexOf(arrow.candidate.binding.target)
-        return to < shapes.indexOf(arrow) ? this.layerOrder(arrow, to) : shapes
-    }
-
-    layerOrder(shape, to) {
-        const shapes = this.getShapes()
-        const from = shapes.indexOf(shape)
-        const target = shapes[to]
-        if (shape.locked || from < 0 || !target || !this.contains(target) || this.groupKey(target) === this.groupKey(shape)) {
+        const {target} = arrow.candidate.binding
+        const to = shapes.indexOf(target)
+        if (to < 0 || to >= shapes.indexOf(arrow)) {
             return shapes
         }
 
-        const members = shapes.filter(item => this.groupKey(item) === this.groupKey(shape))
-        const rest = shapes.filter(item => this.groupKey(item) !== this.groupKey(shape))
-        const inTarget = item => this.groupKey(item) === this.groupKey(target)
+        // Group IDs run from the innermost group out. Move siblings under the nearest common parent.
+        const parent = arrow.groupIds.find(id => target.groupIds.includes(id)) ?? null
+        return this.layerOrder(arrow, to, parent)
+    }
+
+    layerOrder(shape, to, parent = this.editingGroup) {
+        const shapes = this.getShapes()
+        const from = shapes.indexOf(shape)
+        const target = shapes[to]
+        if (shape.locked || from < 0 || !target || !this.contains(target, parent)) {
+            return shapes
+        }
+
+        const sourceKey = this.groupKey(shape, parent)
+        const targetKey = this.groupKey(target, parent)
+        if (sourceKey === targetKey) {
+            return shapes
+        }
+
+        const members = shapes.filter(item => this.groupKey(item, parent) === sourceKey)
+        const rest = shapes.filter(item => this.groupKey(item, parent) !== sourceKey)
+        const inTarget = item => this.groupKey(item, parent) === targetKey
         const index = from < to ? rest.findLastIndex(inTarget) + 1 : rest.findIndex(inTarget)
         rest.splice(index, 0, ...members)
         return rest

@@ -68,6 +68,11 @@ export default class GenRect extends GenBox {
         return Math.min(this.w, this.h) <= 2 * this.border
     }
 
+    get paintFill() {
+        const coveredByStroke = this.tiny && this.color !== 'transparent'
+        return coveredByStroke ? this.color : this.fill
+    }
+
     get hollow() {
         return this.fill === 'none' && !this.label && !this.tiny
     }
@@ -111,13 +116,13 @@ export default class GenRect extends GenBox {
             return
         }
 
-        const {tiny} = this
+        const {tiny, paintFill} = this
         context.save()
         applyStroke(context, this)
         context.beginPath()
         this.outline(context, tiny ? 0 : this.border / 2)
-        if (this.fill !== 'none' || tiny) {
-            context.fillStyle = tiny ? this.color : this.fill
+        if (paintFill !== 'none') {
+            context.fillStyle = paintFill
             context.fill()
         }
 

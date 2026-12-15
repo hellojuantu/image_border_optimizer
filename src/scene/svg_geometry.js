@@ -46,7 +46,8 @@ function stroke(shape) {
 function closedShape(shape, type) {
     const {x, y, w, h, tiny} = shape
     const inset = tiny ? 0 : shape.border / 2
-    const attrs = tiny ? {fill: shape.color} : {...stroke(shape), fill: shape.fill}
+    const attrs = tiny ? {} : stroke(shape)
+    attrs.fill = shape.paintFill
     const cx = x + w / 2, cy = y + h / 2
     if (type === 'circle') {
         return svg('ellipse', {...attrs, cx, cy, rx: w / 2 - inset, ry: h / 2 - inset})

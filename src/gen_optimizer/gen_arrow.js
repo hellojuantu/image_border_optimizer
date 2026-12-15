@@ -1,6 +1,5 @@
 import {config} from '../config/config'
 import {pickBinding, focusPoint, resolveEndpoint, drawTarget, radiusAt} from './connector'
-import {applyStroke} from './stroke'
 import {drawLabel, labelBackdrop, labelLayout} from './shape_label'
 import {routeArrow} from './arrow_route'
 import ArrowHandle from './arrow_handle'
@@ -30,7 +29,9 @@ export default class GenArrow extends GenLine {
         const binding = pickBinding(this.panel.shapes, this.fromX, this.fromY, this.route, modifiers)
         this.fromBinding = binding
         this.toBinding = binding
-        if (binding?.mode === 'orbit' && this.route === 'Straight' && radiusAt(binding.target, binding.x * 2 - 1, binding.y * 2 - 1) > 1 + 1e-9) {
+        const outside = this.route === 'Straight' && binding?.mode === 'orbit' && radiusAt(binding.target, binding.x * 2 - 1, binding.y * 2 - 1) > 1 + 1e-9
+        const inside = this.route !== 'Straight' && binding?.mode === 'inside' && !modifiers.fixed
+        if (outside || inside) {
             this.origin = {x: this.fromX, y: this.fromY, modifiers, binding}
         }
     }
@@ -40,14 +41,14 @@ export default class GenArrow extends GenLine {
         const opposite = end === 'from' ? 'to' : 'from'
         const binding = origin ? origin.binding : this[opposite + 'Binding']
         const other = binding ? focusPoint(binding) : {x: this[opposite + 'X'], y: this[opposite + 'Y']}
-        const picked = pickBinding(this.panel.shapes, x, y, route, {...modifiers, other, otherTarget: binding?.target})
+        const picked = pickBinding(this.panel.shapes, x, y, route, {...modifiers, other, otherBinding: binding})
         const showTarget = picked && !modifiers.focus
         this.candidate = showTarget ? {binding: picked, x, y, route, constrained: modifiers.constrained} : null
         this[end + 'Binding'] = picked
         if (origin) {
             this.fromBinding = pickBinding([origin.binding.target], origin.x, origin.y, route, {
                 ...origin.modifiers,
-                otherTarget: picked?.target,
+                otherBinding: picked,
                 other: picked ? focusPoint(picked) : {x, y},
             })
         }
@@ -160,6 +161,13 @@ export default class GenArrow extends GenLine {
         return Math.min(this.border, Math.max(1, Math.hypot(x2 - x1, y2 - y1) / 6))
     }
 
+    applyLineStroke(context, segments) {
+        super.applyLineStroke(context)
+        context.lineWidth = this.strokeWidth(segments)
+        context.lineJoin = 'round'
+        context.lineCap = 'round'
+    }
+
     draw(context = this.context) {
         if (this.candidate && context === this.context) {
             drawTarget(context, this.candidate)
@@ -179,10 +187,7 @@ export default class GenArrow extends GenLine {
             context.clip('evenodd')
         }
 
-        applyStroke(context, this)
-        context.lineWidth = this.strokeWidth(segments)
-        context.lineJoin = 'round'
-        context.lineCap = 'round'
+        this.applyLineStroke(context, segments)
         if (this.pattern === 'Solid') {
             context.stroke(this.path(segments))
         } else {

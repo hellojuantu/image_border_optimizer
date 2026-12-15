@@ -2,10 +2,25 @@ import {config} from '../config/config'
 import {anchorRadius} from './anchor'
 import GenCircle from './gen_circle'
 import GenDiamond from './gen_diamond'
+import {rectOuterRadius} from './round_rect'
 import {localPoint, rotatePoint, withRotation, worldPoint} from './rotation'
 
 const bindingRange = () => Math.min(30, Math.max(15, 1000 / config.zoom.value))
 const clamp = x => Math.max(0, Math.min(1, x))
+
+function cornerAt(shape, x, y) {
+    const radius = rectOuterRadius(shape)
+    if (!radius) {
+        return null
+    }
+
+    const cx = shape.w / 2 - radius, cy = shape.h / 2 - radius
+    if (Math.abs(x) > cx && Math.abs(y) > cy) {
+        return {x: Math.sign(x) * cx, y: Math.sign(y) * cy, radius}
+    }
+
+    return null
+}
 
 export function radiusAt(target, x, y) {
     if (target instanceof GenCircle) {
@@ -14,6 +29,12 @@ export function radiusAt(target, x, y) {
 
     if (target instanceof GenDiamond) {
         return anchorRadius('diamond', x, y)
+    }
+
+    const px = x * target.w / 2, py = y * target.h / 2
+    const corner = cornerAt(target, px, py)
+    if (corner) {
+        return Math.hypot(px - corner.x, py - corner.y) / corner.radius
     }
 
     return anchorRadius('rect', x, y)
@@ -56,6 +77,12 @@ function outlinePoint(shape, x, y) {
         const edgeLengthSquared = rx * rx + ry * ry
         const t = clamp(projection / edgeLengthSquared)
         return {x: (x < 0 ? -1 : 1) * (1 - t) * rx, y: (y < 0 ? -1 : 1) * t * ry}
+    }
+
+    const corner = cornerAt(shape, x, y)
+    if (corner) {
+        const scale = corner.radius / Math.hypot(x - corner.x, y - corner.y)
+        return {x: corner.x + (x - corner.x) * scale, y: corner.y + (y - corner.y) * scale}
     }
 
     if (dx >= rx || dy >= ry) {
@@ -148,7 +175,16 @@ function bindingTarget(shapes, x, y) {
     return best
 }
 
-export function pickBinding(shapes, x, y, route, {skip, fixed, constrained, other, otherTarget, focus}) {
+function sharesInterior(target, other, otherBinding) {
+    if (otherBinding) {
+        return otherBinding.target === target && otherBinding.mode === 'inside'
+    }
+
+    // A free endpoint (including Ctrl-drag) can still be inside the start shape.
+    return !other || bindingTarget([target], other.x, other.y)?.radius < 1 - 1e-9
+}
+
+export function pickBinding(shapes, x, y, route, {skip, fixed, constrained, other, otherBinding, focus}) {
     if (skip || x == null) {
         return null
     }
@@ -169,7 +205,9 @@ export function pickBinding(shapes, x, y, route, {skip, fixed, constrained, othe
         y: clamp(0.5 + point.y / h),
     })
 
-    if (fixed || (straight && !focus && (inside || otherTarget === target))) {
+    const pinStraight = straight && !focus && (inside || otherBinding?.target === target)
+    const pinRoute = !straight && inside && sharesInterior(target, other, otherBinding)
+    if (fixed || pinStraight || pinRoute) {
         return bind('inside', inside ? {x: dx, y: dy} : edge)
     }
 
@@ -199,8 +237,13 @@ export function focusPoint({target, x, y}) {
     return worldPoint(target, target.x + target.w * x, target.y + target.h * y)
 }
 
-function normal(shape, x, y) {
-    if (shape instanceof GenCircle) {
+function normal(shape, edge) {
+    let x = edge.x / shape.w, y = edge.y / shape.h
+    const corner = cornerAt(shape, edge.x, edge.y)
+    if (corner) {
+        x = edge.x - corner.x
+        y = edge.y - corner.y
+    } else if (shape instanceof GenCircle) {
         x /= shape.w
         y /= shape.h
     } else if (shape instanceof GenDiamond) {
@@ -218,12 +261,23 @@ function normal(shape, x, y) {
     return rotatePoint(x / length, y / length, 0, 0, shape.angle)
 }
 
-function exitDistance(shape, x, y, dx, dy) {
+function circleExit(x, y, dx, dy, radius) {
+    const a = dx * dx + dy * dy
+    const b = x * dx + y * dy
+    const discriminant = b * b + a * (radius * radius - x * x - y * y)
+    if (discriminant < 0) {
+        return null
+    }
+
+    return (Math.sqrt(discriminant) - b) / a
+}
+
+function exitDistance(shape, px, py, direction, gap) {
+    const rx = shape.w / 2 + gap, ry = shape.h / 2 + gap
+    const x = px / rx, y = py / ry
+    const dx = direction.x / rx, dy = direction.y / ry
     if (shape instanceof GenCircle) {
-        const a = dx * dx + dy * dy
-        const b = x * dx + y * dy
-        const discriminant = b * b + a * (1 - x * x - y * y)
-        const distance = (Math.sqrt(Math.max(0, discriminant)) - b) / a
+        const distance = circleExit(x, y, dx, dy, 1) ?? -(x * dx + y * dy) / (dx * dx + dy * dy)
         return Math.max(0, distance)
     }
 
@@ -232,7 +286,20 @@ function exitDistance(shape, x, y, dx, dy) {
         return Math.max(0, Math.min(exit(x + y, dx + dy), exit(x - y, dx - dy)))
     }
 
-    return Math.max(0, Math.min(exit(x, dx), exit(y, dy)))
+    const distance = Math.max(0, Math.min(exit(x, dx), exit(y, dy)))
+    const corner = cornerAt(shape, px + distance * direction.x, py + distance * direction.y)
+    if (corner) {
+        // A focus in the cutout can lie beyond the gap. Extend the shaft back to the arc.
+        const u = px - corner.x, v = py - corner.y
+        const t = circleExit(u, v, direction.x, direction.y, corner.radius + gap)
+        if (t === null || (u + t * direction.x) * corner.x < 0 || (v + t * direction.y) * corner.y < 0) {
+            return null
+        }
+
+        return t
+    }
+
+    return distance
 }
 
 function offsetFromCenter(target, offset) {
@@ -250,11 +317,15 @@ export function resolveEndpoint(binding, point, other, route, loopbackOnRight, s
     const gap = 5 + target.border / 2
     const x = binding.x * 2 - 1, y = binding.y * 2 - 1
     let dx = other.x - point.x, dy = other.y - point.y
-    if (mode === 'orbit' && (route !== 'Straight' || (!dx && !dy))) {
+    function nearestEdge() {
         const edge = outlinePoint(target, x * target.w / 2, y * target.h / 2)
-        const direction = normal(target, edge.x / target.w, edge.y / target.h)
+        const direction = normal(target, edge)
         const anchor = offsetFromCenter(target, edge)
         return {x: anchor.x + direction.x * gap, y: anchor.y + direction.y * gap, direction, target}
+    }
+
+    if (mode === 'orbit' && (route !== 'Straight' || (!dx && !dy))) {
+        return nearestEdge()
     }
 
     if (route === 'Loopback') {
@@ -271,10 +342,11 @@ export function resolveEndpoint(binding, point, other, route, loopbackOnRight, s
     const length = Math.hypot(dx, dy)
     const direction = length ? {x: dx / length, y: dy / length} : {x: 1, y: 0}
     const local = rotatePoint(direction.x, direction.y, 0, 0, -target.angle)
-    const rx = target.w / 2 + gap, ry = target.h / 2 + gap
-    const startX = x * target.w / (2 * rx)
-    const startY = y * target.h / (2 * ry)
-    const distance = exitDistance(target, startX, startY, local.x / rx, local.y / ry)
+    const distance = exitDistance(target, x * target.w / 2, y * target.h / 2, local, gap)
+    if (distance === null) {
+        return nearestEdge()
+    }
+
     return {x: point.x + direction.x * distance, y: point.y + direction.y * distance, direction, target}
 }
 
@@ -299,7 +371,8 @@ export function drawTarget(context, candidate) {
     const local = localPoint(target, x, y)
     const dx = local.x - target.x - w / 2, dy = local.y - target.y - h / 2
     const straight = route === 'Straight'
-    if (!constrained && (!straight || radiusAt(target, 2 * dx / w, 2 * dy / h) > 1)) {
+    const showMidpoints = straight ? radiusAt(target, 2 * dx / w, 2 * dy / h) > 1 : binding.mode !== 'inside'
+    if (!constrained && showMidpoints) {
         const distance = p => Math.hypot(p.x - dx, p.y - dy)
         const points = midpoints(w, h)
         if (straight) {
