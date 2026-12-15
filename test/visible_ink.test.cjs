@@ -12,11 +12,12 @@ async function sample(page, points) {
     }, points)
 }
 
-for (const {axis, direction} of cartesian({
+for (const {axis, direction, pattern} of cartesian({
     axis: ['horizontal', 'vertical'],
     direction: ['forward', 'reverse'],
+    pattern: ['Solid', 'Dashed', 'Dotted'],
 })) {
-    test(`at 800% only the round arrow tail is clickable past the endpoint (${axis}, ${direction})`, async t => {
+    test(`at 800% the arrow tail and ${pattern} line have selectable round caps (${axis}, ${direction})`, async t => {
         const page = await editor(t)
         const horizontal = axis === 'horizontal'
         const forward = direction === 'forward'
@@ -30,17 +31,20 @@ for (const {axis, direction} of cartesian({
         await setWidth(page, 4)
         await drag(page, point(0, 0), point(400, 0))
         await page.keyboard.press('l')
+        await page.getByRole('button', {name: pattern, exact: true}).click()
         await drag(page, point(0, 160), point(400, 160))
         await page.keyboard.press('Escape')
 
         const cap = point(-11, 0)
-        const flush = point(-11, 160)
-        const [tail, line] = await sample(page, [cap, flush])
+        const start = point(-11, 160)
+        const [tail, line] = await sample(page, [cap, start])
         assert.equal(tail[3], 255)
-        assert.equal(line[3], 0)
+        assert.equal(line[3], 255)
         const selected = page.locator('.canvas-objects button[aria-pressed=true]')
-        await page.mouse.click(...flush)
+        await page.mouse.click(...point(-18, 160))
         assert.equal(await selected.count(), 0)
+        await page.mouse.click(...start)
+        assert.deepEqual(await selected.allInnerTexts(), ['Line'])
         await page.mouse.click(...cap)
         assert.deepEqual(await selected.allInnerTexts(), ['Arrow'])
     })

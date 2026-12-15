@@ -117,7 +117,14 @@ export function svgGeometry(shape, id) {
         case 'pen':
             return pen(shape)
         case 'line':
-            return svg('line', {...stroke(shape), x1: shape.fromX, y1: shape.fromY, x2: shape.toX, y2: shape.toY})
+            return svg('line', {
+                ...stroke(shape),
+                ...round,
+                x1: shape.fromX,
+                y1: shape.fromY,
+                x2: shape.toX,
+                y2: shape.toY,
+            })
         case 'arrow':
             return arrow(shape, id)
         case 'rect':

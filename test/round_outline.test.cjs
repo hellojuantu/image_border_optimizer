@@ -148,11 +148,15 @@ for (const {width, border} of cartesian({width: [600, 540], border: [2, 4]})) {
     })
 }
 
-for (const {zoom, border} of cartesian({zoom: [800, 600], border: [4, 2]})) {
-    test(`a marquee must include both round caps of a thick arrow at high zoom [${zoom}%, ${border}px]`, async t => {
+for (const {zoom, border, tool} of cartesian({
+    zoom: [800, 600],
+    border: [4, 2],
+    tool: ['a', 'l'],
+})) {
+    test(`a marquee must include both round caps at high zoom [${tool}, ${zoom}%, ${border}px]`, async t => {
         const page = await editor(t)
         await setZoom(page, zoom)
-        await page.keyboard.press('a')
+        await page.keyboard.press(tool)
         await setWidth(page, border)
         await drag(page, [440, 260], [840, 260])
         await page.keyboard.press('Escape')

@@ -1,7 +1,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const {cartesian} = require('../test-support/cartesian.cjs')
-const {editor, drag} = require('../test-support/editor.cjs')
+const {editor, drag, setWidth} = require('../test-support/editor.cjs')
 
 for (const {pattern, labelled} of cartesian({pattern: ['Dashed', 'Solid'], labelled: [true, false]})) {
     test(`transparent SVG preserves pen paths, crossing line and solid wings (${pattern} shaft, labelled=${labelled})`, async t => {
@@ -52,5 +52,38 @@ for (const {pattern, labelled} of cartesian({pattern: ['Dashed', 'Solid'], label
         }, png)
 
         assert.ok(difference < 2, 'Equivalent opaque pixels changed: ' + difference)
+    })
+}
+
+for (const {pattern, scale} of cartesian({pattern: ['Solid', 'Dashed', 'Dotted'], scale: [1, 3]})) {
+    test(`PNG and SVG include the round ${pattern} line start inside 20px padding at ${scale}×`, async t => {
+        const page = await editor(t)
+        await page.keyboard.press('l')
+        await setWidth(page, 4)
+        await page.getByRole('button', {name: pattern, exact: true}).click()
+        await drag(page, [400, 240], [600, 240])
+        await page.keyboard.press('Control+Shift+e')
+
+        const dialog = page.getByRole('dialog', {name: 'Export image'})
+        const button = name => dialog.getByRole('button', {name, exact: true})
+        await button('Transparent').click()
+        await button(scale + '×').click()
+        const png = await dialog.locator('canvas').evaluate(canvas => canvas.toDataURL())
+        await button('SVG').click()
+        const svg = await dialog.getByAltText('SVG preview').getAttribute('src')
+        for (const [source, ratio] of [[png, scale], [svg, 1]]) {
+            const pixels = await page.evaluate(async ({source, ratio}) => {
+                const image = new Image()
+                image.src = source
+                await image.decode()
+                const {width, height} = image
+                const ctx = new OffscreenCanvas(width, height).getContext('2d')
+                ctx.drawImage(image, 0, 0)
+                const alpha = x => ctx.getImageData(x * ratio, 22 * ratio, 1, 1).data[3]
+                return [width, height, alpha(19), alpha(21)]
+            }, {source, ratio})
+
+            assert.deepEqual(pixels, [244 * ratio, 44 * ratio, 0, 255])
+        }
     })
 }

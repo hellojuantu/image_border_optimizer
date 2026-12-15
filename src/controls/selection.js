@@ -16,18 +16,12 @@ function segmentStroke(shape) {
     const segments = shape.segments()
     const arrow = shape instanceof GenArrow
     const radius = (arrow ? shape.strokeWidth(segments) : shape.border) / 2
-    const round = arrow || shape.pattern === 'Dotted'
-    return {segments, radius, round}
+    return {segments, radius}
 }
 
-function strokeBounds([x1, y1, x2, y2], radius, round) {
+function strokeBounds([x1, y1, x2, y2], radius) {
     const {x, y, w, h} = rect(x1, y1, x2, y2)
-    if (round) {
-        return {x: x - radius, y: y - radius, w: w + 2 * radius, h: h + 2 * radius}
-    }
-
-    const scale = radius / (Math.hypot(w, h) || 1)
-    return {x: x - h * scale, y: y - w * scale, w: w + 2 * h * scale, h: h + 2 * w * scale}
+    return {x: x - radius, y: y - radius, w: w + 2 * radius, h: h + 2 * radius}
 }
 
 function encloses(area, bounds) {
@@ -47,13 +41,13 @@ function touchesDisk(area, x, y, radius) {
     return Math.hypot(dx, dy) <= radius
 }
 
-function crosses(segment, radius, area, round) {
-    if (!overlaps(strokeBounds(segment, radius, round), area)) {
+function crosses(segment, radius, area) {
+    if (!overlaps(strokeBounds(segment, radius), area)) {
         return false
     }
 
     const [x1, y1, x2, y2] = segment
-    if (round && (touchesDisk(area, x1, y1, radius) || touchesDisk(area, x2, y2, radius))) {
+    if (touchesDisk(area, x1, y1, radius) || touchesDisk(area, x2, y2, radius)) {
         return true
     }
 
@@ -80,8 +74,7 @@ function crossesCurve([x, y, cx, cy, nx, ny], radius, area, depth = 0) {
     const mx = (x + nx) / 2, my = (y + ny) / 2
     const hx = (mx + cx) / 2, hy = (my + cy) / 2
     if (depth >= 32 || Math.max(Math.abs(hx - mx), Math.abs(hy - my)) <= 0.01) {
-        const round = true
-        return (x !== nx || y !== ny) && crosses([x, y, nx, ny], radius, area, round)
+        return (x !== nx || y !== ny) && crosses([x, y, nx, ny], radius, area)
     }
 
     return crossesCurve([x, y, (x + cx) / 2, (y + cy) / 2, hx, hy], radius, area, depth + 1)
@@ -174,8 +167,8 @@ function roundedIntersection(shape, area) {
 export function intersects(shape, area) {
     if (shape.segments) {
         const label = shape.labelBounds?.()
-        const {segments, radius, round} = segmentStroke(shape)
-        return (label && overlaps(label, area)) || segments.some(segment => crosses(segment, radius, area, round))
+        const {segments, radius} = segmentStroke(shape)
+        return (label && overlaps(label, area)) || segments.some(segment => crosses(segment, radius, area))
     }
 
     if (shape.vertices) {
@@ -202,8 +195,8 @@ export function intersects(shape, area) {
 
 function layerBounds(shape) {
     if (shape.segments) {
-        const {segments, radius, round} = segmentStroke(shape)
-        const bounds = segments.map(segment => strokeBounds(segment, radius, round))
+        const {segments, radius} = segmentStroke(shape)
+        const bounds = segments.map(segment => strokeBounds(segment, radius))
         const label = shape.labelBounds?.()
         if (label) {
             bounds.push(label)
@@ -319,9 +312,9 @@ function visibleLabel(shape, view) {
 }
 
 function visibleArrowBounds(shape, view) {
-    const {segments, radius, round} = segmentStroke(shape)
-    const bounds = segments.filter(segment => crosses(segment, radius, view, round))
-        .map(segment => strokeBounds(segment, radius, round))
+    const {segments, radius} = segmentStroke(shape)
+    const bounds = segments.filter(segment => crosses(segment, radius, view))
+        .map(segment => strokeBounds(segment, radius))
 
     const label = visibleLabel(shape, view)
     if (label) {

@@ -15,7 +15,7 @@ Start on a blank canvas at 100% zoom with focus outside the property fields. In 
 3. Select each tool before holding Shift. Shift-drag a rectangle 120 pixels right and 60 down. Expect a 120 × 120 square. Repeat with Ellipse for a circle and Diamond for equal diagonals. Shift-drag a line from (320, 310) to (490, 325). It stays horizontal at y = 310.
 4. Press Q, then R. Draw two rectangles, starting the second at the first one's lower right corner. Both shapes remain unselected and Rectangle stays active. Press Q again and select the first rectangle. Its original size should be unchanged.
 5. Drag a rectangle 200 pixels right and 60 down, pause and press Shift without moving. The preview and final shape should be a 200 × 200 square. Repeat with a horizontal drag and tap Shift before release.
-6. At 800% zoom draw a horizontal arrow and a solid line from left to right with 4 px strokes. Deselect and click 11 screen pixels left of each start. Only the round arrow tail should respond.
+6. At 800% zoom draw a horizontal arrow and a solid line from left to right with 4 px strokes. Deselect and click 11 screen pixels left of each start. Both round ends should respond. At 18 screen pixels neither should respond. Repeat with dashed and dotted lines.
 7. At 100% draw a rectangle, ellipse and diamond 8, 6 and 4 units tall. Set a 4 px stroke, **Fill Sky** and a transparent stroke color. Check that all three keep their sky fill on the canvas and in the transparent SVG preview.
 
 ```sh

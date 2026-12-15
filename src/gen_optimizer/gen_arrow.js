@@ -218,8 +218,6 @@ export default class GenArrow extends GenLine {
     applyLineStroke(context, segments) {
         super.applyLineStroke(context)
         context.lineWidth = this.strokeWidth(segments)
-        context.lineJoin = 'round'
-        context.lineCap = 'round'
     }
 
     draw(context = this.context) {
