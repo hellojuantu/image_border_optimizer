@@ -19,7 +19,7 @@ Start on a blank canvas at 100% zoom with focus outside the property fields. In 
 7. At 100% draw a rectangle, ellipse and diamond 8, 6 and 4 units tall. Set a 4 px stroke, **Fill Sky** and a transparent stroke color. Check that all three keep their sky fill on the canvas and in the transparent SVG preview.
 
 ```sh
-node --test test/tool_lifecycle.test.cjs test/drawing.test.cjs test/shift_recompute.test.cjs test/visible_ink.test.cjs test/welcome.test.cjs
+node --test test/tool_lifecycle.test.cjs test/drawing.test.cjs test/shift_recompute.test.cjs test/visible_ink.test.cjs test/line_caps.test.cjs test/welcome.test.cjs
 node --test .agent/skills/verify-inktack/geometry.test.cjs
 ```
 
