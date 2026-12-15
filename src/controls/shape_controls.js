@@ -126,35 +126,26 @@ export default class ShapeControls extends GenControls {
     }
 
     selectionTarget(x, y, {includeLocked = true, preferSelected = false} = {}) {
-        const hits = this.shapesAt(x, y)
-        const top = hits.next().value
-        if (!includeLocked && top?.locked) {
-            for (const candidate of hits) {
-                if (!candidate.locked) {
-                    return candidate
-                }
-            }
-
-            return null
-        }
-
-        const shape = this.pickHit(top, hits, x, y, {preferSelected})
-
+        const shape = this.pointInShape(x, y, {includeLocked, preferSelected})
         if (shape || !this.selection.items.size || (!includeLocked && this.selection.hasLocked)) {
             return shape
         }
 
         const single = this.single
         if (single) {
-            if (!single.inSelectionBox) {
+            const point = localPoint(single, x, y)
+            if (!single.inSelectionBox?.(point.x, point.y)) {
                 return null
             }
-
-            const point = localPoint(single, x, y)
-            return single.inSelectionBox(point.x, point.y) ? single : null
+        } else if (!this.inGroupBounds(x, y)) {
+            return null
         }
 
-        return this.inGroupBounds(x, y) ? this.selection.items.values().next().value : null
+        if (!includeLocked && this.pointInShape(x, y)?.locked) {
+            return null
+        }
+
+        return this.selection.items.values().next().value
     }
 
     inGroupBounds(x, y) {
@@ -744,10 +735,7 @@ export default class ShapeControls extends GenControls {
     pointInShape(x, y, options = {}) {
         const hits = this.shapesAt(x, y, options)
         const top = hits.next().value
-        return this.pickHit(top, hits, x, y, options)
-    }
-
-    pickHit(top, hits, x, y, {preferSelected, includeInterior}) {
+        const {preferSelected, includeInterior} = options
         if (!top || top.locked || includeInterior) {
             return top ?? null
         }

@@ -467,3 +467,31 @@ for (const {edge, distance} of cartesian({
         assert.deepEqual(await selected(page), [expected])
     })
 }
+
+for (const {edge, distance} of cartesian({
+    edge: ['Round', 'Sharp'],
+    distance: [2, 4],
+})) {
+    test(`an already selected ${edge} outline drags over a locked layer at ${distance}px`, async t => {
+        const page = await editor(t)
+        const action = name => page.getByRole('button', {name, exact: true}).click()
+        await page.keyboard.press('o')
+        await action('Fill Sky')
+        await drag(page, [400, 160], [600, 360])
+        await action('Lock')
+        await page.keyboard.press('r')
+        await action('Fill Clear')
+        await action(edge)
+        await drag(page, [400, 250], [600, 390])
+        await page.keyboard.press('Escape')
+        const y = 250 - distance
+        await page.mouse.click(500, y)
+        assert.deepEqual(await selected(page), ['Rectangle'])
+        const [rectangle, ellipse] = (await boardPanel(page)).layers
+        await drag(page, [500, y], [530, y])
+        assert.deepEqual(await selected(page), ['Rectangle'])
+        assert.deepEqual((await boardPanel(page)).layers, [{...rectangle, x: 430}, ellipse])
+        await page.keyboard.press('Control+z')
+        assert.deepEqual((await boardPanel(page)).layers, [rectangle, ellipse])
+    })
+}
