@@ -1,17 +1,17 @@
 const assert = require('node:assert/strict')
 const path = require('node:path')
 const {chromium} = require('playwright-core')
+const {cartesian} = require('../../../test-support/cartesian.cjs')
 
-async function compare() {
+async function compare({name, initial}) {
     const gen = await import('/index.js')
     const {React, ReactDOM} = window
-    const cases = ['object', 'functional', 'new props', 'null', 'equal', 'skip', 'force', 'nested', 'remove',
-        'siblings', 'sibling callback', 'receiver', 'skipped parent']
 
-    async function run(react, name) {
+    async function run(react) {
         const Base = react ? React.Component : gen.GenComponent
         const h = react ? React.createElement : gen.h
         const host = document.createElement('main')
+        host.textContent = initial
         document.body.append(host)
         const root = react ? ReactDOM.createRoot(host) : gen.createRoot(host)
         const counters = {}
@@ -117,12 +117,7 @@ async function compare() {
         return result
     }
 
-    const rows = []
-    for (const name of cases) {
-        rows.push({name, react: await run(true, name), gen: await run(false, name)})
-    }
-
-    return rows
+    return {react: await run(true), gen: await run(false)}
 }
 
 async function main() {
@@ -151,11 +146,16 @@ async function main() {
             await page.addScriptTag({path: path.join(modules, name, 'umd', name + '.production.min.js')})
         }
 
-        const rows = await page.evaluate(compare)
-        assert.deepEqual(errors, [])
-        for (const {name, gen, react} of rows) {
-            assert.deepEqual(gen, react, name)
-            console.log('Match', name)
+        for (const {name, initial} of cartesian({
+            name: ['object', 'functional', 'new props', 'null', 'equal', 'skip', 'force', 'nested', 'remove',
+                'siblings', 'sibling callback', 'receiver', 'skipped parent'],
+            initial: ['', 'Loading'],
+        })) {
+            const {gen, react} = await page.evaluate(compare, {name, initial})
+            const label = `${name} [initial=${initial || 'empty'}]`
+            assert.deepEqual(errors, [])
+            assert.deepEqual(gen, react, label)
+            console.log('Match', label)
         }
     } finally {
         await browser.close()

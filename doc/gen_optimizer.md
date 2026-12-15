@@ -478,16 +478,16 @@ GenOptimizer supports function components with Hooks and [class components](http
 
 Run the [React comparison](../.agent/skills/verify-gen-optimizer/SKILL.md#react-comparison) against the production builds of React and React DOM 18.3.1 in Chrome. The probes compare ordered observations so matching final text alone cannot hide an early callback or a lost selection.
 
-| Probe | Cases | What must match |
+| Probe | Scenarios | What must match |
 | --- | ---: | --- |
 | [Classes](../.agent/skills/verify-gen-optimizer/compare.cjs) | 13 | State snapshots, fresh props, skipped renders, callbacks, sibling commits and removal |
 | [Hooks](../.agent/skills/verify-gen-optimizer/compare-hooks.cjs) | 10 | State and reducer updates, stable references, dependencies, cleanup and setup order through reorders |
 | [Composition](../.agent/skills/verify-gen-optimizer/compare-hooks.cjs) | 7 | Context through memo, pure class props and state, portal targets and context, keyed field IDs, handle replacement, store subscriptions, and boundary recovery |
 | [DOM](../.agent/skills/verify-gen-optimizer/compare-hooks.cjs) | 5 | Keyed fragment identity, type changes, controlled fields, event replacement, SVG and styles |
 
-Run `.agent/skills/verify-gen-optimizer/check react .cache/react/node_modules` after installing the comparison dependencies. Count 35 named traces once each. Expect 13 class `Match` lines and 22 passing subtests. Node also reports the parent test. Exclude it from the count. A skipped or incomplete run has no score.
+Run `.agent/skills/verify-gen-optimizer/check react .cache/react/node_modules` after installing the comparison dependencies. Each of the 35 scenarios runs in an empty container and in a container with `Loading` placeholder text. Expect 26 class `Match` lines and 44 passing top-level tests. A skipped or incomplete run has no score.
 
-The ID probe compares label associations and identity across keyed moves and remounts. It allows different ID formats. The handle probe passes `handleRef` as an ordinary prop to both renderers. The boundary probe checks the DOM during `componentDidCatch` and resets the boundary with a new key. A 35/35 result applies only to these scenarios. Verify the [strict TSX consumer](../.agent/skills/verify-gen-optimizer/SKILL.md#strict-tsx), package exports, editor behavior, focus, and canvas output separately.
+The ID probe compares label associations and identity across keyed moves and remounts. It allows different ID formats. The handle probe passes `handleRef` as an ordinary prop to both renderers. The boundary probe checks the DOM during `componentDidCatch` and resets the boundary with a new key. A 70/70 result applies only to these scenarios and initial states. Verify the [strict TSX consumer](../.agent/skills/verify-gen-optimizer/SKILL.md#strict-tsx), package exports, editor behavior, focus, and canvas output separately.
 
 ### Where to draw the boundary
 

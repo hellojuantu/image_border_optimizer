@@ -1,15 +1,17 @@
 const assert = require('node:assert/strict')
 const path = require('node:path')
 const {test} = require('node:test')
+const {cartesian} = require('../../../test-support/cartesian.cjs')
 const {openRuntime} = require('../../../test-support/runtime.cjs')
 
-async function compare(name) {
+async function compare({name, initial}) {
     const {React, ReactDOM} = window
     const gen = await import('/index.js')
 
     async function run(api) {
         const {createElement: h, useState, useReducer, useRef, useMemo, useCallback, useLayoutEffect, useEffect} = api
         const host = document.createElement('main')
+        host.textContent = initial
         document.body.append(host)
         const {createRoot, createPortal} = api === React ? ReactDOM : api
         const root = createRoot(host)
@@ -572,23 +574,28 @@ async function compare(name) {
     return {react: await run(React), gen: await run(gen)}
 }
 
-test('GenOptimizer Hooks and DOM updates match React DOM 18.3.1 in Chrome', async t => {
-    const modules = path.resolve(process.argv[2] || '.cache/react/node_modules')
-    const page = await openRuntime(t, '<body></body>')
-    for (const name of ['react', 'react-dom']) {
-        assert.equal(require(path.join(modules, name, 'package.json')).version, '18.3.1')
-        await page.addScriptTag({path: path.join(modules, name, 'umd', name + '.production.min.js')})
-    }
+const modules = path.resolve(process.argv[2] || '.cache/react/node_modules')
+const scripts = ['react', 'react-dom'].map(name => {
+    assert.equal(require(path.join(modules, name, 'package.json')).version, '18.3.1')
+    return path.join(modules, name, 'umd', name + '.production.min.js')
+})
 
-    for (const name of ['state batching', 'replacement and function values', 'reducer and incoming props', 'ref, memo and callback identity',
+for (const {name, initial} of cartesian({
+    name: ['state batching', 'replacement and function values', 'reducer and incoming props', 'ref, memo and callback identity',
         'equal state', 'effect dependencies and ref cleanup', 'parent and sibling effects', 'updates from effects',
         'keyed reorder and remount', 'effects after reorder and deletion', 'context through memo', 'pure component props and state',
         'portal target and context', 'keyed field IDs', 'imperative handle replacement', 'external store subscription',
         'class error boundary', 'keyed fragment ranges', 'identity by type and key',
-        'controlled form updates', 'event update and release', 'svg and style patch']) {
-        await t.test(name, async () => {
-            const {react, gen} = await page.evaluate(compare, name)
-            assert.deepEqual(gen, react)
-        })
-    }
-})
+        'controlled form updates', 'event update and release', 'svg and style patch'],
+    initial: ['', 'Loading'],
+})) {
+    test(`${name} matches React DOM 18.3.1 [initial=${initial || 'empty'}]`, async t => {
+        const page = await openRuntime(t, '<body></body>')
+        for (const script of scripts) {
+            await page.addScriptTag({path: script})
+        }
+
+        const {react, gen} = await page.evaluate(compare, {name, initial})
+        assert.deepEqual(gen, react)
+    })
+}

@@ -27,7 +27,7 @@ Both `map` and `proof` check the feature index, local links and focused test pat
 "$skill/check" proof
 ```
 
-Use the [feature map](features/README.md) for targeted runs. Proof runs every `*.test.cjs` in this skill, including [real browser history restoration](features/browser-history.md). It also covers mobile layer navigation and system theme changes. For a keyboard recording alone, pass a new directory to the helper.
+Use the [feature map](features/README.md) for targeted runs. Proof runs every `*.test.cjs` in this skill, including [real browser history restoration](features/browser-history.md). It also covers mobile layer navigation and system theme changes. To record just the four keyboard cases, pass a new directory to the helper.
 
 ```sh
 mkdir -p .cache/verify
@@ -52,11 +52,11 @@ Report only the [named scenarios](../../../doc/gen_optimizer.md#react-comparison
 
 ## Evidence
 
-Read `run.log` in the printed directory. Check for skipped cases, failures and the final exit status. Compare the trace, screenshots and accessibility snapshots before the move, after the menu closes and after reload. Keep partial evidence and identify the first failing action.
+For proof runs, read `run.log` in the printed directory. Check for skipped cases, failures and the final exit status. The helper saves **Move up** with Shift+F10 directly in the output directory. The other recordings are in `up-ContextMenu`, `down-Shift+F10` and `down-ContextMenu`. For each case, compare the trace, screenshots and accessibility snapshots before the move, after the menu closes and after reload. Keep partial evidence and identify the first failing action.
 
 ## Cleanup
 
-Keep the output directory. Check `unzip -t "$output/trace.zip"` after exit, using the printed path for `output`. Leave unrelated processes running.
+Keep the output directory. After exit, run `unzip -t` on each of the four archives in `"$output"/trace.zip` and `"$output"/*/trace.zip`. Leave unrelated processes running.
 
 ## Performance comparison
 

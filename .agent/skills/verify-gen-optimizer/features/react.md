@@ -2,7 +2,7 @@
 
 ## Sub-features
 
-Compare [35 named scenarios](../../../../doc/gen_optimizer.md#how-to-measure-agreement-with-react) across class updates, Hooks, composition and DOM changes. Each scenario compares ordered observations from both renderers.
+Compare [35 named scenarios](../../../../doc/gen_optimizer.md#how-to-measure-agreement-with-react) across class updates, Hooks, composition and DOM changes. Each scenario runs twice, once in an empty container and once in a container with `Loading` placeholder text. Compare the ordered observations from both renderers for each initial state.
 
 ## How to get to it
 
@@ -43,4 +43,4 @@ Follow the [React setup](../SKILL.md#react-comparison) to install React and Reac
 
 ## Gotchas
 
-Require 13 class `Match` lines and 22 passing named subtests. The TAP total of 23 includes the parent test. Report 35/35 only after a complete run with no skips. On failure record the first differing trace entry even if the final screens agree. Compare label associations and ID reuse across moves, allowing different ID formats. Native portal bubbling and DOM move counts have separate assertions in [portal tests](../../../../test/gen_portal.test.cjs) and [list checks](lists.md).
+Require 26 class `Match` lines and 44 passing top-level tests. Report 70/70 only after all 35 scenarios pass with both initial states and no skips. On failure record the first differing trace entry even if the final screens agree. Compare label associations and ID reuse across moves, allowing different ID formats. Native portal bubbling and DOM move counts have separate assertions in [portal tests](../../../../test/gen_portal.test.cjs) and [list checks](lists.md).
