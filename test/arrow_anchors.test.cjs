@@ -1,6 +1,6 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
-const {editor, drag, choose, boardPanel} = require('../test-support/editor.cjs')
+const {editor, drag, choose, boardPanel, mouseInput} = require('../test-support/editor.cjs')
 
 async function boxes(t) {
     const page = await editor(t)
@@ -253,4 +253,22 @@ test('mirroring a connected group flips each local anchor once and undo restores
     assert.deepEqual(flipped.toBinding, {...original.toBinding, x: 0.75})
     await page.keyboard.press('Control+z')
     assert.deepEqual((await boardPanel(page)).layers[0], original)
+})
+
+test('a straight arrow crossing one box keeps distinct ends after release and rebinding', async t => {
+    const page = await boxes(t)
+    const send = await mouseInput(page)
+    await page.keyboard.press('a')
+    await send('mousePressed', 295, 180)
+    await send('mouseMoved', 360, 180)
+    await send('mouseReleased', 405, 180)
+    const [arrow, , box] = (await boardPanel(page)).layers
+    assert.deepEqual(endpoints(arrow), [300, 180, 400, 180])
+    assert.equal(arrow.fromBinding.nodeId, box.nodeId)
+    assert.equal(arrow.toBinding.nodeId, box.nodeId)
+    await drag(page, [400, 180], [550, 180])
+    await drag(page, [550, 180], [405, 180])
+    await page.reload()
+    await page.locator('.canvas-objects button').nth(2).waitFor()
+    assert.deepEqual(endpoints((await boardPanel(page)).layers[0]), [300, 180, 400, 180])
 })

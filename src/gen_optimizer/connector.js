@@ -148,7 +148,7 @@ function bindingTarget(shapes, x, y) {
     return best
 }
 
-export function pickBinding(shapes, x, y, route, {skip, fixed, constrained, other, focus}) {
+export function pickBinding(shapes, x, y, route, {skip, fixed, constrained, other, otherTarget, focus}) {
     if (skip || x == null) {
         return null
     }
@@ -169,7 +169,7 @@ export function pickBinding(shapes, x, y, route, {skip, fixed, constrained, othe
         y: clamp(0.5 + point.y / h),
     })
 
-    if (fixed || (inside && straight && !focus)) {
+    if (fixed || (straight && !focus && (inside || otherTarget === target))) {
         return bind('inside', inside ? {x: dx, y: dy} : edge)
     }
 

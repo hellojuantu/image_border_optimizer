@@ -40,13 +40,14 @@ export default class GenArrow extends GenLine {
         const opposite = end === 'from' ? 'to' : 'from'
         const binding = origin ? origin.binding : this[opposite + 'Binding']
         const other = binding ? focusPoint(binding) : {x: this[opposite + 'X'], y: this[opposite + 'Y']}
-        const picked = pickBinding(this.panel.shapes, x, y, route, {...modifiers, other})
+        const picked = pickBinding(this.panel.shapes, x, y, route, {...modifiers, other, otherTarget: binding?.target})
         const showTarget = picked && !modifiers.focus
         this.candidate = showTarget ? {binding: picked, x, y, route, constrained: modifiers.constrained} : null
         this[end + 'Binding'] = picked
         if (origin) {
             this.fromBinding = pickBinding([origin.binding.target], origin.x, origin.y, route, {
                 ...origin.modifiers,
+                otherTarget: picked?.target,
                 other: picked ? focusPoint(picked) : {x, y},
             })
         }
