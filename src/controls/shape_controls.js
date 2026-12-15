@@ -200,7 +200,8 @@ export default class ShapeControls extends GenControls {
             }
         }
 
-        const options = {includeLocked: false}
+        const preferSelected = !additive && this.selection.items.size > 0
+        const options = {includeLocked: false, preferSelected}
         const shape = additive ? this.pointInShape(x, y, options) : this.selectionTarget(x, y, options)
 
         return shape && {shape, target: shape}

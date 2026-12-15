@@ -458,3 +458,57 @@ for (const {width, zoom} of cartesian({
         assert.equal(await page.locator('[aria-description="Locked"]').count(), 0)
     })
 }
+
+for (const {multi, locked, gesture} of cartesian({
+    multi: [false, true],
+    locked: [false, true],
+    gesture: ['click', 'drag'],
+})) {
+    test(`overlapping editable layers resolve ${gesture} through the stack [multi=${multi}, locked=${locked}]`, async t => {
+        const page = await editor(t)
+        const selected = page.locator('.canvas-objects button[aria-pressed=true]')
+        await page.keyboard.press('r')
+        await page.getByRole('button', {name: 'Fill Sky'}).click()
+        await drag(page, [290, 180], [580, 340])
+        if (multi) {
+            await draw(page, 'r', [650, 200], [750, 300])
+        }
+
+        await draw(page, 'd', [390, 180], [570, 340])
+        if (locked) {
+            await draw(page, 'o', [400, 190], [560, 330])
+            await page.keyboard.press('Control+Shift+l')
+        }
+
+        await page.keyboard.press('Escape')
+        await page.mouse.click(320, 250)
+        if (multi) {
+            await page.keyboard.down('Shift')
+            await page.mouse.click(700, 250)
+            await page.keyboard.up('Shift')
+        }
+
+        const rectangles = multi ? ['Rectangle', 'Rectangle'] : ['Rectangle']
+        assert.deepEqual(await selected.allInnerTexts(), rectangles)
+        const before = (await boardPanel(page)).layers
+        if (gesture === 'click') {
+            await page.mouse.click(480, 255)
+            assert.deepEqual(await selected.allInnerTexts(), ['Diamond'])
+        } else {
+            await drag(page, [480, 255], [515, 285])
+            assert.deepEqual(await selected.allInnerTexts(), rectangles)
+            const moved = before.map(layer => {
+                if (layer.type === 'rect') {
+                    return {...layer, x: layer.x + 35, y: layer.y + 30}
+                }
+
+                return layer
+            })
+
+            assert.deepEqual((await boardPanel(page)).layers, moved)
+            await page.keyboard.press('Control+z')
+        }
+
+        assert.deepEqual((await boardPanel(page)).layers, before)
+    })
+}
