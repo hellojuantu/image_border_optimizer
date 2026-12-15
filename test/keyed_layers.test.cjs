@@ -186,3 +186,49 @@ for (const {demo, action} of cartesian({
         assert.deepEqual((await boardPanel(page)).layers, before)
     })
 }
+
+for (const {direction, paint} of cartesian({
+    direction: ['Bring to front', 'Bring forward'],
+    paint: ['Rose', 'Clear'],
+})) {
+    test(`a selected arrow crosses the ${paint} target without moving its bindings on ${direction}`, async t => {
+        const page = await editor(t)
+        await page.keyboard.press('r')
+        await drag(page, [260, 160], [500, 320])
+        await page.keyboard.press('r')
+        await page.getByRole('button', {name: 'Fill ' + paint, exact: true}).click()
+        await drag(page, [630, 190], [850, 320])
+        await page.keyboard.press('a')
+        await drag(page, [840, 240], [505, 240])
+        const button = name => page.getByRole('button', {name, exact: true})
+        const selected = page.locator('.canvas-objects button[aria-pressed=true]')
+        const [arrow, target, left] = (await boardPanel(page)).layers
+        assert.equal(arrow.fromBinding.nodeId, target.nodeId)
+        assert.equal(arrow.toBinding.nodeId, left.nodeId)
+        const visible = [30, 30, 30, 255]
+        const behind = paint === 'Rose' ? [255, 201, 201, 255] : visible
+        const check = async (order, pixel) => {
+            assert.deepEqual((await boardPanel(page)).layers, order)
+            const colors = await page.locator('#id-canvas').evaluate(async canvas => {
+                await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+                const context = canvas.getContext('2d')
+                return [560, 760].map(x => [...context.getImageData(x, 240, 1, 1).data])
+            })
+
+            assert.deepEqual(colors, [visible, pixel])
+        }
+
+        await button('Send to back').click()
+        await check([target, left, arrow], behind)
+        await button('Bring forward').click()
+        assert.deepEqual(await selected.allInnerTexts(), ['Arrow'])
+        await check([target, arrow, left], behind)
+        await button(direction).click()
+        assert.deepEqual(await selected.allInnerTexts(), ['Arrow'])
+        await check([arrow, target, left], visible)
+        await page.keyboard.press('Control+z')
+        await check([target, arrow, left], behind)
+        await page.keyboard.press('Control+Shift+z')
+        await check([arrow, target, left], visible)
+    })
+}

@@ -624,67 +624,69 @@ export default class Selection {
         this.items = items
     }
 
-    shiftLayersPreservingOrder(siblings, front) {
-        const starts = new Map()
-        const moving = []
-        const rest = []
-        let target = 0
-        for (const shape of front ? siblings : siblings.toReversed()) {
+    shiftLayerRuns(shapes) {
+        const before = new Map()
+        const firstInGroup = new Map()
+        let last
+        let sibling
+        let target
+        for (const [index, shape] of shapes.entries()) {
             const key = this.groupKey(shape)
-            const selected = this.items.has(shape)
-            if (!starts.has(key)) {
-                starts.set(key, selected ? target : rest.length)
+            if (!this.items.has(shape)) {
+                target = null
+            } else if (sibling && !this.items.has(shapes[index - 1])) {
+                const previous = this.groupKey(sibling)
+                target = key === previous ? sibling : firstInGroup.get(previous)
             }
 
-            if (selected) {
-                moving.push({shape, index: starts.get(key)})
+            if (!firstInGroup.has(key) || firstInGroup.get(key) === target) {
+                firstInGroup.set(key, shape)
+            }
+
+            if (target) {
+                before.set(shape, before.get(target))
+                before.set(target, shape)
             } else {
-                target = starts.get(key)
-                rest.push(shape)
+                before.set(shape, last)
+                last = shape
+                if (this.contains(shape)) {
+                    sibling = shape
+                }
             }
         }
 
         const order = []
-        for (const {shape, index} of moving.reverse()) {
-            while (rest.length > index) {
-                order.push(rest.pop())
-            }
-
+        for (let shape = last; shape; shape = before.get(shape)) {
             order.push(shape)
         }
 
-        while (rest.length) {
-            order.push(rest.pop())
-        }
-
-        return front ? order.reverse() : order
+        return order.reverse()
     }
 
     layerOrder(step, toEdge) {
         const shapes = this.getShapes()
-        const siblings = this.editingGroup ? shapes.filter(shape => this.contains(shape)) : shapes
+        if (!this.items.size) {
+            return shapes
+        }
+
         const front = step < 0
+        const layers = front ? shapes : shapes.toReversed()
         let order
         if (toEdge) {
-            const moving = siblings.filter(shape => this.items.has(shape))
-            const rest = siblings.filter(shape => !this.items.has(shape))
-            order = front ? moving.concat(rest) : rest.concat(moving)
+            const start = layers.findIndex(shape => this.contains(shape))
+            const moving = layers.filter(shape => this.items.has(shape))
+            const rest = layers.slice(start).filter(shape => !this.items.has(shape))
+            order = layers.slice(0, start).concat(moving, rest)
         } else {
-            order = this.shiftLayersPreservingOrder(siblings, front)
+            order = this.shiftLayerRuns(layers)
         }
 
-        if (!this.editingGroup) {
-            return order
+        if (!front) {
+            order.reverse()
         }
 
-        let index = 0
-        return shapes.map(shape => {
-            if (this.contains(shape)) {
-                return order[index++]
-            }
-
-            return shape
-        })
+        const unchanged = order.every((shape, index) => shape === shapes[index])
+        return unchanged ? shapes : order
     }
 
     bindingOrder(arrow) {

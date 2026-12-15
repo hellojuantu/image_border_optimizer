@@ -687,3 +687,75 @@ for (const {dx, dy} of cartesian({
         assert.deepEqual(await boardPanel(page), merged)
     })
 }
+
+async function interleavedBoard(t, groupIds) {
+    const source = await editor(t)
+    for (let index = 0; index < 6; index++) {
+        const x = 280 + 100 * index
+        await source.keyboard.press('r')
+        await drag(source, [x, 180], [x + 70, 260])
+    }
+
+    const file = await save(source)
+    const data = JSON.parse(file.buffer.subarray(4))
+    data.layers.forEach((layer, index) => {
+        layer.groupIds = groupIds[index]
+    })
+
+    const page = await editor(t)
+    await open(page, withHeader(file, data))
+    await page.locator('.canvas-objects button').nth(5).waitFor({state: 'attached'})
+    return page
+}
+
+for (const {groups, direction} of cartesian({
+    groups: [
+        {ids: 'cabaaa', front: '103452', back: '021345'},
+        {ids: 'ababcc', front: '021345', back: '130245'},
+    ],
+    direction: ['front', 'back'],
+})) {
+    test(`moving interleaved group a toward the ${direction} shifts each selected run in ${groups.ids}`, async t => {
+        const page = await interleavedBoard(t, Array.from(groups.ids, group =>
+            groups.ids.indexOf(group) === groups.ids.lastIndexOf(group) ? [] : [group]))
+
+        const rows = page.locator('.canvas-objects button')
+        await rows.nth(groups.ids.indexOf('a')).press('Space')
+        const before = (await boardPanel(page)).layers
+        const action = direction === 'front' ? 'Bring forward' : 'Send backward'
+        await page.getByRole('button', {name: action, exact: true}).click()
+        const expected = Array.from(groups[direction], index => before[Number(index)])
+        assert.deepEqual((await boardPanel(page)).layers, expected)
+        await page.keyboard.press('Control+z')
+        assert.deepEqual((await boardPanel(page)).layers, before)
+    })
+}
+
+for (const {direction, edge} of cartesian({
+    direction: [
+        {step: 'Bring forward', edge: 'Bring to front', index: 4, once: '014235', all: '401235'},
+        {step: 'Send backward', edge: 'Send to back', index: 0, once: '120345', all: '123405'},
+    ],
+    edge: [false, true],
+})) {
+    const action = edge ? direction.edge : direction.step
+    test(`${action} reaches the next group member across an unrelated layer`, async t => {
+        const page = await interleavedBoard(t, [['group'], [], ['group'], [], ['group'], []])
+        const before = (await boardPanel(page)).layers
+        const [x, y] = await page.locator('#id-canvas').evaluate((canvas, index) => {
+            const {width, height} = canvas
+            const {data} = canvas.getContext('2d').getImageData(0, 0, width, height)
+            const first = data.findIndex((value, i) => i % 4 === 3 && value > 0) >> 2
+            return [first % width + (5 - index) * 100, Math.floor(first / width) + 40]
+        }, direction.index)
+
+        await page.mouse.dblclick(x, y)
+        const selected = page.locator('.canvas-objects button[aria-pressed=true]')
+        assert.equal(await selected.count(), 1)
+        await page.getByRole('button', {name: action, exact: true}).click()
+        const order = edge ? direction.all : direction.once
+        assert.deepEqual((await boardPanel(page)).layers, Array.from(order, index => before[Number(index)]))
+        await page.keyboard.press('Control+z')
+        assert.deepEqual((await boardPanel(page)).layers, before)
+    })
+}
