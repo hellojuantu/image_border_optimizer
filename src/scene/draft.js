@@ -142,7 +142,7 @@ export function restoreLayers(scene, records) {
     return shapes
 }
 
-export function cloneLayers(scene, shapes) {
+export function assignNewLayerIds(shapes) {
     const groups = new Map()
     function copyGroup(id) {
         if (!groups.has(id)) {
@@ -152,21 +152,26 @@ export function cloneLayers(scene, shapes) {
         return groups.get(id)
     }
 
-    const copies = restoreLayers(scene, shapes.map(shape => layerData(shape)))
-    copies.forEach((copy, index) => {
-        copy.groupIds = shapes[index].groupIds.map(copyGroup)
-        if (copy.nodeId) {
-            copy.nodeId = newId()
+    for (const shape of shapes) {
+        shape.groupIds = shape.groupIds.map(copyGroup)
+        if (shape.nodeId) {
+            shape.nodeId = newId()
         }
-    })
+    }
+}
 
+export function cloneLayers(scene, shapes) {
+    const records = shapes.map(shape => ({...layerData(shape), groupIds: shape.groupIds}))
+    const copies = restoreLayers(scene, records)
+    assignNewLayerIds(copies)
     return copies
 }
 
 export function snapshot(scene) {
     const {textControl} = scene.page
     const {id, name, shapes, view, paper} = scene.panel
-    const layers = shapes.filter(shape => !shape.isDeleted() && !shape.isCreating()).map(shape => ({
+    const committed = shapes.filter(shape => !shape.isDeleted() && !shape.isCreating())
+    const layers = committed.map(shape => ({
         ...layerData(shape, textControl),
         groupIds: shape.groupIds,
         locked: shape.locked || undefined,
@@ -187,7 +192,7 @@ export function snapshot(scene) {
             groupIds: textControl.editing?.groupIds ?? [],
         }
 
-        const position = shapes.indexOf(textControl.editing)
+        const position = committed.indexOf(textControl.editing)
         if (position >= 0) {
             layers.splice(position, 1)
         }

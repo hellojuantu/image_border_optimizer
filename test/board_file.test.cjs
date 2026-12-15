@@ -795,3 +795,33 @@ for (const {direction, input} of cartesian({
         assert.deepEqual((await boardPanel(page)).layers, expected)
     })
 }
+
+for (const {tool, grouped} of cartesian({
+    tool: ['r', 'o'],
+    grouped: [false, true],
+})) {
+    test(`Shift-drop preserves the source board locks through redo [${tool}, grouped=${grouped}]`, async t => {
+        const page = await editor(t)
+        await draw(page, tool, [320, 180], [420, 260])
+        if (grouped) {
+            await draw(page, 'd', [500, 180], [600, 260])
+            await page.keyboard.press('Control+a')
+            await page.keyboard.press('Control+g')
+        }
+
+        await page.keyboard.press('Control+Shift+l')
+        await draw(page, 'l', [340, 300], [500, 320])
+        const original = await boardPanel(page)
+        const locks = original.layers.map(layer => !!layer.locked)
+        assert.deepEqual(locks, grouped ? [false, true, true] : [false, true])
+        const file = await save(page, true)
+        await drop(page.locator('#id-canvas'), file, {shiftKey: true})
+        await page.locator('.canvas-objects button').nth(2 * locks.length - 1).waitFor()
+        const merged = await boardPanel(page)
+        assert.deepEqual(merged.layers.map(layer => !!layer.locked), [...locks, ...locks])
+        await page.keyboard.press('Control+z')
+        assert.deepEqual(await boardPanel(page), original)
+        await page.keyboard.press('Control+Shift+z')
+        assert.deepEqual(await boardPanel(page), merged)
+    })
+}

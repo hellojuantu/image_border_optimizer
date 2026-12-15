@@ -4,7 +4,7 @@ import {showExportImage} from '../components/export_image'
 import {confirmOpenBoard} from '../components/open_board'
 import {shapeBounds} from './selection'
 import {shortcutLabel} from './shortcuts'
-import {cloneLayers, snapshot, decodeBoard} from '../scene/draft'
+import {assignNewLayerIds, snapshot, decodeBoard} from '../scene/draft'
 import {checkBoardPositions, readBoard, writeBoard} from '../scene/board_file'
 
 export function bindBoardFiles(page) {
@@ -40,8 +40,8 @@ export function bindBoardFiles(page) {
             page.finishEditing()
             scene.saveDraft()
             if (bounds) {
-                const copies = cloneLayers(scene, board.shapes)
-                page.shapeControl.insertLayers(copies, dx, dy, page.prepareInsertion())
+                assignNewLayerIds(board.shapes)
+                page.shapeControl.insertLayers(board.shapes, dx, dy, page.prepareInsertion())
             } else if (!insertAt) {
                 page.showBoard(board)
                 if (dropped) {
