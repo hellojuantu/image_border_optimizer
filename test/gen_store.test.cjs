@@ -1,40 +1,55 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
+const {cartesian} = require('../test-support/cartesian.cjs')
 const {openRuntime} = require('../test-support/runtime.cjs')
 
-test('IDs stay with keyed fields across moves and change on remount', async t => {
-    const page = await openRuntime(t, '<main></main>')
-    const result = await page.evaluate(async () => {
-        const {h, createRoot, useId} = await import('/index.js')
-        const host = document.querySelector('main')
-        const root = createRoot(host)
-        function Field({name}) {
-            const id = useId()
-            const hint = useId()
-            return [h('label', {htmlFor: id}, name), h('input', {id, 'aria-describedby': hint}), h('span', {id: hint})]
-        }
+for (const {remount, wrapped} of cartesian({
+    remount: ['a', 'b'],
+    wrapped: [false, true],
+})) {
+    test(`IDs stay with keyed fields across moves and change on remount of ${remount}, wrapped=${wrapped}`, async t => {
+        const page = await openRuntime(t, '<main></main>')
+        const result = await page.evaluate(async ({remount, wrapped}) => {
+            const {h, createRoot, useId} = await import('/index.js')
+            const host = document.querySelector('main')
+            const root = createRoot(host)
+            function Field({name}) {
+                const id = useId()
+                const hint = useId()
+                const nodes = [
+                    h('label', {htmlFor: id}, name),
+                    h('input', {id, 'aria-describedby': hint}),
+                    h('span', {id: hint}),
+                ]
 
-        function render(...names) {
-            root.render(names.map(name => h(Field, {name, key: name})))
-            return [...host.querySelectorAll('label')].map(label => {
-                const field = label.control
-                return [field.id, document.getElementById(field.getAttribute('aria-describedby')).id]
-            })
-        }
+                return wrapped ? h('div', {}, ...nodes) : nodes
+            }
 
-        const first = render('a', 'b')
-        const moved = render('b', 'a')
-        render('b')
-        const last = render('a', 'b')
-        root.unmount()
-        return {first, moved, last}
+            function render(...names) {
+                root.render(names.map(name => h(Field, {name, key: name})))
+                return [...host.querySelectorAll('label')].map(label => {
+                    const field = label.control
+                    return [field.id, document.getElementById(field.getAttribute('aria-describedby')).id]
+                })
+            }
+
+            const first = render('a', 'b')
+            const moved = render('b', 'a')
+            const removeA = remount === 'a'
+            render(removeA ? 'b' : 'a')
+            const last = render('a', 'b')
+            root.unmount()
+            return {first, moved, last}
+        }, {remount, wrapped})
+
+        const [a, b] = result.first
+        const replaced = ['a', 'b'].indexOf(remount)
+        const retained = 1 - replaced
+        assert.equal(new Set([...a, ...b, ...result.last[replaced]]).size, 6)
+        assert.deepEqual(result.moved, [b, a])
+        assert.deepEqual(result.last[retained], result.first[retained])
     })
-
-    const [a, b] = result.first
-    assert.equal(new Set([...a, ...b, ...result.last[0]]).size, 6)
-    assert.deepEqual(result.moved, [b, a])
-    assert.deepEqual(result.last[1], b)
-})
+}
 
 test('handles see mounted nodes and release the old ref before assigning a new one', async t => {
     const page = await openRuntime(t, '<main></main>')

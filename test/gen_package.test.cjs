@@ -4,6 +4,7 @@ const {cpSync, mkdtempSync, rmSync, writeFileSync} = require('node:fs')
 const {tmpdir} = require('node:os')
 const {basename, join} = require('node:path')
 const {pathToFileURL} = require('node:url')
+const {cartesian} = require('../test-support/cartesian.cjs')
 
 test('a standalone ESM consumer can import and run the framework without InkTack', async t => {
     const dir = mkdtempSync(join(tmpdir(), 'gen-consumer-'))
@@ -40,25 +41,26 @@ test('a standalone ESM consumer can import and run the framework without InkTack
     assert.deepEqual(events, [0, 'mounted', 1, 'updated', 'unmounted'])
 })
 
-test('the project JSX transform respects key order on inputs and Fragments', () => {
-    const {transformSync} = require('@babel/core')
-    const source = `
-        const {Fragment} = require('@inktack/gen-optimizer/jsx-runtime')
-        const props = {key: 'first', title: 'row'}
-        const rows = [<input {...props}/>, <input {...props} key="second"/>, <input key="second" {...props}/>]
-        const group = {key: 'first'}
-        const fragments = [<Fragment {...group} key="second"/>, <Fragment key="second" {...group}/>]
-        module.exports = {
-            rows: rows.map(row => [row.key, row.props.title]),
-            fragments: fragments.map(fragment => fragment.key),
-        }
-    `
+for (const {tag, placement} of cartesian({
+    tag: [{name: 'input', props: {title: 'row'}}, {name: 'Fragment', props: {}}],
+    placement: [
+        {props: '{...props}', key: 'first'},
+        {props: '{...props} key="second"', key: 'second'},
+        {props: 'key="second" {...props}', key: 'first'},
+    ],
+})) {
+    test(`the project JSX transform respects key order on <${tag.name} ${placement.props}/>`, () => {
+        const {transformSync} = require('@babel/core')
+        const source = `
+            const {Fragment} = require('@inktack/gen-optimizer/jsx-runtime')
+            const props = ${JSON.stringify({key: 'first', ...tag.props})}
+            module.exports = <${tag.name} ${placement.props}/>
+        `
 
-    const {code} = transformSync(source, {filename: 'rows.jsx'})
-    const consumer = {}
-    new Function('require', 'module', code)(require, consumer)
-    assert.deepEqual(consumer.exports, {
-        rows: [['first', 'row'], ['second', 'row'], ['first', 'row']],
-        fragments: ['second', 'first'],
+        const {code} = transformSync(source, {filename: 'rows.jsx'})
+        const consumer = {}
+        new Function('require', 'module', code)(require, consumer)
+        assert.equal(consumer.exports.key, placement.key)
+        assert.deepEqual(consumer.exports.props, tag.props)
     })
-})
+}

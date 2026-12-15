@@ -1,5 +1,6 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
+const {cartesian} = require('../test-support/cartesian.cjs')
 const {openRuntime} = require('../test-support/runtime.cjs')
 
 test('a pending effect can unmount the root before the next render', async t => {
@@ -223,26 +224,35 @@ test('reused function output restores controlled inputs after edits', async t =>
     assert.deepEqual(result, ['abc', true])
 })
 
-test('fractional display scaling preserves the last column at integral physical widths', async t => {
-    const page = await openRuntime(t)
-    const result = await page.evaluate(async () => {
-        const {GenOptimizer, GenScene} = await import('/index.js')
-        const canvas = document.querySelector('canvas')
-        let ratio = 1
-        const engine = new GenOptimizer(canvas, {pixelRatio: () => ratio})
-        const scene = new GenScene(engine)
-        scene.onResolutionChange = () => engine.updateCanvasHW(100, 100)
-        scene.draw = () => scene.context.fillRect(99, 0, 1, 100)
-        await engine.runWithScene(scene)
-        ratio = 1.15
-        engine.applyResolution()
-        const pixel = scene.context.getImageData(114, 50, 1, 1)
-        engine.destroy()
-        return [canvas.width, canvas.height, pixel.data[3]]
-    })
+for (const {edge, scale} of cartesian({
+    edge: ['column', 'row'],
+    scale: [{ratio: 1.15, pixels: 115}, {ratio: 1.25, pixels: 125}],
+})) {
+    test(`fractional display scaling at ${scale.ratio} preserves the last ${edge} at ${scale.pixels} pixels`, async t => {
+        const page = await openRuntime(t)
+        const result = await page.evaluate(async ({edge, scale}) => {
+            const {GenOptimizer, GenScene} = await import('/index.js')
+            const canvas = document.querySelector('canvas')
+            let ratio = 1
+            const engine = new GenOptimizer(canvas, {pixelRatio: () => ratio})
+            const scene = new GenScene(engine)
+            const column = edge === 'column'
+            const strip = column ? [99, 0, 1, 100] : [0, 99, 100, 1]
+            scene.onResolutionChange = () => engine.updateCanvasHW(100, 100)
+            scene.draw = () => scene.context.fillRect(...strip)
+            await engine.runWithScene(scene)
+            ratio = scale.ratio
+            engine.applyResolution()
+            const last = scale.pixels - 1
+            const [x, y] = column ? [last, 50] : [50, last]
+            const pixel = scene.context.getImageData(x, y, 1, 1)
+            engine.destroy()
+            return [canvas.width, canvas.height, pixel.data[3]]
+        }, {edge, scale})
 
-    assert.deepEqual(result, [115, 115, 255])
-})
+        assert.deepEqual(result, [scale.pixels, scale.pixels, 255])
+    })
+}
 
 test('nullable control props preserve initial form defaults', async t => {
     const page = await openRuntime(t)

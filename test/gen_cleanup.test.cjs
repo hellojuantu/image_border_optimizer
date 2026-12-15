@@ -1,5 +1,6 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
+const {cartesian} = require('../test-support/cartesian.cjs')
 const {openRuntime} = require('../test-support/runtime.cjs')
 
 test('a throwing unmount leaves the replacement connected and owned by the root', async t => {
@@ -165,33 +166,46 @@ test('abandoned mount retries and partially updated handlers are released', asyn
     assert.deepEqual(events, ['mount', 'render'])
 })
 
-test('unmount hooks run with live nodes before removal, replacement and root disposal', async t => {
-    const page = await openRuntime(t, '<main></main>')
-    const events = await page.evaluate(async () => {
-        const {createRoot, GenComponent, h} = await import('/index.js')
-        const root = createRoot(document.querySelector('main'))
-        const log = []
-        class Field extends GenComponent {
-            render() {
-                return h('input', {ref: node => this.input = node})
+for (const {placement, refType} of cartesian({
+    placement: ['inline', 'portal'],
+    refType: ['callback', 'object'],
+})) {
+    test(`unmount hooks see live ${placement} nodes via ${refType} refs before removal, replacement and root disposal`, async t => {
+        const page = await openRuntime(t, '<main></main><aside></aside>')
+        const events = await page.evaluate(async ({placement, refType}) => {
+            const {createRoot, createPortal, createRef, GenComponent, h} = await import('/index.js')
+            const root = createRoot(document.querySelector('main'))
+            const target = document.querySelector('aside')
+            const log = []
+            class Field extends GenComponent {
+                input = createRef()
+
+                render() {
+                    const attach = node => this.input.current = node
+                    const callback = refType === 'callback'
+                    return h('input', {ref: callback ? attach : this.input})
+                }
+
+                componentWillUnmount() {
+                    log.push(this.input.current.isConnected)
+                }
             }
 
-            componentWillUnmount() {
-                log.push(this.input.isConnected)
-            }
-        }
+            const portal = placement === 'portal'
+            const field = () => portal ? createPortal(h(Field), target) : h(Field)
+            root.render(field())
+            root.render(null)
+            root.render(h('div', null, field()))
+            root.render(h('span'))
+            root.render(field())
+            root.unmount()
+            log.push(document.querySelectorAll('input').length)
+            return log
+        }, {placement, refType})
 
-        root.render(h(Field))
-        root.render(null)
-        root.render(h('div', null, h(Field)))
-        root.render(h('span'))
-        root.render(h(Field))
-        root.unmount()
-        return log
+        assert.deepEqual(events, [true, true, true, 0])
     })
-
-    assert.deepEqual(events, [true, true, true])
-})
+}
 
 test('a replacement root mounted during cleanup retains its own nodes', async t => {
     const page = await openRuntime(t, '<main></main>')

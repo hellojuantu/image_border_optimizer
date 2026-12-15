@@ -1,5 +1,6 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
+const {cartesian} = require('../test-support/cartesian.cjs')
 const {openRuntime} = require('../test-support/runtime.cjs')
 
 test('a standalone canvas handles pointer and keyboard input, then releases the scene', async t => {
@@ -73,38 +74,52 @@ test('mouse capture loss at release lets pointerup finish once, but loss mid-dra
     assert.equal(await page.locator('output').textContent(), 'pointerup lostpointercapture ')
 })
 
-test('explicit keys retain nodes across object replacement and reject duplicate keys before changes', async t => {
-    const page = await openRuntime(t)
-    const result = await page.evaluate(async () => {
-        const {GenList} = await import('/index.js')
-        const parent = document.createElement('ul')
-        const list = new GenList(parent, {
-            key: item => item.id,
-            create: () => document.createElement('li'),
-            update: (node, item) => {
-                node.textContent = item.name
-            },
-        })
+for (const {retainedAt, duplicate} of cartesian({
+    retainedAt: ['last', 'first'],
+    duplicate: ['existing', 'new'],
+})) {
+    test(`explicit keys retain the ${retainedAt} node and reject a duplicate ${duplicate} key before changes`, async t => {
+        const page = await openRuntime(t)
+        const result = await page.evaluate(async ({retainedAt, duplicate}) => {
+            const {GenList} = await import('/index.js')
+            const parent = document.createElement('ul')
+            const list = new GenList(parent, {
+                key: item => item.id,
+                create: () => document.createElement('li'),
+                update: (node, item) => {
+                    node.textContent = item.name
+                },
+            })
 
-        list.render([{id: 1, name: 'Draft'}])
-        const original = parent.firstChild
-        list.render([{id: 2, name: 'First'}, {id: 1, name: 'Published'}])
-        let error
-        try {
-            list.render([{id: 2, name: 'Bad'}, {id: 2, name: 'Duplicate'}])
-        } catch (failure) {
-            error = failure.message
-        }
+            list.render([{id: 1, name: 'Draft'}])
+            const original = parent.firstChild
+            const rows = [{id: 2, name: 'First'}, {id: 1, name: 'Published'}]
+            if (retainedAt === 'first') {
+                rows.reverse()
+            }
 
-        return {
-            retained: parent.lastChild === original,
-            error,
-            names: Array.from(parent.children, node => node.textContent),
-        }
+            list.render(rows)
+            const existing = duplicate === 'existing'
+            const id = existing ? 2 : 3
+            let error
+            try {
+                list.render([{id, name: 'Bad'}, {id, name: 'Duplicate'}])
+            } catch (failure) {
+                error = failure.message
+            }
+
+            return {
+                retained: parent[retainedAt + 'Child'] === original,
+                error,
+                names: Array.from(parent.children, node => node.textContent),
+            }
+        }, {retainedAt, duplicate})
+
+        const last = retainedAt === 'last'
+        const names = last ? ['First', 'Published'] : ['Published', 'First']
+        assert.deepEqual(result, {retained: true, error: 'Duplicate list key', names})
     })
-
-    assert.deepEqual(result, {retained: true, error: 'Duplicate list key', names: ['First', 'Published']})
-})
+}
 
 test('input, resize and frame requests wait for the scene to restore', async t => {
     const page = await openRuntime(t)

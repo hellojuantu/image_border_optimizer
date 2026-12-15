@@ -1,36 +1,42 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
+const {cartesian} = require('../../../test-support/cartesian.cjs')
 const {openRuntime} = require('../../../test-support/runtime.cjs')
 
-test('moving a keyed input without moveBefore preserves its selection and caret', async t => {
-    const page = await openRuntime(t, '<main></main>')
-    const result = await page.evaluate(async () => {
-        const {createRoot, h} = await import('/index.js')
-        const host = document.querySelector('main')
-        host.moveBefore = undefined
-        const root = createRoot(host)
-        const render = keys => root.render(keys.map(key => h('input', {key})))
-        render(['a', 'b', 'c'])
-        const field = host.firstChild
-        field.value = 'Draft'
-        field.focus()
-        function read(node) {
-            return [node === field, document.activeElement === field, node.value, node.selectionStart, node.selectionEnd]
-        }
+for (const {fieldType, direction} of cartesian({
+    fieldType: ['input', 'textarea'],
+    direction: ['backward', 'forward'],
+})) {
+    test(`moving a keyed ${fieldType} without moveBefore preserves its ${direction} selection and caret`, async t => {
+        const page = await openRuntime(t, '<main></main>')
+        const result = await page.evaluate(async ({fieldType, direction}) => {
+            const {createRoot, h} = await import('/index.js')
+            const host = document.querySelector('main')
+            host.moveBefore = undefined
+            const root = createRoot(host)
+            const render = keys => root.render(keys.map(key => h(fieldType, {key})))
+            render(['a', 'b', 'c'])
+            const field = host.firstChild
+            field.value = 'Draft'
+            field.focus()
+            function read(node) {
+                return [node === field, document.activeElement === field, node.value, node.selectionStart, node.selectionEnd]
+            }
 
-        field.setSelectionRange(1, 4, 'backward')
-        render(['b', 'c', 'a'])
-        const selection = [...read(host.lastChild), field.selectionDirection]
-        field.setSelectionRange(2, 2)
-        render(['a', 'b', 'c'])
-        return [selection, read(host.firstChild)]
+            field.setSelectionRange(1, 4, direction)
+            render(['b', 'c', 'a'])
+            const selection = [...read(host.lastChild), field.selectionDirection]
+            field.setSelectionRange(2, 2)
+            render(['a', 'b', 'c'])
+            return [selection, read(host.firstChild)]
+        }, {fieldType, direction})
+
+        assert.deepEqual(result, [
+            [true, true, 'Draft', 1, 4, direction],
+            [true, true, 'Draft', 2, 2],
+        ])
     })
-
-    assert.deepEqual(result, [
-        [true, true, 'Draft', 1, 4, 'backward'],
-        [true, true, 'Draft', 2, 2],
-    ])
-})
+}
 
 test('an object ref stays with its committed input until a failed keyed transfer succeeds', async t => {
     const page = await openRuntime(t, '<main></main>')

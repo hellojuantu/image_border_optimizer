@@ -1,5 +1,6 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
+const {cartesian} = require('../test-support/cartesian.cjs')
 const {childSlot, GenComponent} = require('@inktack/gen-optimizer')
 const {editor, setGrid} = require('../test-support/editor.cjs')
 
@@ -168,14 +169,28 @@ test('a reentrant child render cannot register two mount handlers', () => {
     assert.equal(mounts, 1)
 })
 
-test('a failed child cleanup is reported after releasing sibling slots', () => {
-    const parent = new GenComponent().buildWith()
-    const first = childSlot(parent, () => new GenComponent())('one')
-    const second = childSlot(parent, () => new GenComponent())('two')
-    first.componentWillUnmount = () => {
-        throw new Error('child cleanup failed')
-    }
+for (const {hook, failing} of cartesian({
+    hook: ['componentWillUnmount', 'onCleanup'],
+    failing: ['first', 'second'],
+})) {
+    test(`a failed ${hook} on the ${failing} child is reported after releasing sibling slots`, () => {
+        const parent = new GenComponent().buildWith()
+        const first = childSlot(parent, () => new GenComponent())('one')
+        const second = childSlot(parent, () => new GenComponent())('two')
+        const fail = () => {
+            throw new Error('child cleanup failed')
+        }
 
-    assert.throws(() => parent.unmount(), /child cleanup failed/)
-    assert.ok(second.signal.aborted)
-})
+        const firstFails = failing === 'first'
+        const child = firstFails ? first : second
+        if (hook === 'componentWillUnmount') {
+            child.componentWillUnmount = fail
+        } else {
+            child.onCleanup(fail)
+        }
+
+        assert.throws(() => parent.unmount(), /child cleanup failed/)
+        assert.ok(first.signal.aborted)
+        assert.ok(second.signal.aborted)
+    })
+}

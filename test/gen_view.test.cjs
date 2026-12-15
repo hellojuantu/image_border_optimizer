@@ -1,27 +1,37 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
+const {cartesian} = require('../test-support/cartesian.cjs')
 const {openRuntime} = require('../test-support/runtime.cjs')
 const {bindView} = require('@inktack/gen-optimizer')
 const {editor, drag, command} = require('../test-support/editor.cjs')
 
-test('a view applies initial and changed fields independently, even when reusing the input object', () => {
-    const writes = []
-    const render = bindView({
-        name: value => writes.push(['name', value]),
-        selected: value => writes.push(['selected', value]),
-    })
+for (const {reuse, selected} of cartesian({
+    reuse: [true, false],
+    selected: [true, false],
+})) {
+    test(`a view applies initial and changed fields independently, reuse=${reuse} selected=${selected}`, () => {
+        const writes = []
+        const render = bindView({
+            name: value => writes.push(['name', value]),
+            selected: value => writes.push(['selected', value]),
+        })
 
-    const values = {name: undefined, selected: false}
-    render(values)
-    render({selected: true})
-    values.name = 'Draft'
-    values.selected = true
-    render(values)
-    render(values)
-    assert.deepEqual(writes, [
-        ['name', undefined], ['selected', false], ['selected', true], ['name', 'Draft'],
-    ])
-})
+        const values = {name: undefined, selected: false}
+        render(values)
+        render({selected: true})
+        const next = reuse ? values : {}
+        next.name = 'Draft'
+        next.selected = selected
+        render(next)
+        render(next)
+        const expected = [['name', undefined], ['selected', false], ['selected', true], ['name', 'Draft']]
+        if (!selected) {
+            expected.push(['selected', false])
+        }
+
+        assert.deepEqual(writes, expected)
+    })
+}
 
 test('selection and locking only write to changed layer fields', async t => {
     const page = await editor(t)

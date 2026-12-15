@@ -1,5 +1,6 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
+const {cartesian} = require('../test-support/cartesian.cjs')
 const {openRuntime} = require('../test-support/runtime.cjs')
 
 test('a boundary reports the committed fallback once and a new key resets its state', async t => {
@@ -163,10 +164,13 @@ test('failed mounts and updates release subscriptions after lifecycle and effect
     assert.deepEqual(events, ['mount', 'update', 'release', 'layout', 'release', 'passive'])
 })
 
-for (const phase of ['render', 'layout', 'passive', 'catch']) {
-    test(`an outer boundary handles a ${phase} error during recovery`, async t => {
+for (const {phase, failure} of cartesian({
+    phase: ['render', 'layout', 'passive', 'catch'],
+    failure: ['mount', 'update'],
+})) {
+    test(`an outer boundary handles a ${phase} error during recovery from a child ${failure} failure`, async t => {
         const page = await openRuntime(t, '<main></main>')
-        const events = await page.evaluate(async phase => {
+        const events = await page.evaluate(async ({phase, failure}) => {
             const {GenComponent, createRoot, h, useEffect, useLayoutEffect} = await import('/index.js')
             const host = document.querySelector('main')
             const root = createRoot(host)
@@ -191,8 +195,12 @@ for (const phase of ['render', 'layout', 'passive', 'catch']) {
                 }
             }
 
-            function Child() {
-                throw new Error('child')
+            function Child({fail}) {
+                if (fail) {
+                    throw new Error('child')
+                }
+
+                return 'ready'
             }
 
             let attempted = false
@@ -213,15 +221,22 @@ for (const phase of ['render', 'layout', 'passive', 'catch']) {
             }
 
             const fallback = h(Fallback)
-            root.render(h(Boundary, {}, h(Boundary, {fallback}, h(Child))))
+            const render = fail => root.render(h(Boundary, {}, h(Boundary, {fallback}, h(Child, {fail}))))
+            if (failure === 'update') {
+                render(false)
+                log.push(host.textContent)
+            }
+
+            render(true)
             await new Promise(resolve => setTimeout(resolve, 0))
             log.push(host.textContent)
             root.unmount()
             log.push(host.childNodes.length)
             return log
-        }, phase)
+        }, {phase, failure})
 
-        assert.deepEqual(events, [phase, 0])
+        const updating = failure === 'update'
+        assert.deepEqual(events, updating ? ['ready', phase, 0] : [phase, 0])
     })
 }
 

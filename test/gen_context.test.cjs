@@ -1,5 +1,6 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
+const {cartesian} = require('../test-support/cartesian.cjs')
 const {openRuntime} = require('../test-support/runtime.cjs')
 
 test('context crosses skipped ancestors and respects nested providers and independent roots', async t => {
@@ -197,28 +198,42 @@ test('directly mounted PureComponent updates when primitive props change', async
     assert.equal(result, '2')
 })
 
-test('context updates skip unmounted children and reach their live siblings', async t => {
-    const page = await openRuntime(t, '<main></main>')
-    const text = await page.evaluate(async () => {
-        const {createContext, createRoot, GenComponent, h, memo, useContext} = await import('/index.js')
-        const host = document.querySelector('main')
-        const root = createRoot(host)
-        const theme = createContext('default')
-        class Notice extends GenComponent {
-            render() {
-                return h('button', {onClick: () => this.unmount()}, 'dismiss')
+for (const {noticeFirst, reader} of cartesian({
+    noticeFirst: [true, false],
+    reader: ['useContext', 'contextType'],
+})) {
+    test(`context skips unmounted children and reaches ${reader} with noticeFirst=${noticeFirst}`, async t => {
+        const page = await openRuntime(t, '<main></main>')
+        const text = await page.evaluate(async ({noticeFirst, reader}) => {
+            const {createContext, createRoot, GenComponent, h, memo, useContext} = await import('/index.js')
+            const host = document.querySelector('main')
+            const root = createRoot(host)
+            const theme = createContext('default')
+            class Notice extends GenComponent {
+                render() {
+                    return h('button', {onClick: () => this.unmount()}, 'dismiss')
+                }
             }
-        }
 
-        const Read = () => useContext(theme)
-        const Panel = memo(() => [h(Notice), h(Read)])
-        root.render(h(theme.Provider, {value: 'light'}, h(Panel)))
-        host.querySelector('button').click()
-        root.render(h(theme.Provider, {value: 'dark'}, h(Panel)))
-        const result = host.textContent
-        root.unmount()
-        return result
+            class Label extends GenComponent {
+                static contextType = theme
+
+                render() {
+                    return this.context
+                }
+            }
+
+            const useHook = reader === 'useContext'
+            const Read = useHook ? () => useContext(theme) : Label
+            const Panel = memo(() => noticeFirst ? [h(Notice), h(Read)] : [h(Read), h(Notice)])
+            root.render(h(theme.Provider, {value: 'light'}, h(Panel)))
+            host.querySelector('button').click()
+            root.render(h(theme.Provider, {value: 'dark'}, h(Panel)))
+            const result = host.textContent
+            root.unmount()
+            return result
+        }, {noticeFirst, reader})
+
+        assert.equal(text, 'dark')
     })
-
-    assert.equal(text, 'dark')
-})
+}

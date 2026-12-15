@@ -1,6 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {openRuntime} = require('../test-support/runtime.cjs')
+const {cartesian} = require('../test-support/cartesian.cjs')
 
 test('only one scene may start, including while the first is restoring', async t => {
     const page = await openRuntime(t)
@@ -167,13 +168,22 @@ test('scene listeners honor capture, once and lifetime for both options and bool
     assert.deepEqual(events, ['capture', 'target', 'bubble', 'capture', 'target'])
 })
 
-test('listeners stop when either the caller or the owner aborts', () => {
-    const {GenScene, GenComponent} = require('@inktack/gen-optimizer')
-    for (const owner of [new GenScene({}), new GenComponent().buildWith()]) {
+for (const {ownerType, abortedAtRegistration} of cartesian({
+    ownerType: ['scene', 'component'],
+    abortedAtRegistration: [false, true],
+})) {
+    test(`${ownerType} listeners respect both lifetimes with caller already aborted=${abortedAtRegistration}`, () => {
+        const {GenScene, GenComponent} = require('@inktack/gen-optimizer')
+        const scene = ownerType === 'scene'
+        const owner = scene ? new GenScene({}) : new GenComponent().buildWith()
         const target = new EventTarget()
         const first = new AbortController()
         const second = new AbortController()
         const seen = []
+        if (abortedAtRegistration) {
+            first.abort()
+        }
+
         owner.listen(target, 'ping', () => seen.push(1), {signal: first.signal})
         owner.listen(target, 'ping', () => seen.push(2), {signal: second.signal})
         target.dispatchEvent(new Event('ping'))
@@ -181,7 +191,7 @@ test('listeners stop when either the caller or the owner aborts', () => {
         target.dispatchEvent(new Event('ping'))
         owner.unmount()
         target.dispatchEvent(new Event('ping'))
-        assert.deepEqual(seen, [1, 2, 2])
+        assert.deepEqual(seen, abortedAtRegistration ? [2, 2] : [1, 2, 2])
         assert.equal(second.signal.aborted, false)
-    }
-})
+    })
+}

@@ -1,43 +1,52 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {openRuntime} = require('../test-support/runtime.cjs')
+const {cartesian} = require('../test-support/cartesian.cjs')
 
-test('uncontrolled fields keep edits across renders and reset to their initial defaults', async t => {
-    const page = await openRuntime(t, '<main></main>')
-    const result = await page.evaluate(async () => {
-        const {createRoot, h} = await import('/index.js')
-        const root = createRoot(document.querySelector('main'))
-        const render = (key, text, checked, value) => root.render(h('form', {key},
-            h('input', {defaultValue: text}),
-            h('input', {type: 'checkbox', defaultChecked: checked}),
-            h('textarea', {defaultValue: text}),
-            h('select', {defaultValue: value}, h('option', {value: 1}, 'One'), h('option', {value: 2}, 'Two'))
-        ))
+for (const {defaultChecked, option} of cartesian({
+    defaultChecked: [true, false],
+    option: [{initial: 2, edited: 1}, {initial: 1, edited: 2}],
+})) {
+    test(`uncontrolled edits and reset with checked=${defaultChecked}, option ${option.initial} to ${option.edited}`, async t => {
+        const page = await openRuntime(t, '<main></main>')
+        const result = await page.evaluate(async ({defaultChecked, option}) => {
+            const {createRoot, h} = await import('/index.js')
+            const root = createRoot(document.querySelector('main'))
+            const render = (key, text, checked, value) => root.render(h('form', {key},
+                h('input', {defaultValue: text}),
+                h('input', {type: 'checkbox', defaultChecked: checked}),
+                h('textarea', {defaultValue: text}),
+                h('select', {defaultValue: value}, h('option', {value: 1}, 'One'), h('option', {value: 2}, 'Two'))
+            ))
 
-        render('a', 'Draft', true, 2)
-        const form = document.querySelector('form')
-        const [name, box, notes, choice] = form.elements
-        const read = ([field, check, area, select]) => [field.value, check.checked, area.value, select.value]
-        const initial = read(form.elements)
-        name.value = 'Edited'
-        box.click()
-        notes.value = 'Typing'
-        choice.value = '1'
-        render('a', 'Ignored', false, 1)
-        const edits = read(form.elements)
-        form.reset()
-        const reset = read(form.elements)
-        render('b', 'New', false, 1)
-        return {initial, edits, reset, fresh: read(document.querySelector('form').elements)}
+            render('a', 'Draft', defaultChecked, option.initial)
+            const form = document.querySelector('form')
+            const [name, box, notes, choice] = form.elements
+            const read = ([field, check, area, select]) => [field.value, check.checked, area.value, select.value]
+            const initial = read(form.elements)
+            name.value = 'Edited'
+            box.click()
+            notes.value = 'Typing'
+            choice.value = String(option.edited)
+            render('a', 'Draft', defaultChecked, option.initial)
+            const retained = read(form.elements)
+            render('a', 'Ignored', !defaultChecked, option.edited)
+            const edits = read(form.elements)
+            form.reset()
+            const reset = read(form.elements)
+            render('b', 'New', !defaultChecked, option.edited)
+            return {initial, retained, edits, reset, fresh: read(document.querySelector('form').elements)}
+        }, {defaultChecked, option})
+
+        assert.deepEqual(result, {
+            initial: ['Draft', defaultChecked, 'Draft', String(option.initial)],
+            retained: ['Edited', !defaultChecked, 'Typing', String(option.edited)],
+            edits: ['Edited', !defaultChecked, 'Typing', String(option.edited)],
+            reset: ['Draft', defaultChecked, 'Draft', String(option.initial)],
+            fresh: ['New', !defaultChecked, 'New', String(option.edited)],
+        })
     })
-
-    assert.deepEqual(result, {
-        initial: ['Draft', true, 'Draft', '2'],
-        edits: ['Edited', false, 'Typing', '1'],
-        reset: ['Draft', true, 'Draft', '2'],
-        fresh: ['New', false, 'New', '1'],
-    })
-})
+}
 
 test('multiple selections restore controlled options and preserve uncontrolled edits', async t => {
     const page = await openRuntime(t, '<main></main>')

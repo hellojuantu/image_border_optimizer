@@ -3,6 +3,7 @@ const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
 const path = require('node:path')
 const {chromium} = require('playwright-core')
+const {cartesian} = require('../../../test-support/cartesian.cjs')
 
 async function openEditor(t) {
     const browser = await chromium.launch({
@@ -63,29 +64,34 @@ async function savedLayers(page) {
     return layers
 }
 
-test('Back restores the live editor and its undo history from the browser cache', async t => {
-    const page = await openEditor(t)
-    await page.keyboard.press('r')
-    await page.mouse.move(330, 200)
-    await page.mouse.down()
-    await page.mouse.move(520, 350, {steps: 4})
-    await page.mouse.up()
-    const rows = page.getByRole('group', {name: 'Canvas objects'})
-    const rectangle = rows.getByRole('button', {name: 'Rectangle', exact: true})
-    await rectangle.waitFor()
-    await navigateBack(page)
-    await rectangle.waitFor()
-    await page.keyboard.press('Control+z')
-    await rectangle.waitFor({state: 'hidden'})
-    await page.getByRole('button', {name: 'Open board'}).waitFor()
-    await page.keyboard.press('Control+Shift+z')
-    await rectangle.waitFor()
-    await page.keyboard.press('Control+a')
-    await page.keyboard.press('ArrowRight')
-    await page.reload()
-    await rectangle.waitFor()
-    assert.deepEqual((await savedLayers(page)).map(layer => layer.x), [331])
-})
+for (const {shape, nudge} of cartesian({
+    shape: [{key: 'r', name: 'Rectangle'}, {key: 'o', name: 'Ellipse'}],
+    nudge: [{key: 'ArrowRight', x: 331}, {key: 'Shift+ArrowLeft', x: 320}],
+})) {
+    test(`Back restores the cached ${shape.name} and undo history before a ${nudge.key} nudge`, async t => {
+        const page = await openEditor(t)
+        await page.keyboard.press(shape.key)
+        await page.mouse.move(330, 200)
+        await page.mouse.down()
+        await page.mouse.move(520, 350, {steps: 4})
+        await page.mouse.up()
+        const rows = page.getByRole('group', {name: 'Canvas objects'})
+        const row = rows.getByRole('button', {name: shape.name, exact: true})
+        await row.waitFor()
+        await navigateBack(page)
+        await row.waitFor()
+        await page.keyboard.press('Control+z')
+        await row.waitFor({state: 'hidden'})
+        await page.getByRole('button', {name: 'Open board'}).waitFor()
+        await page.keyboard.press('Control+Shift+z')
+        await row.waitFor()
+        await page.keyboard.press('Control+a')
+        await page.keyboard.press(nudge.key)
+        await page.reload()
+        await row.waitFor()
+        assert.deepEqual((await savedLayers(page)).map(layer => layer.x), [nudge.x])
+    })
+}
 
 test('Back keeps an unfinished text edit available for completion and undo', async t => {
     const page = await openEditor(t)

@@ -1,6 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {openRuntime} = require('../test-support/runtime.cjs')
+const {cartesian} = require('../test-support/cartesian.cjs')
 
 test('JSX waits for mount, batches state replacement and uses the incoming reducer', async t => {
     const page = await openRuntime(t, '<main></main>')
@@ -134,54 +135,59 @@ test('effects commit in phases, reuse stable refs and clean up even with pending
     ])
 })
 
-test('a failed render cannot publish draft effects or corrupt hook order on retry', async t => {
-    const page = await openRuntime(t, '<main></main>')
-    const log = await page.evaluate(async () => {
-        const {h, createRoot, useState, useEffect, useRef} = await import('/index.js')
-        const events = []
-        const root = createRoot(document.querySelector('main'))
-        function View({mode}) {
-            const [n] = useState(7)
-            if (mode === 'short') {
-                return null
+for (const {effect, index} of cartesian({
+    effect: ['useEffect', 'useLayoutEffect'],
+    index: [1, 0],
+})) {
+    test(`failed renders preserve hook order and discard draft ${effect} at index ${index} on retry`, async t => {
+        const page = await openRuntime(t, '<main></main>')
+        const log = await page.evaluate(async ({effect, index}) => {
+            const {h, createRoot, useState, useRef, [effect]: useCommit} = await import('/index.js')
+            const events = []
+            const root = createRoot(document.querySelector('main'))
+            function View({mode}) {
+                const n = index ? useState(7)[0] : 7
+                if (mode === 'short') {
+                    return null
+                }
+
+                if (mode === 'swap') {
+                    useRef()
+                }
+
+                useCommit(() => {
+                    events.push(mode)
+                }, [mode])
+
+                if (mode === 'fail') {
+                    throw new Error(mode)
+                }
+
+                return h('span', null, n)
             }
 
-            if (mode === 'swap') {
-                useRef()
+            for (const mode of ['initial', 'short', 'swap', 'fail', 'retry']) {
+                try {
+                    root.render(h(View, {mode}))
+                } catch (error) {
+                    events.push(error.message)
+                }
             }
 
-            useEffect(() => {
-                events.push(mode)
-            }, [mode])
-
-            if (mode === 'fail') {
-                throw new Error(mode)
-            }
-
-            return h('span', null, n)
-        }
-
-        for (const mode of ['initial', 'short', 'swap', 'fail', 'retry']) {
+            root.unmount()
             try {
-                root.render(h(View, {mode}))
+                useState(0)
             } catch (error) {
                 events.push(error.message)
             }
-        }
 
-        root.unmount()
-        try {
-            useState(0)
-        } catch (error) {
-            events.push(error.message)
-        }
+            return events
+        }, {effect, index})
 
-        return events
+        assert.deepEqual(log, ['initial', 'Rendered fewer hooks than expected', 'Hook order changed at index ' + index,
+            'fail', 'retry', 'Hooks must run inside a function component'])
     })
-
-    assert.deepEqual(log, ['initial', 'Rendered fewer hooks than expected', 'Hook order changed at index 1',
-        'fail', 'retry', 'Hooks must run inside a function component'])
-})
+}
 
 test('a throwing passive effect cannot prevent immediate root cleanup', async t => {
     const page = await openRuntime(t, '<main></main>')

@@ -1,5 +1,6 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
+const {cartesian} = require('../test-support/cartesian.cjs')
 const {GenComponent} = require('@inktack/gen-optimizer')
 
 test('object patches share a snapshot and explicit props consume queued updates', async () => {
@@ -409,11 +410,19 @@ test('an update requested by a guard sees the next committed state', async () =>
     assert.equal(calls, 2)
 })
 
-test('an equal patch renders by default and runs its callback', async () => {
-    const events = []
-    const item = new GenComponent().buildWith()
-    item.render = () => events.push('render')
-    item.setState({}, () => events.push('callback'))
-    await Promise.resolve()
-    assert.deepEqual(events, ['render', 'callback'])
-})
+for (const {functional, patch} of cartesian({
+    functional: [false, true],
+    patch: [{}, null],
+})) {
+    test(`state callbacks and default rendering with functional=${functional} and patch=${JSON.stringify(patch)}`, async () => {
+        const events = []
+        const item = new GenComponent().buildWith()
+        const previous = item.state
+        item.render = () => events.push('render')
+        item.setState(functional ? () => patch : patch, () => events.push('callback'))
+        await Promise.resolve()
+        const skipped = patch === null
+        assert.equal(item.state === previous, skipped)
+        assert.deepEqual(events, skipped ? ['callback'] : ['render', 'callback'])
+    })
+}

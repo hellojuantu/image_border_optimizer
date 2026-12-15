@@ -1,5 +1,6 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
+const {cartesian} = require('../test-support/cartesian.cjs')
 const {openRuntime} = require('../test-support/runtime.cjs')
 
 test('keyed portals share a target without moving unrelated siblings or losing input focus', async t => {
@@ -137,39 +138,43 @@ test('a failed portal mount leaves unrelated target content intact and can be re
     assert.deepEqual(result, ['failed', 'keep', true, true, 'keepok', true, 'keep'])
 })
 
-test('unmount still owns a replaced portal subtree when a later sibling throws', async t => {
-    const page = await openRuntime(t, '<main></main><aside>left</aside><aside>right</aside>')
-    const result = await page.evaluate(async () => {
-        const {h, createRoot, createPortal, createRef} = await import('/index.js')
-        const [left, right] = document.querySelectorAll('aside')
-        const events = []
-        function Peer({fail}) {
-            if (fail) {
-                throw new Error('peer')
+for (const {destination, keyed} of cartesian({
+    destination: ['left', 'right'],
+    keyed: [false, true],
+})) {
+    test(`unmount releases a replaced portal after a sibling throws, target=${destination} keyed=${keyed}`, async t => {
+        const page = await openRuntime(t, '<main></main><aside>left</aside><aside>right</aside>')
+        const result = await page.evaluate(async ({destination, keyed}) => {
+            const {h, createRoot, createPortal, createRef} = await import('/index.js')
+            const [left, right] = document.querySelectorAll('aside')
+            const events = []
+            function Peer({fail}) {
+                if (fail) {
+                    throw new Error('peer')
+                }
+
+                return 'ready'
             }
 
-            return 'ready'
-        }
-
-        for (const target of [left, right]) {
             const root = createRoot(document.querySelector('main'))
             const ref = createRef()
-            root.render([createPortal('old', left), h(Peer)])
+            const key = keyed ? 'panel' : undefined
+            const target = {left, right}[destination]
+            root.render([createPortal('old', left, key), h(Peer)])
             try {
-                root.render([createPortal(h('button', {ref}, 'new'), target), h(Peer, {fail: true})])
+                root.render([createPortal(h('button', {ref}, 'new'), target, key), h(Peer, {fail: true})])
             } catch (error) {
                 events.push(error.message)
             }
 
             root.unmount()
-            events.push(target.textContent, ref.current === null)
-        }
+            events.push(left.textContent, right.textContent, ref.current === null)
+            return events
+        }, {destination, keyed})
 
-        return events
+        assert.deepEqual(result, ['peer', 'left', 'right', true])
     })
-
-    assert.deepEqual(result, ['peer', 'left', true, 'peer', 'right', true])
-})
+}
 
 test('a portal before its parent in the document still receives new props before queued state', async t => {
     const page = await openRuntime(t, '<aside></aside><main></main>')

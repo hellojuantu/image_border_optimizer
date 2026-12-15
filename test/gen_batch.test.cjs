@@ -1,5 +1,6 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
+const {cartesian} = require('../test-support/cartesian.cjs')
 const {openRuntime} = require('../test-support/runtime.cjs')
 
 test('sibling hooks see the whole commit and callback updates wait for the next batch', async t => {
@@ -48,18 +49,31 @@ test('sibling hooks see the whole commit and callback updates wait for the next 
     ])
 })
 
-test('functional updaters receive the instance and incoming props', async () => {
-    const {GenComponent} = require('@inktack/gen-optimizer')
-    const counter = new GenComponent().buildWith({step: 1})
-    counter.setState(function (_state, props) {
-        return {receiver: this === counter, previous: this?.props?.step, next: props.step}
-    })
+for (const {flush, repaint} of cartesian({
+    flush: ['buildWith', 'microtask'],
+    repaint: [true, false],
+})) {
+    test(`functional updaters receive the instance and incoming props with ${flush} and repaint=${repaint}`, async () => {
+        const {GenComponent} = require('@inktack/gen-optimizer')
+        const counter = new GenComponent().buildWith({step: 1})
+        let renders = 0
+        counter.render = () => renders++
+        counter.shouldComponentUpdate = () => repaint
+        counter.setState(function (_state, props) {
+            return {receiver: this === counter, previous: this?.props?.step, next: props.step}
+        })
 
-    counter.buildWith({step: 2})
-    await Promise.resolve()
-    assert.deepEqual(counter.state, {receiver: true, previous: 1, next: 2})
-    counter.unmount()
-})
+        const explicit = flush === 'buildWith'
+        if (explicit) {
+            counter.buildWith({step: 2})
+        }
+
+        await Promise.resolve()
+        assert.deepEqual(counter.state, {receiver: true, previous: 1, next: explicit ? 2 : 1})
+        assert.equal(renders, Number(repaint))
+        counter.unmount()
+    })
+}
 
 test('destroy during blur stops remaining key releases', async t => {
     const page = await openRuntime(t)

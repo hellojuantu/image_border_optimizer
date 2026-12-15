@@ -1,5 +1,6 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
+const {cartesian} = require('../test-support/cartesian.cjs')
 const {openRuntime} = require('../test-support/runtime.cjs')
 
 function openPage(t) {
@@ -58,17 +59,31 @@ test('resizing only changes the canvas unless a wrapper is supplied', async t =>
     assert.deepEqual(sizes, [['', ''], ['100px', '50px'], ['30px', '20px']])
 })
 
-test('a detached canvas can be sized before insertion', async t => {
-    const page = await openPage(t)
-    const size = await page.evaluate(async () => {
-        const {GenOptimizer} = await import('/index.js')
-        const canvas = document.createElement('canvas')
-        new GenOptimizer(canvas).updateCanvasHW(40, 60)
-        return [canvas.width, canvas.height]
-    })
+for (const {wrapped, resolution} of cartesian({
+    wrapped: [false, true],
+    resolution: [{ratio: 1, pixels: [60, 40]}, {ratio: 1.33, pixels: [80, 53]}],
+})) {
+    test(`a detached canvas can be sized before insertion with wrapped=${wrapped} and ratio=${resolution.ratio}`, async t => {
+        const page = await openPage(t)
+        const size = await page.evaluate(async ({wrapped, ratio}) => {
+            const {GenOptimizer} = await import('/index.js')
+            const canvas = document.createElement('canvas')
+            const wrapper = document.createElement('div')
+            const options = wrapped ? {wrapper} : {}
+            if (ratio !== 1) {
+                options.pixelRatio = () => ratio
+            }
 
-    assert.deepEqual(size, [60, 40])
-})
+            new GenOptimizer(canvas, options).updateCanvasHW(40, 60)
+            const css = node => [node.style.width, node.style.height]
+            return {pixels: [canvas.width, canvas.height], canvas: css(canvas), wrapper: css(wrapper)}
+        }, {wrapped, ratio: resolution.ratio})
+
+        assert.deepEqual(size.pixels, resolution.pixels)
+        assert.deepEqual(size.canvas, ['60px', '40px'])
+        assert.deepEqual(size.wrapper, wrapped ? ['60px', '40px'] : ['', ''])
+    })
+}
 
 test('a full-page editor can opt into window shortcuts without intercepting input', async t => {
     const page = await openPage(t)

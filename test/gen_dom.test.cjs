@@ -1,5 +1,6 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
+const {cartesian} = require('../test-support/cartesian.cjs')
 const {openRuntime} = require('../test-support/runtime.cjs')
 
 test('a root owns its content and updates text, styles and attributes only when changed', async t => {
@@ -98,22 +99,29 @@ test('detached nodes lose their handlers on removal, replacement and unmount', a
     assert.deepEqual(result, {log: ['initial', 'updated'], empty: true})
 })
 
-test('controlled form fields follow the render value after user edits', async t => {
-    const page = await openRuntime(t, '<main></main>')
-    const result = await page.evaluate(async () => {
-        const {createRoot, h} = await import('/index.js')
-        const root = createRoot(document.querySelector('main'))
-        const render = () => root.render([h('input', {value: 42}), h('input', {type: 'checkbox', checked: true})])
-        render()
-        const [field, box] = document.querySelectorAll('input')
-        field.value = '100'
-        box.click()
-        render()
-        return [field.value, box.checked]
-    })
+for (const {value, checked} of cartesian({
+    value: [42, 0],
+    checked: [true, false],
+})) {
+    test(`controlled fields restore value=${value} and checked=${checked} after user edits`, async t => {
+        const page = await openRuntime(t, '<main></main>')
+        const result = await page.evaluate(async ({value, checked}) => {
+            const {createRoot, h} = await import('/index.js')
+            const root = createRoot(document.querySelector('main'))
+            const render = () => root.render([h('input', {value}), h('input', {type: 'checkbox', checked})])
+            render()
+            const [field, box] = document.querySelectorAll('input')
+            field.value = '100'
+            box.click()
+            const edited = [field.value, box.checked]
+            render()
+            return {edited, restored: [field.value, box.checked]}
+        }, {value, checked})
 
-    assert.deepEqual(result, ['42', true])
-})
+        assert.deepEqual(result.edited, ['100', !checked])
+        assert.deepEqual(result.restored, [String(value), checked])
+    })
+}
 
 test('mixed text nodes and numeric keys keep distinct positions during edits', async t => {
     const page = await openRuntime(t, '<main></main>')
