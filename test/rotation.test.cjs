@@ -114,3 +114,51 @@ for (const {endX, direction} of cartesian({
         assert.ok(await bluePixels() > 500)
     })
 }
+
+for (const {height, dx} of cartesian({
+    height: [38, 40],
+    dx: [30, -30],
+})) {
+    test(`rotation handle clears the vertical arrow focus [height=${height}, dx=${dx}]`, async t => {
+        const page = await editor(t)
+        const bottom = 220 + height / 2
+        await page.keyboard.press('r')
+        await drag(page, [420, 220 - height / 2], [580, bottom])
+        await page.keyboard.press('a')
+        await page.keyboard.down('Shift')
+        await drag(page, [500, bottom + 5], [500, 490])
+        await page.keyboard.up('Shift')
+        await page.mouse.move(500, bottom + 5 - 48)
+        assert.equal(await page.locator('#id-canvas').evaluate(canvas => canvas.style.cursor), 'grab')
+        await drag(page, [500, 220], [500 + dx, 220])
+        const [arrow] = await layers(page)
+        assert.equal(arrow.fromBinding.x, 0.5 + dx / 160)
+        assert.deepEqual([arrow.toX, arrow.toY], [500, 490])
+    })
+}
+
+for (const {width, dx} of cartesian({
+    width: [160, 180],
+    dx: [25, -25],
+})) {
+    test(`coincident arrow endpoints retain both bindings when rotation has no direction [width=${width}, dx=${dx}]`, async t => {
+        const page = await editor(t)
+        for (const y of [170, 410]) {
+            await page.keyboard.press('r')
+            await drag(page, [500 - width / 2, y], [500 + width / 2, y + 100])
+        }
+
+        await page.keyboard.press('a')
+        await page.keyboard.down('Shift')
+        await drag(page, [500, 275], [500, 405])
+        await page.keyboard.up('Shift')
+        const [original] = await layers(page)
+        await page.keyboard.press('Escape')
+        await drag(page, [435, 410], [435, 170])
+        await page.locator('.canvas-objects button').first().press('Space')
+        await drag(page, [500, 195], [500 + dx, 220])
+        await page.mouse.click(850, 400)
+        await drag(page, [435, 170], [435, 410])
+        assert.deepEqual((await layers(page))[0], original)
+    })
+}

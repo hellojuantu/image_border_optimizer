@@ -444,10 +444,10 @@ export default class Selection {
     }
 
     startMove(x, y) {
-        const offsets = Array.from(this.items, shape => [shape, shape.x - x, shape.y - y])
+        const moves = Array.from(this.items, shape => shape.startDrag(x, y, this.items))
         return (nx, ny) => {
-            for (const [shape, dx, dy] of offsets) {
-                shape.moveTo(nx + dx, ny + dy, this.items)
+            for (const move of moves) {
+                move(nx, ny)
             }
         }
     }
@@ -506,6 +506,10 @@ export default class Selection {
 
         groups.forEach(({members, start}, index) => {
             const delta = targets[index] - start
+            if (Math.abs(delta) < 1e-9) {
+                return
+            }
+
             for (const shape of members) {
                 shape.moveTo(shape.x + (axis === 'x' ? delta : 0), shape.y + (axis === 'y' ? delta : 0), this.items)
             }

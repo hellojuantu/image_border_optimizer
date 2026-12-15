@@ -1,6 +1,6 @@
 import {config} from '../config/config'
 import {pickBinding, focusPoint, resolveEndpoints, drawTarget, radiusAt} from './connector'
-import {drawLabel, labelBackdrop, labelLayout} from './shape_label'
+import {drawLabel, labelBackdrop, labelInkBounds, labelLayout} from './shape_label'
 import {routeArrow} from './arrow_route'
 import ArrowHandle from './arrow_handle'
 import GenLine from './gen_line'
@@ -71,16 +71,21 @@ export default class GenArrow extends GenLine {
         super.idle()
     }
 
-    moveTo(x, y, moving) {
-        if (!moving?.has(this.fromBinding?.target)) {
-            this.fromBinding = null
+    startDrag(x, y, moving) {
+        const {fromX, fromY, toX, toY, fromBinding, toBinding} = this
+        const original = {fromX, fromY, toX, toY, fromBinding, toBinding}
+        return (nx, ny) => this.translate(nx - x, ny - y, original, moving)
+    }
+
+    translate(dx, dy, original, moving) {
+        const stationary = Math.abs(dx) < 1e-9 && Math.abs(dy) < 1e-9
+        for (const key of ['fromBinding', 'toBinding']) {
+            const binding = original[key]
+            const keep = stationary || moving?.has(binding?.target)
+            this[key] = keep ? binding : null
         }
 
-        if (!moving?.has(this.toBinding?.target)) {
-            this.toBinding = null
-        }
-
-        super.moveTo(x, y)
+        super.translate(dx, dy, original)
     }
 
     update() {
@@ -152,6 +157,23 @@ export default class GenArrow extends GenLine {
 
     labelBounds() {
         return this.label && labelBackdrop(labelLayout(this, this.label))
+    }
+
+    outside({left, right, top, bottom}) {
+        if (this.candidate || this.editingLayout) {
+            return false
+        }
+
+        const radius = this.border / 2
+        for (const [x1, y1, x2, y2] of this.segments()) {
+            if (Math.max(x1, x2) + radius >= left && Math.min(x1, x2) - radius <= right
+                && Math.max(y1, y2) + radius >= top && Math.min(y1, y2) - radius <= bottom) {
+                return false
+            }
+        }
+
+        const ink = this.label && labelInkBounds(this)
+        return !ink || ink.x + ink.w < left || ink.x > right || ink.y + ink.h < top || ink.y > bottom
     }
 
     pointInShapeFrame(x, y) {

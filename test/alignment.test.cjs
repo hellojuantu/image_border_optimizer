@@ -107,3 +107,30 @@ for (const {width, last} of cartesian({
         assert.deepEqual(await positions(page), [[left, 100], [left, 100], [left, 100]])
     })
 }
+
+for (const {action, direction} of cartesian({
+    action: ['Align left', 'Distribute horizontally'],
+    direction: ['right', 'left'],
+})) {
+    test(`a stationary arrow retains its external bindings after ${action} [${direction}]`, async t => {
+        const page = await editor(t)
+        await rectangles(page, [[300, 160, 100, 80], [700, 160, 100, 80], [860, 330, 60, 80], [950, 450, 50, 80]])
+        await page.keyboard.press('a')
+        const [start, end] = direction === 'right' ? [405, 695] : [695, 405]
+        await drag(page, [start, 200], [end, 200])
+        const rows = page.locator('.canvas-objects button')
+        await rows.nth(1).press('Shift+Space')
+        await rows.nth(2).press('Shift+Space')
+        const [original] = (await boardPanel(page)).layers
+        assert.ok(original.fromBinding && original.toBinding)
+        await button(page, action).click()
+        const [arrow, , middle] = (await boardPanel(page)).layers
+        assert.notEqual(middle.x, 860)
+        assert.deepEqual(arrow, original)
+        await page.reload()
+        await rows.nth(4).waitFor()
+        await drag(page, [750, 160], [750, 260])
+        const [moved] = (await boardPanel(page)).layers
+        assert.ok(Math.max(moved.fromY, moved.toY) > 250)
+    })
+}

@@ -48,13 +48,15 @@ export default class GenLine extends GenShape {
         return this.constructor.configAttribute()
     }
 
-    moveTo(x, y) {
-        const dx = x - this.x
-        const dy = y - this.y
-        this.fromX += dx
-        this.fromY += dy
-        this.toX += dx
-        this.toY += dy
+    moveTo(x, y, moving) {
+        this.translate(x - this.x, y - this.y, this, moving)
+    }
+
+    translate(dx, dy, original) {
+        this.fromX = original.fromX + dx
+        this.fromY = original.fromY + dy
+        this.toX = original.toX + dx
+        this.toY = original.toY + dy
         this.update()
     }
 

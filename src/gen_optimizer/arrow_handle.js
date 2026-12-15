@@ -26,7 +26,13 @@ export default class ArrowHandle extends GenDragger {
         const start = (px, py) => {
             const point = position()
             arrow.dragHandle = this
+            let moved = false
             return (x, y, constrained, fixed, skip) => {
+                if (!moved && x === px && y === py) {
+                    return false
+                }
+
+                moved = true
                 arrow.dragEndpoint(end, point.x + x - px, point.y + y - py, {skip, fixed, constrained, focus})
             }
         }
@@ -40,11 +46,6 @@ export default class ArrowHandle extends GenDragger {
 
     get radius() {
         return 1000 / config.zoom.value
-    }
-
-    contains(x, y) {
-        const point = this.position()
-        return point && Math.hypot(x - point.x, y - point.y) <= this.radius
     }
 
     draw(context) {

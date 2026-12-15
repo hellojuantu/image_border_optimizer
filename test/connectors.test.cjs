@@ -235,3 +235,103 @@ for (const {short, elbow} of cartesian({
         ])
     })
 }
+
+for (const {snap, direction} of cartesian({
+    snap: [true, false],
+    direction: ['left', 'right'],
+})) {
+    test(`returning an arrow to its drag origin keeps both bindings [snap=${snap}, ${direction}]`, async t => {
+        const page = await editor(t)
+        const [from, to] = direction === 'right' ? [350, 750] : [750, 350]
+        await connect(page, [from, 200], [to, 200])
+        const [original] = (await boardPanel(page)).layers
+        assert.ok(original.fromBinding && original.toBinding)
+        await page.mouse.move(550, 200)
+        await page.mouse.down()
+        await page.mouse.move(580, 310)
+        if (snap) {
+            await page.keyboard.down('Control')
+            await page.mouse.move(553, 205)
+        } else {
+            await page.mouse.move(550, 200)
+        }
+
+        await page.mouse.up()
+        if (snap) {
+            await page.keyboard.up('Control')
+        }
+
+        assert.deepEqual((await boardPanel(page)).layers[0], original)
+        await drag(page, [550, 200], [550, 300])
+        const [moved] = (await boardPanel(page)).layers
+        assert.deepEqual([moved.fromY, moved.toY], [300, 300])
+        assert.equal(moved.fromBinding, undefined)
+        assert.equal(moved.toBinding, undefined)
+    })
+}
+
+for (const {bound, delta: [dx, dy]} of cartesian({
+    bound: ['from', 'to'],
+    delta: [[100, 0], [0, 100]],
+})) {
+    test(`group drag translates a free endpoint once when move and release share a frame [${bound}, ${dx}, ${dy}]`, async t => {
+        const page = await editor(t)
+        await draw(page, 'r', [300, 160], [400, 240])
+        const [from, to] = bound === 'from' ? [405, 695] : [695, 405]
+        await draw(page, 'a', [from, 200], [to, 200])
+        await page.keyboard.press('Control+a')
+        await page.keyboard.press('Control+g')
+        await page.mouse.move(550, 200)
+        await page.mouse.down()
+        await page.locator('#id-canvas').evaluate((canvas, {dx, dy}) => {
+            for (const [type, fraction] of [['pointermove', 0.7], ['pointerup', 1]]) {
+                canvas.dispatchEvent(new PointerEvent(type, {
+                    pointerId: 1,
+                    pointerType: 'mouse',
+                    isPrimary: true,
+                    bubbles: true,
+                    buttons: type === 'pointerup' ? 0 : 1,
+                    clientX: 550 + dx * fraction,
+                    clientY: 200 + dy * fraction,
+                }))
+            }
+        }, {dx, dy})
+
+        await page.mouse.up()
+        const [arrow, rect] = (await boardPanel(page)).layers
+        assert.equal(arrow[bound + 'Binding'].nodeId, rect.nodeId)
+        const free = bound === 'from' ? 'to' : 'from'
+        assert.deepEqual([rect.x, rect.y], [300 + dx, 160 + dy])
+        assert.deepEqual([arrow[bound + 'X'], arrow[bound + 'Y']], [406 + dx, 200 + dy])
+        assert.deepEqual([arrow[free + 'X'], arrow[free + 'Y']], [695 + dx, 200 + dy])
+    })
+}
+
+for (const {route, gap} of cartesian({route: ['Elbow', 'Loopback'], gap: [6, 12]})) {
+    test(`${route} stays between close facing edges and recovers on separation [gap=${gap}]`, async t => {
+        const page = await editor(t)
+        await connect(page, [405, 200], [695, 200], route)
+        const [original] = (await boardPanel(page)).layers
+        await drag(page, [750, 160], [450 + gap, 160])
+        const [near] = (await boardPanel(page)).layers
+        assert.ok(400 < near.fromX && near.fromX < near.toX && near.toX < 400 + gap)
+        assert.deepEqual(near.fromBinding, original.fromBinding)
+        assert.deepEqual(near.toBinding, original.toBinding)
+        await page.reload()
+        await page.locator('.canvas-objects button').nth(2).waitFor()
+        assert.deepEqual((await boardPanel(page)).layers[0], near)
+        await verifyInk(page, [[Math.floor(near.fromX), 200]], [[350, 200], [420, 200]])
+        await drag(page, [450 + gap, 160], [750, 160])
+        assert.deepEqual((await boardPanel(page)).layers[0], original)
+    })
+}
+
+for (const {route, offset} of cartesian({route: ['Elbow', 'Loopback'], offset: [-1, 1]})) {
+    test(`${route} keeps both arrow wings visible near vertical alignment [dx=${offset}]`, async t => {
+        const page = await editor(t)
+        await connect(page, [405, 200], [695, 200], route)
+        await drag(page, [750, 160], [462 + offset, 360])
+        const tip = 406 + offset
+        await verifyInk(page, [[tip - 10, 394], [tip - 10, 405]], [[tip - 10, 390], [tip - 10, 410]])
+    })
+}

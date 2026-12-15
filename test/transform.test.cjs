@@ -205,3 +205,48 @@ for (const {endpoint, releaseY} of cartesian({
         assert.deepEqual([line.fromX, line.fromY, line.toX, line.toY], expected)
     })
 }
+
+for (const {height, count} of cartesian({
+    height: [4, 6],
+    count: [1, 2],
+})) {
+    test(`overlapping corner handles resize from the nearest corner [${height}px, ${count} boxes]`, async t => {
+        const page = await editor(t)
+        const xs = [400, 560].slice(0, count)
+        for (const x of xs) {
+            await page.keyboard.press('r')
+            await drag(page, [x, 200], [x + 80, 200 + height])
+        }
+
+        await page.keyboard.press('Control+a')
+        const right = xs.at(-1) + 80
+        await drag(page, [right, 200 + height], [right, 224 + height])
+        const {layers} = await boardPanel(page)
+        assert.deepEqual(layers.reverse().map(({x, y, w, h}) => [x, y, w, h]), xs.map(x => [x, 200, 80, height + 24]))
+    })
+}
+
+for (const {tool, span} of cartesian({
+    tool: ['l', 'a'],
+    span: [5, 6, 10],
+})) {
+    test(`overlapping endpoint handles move only the tip and retain the tail binding [${tool}, ${span}px]`, async t => {
+        const page = await editor(t)
+        for (const x of [300, 396 + span]) {
+            await page.keyboard.press('r')
+            await drag(page, [x, 180], [x + 100, 300])
+        }
+
+        await page.keyboard.press(tool)
+        await drag(page, [398 + span, 240], [398, 240])
+        const [before] = (await boardPanel(page)).layers
+        if (tool === 'a') {
+            assert.notEqual(before.fromBinding.nodeId, before.toBinding.nodeId)
+        }
+
+        await drag(page, [398, 240], [340, 240])
+        const [after] = (await boardPanel(page)).layers
+        assert.deepEqual([after.fromX, after.toX], [398 + span, 340])
+        assert.deepEqual(after.fromBinding, before.fromBinding)
+    })
+}

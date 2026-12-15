@@ -14,12 +14,13 @@ import {layers} from '../scene/layers'
 import {config} from '../config/config'
 import GenImage from '../gen_optimizer/gen_image'
 import {snapAngle} from '../gen_optimizer/gen_line'
+import {nearestHandle} from '../gen_optimizer/gen_dragger'
 
-export function belowDragThreshold(origin, point, axisLocked) {
+export function belowDragThreshold(origin, point, axisLocked, threshold = 10) {
     const dx = Math.abs(point.clientX - origin.clientX)
     const dy = Math.abs(point.clientY - origin.clientY)
     const distance = axisLocked ? Math.max(dx, dy) : Math.hypot(dx, dy)
-    return distance < 10
+    return distance < threshold
 }
 
 function constrainedEnd(shape, {x, y}, nx, ny) {
@@ -164,8 +165,12 @@ export default class ShapeControls extends GenControls {
             return this.rotation
         }
 
-        const singleBox = this.single && !this.single.segments
-        return new RotationHandle(singleBox ? this.single : this.selection.bounds())
+        const single = this.single
+        if (single?.segments) {
+            return single.hasPreview ? new RotationHandle(this.selection.bounds(), single.draggers) : null
+        }
+
+        return new RotationHandle(single ?? this.selection.bounds())
     }
 
     hitTest(x, y, additive = false) {
@@ -185,14 +190,14 @@ export default class ShapeControls extends GenControls {
 
         if (this.single && !this.single.locked) {
             const point = localPoint(this.single, x, y)
-            const handle = this.single.draggers.find(dragger => dragger.contains(point.x, point.y))
+            const handle = nearestHandle(this.single.draggers, point.x, point.y)
             if (handle) {
                 return {shape: this.single, target: handle}
             }
         }
 
         if (this.selection.items.size > 1 && !this.selection.hasLocked) {
-            const corner = resizeHandles(this.selection.bounds()).find(handle => handle.contains(x, y))
+            const corner = nearestHandle(resizeHandles(this.selection.bounds()), x, y)
             if (corner) {
                 return {target: corner}
             }
@@ -357,7 +362,8 @@ export default class ShapeControls extends GenControls {
                     }
                 }
 
-                if (!dragged && nx === x && ny === y) {
+                const shiftClick = event.shiftKey && belowDragThreshold(event, point, shift, 3)
+                if (!dragged && (shiftClick || (nx === x && ny === y))) {
                     return false
                 }
 
@@ -408,12 +414,14 @@ export default class ShapeControls extends GenControls {
 
     startMarquee(x, y, event, {throughLock = false} = {}) {
         const additive = event.shiftKey
+        const target = throughLock ? null : this.pointInShape(x, y)
+        const onLock = throughLock || target?.locked
         const selection = this.selection.startMarquee(x, y, additive)
         this.showProperties()
         return {
             marquee: true,
             move: (nx, ny, shift, _alt, _snap, point) => {
-                if (throughLock && additive && !this.marquee && belowDragThreshold(event, point)) {
+                if (onLock && !this.marquee && belowDragThreshold(event, point)) {
                     return false
                 }
 
@@ -427,11 +435,8 @@ export default class ShapeControls extends GenControls {
                     selection.cancel()
                 } else if (!this.marquee && throughLock) {
                     this.clickSelection(x, y, event)
-                } else if (!this.marquee && !additive) {
-                    const shape = this.pointInShape(x, y)
-                    if (shape?.locked) {
-                        this.selection.select(shape)
-                    }
+                } else if (!this.marquee && !additive && target?.locked) {
+                    this.selection.select(target)
                 }
 
                 this.marquee = null
@@ -462,7 +467,7 @@ export default class ShapeControls extends GenControls {
 
         if (hit) {
             const endpoint = hit.shape?.segments && hit.target !== hit.shape
-            if (altKey && !additive && !ctrlKey && !metaKey && hit.shape && !endpoint) {
+            if (altKey && !additive && !ctrlKey && !metaKey && !endpoint && !(hit.target instanceof RotationHandle)) {
                 const next = this.cycleTarget(x, y)
                 if (next) {
                     return this.cycleOrDrag(hit, event, next, () => this.startHit(hit, x, y, event))
@@ -663,7 +668,7 @@ export default class ShapeControls extends GenControls {
 
             const key = event.key.toLowerCase()
             if (this.crop && (directions[event.key] || key === 'delete' || key === 'backspace'
-                || ((event.metaKey || event.ctrlKey) && ['a', 'c', 'd', 'g', 's', 'v', 'x', 'y', 'z'].includes(key)))) {
+                || ((event.metaKey || event.ctrlKey) && ['a', 'c', 'd', 'g', 'v', 'x', 'y', 'z'].includes(key)))) {
                 this.finishCrop(true)
             }
 

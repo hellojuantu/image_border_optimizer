@@ -5,6 +5,10 @@ import {config} from '../config/config'
 function rotate(before, cx, cy, delta) {
     for (const [shape, original] of before) {
         if (shape.segments) {
+            if (original.fromX === original.toX && original.fromY === original.toY) {
+                continue
+            }
+
             for (const end of ['from', 'to']) {
                 const binding = original[end + 'Binding']
                 const point = rotatePoint(original[end + 'X'], original[end + 'Y'], cx, cy, delta)
@@ -31,10 +35,12 @@ function rotate(before, cx, cy, delta) {
 }
 
 export default class RotationHandle extends GenDragger {
-    constructor({x, y, w, h, angle = 0}) {
+    constructor({x, y, w, h, angle = 0}, handles = []) {
         const frame = {x, y, w, h, angle}
         const cx = x + w / 2, cy = y + h / 2
-        const position = () => worldPoint(frame, cx, y - 2400 / config.zoom.value)
+        let offset = 24
+        const top = () => y - offset * 100 / config.zoom.value
+        const position = () => worldPoint(frame, cx, top())
         const start = (px, py, before) => {
             const initial = Math.atan2(py - cy, px - cx)
             return (nx, ny, shift) => {
@@ -50,6 +56,9 @@ export default class RotationHandle extends GenDragger {
         }
 
         super(position, start, 'grab')
+        while (handles.some(handle => handle.distanceTo(cx, top()) <= handle.radius + this.radius)) {
+            offset += 24
+        }
     }
 
     draw(context) {

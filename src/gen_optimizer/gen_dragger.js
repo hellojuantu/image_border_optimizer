@@ -1,5 +1,19 @@
 import {config} from '../config/config'
 
+export function nearestHandle(handles, x, y) {
+    let nearest
+    let distance = Infinity
+    for (const handle of handles) {
+        const next = handle.distanceTo(x, y)
+        if (next <= handle.radius && next < distance) {
+            nearest = handle
+            distance = next
+        }
+    }
+
+    return nearest
+}
+
 export default class GenDragger {
     constructor(position, startDrag, cursor = 'crosshair') {
         this.position = position
@@ -15,9 +29,13 @@ export default class GenDragger {
         return 600 / config.zoom.value
     }
 
-    contains(x, y) {
+    distanceTo(x, y) {
         const center = this.position()
-        return Math.hypot(x - center.x, y - center.y) <= this.radius
+        return center ? Math.hypot(x - center.x, y - center.y) : Infinity
+    }
+
+    contains(x, y) {
+        return this.distanceTo(x, y) <= this.radius
     }
 
     draw(context) {

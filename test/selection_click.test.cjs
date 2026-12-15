@@ -284,3 +284,75 @@ for (const {hit, wobble} of cartesian({hit: overlapPoints, wobble: [[2, 0], [0, 
         assert.deepEqual(layers.map(shape => shape.y), [210, 180])
     })
 }
+
+for (const {key, dx} of cartesian({key: ['Alt', 'Shift'], dx: [1, -2]})) {
+    test(`releasing ${key} before the mouse preserves a bound arrow after ${dx}px of jitter`, async t => {
+        const page = await editor(t)
+        await page.keyboard.press('r')
+        await drag(page, [300, 160], [400, 240])
+        await page.keyboard.press('r')
+        await drag(page, [700, 160], [800, 240])
+        await page.keyboard.press('d')
+        await drag(page, [480, 320], [620, 420])
+        await page.keyboard.press('a')
+        await drag(page, [350, 200], [750, 200])
+        const before = (await boardPanel(page)).layers
+        assert.ok(before[0].fromBinding && before[0].toBinding)
+        await page.keyboard.down(key)
+        if (key === 'Shift') {
+            await page.mouse.click(550, 320)
+            assert.deepEqual(await selected(page), ['Arrow', 'Diamond'])
+        }
+
+        await page.mouse.move(550, 200)
+        await page.mouse.down()
+        await page.mouse.move(550 + dx, 200)
+        await page.keyboard.up(key)
+        await page.mouse.up()
+        assert.deepEqual(await selected(page), key === 'Alt' ? ['Arrow'] : ['Diamond'])
+        assert.deepEqual((await boardPanel(page)).layers, before)
+    })
+}
+
+for (const {hit, delta} of cartesian({hit: [[679, 299], [678, 298]], delta: [3, 7]})) {
+    test(`Alt cycles at a group corner without resizing the group [hit=${hit}, delta=${delta}]`, async t => {
+        const page = await editor(t)
+        await page.keyboard.press('r')
+        await page.getByRole('button', {name: 'Fill Sky'}).click()
+        await drag(page, [300, 160], [500, 300])
+        await page.keyboard.press('r')
+        await drag(page, [540, 160], [680, 300])
+        await page.keyboard.press('Control+a')
+        await page.keyboard.press('Control+g')
+        await page.keyboard.press('o')
+        await drag(page, [570, 210], [790, 390])
+        await page.mouse.click(400, 200)
+        const before = (await boardPanel(page)).layers
+        await page.keyboard.down('Alt')
+        await drag(page, hit, [hit[0] + delta, hit[1] + delta], 1)
+        await page.keyboard.up('Alt')
+        assert.deepEqual(await selected(page), ['Ellipse'])
+        assert.deepEqual((await boardPanel(page)).layers, before)
+    })
+}
+
+for (const {key, hit} of cartesian({
+    key: ['Control', 'Meta'],
+    hit: [{x: 430, name: 'Rectangle'}, {x: 500, name: 'Ellipse'}],
+})) {
+    test(`jitter on a locked layer keeps click selection with and without ${key} [${hit.name}]`, async t => {
+        const page = await overlapping(t)
+        await page.keyboard.press('Control+Shift+l')
+        await page.keyboard.press('Escape')
+        await drag(page, [hit.x, 250], [hit.x + 1, 250], 1)
+        assert.deepEqual(await selected(page), [hit.name])
+        await page.keyboard.press('Escape')
+        await page.keyboard.down(key)
+        await drag(page, [hit.x, 250], [hit.x + 9, 250], 1)
+        await page.keyboard.up(key)
+        assert.deepEqual(await selected(page), [hit.name])
+        await page.keyboard.press('Escape')
+        await drag(page, [hit.x, 250], [hit.x + 10, 250], 1)
+        assert.deepEqual(await selected(page), [])
+    })
+}

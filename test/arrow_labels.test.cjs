@@ -85,3 +85,48 @@ for (const {axis, direction} of cartesian({
         assert.ok(Math.abs(x - cx) < 1 && Math.abs(y - cy) < 1)
     })
 }
+
+for (const {part, direction} of cartesian({
+    part: ['wing', 'label'],
+    direction: ['forward', 'reverse'],
+})) {
+    test(`panning skips offscreen arrows but preserves a visible ${part} alone [${direction}]`, async t => {
+        const page = await editor(t)
+        await arrow(page, [400, 300], [480, 300], direction)
+        if (part === 'label') {
+            await label(page)
+        }
+
+        const canvas = page.locator('#id-canvas')
+        const height = await canvas.evaluate(canvas => canvas.height)
+        const y = part === 'label' ? 240 : 306
+        const edge = part === 'label' ? height - 42 : 0
+        const strip = top => canvas.evaluate(async (canvas, top) => {
+            await new Promise(requestAnimationFrame)
+            const sample = new OffscreenCanvas(100, 42).getContext('2d')
+            sample.drawImage(canvas, 390, top, 100, 42, 0, 0, 100, 42)
+            return Array.from(sample.getImageData(0, 0, 100, 42).data)
+        }, top)
+
+        const before = await strip(y)
+        assert.ok(before.some(value => value))
+        await canvas.dispatchEvent('wheel', {deltaY: y - edge})
+        assert.deepEqual(await strip(edge), before)
+
+        await canvas.evaluate(canvas => {
+            const context = canvas.getContext('2d')
+            const stroke = context.stroke.bind(context)
+            window.strokes = 0
+            context.stroke = (...args) => {
+                ++window.strokes
+                stroke(...args)
+            }
+        })
+
+        await canvas.dispatchEvent('wheel', {deltaX: 5000})
+        assert.ok((await strip(edge)).every(value => value === 0))
+        assert.equal(await page.evaluate(() => window.strokes), 0)
+        await canvas.dispatchEvent('wheel', {deltaX: -5000})
+        assert.deepEqual(await strip(edge), before)
+    })
+}
