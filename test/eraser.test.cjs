@@ -112,7 +112,7 @@ test('eraser includes the sweep between the last move and release', async t => {
     await send('mouseMoved', 440, 240)
     await send('mouseReleased', 590, 240)
     const rows = page.locator('.canvas-objects button')
-    assert.equal(await rows.count(), 0)
+    await rows.first().waitFor({state: 'detached'})
     await page.keyboard.press('Control+z')
     assert.equal(await rows.count(), 2)
 })
