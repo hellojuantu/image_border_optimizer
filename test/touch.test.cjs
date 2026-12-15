@@ -2,7 +2,7 @@ const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const path = require('node:path')
 const {cartesian} = require('../test-support/cartesian.cjs')
-const {boardPanel, zoomPercent, getBrowser} = require('../test-support/editor.cjs')
+const {boardPanel, zoomPercent, getBrowser, editor, mouseInput} = require('../test-support/editor.cjs')
 
 async function touchscreen(t, mobile = false) {
     const page = await getBrowser().newPage({
@@ -28,7 +28,11 @@ async function touchscreen(t, mobile = false) {
         return client.send('Input.dispatchTouchEvent', {type: 'touch' + action, touchPoints})
     }
 
-    const pen = (type, x, y) => client.send('Input.dispatchMouseEvent', {
+    return {page, touch, pen: penInput(client), rows: page.locator('.canvas-objects button')}
+}
+
+function penInput(client) {
+    return (type, x, y) => client.send('Input.dispatchMouseEvent', {
         pointerType: 'pen',
         type,
         x,
@@ -37,8 +41,6 @@ async function touchscreen(t, mobile = false) {
         buttons: type === 'mouseReleased' ? 0 : 1,
         clickCount: 1,
     })
-
-    return {page, touch, pen, rows: page.locator('.canvas-objects button')}
 }
 
 async function waitForInk(page, x, y) {
@@ -48,11 +50,12 @@ async function waitForInk(page, x, y) {
     }, [x, y])
 }
 
-for (const {tool, moveAfterPen} of cartesian({
+for (const {tool, moveAfterPen, secondTap} of cartesian({
     tool: ['a', 'p'],
     moveAfterPen: [true, false],
+    secondTap: [null, [720, 280], [1100, 400]],
 })) {
-    test(`a pen tap cannot finish a mouse drag [${tool}, move after tap=${moveAfterPen}]`, async t => {
+    test(`a pen tap cannot finish a mouse drag [${tool}, move after tap=${moveAfterPen}, second tap=${secondTap}]`, async t => {
         const {page, pen, rows} = await touchscreen(t)
         await page.keyboard.press(tool)
         await page.mouse.move(340, 180)
@@ -60,6 +63,11 @@ for (const {tool, moveAfterPen} of cartesian({
         await page.mouse.move(340, 240)
         await pen('mousePressed', 720, 280)
         await pen('mouseReleased', 720, 280)
+        if (secondTap) {
+            await pen('mousePressed', ...secondTap)
+            await pen('mouseReleased', ...secondTap)
+        }
+
         assert.equal(await rows.count(), 0)
         if (moveAfterPen) {
             await page.mouse.move(340, 360)
@@ -75,6 +83,39 @@ for (const {tool, moveAfterPen} of cartesian({
         } else {
             assert.deepEqual([shape.x, shape.y, shape.w, shape.h], [339.5, 180, 1, end - 180])
         }
+    })
+}
+
+for (const {loseCapture, blockPointerUp} of cartesian({
+    loseCapture: [true, false],
+    blockPointerUp: [true, false],
+})) {
+    test(`pen taps over Properties leave the mouse release intact [lost=${loseCapture}, blocked=${blockPointerUp}]`, async t => {
+        const intercept = () => {
+            window.addEventListener('pointerup', event => {
+                if (event.pointerType === 'mouse') {
+                    event.stopImmediatePropagation()
+                }
+            }, true)
+        }
+
+        const page = await editor(t, blockPointerUp ? intercept : null)
+        const mouse = await mouseInput(page)
+        const pen = penInput(await page.context().newCDPSession(page))
+        await page.keyboard.press('a')
+        if (loseCapture) {
+            await page.locator('#id-canvas').evaluate(canvas => {
+                canvas.addEventListener('pointerdown', event => canvas.releasePointerCapture(event.pointerId), {once: true})
+            })
+        }
+
+        await mouse('mousePressed', 340, 200)
+        await pen('mousePressed', 1100, 400)
+        await pen('mouseReleased', 1100, 400)
+        assert.equal(await page.locator('.canvas-objects button').count(), 0)
+        await mouse('mouseReleased', 1150, 260)
+        const {layers} = await boardPanel(page)
+        assert.deepEqual(layers.map(({toX, toY}) => [toX, toY]), [[1150, 260]])
     })
 }
 

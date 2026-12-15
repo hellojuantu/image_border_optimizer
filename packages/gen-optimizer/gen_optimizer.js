@@ -157,7 +157,8 @@ export default class GenOptimizer {
         this.mouseActions = []
         let pointerId
         let mouseDrag
-        let penReleased
+        let penReleaseTime
+        let restoreMouseCapture
         let pendingLoss
         const clearLoss = () => {
             clearTimeout(pendingLoss)
@@ -210,14 +211,15 @@ export default class GenOptimizer {
             this.canvas.setPointerCapture(event.pointerId)
             pointerId = event.pointerId
             mouseDrag = event.pointerType === 'mouse'
-            penReleased = false
+            penReleaseTime = null
+            restoreMouseCapture = false
             this.drawing = true
             dispatch(event, 'down')
         })
 
         listen('pointermove', event => {
             if (event.isPrimary && (!this.drawing || pointerId === event.pointerId)) {
-                penReleased = false
+                restoreMouseCapture = false
                 dispatch(event, this.drawing ? 'move' : 'overmove')
             }
         })
@@ -240,11 +242,14 @@ export default class GenOptimizer {
             }
 
             if (event.pointerType === 'pen') {
-                penReleased = this.canvas.hasPointerCapture(pointerId)
+                // Chrome gives the pen's compatibility mouseup the same timestamp, even over an overlay.
+                penReleaseTime = event.timeStamp
+                // A second pen tap can arrive before Chrome reports the first capture loss.
+                restoreMouseCapture ||= this.canvas.hasPointerCapture(pointerId)
                 return
             }
 
-            if (event.type === 'mouseup' && (penReleased || event.sourceCapabilities?.firesTouchEvents)) {
+            if (event.type === 'mouseup' && (event.timeStamp === penReleaseTime || event.sourceCapabilities?.firesTouchEvents)) {
                 return
             }
 
@@ -263,14 +268,13 @@ export default class GenOptimizer {
             // release. Give pointerup this turn, otherwise cancel the gesture.
             if (this.drawing && event.pointerId === pointerId && mouseDrag && !this.canvas.hasPointerCapture(pointerId)) {
                 if (!event.buttons) {
-                    penReleased = false
                     pendingLoss ??= setTimeout(() => finish(event), 0)
                     return
                 }
 
                 // Chrome can drop mouse capture on the first move after a pen tap.
-                if (penReleased && (event.buttons & 1)) {
-                    penReleased = false
+                if (restoreMouseCapture && (event.buttons & 1)) {
+                    restoreMouseCapture = false
                     this.canvas.setPointerCapture(pointerId)
                     return
                 }
