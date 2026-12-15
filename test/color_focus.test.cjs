@@ -304,3 +304,63 @@ test('drag preview changes the selected fill without feeding it back into the le
     await page.keyboard.press('Control+z')
     assert.equal(await page.locator('.canvas-objects button').count(), 0)
 })
+
+test('clicking picker labels keeps Delete and Escape inside the popup', async t => {
+    const page = await editor(t)
+    await page.keyboard.press('r')
+    await drag(page, [310, 150], [490, 240])
+    await page.getByLabel('Stroke color').click()
+    const picker = page.getByRole('dialog', {name: 'Custom color'})
+    for (const label of ['Shades', 'No shades for this color', '#']) {
+        await picker.getByText(label, {exact: true}).click()
+        await page.keyboard.press('Delete')
+        assert.ok(await picker.isVisible())
+    }
+
+    await page.keyboard.press('Escape')
+    assert.ok(await picker.isHidden())
+    assert.equal(await page.locator('.canvas-objects button[aria-pressed=true]').textContent(), 'Rectangle')
+})
+
+test('losing capture while sampling cancels the preview and releases the canvas', async t => {
+    const page = await editor(t)
+    await page.keyboard.press('r')
+    await drag(page, [310, 150], [490, 240])
+    const trigger = page.getByLabel('Stroke color')
+    await trigger.click()
+    await page.keyboard.press('i')
+    await page.mouse.move(330, 250)
+    await page.mouse.down()
+    const surface = page.locator('.eye-dropper')
+    await page.mouse.move(340, 250)
+    await surface.evaluate(node => node.releasePointerCapture(1))
+    await page.mouse.move(1100, 250)
+    await page.mouse.up()
+    assert.equal(await surface.count(), 0)
+    assert.equal(await trigger.getAttribute('value'), '#1e1e1e')
+})
+
+test('text previews the sampled color before release and the picker permits undo', async t => {
+    const page = await editor(t)
+    await page.keyboard.press('t')
+    await page.mouse.click(450, 260)
+    await page.keyboard.type('TESTING')
+    await page.keyboard.press('Escape')
+    const ink = () => page.locator('#id-canvas').evaluate(async canvas => {
+        await new Promise(requestAnimationFrame)
+        const pixels = canvas.getContext('2d').getImageData(453, 247, 68, 27).data
+        return pixels.some((value, index) => index % 4 === 3 && value && pixels[index - 1] < 80)
+    })
+
+    assert.ok(await ink())
+    await page.getByLabel('Text color').click()
+    await page.keyboard.press('i')
+    await page.mouse.move(300, 350)
+    await page.mouse.down({button: 'right'})
+    await page.mouse.move(310, 350)
+    assert.equal(await ink(), false)
+    await page.mouse.up({button: 'right'})
+    assert.equal(await ink(), false)
+    await page.keyboard.press('Control+z')
+    assert.ok(await ink())
+})

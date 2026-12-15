@@ -85,6 +85,12 @@ export class EyeDropper extends GenComponent {
 
         this.listen(this.surface, 'touchstart', event => event.preventDefault(), {passive: false})
         this.listen(this.surface, 'pointercancel', onCancel)
+        this.listen(this.surface, 'lostpointercapture', event => {
+            if (event.pointerId === this.pointer) {
+                onCancel()
+            }
+        })
+
         this.listen(this.surface, 'contextmenu', event => event.preventDefault())
         this.listen(this.surface, 'wheel', event => {
             event.stopPropagation()
@@ -140,7 +146,7 @@ export class EyeDropper extends GenComponent {
         this.label.textContent = color.toUpperCase()
         preview.style.setProperty('--sample', color)
         const {page, name} = this.props
-        const property = styleProperties[name]
+        const property = name === 'textColor' ? 'color' : styleProperties[name]
         if (this.pointer === event.pointerId && property && page.shapeControl.selection.items.size) {
             page.shapeControl.colorPreview = {property, color}
             page.optimizer.requestDraw()
@@ -154,6 +160,7 @@ export class EyeDropper extends GenComponent {
 
         event.stopImmediatePropagation()
         event.preventDefault()
+        this.pointer = null
         const sample = this.sample(event)
         if (sample) {
             this.props.onSelect(sample.color)

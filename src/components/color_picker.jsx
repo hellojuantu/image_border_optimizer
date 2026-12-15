@@ -151,6 +151,12 @@ class ColorPicker extends GenComponent {
     stopSampling = () => this.setState({sampling: false})
 
     keyDown = event => {
+        const history = (event.ctrlKey || event.metaKey) && ['z', 'y'].includes(event.key.toLowerCase())
+        if (history && event.target !== this.code && !this.state.sampling) {
+            this.popup.hidePopover()
+            return
+        }
+
         event.stopPropagation()
         if (event.key === 'Escape' && this.state.sampling) {
             event.preventDefault()
@@ -225,7 +231,7 @@ class ColorPicker extends GenComponent {
             <div className="color-picker" popover="manual" role="dialog" aria-label="Custom color"
                 ref={node => this.popup = node} onBeforeToggle={this.toggle} onKeyDown={this.keyDown}
                 onInput={event => event.stopPropagation()} onMouseDown={event => {
-                    if (event.target === event.currentTarget) {
+                    if (!event.target.closest('input, button, label')) {
                         event.preventDefault()
                     }
                 }}>
