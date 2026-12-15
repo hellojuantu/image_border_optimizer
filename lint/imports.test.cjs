@@ -20,34 +20,44 @@ async function lint(source, fix = false) {
     return result
 }
 
-test('external imports precede local modules within a block', async () => {
-    const code = [
-        "import {icon} from './icons'",
-        "import Sortable from 'sortablejs'",
-    ].join('\n')
+for (const {local, external} of cartesian({
+    local: ['./icons', '../icons'],
+    external: ['sortablejs', '@scope/sortable'],
+})) {
+    test(`external imports precede local modules within a block [${local}, ${external}]`, async () => {
+        const code = [
+            `import {icon} from '${local}'`,
+            `import Sortable from '${external}'`,
+        ].join('\n')
 
-    const result = await lint(code, true)
-    assert.deepEqual(result.messages.map(m => m.messageId), ['order'])
-    assert.equal(result.output, code.replace('\n', '\n\n'))
-})
+        const result = await lint(code, true)
+        assert.deepEqual(result.messages.map(m => m.messageId), ['order'])
+        assert.equal(result.output, code.replace('\n', '\n\n'))
+    })
+}
 
-test('fixing spacing preserves stylesheet and side effect order', async () => {
-    const groups = [
-        "import {loadSettings} from './config/settings'",
-        "import './message.css'\nimport './editor.css'",
-        "import {GenComponent} from '@inktack/gen-optimizer'",
-        "import MainScene from './scene/main_scene'",
-        "import './initialize'",
-        "import {mount} from 'renderer'",
-        "import './theme.css'",
-        'mount(MainScene)',
-    ]
+for (const {stylesheet, gap} of cartesian({
+    stylesheet: ['./editor.css', './editor.css?inline'],
+    gap: [1, 3],
+})) {
+    test(`fixing spacing preserves stylesheet and side effect order [${stylesheet}, gap=${gap}]`, async () => {
+        const groups = [
+            "import {loadSettings} from './config/settings'",
+            `import './message.css'\nimport '${stylesheet}'`,
+            "import {GenComponent} from '@inktack/gen-optimizer'",
+            "import MainScene from './scene/main_scene'",
+            "import './initialize'",
+            "import {mount} from 'renderer'",
+            "import './theme.css'",
+            'mount(MainScene)',
+        ]
 
-    const code = groups.join('\n').replace("css'\nimport './editor", "css'\n\nimport './editor")
-    const result = await lint(code, true)
-    assert.deepEqual(result.messages, [])
-    assert.equal(result.output, groups.join('\n\n'))
-})
+        const code = groups.join('\n'.repeat(gap)).replace("css'\nimport './editor", "css'\n\nimport './editor")
+        const result = await lint(code, true)
+        assert.deepEqual(result.messages, [])
+        assert.equal(result.output, groups.join('\n\n'))
+    })
+}
 
 for (const {newline, group} of cartesian({
     newline: ['\n', '\r\n'],

@@ -5,6 +5,7 @@ import {invertedPredicates, namedBooleanArguments} from './lint/booleans.mjs'
 import {readableCalls} from './lint/calls.mjs'
 import {separateDeclarations} from './lint/declarations.mjs'
 import {groupedImports} from './lint/imports.mjs'
+import {testMatrix} from './lint/test-matrix.mjs'
 
 const simpleTernary = {
     meta: {
@@ -44,6 +45,7 @@ export default [
             '@stylistic': stylistic,
             inktack: {
                 rules: {
+                    'test-matrix': testMatrix,
                     'simple-ternary': simpleTernary,
                     'readable-calls': readableCalls,
                     'named-boolean-arguments': namedBooleanArguments,
@@ -139,6 +141,7 @@ export default [
     },
     {
         files: ['webpack.*.js', '**/*.cjs'],
+        rules: {'inktack/test-matrix': 'error'},
         languageOptions: {sourceType: 'commonjs', globals: {...globals.node, ...globals.browser}},
     },
 ]
