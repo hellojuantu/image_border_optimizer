@@ -17,13 +17,14 @@ At 100% zoom drop a 120 × 80 PNG with a red left half and blue right half at (4
 5. At 320 × 568 drop the tile at (100, 180), tap **Fit** and start a crop. Properties closes. Drag the left edge from x = 100 to 160, lift, then pan offscreen with two fingers. Tap **Return to content** and **Cancel crop**. Expect the original image. Repeat with **Apply crop**. The saved width is 60 and the PNG shows blue. Repeat with a horizontal wheel pan to check the compact controls.
 
 ```sh
-node --test test/crop.test.cjs test/mirrored_image.test.cjs test/image_board.test.cjs test/viewport.test.cjs test/export_svg_image.test.cjs .agent/skills/verify-inktack/crop.test.cjs
+node --test test/crop.test.cjs test/mirrored_image.test.cjs test/mirror_resize.test.cjs test/image_board.test.cjs test/viewport.test.cjs test/export_svg_image.test.cjs .agent/skills/verify-inktack/crop.test.cjs
 node --test .agent/skills/verify-inktack/import-crop.test.cjs
 ```
 
 ## Gotchas
 
 - Space-drag and Ctrl+F keep a crop pending. Escape cancels it. Opening another layer’s context menu applies the crop first. Escape then closes only the menu.
+- Outside crop mode, select a single square image with red in its upper left corner. Drag the lower left handle past the upper right on both axes. Red moves to the lower right. Undo, rotate 90° and Alt-drag a handle across the center. Escape before release restores the rotated image.
 - Group a four-color tile with a rectangle. Start with red and green above blue and yellow. Alt-drag across the vertical center to swap columns. Cross the horizontal center and cancel mid-drag with Escape. Only the column swap remains. Complete the vertical flip, undo, redo and reload. Expect yellow and blue above green and red.
 - Set `flipX` to null or extend the saved crop beyond the source. Opening either board should fail and preserve the current drawing.
 - A saved board retains the source. A transparent SVG export should embed only the cropped pixels and preserve both flips, rounded corners and 50% opacity. For a blue square inside a red border, crop to the blue square and check all four edges of the 3× PNG for red bleed.

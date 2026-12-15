@@ -18,11 +18,16 @@ Use a blank canvas at 100% zoom. Press R and drag from (400, 240) to (600, 320).
 5. Label a wide rectangle `Plan`, connect the facing edges of two boxes with default strokes and rotate it 90°. Save and reopen. Check the label and outline in the PNG. The connector stays six board units from the visible edge and follows a move. Sweep Eraser inside an unlabeled hollow rotated box and then across its visible edge. Only the edge crossing should fade it. Press Escape to cancel.
 
 ```sh
+node --test test/shift_recompute.test.cjs test/mirror_resize.test.cjs test/round_outline.test.cjs
 node --test test/transform.test.cjs test/group_resize.test.cjs test/rotation.test.cjs test/rotation_storage.test.cjs test/rotated_hits.test.cjs test/rotated_bindings.test.cjs
 node --test --test-name-pattern='cross the opposite corner' test/context_menu.test.cjs
 ```
 
 ## Gotchas
 
+- Pause a rotation near 20° and press Shift without moving. Release the pointer to save 15°. One Undo restores the original angle.
+- Rotate a hollow **Round** rectangle 45°. Draw a marquee about two pixels beyond its visible outline. It should select the rectangle. Change to **Sharp**, deselect and repeat the same marquee. The corners now extend outside it.
+- Draw a horizontal arrow between interior points halfway down the two [connector boxes](connectors.md). Select the arrow and only the left box. Alt-drag the top left corner straight up 20 pixels. The stationary tip stays bound and follows a later move of the right box.
+- Repeat with a diagonal arrow from (375, 180) to (725, 220). Alt-drag the top left corner straight down 80 pixels to mirror vertically. The tip moves to (725, 180) and detaches from the unselected box. The left end stays bound. Undo restores both bindings.
 - Drag a corner exactly onto its opposite corner, pause, then cross both axes. The shape should expand again from the same anchor. A cancelled pointer during a resize should restore the prior geometry with no undo entry.
 - The storage suite opens a diamond with a string angle of `"45"`. Expect **Could not open this board.** The current drawing must remain intact and Undo should still remove the original diamond.

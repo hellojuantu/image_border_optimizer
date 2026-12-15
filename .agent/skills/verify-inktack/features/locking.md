@@ -11,13 +11,13 @@ Draw a filled rectangle, then a filled ellipse partly over it. Leave part of eac
 
 ## Driving it
 
-1. Click the overlap. Rectangle should be selected. Right-click the same point. Expect **Unlock** for Ellipse with no **Delete** action. Press Escape and click the exposed part of Ellipse. **Unlock selection** should follow the shape through pan and zoom while keeping its screen size.
+1. Press Escape and drag from the overlap into blank space. Rectangle should stay put. Click the overlap to select Rectangle, then drag from there again. Only Rectangle moves. Undo and right-click the overlap. Expect **Unlock** for Ellipse with no **Delete** action. Press Escape and click the exposed part of Ellipse. **Unlock selection** should follow the shape through pan and zoom while keeping its screen size.
 2. With the locked ellipse selected, try an arrow key, Shift+Down, Delete, Backspace, Ctrl+D, Enter and a corner drag. The label, geometry, object count and exported PNG should stay unchanged. Click the exposed ellipse again, press Shift+F10 on the canvas, select **Unlock** and press Enter. The overlap now selects Ellipse. Undo restores its lock.
 3. On a fresh canvas group two separated shapes. Double-click a member and press Ctrl+Shift+L. After reload, check both object buttons have the description **Locked**. Add an unlocked diamond. Ctrl+A and a marquee across all three select only Diamond. Sweep Eraser across all three outlines. Only Diamond fades. Press Escape before releasing the pointer. The sweep cancels without spending an undo step.
 4. On a phone, tap either locked member, then **Unlock selection**. Both should become selected without opening a panel. Open **Properties** and lock the group again.
 
 ```sh
-node --test test/lock.test.cjs test/group_editing.test.cjs test/group_resize.test.cjs
+node --test test/lock.test.cjs test/selection_click.test.cjs test/group_editing.test.cjs test/group_resize.test.cjs
 ```
 
 ## Gotchas

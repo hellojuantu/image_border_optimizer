@@ -12,7 +12,7 @@ Open **Examples → Release flow**, pan away and find `Publish`. Press Escape, t
 ## Driving it
 
 ```sh
-node --test test/export_svg.test.cjs test/export_svg_paths.test.cjs test/export_svg_image.test.cjs test/svg_text_fidelity.test.cjs test/export_image.test.cjs .agent/skills/verify-inktack/workflows.test.cjs
+node --test test/export_svg.test.cjs test/export_svg_paths.test.cjs test/export_svg_image.test.cjs test/svg_text_fidelity.test.cjs test/visible_ink.test.cjs test/export_image.test.cjs .agent/skills/verify-inktack/workflows.test.cjs
 ```
 
 1. Open `Release flow.svg` independently. Expect one rectangle, selectable **Publish** text and no image in a 230 × 124 viewBox. Compare the [proof](../SKILL.md#proof) capture `svg-preview.png` with `selection.svg`. The file must match the preview source exactly and have identical bytes in both themes.
@@ -26,5 +26,6 @@ node --test test/export_svg.test.cjs test/export_svg_paths.test.cjs test/export_
 
 ## Gotchas
 
+- Check the [thin shapes](shapes.md) with a transparent stroke in the SVG preview source. Each should retain `fill="#a5d8ff"`.
 - A clip path can hide retained pixels. For the half-pixel crop of alternating stripes, check that (40, 120) stays black and (60, 120) white. Switching **Transparent → Paper** should reuse the encoded image.
 - Enlarge a 16 × 16 vector to 320 × 320 and check its fine black line. At 8001 × 8000 expect **Image too large to embed in SVG**. Switch from a valid rectangle selection to the oversized canvas. The old preview should disappear and saving should stop until **Selection** is restored.

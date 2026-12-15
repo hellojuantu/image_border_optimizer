@@ -1,0 +1,101 @@
+const {test} = require('node:test')
+const assert = require('node:assert/strict')
+const {editor, drag, choose, boardPanel} = require('../test-support/editor.cjs')
+
+async function startArrow(t, route) {
+    const page = await editor(t)
+    await page.keyboard.press('r')
+    await drag(page, [360, 170], [560, 370])
+    await page.keyboard.press('a')
+    await choose(page, 'Route', route)
+    return page
+}
+
+function insideArrow([arrow, rect], route, y) {
+    assert.equal(arrow.type, 'arrow')
+    assert.equal(arrow.route, route)
+    assert.deepEqual([arrow.fromX, arrow.fromY, arrow.toX, arrow.toY], [480, 270, 520, y])
+    assert.deepEqual(arrow.fromBinding, {nodeId: rect.nodeId, mode: 'inside', x: 0.6, y: 0.5})
+    assert.deepEqual(arrow.toBinding, {nodeId: rect.nodeId, mode: 'inside', x: 0.8, y: (y - 170) / 200})
+}
+
+for (const route of ['Elbow', 'Loopback']) {
+    test(route + ' keeps distinct points inside one box through save, reload and a box move', async t => {
+        const page = await startArrow(t, route)
+        await drag(page, [480, 270], [520, 270])
+        const {layers} = await boardPanel(page)
+        insideArrow(layers, route, 270)
+        await page.reload()
+        await page.locator('.canvas-objects button').nth(1).waitFor()
+        assert.deepEqual((await boardPanel(page)).layers, layers)
+        await page.mouse.click(500, route === 'Elbow' ? 270 : 360)
+        assert.deepEqual(await page.locator('.canvas-objects button[aria-pressed=true]').allInnerTexts(), ['Arrow'])
+        await drag(page, [460, 170], [560, 210])
+        const [moved] = (await boardPanel(page)).layers
+        assert.deepEqual([moved.fromX, moved.fromY, moved.toX, moved.toY], [580, 310, 620, 310])
+    })
+
+    test(route + ' discards a click and a drag back to the original point', async t => {
+        const page = await startArrow(t, route)
+        await page.mouse.click(480, 270)
+        await page.mouse.move(480, 270)
+        await page.mouse.down()
+        await page.mouse.move(520, 270)
+        await page.mouse.move(480, 270)
+        await page.mouse.up()
+        assert.deepEqual((await boardPanel(page)).layers.map(layer => layer.type), ['rect'])
+        await page.keyboard.press('Control+z')
+        assert.equal((await boardPanel(page)).layers.length, 0)
+    })
+}
+
+test('an elbow restores both internal points on re-entry and Ctrl detaches just the dragged tip', async t => {
+    const page = await startArrow(t, 'Elbow')
+    const {mouse, keyboard} = page
+    await mouse.move(480, 270)
+    await mouse.down()
+    await mouse.move(700, 270)
+    await mouse.move(520, 290)
+    await mouse.up()
+    const {layers} = await boardPanel(page)
+    insideArrow(layers, 'Elbow', 290)
+    await mouse.move(520, 290)
+    await mouse.down()
+    await mouse.move(520, 270)
+    await keyboard.down('Control')
+    await mouse.up()
+    await keyboard.up('Control')
+    const [detached] = (await boardPanel(page)).layers
+    assert.deepEqual(detached.fromBinding, layers[0].fromBinding)
+    assert.equal(detached.toBinding, undefined)
+    assert.deepEqual([detached.toX, detached.toY], [520, 270])
+    await drag(page, [520, 270], [520, 290])
+    assert.deepEqual((await boardPanel(page)).layers, layers)
+})
+
+test('an elbow ending outside keeps its edge anchor on later rebinding', async t => {
+    const page = await startArrow(t, 'Elbow')
+    await drag(page, [480, 270], [700, 270])
+    const [arrow, rect] = (await boardPanel(page)).layers
+    assert.deepEqual(arrow.fromBinding, {nodeId: rect.nodeId, mode: 'orbit', x: 1, y: 0.5})
+    assert.equal(arrow.toBinding, undefined)
+    await drag(page, [700, 270], [460, 210])
+    const [rebound] = (await boardPanel(page)).layers
+    assert.deepEqual(rebound.fromBinding, arrow.fromBinding)
+    assert.deepEqual(rebound.toBinding, {nodeId: rect.nodeId, mode: 'orbit', x: 0.5, y: 0})
+})
+
+test('holding Ctrl at only one end of a loopback leaves the other end inside', async t => {
+    const page = await startArrow(t, 'Loopback')
+    const {mouse, keyboard} = page
+    await mouse.move(480, 270)
+    await mouse.down()
+    await mouse.move(520, 270)
+    await keyboard.down('Control')
+    await mouse.up()
+    await keyboard.up('Control')
+    const [arrow, rect] = (await boardPanel(page)).layers
+    assert.deepEqual(arrow.fromBinding, {nodeId: rect.nodeId, mode: 'inside', x: 0.6, y: 0.5})
+    assert.equal(arrow.toBinding, undefined)
+    assert.deepEqual([arrow.toX, arrow.toY], [520, 270])
+})
