@@ -12,25 +12,13 @@ import GenControls from '../gen_optimizer/gen_controls'
 import {layers} from '../scene/layers'
 import {config} from '../config/config'
 import GenImage from '../gen_optimizer/gen_image'
+import {snapAngle} from '../gen_optimizer/gen_line'
 
 function constrainedEnd(shape, x, y, nx, ny) {
     const dx = nx - x
     const dy = ny - y
     if (shape.segments) {
-        const increment = Math.PI / 12
-        const steps = Math.round(Math.atan2(dy, dx) / increment)
-        if (steps % 12 === 0) {
-            return [nx, y]
-        }
-
-        if (steps % 6 === 0) {
-            return [x, ny]
-        }
-
-        const cos = Math.cos(steps * increment)
-        const sin = Math.sin(steps * increment)
-        const projection = dx * cos + dy * sin
-        return [x + projection * cos, y + projection * sin]
+        return snapAngle(x, y, nx, ny)
     }
 
     const size = Math.max(Math.abs(dx), Math.abs(dy))
@@ -138,9 +126,12 @@ export default class ShapeControls extends GenControls {
             return single.inSelectionBox(point.x, point.y) ? single : null
         }
 
+        return this.inGroupBounds(x, y) ? this.selection.items.values().next().value : null
+    }
+
+    inGroupBounds(x, y) {
         const {x: left, y: top, w, h} = this.selection.bounds()
-        const inside = x >= left && x <= left + w && y >= top && y <= top + h
-        return inside ? this.selection.items.values().next().value : null
+        return x >= left && x <= left + w && y >= top && y <= top + h
     }
 
     rotationHandle() {
@@ -243,16 +234,43 @@ export default class ShapeControls extends GenControls {
         return targets
     }
 
-    dragSelection(x, y) {
+    canDragSelection(shape, x, y) {
+        const {selection, single} = this
+        if (!selection.items.size || selection.hasLocked) {
+            return false
+        }
+
+        if (selection.items.has(shape)) {
+            return true
+        }
+
+        if (single) {
+            const point = localPoint(single, x, y)
+            return single.pointInShapeFrame(point.x, point.y)
+        }
+
+        return this.inGroupBounds(x, y)
+    }
+
+    dragSelection(x, y, toggle) {
         const originals = this.selection.items
         const transform = startTransform(this.selection, this.single, x, y)
         const moving = anchors(this.single?.segments ? this.single : this.selection.bounds())
         let targets
         let copies
+        let dragged = false
         let move = transform.move
         return {
             moving: true,
-            move: (nx, ny, _shift, alt, snap) => {
+            move: (nx, ny, shift, alt, snap) => {
+                if (shift) {
+                    if (Math.abs(nx - x) >= Math.abs(ny - y)) {
+                        ny = y
+                    } else {
+                        nx = x
+                    }
+                }
+
                 if (alt && !copies) {
                     if (Math.hypot(nx - x, ny - y) * config.zoom.value / 100 < 3) {
                         return
@@ -265,6 +283,7 @@ export default class ShapeControls extends GenControls {
                     targets = null
                 }
 
+                dragged ||= nx !== x || ny !== y
                 if (snap) {
                     targets ??= this.guideTargets()
                     const {dx, dy, guides} = snapMove(moving, targets, nx - x, ny - y, config.zoom.value / 100)
@@ -277,6 +296,13 @@ export default class ShapeControls extends GenControls {
             },
             finish: type => {
                 this.guides = null
+                if (!dragged && type === 'pointerup') {
+                    const clicked = this.pointInShape(x, y, {includeLocked: false})
+                    if (clicked) {
+                        this.selection.select(clicked, toggle)
+                    }
+                }
+
                 if (!copies) {
                     transform.finish(type)
                 } else if (type !== 'pointerup') {
@@ -297,9 +323,9 @@ export default class ShapeControls extends GenControls {
         this.showProperties()
         return {
             marquee: true,
-            move: (nx, ny) => {
+            move: (nx, ny, shift) => {
                 this.marquee = {x, y, w: nx - x, h: ny - y}
-                if (selection.move(nx, ny)) {
+                if (selection.move(nx, ny, shift)) {
                     this.showProperties()
                 }
             },
@@ -347,16 +373,20 @@ export default class ShapeControls extends GenControls {
                 return {resizing: true, ...startTransform(this.selection, hit.target, x, y)}
             }
 
-            if (additive && hit.target === hit.shape) {
-                this.select(hit.shape, additive)
-                return {}
-            }
-
-            if (this.selection.hasLocked || !this.selection.items.has(hit.shape)) {
-                this.select(hit.shape)
-            }
-
             if (hit.target === hit.shape) {
+                if (this.canDragSelection(hit.shape, x, y)) {
+                    return this.dragSelection(x, y, additive)
+                }
+
+                if (additive) {
+                    return {finish: type => {
+                        if (type === 'pointerup') {
+                            this.select(hit.shape, !this.selection.hasLocked)
+                        }
+                    }}
+                }
+
+                this.select(hit.shape)
                 return this.dragSelection(x, y)
             }
 
@@ -381,7 +411,7 @@ export default class ShapeControls extends GenControls {
             move: (nx, ny, shift = additive, alt, skipBinding) => {
                 const constrained = shift && tool !== 'pen'
                 const end = constrained ? constrainedEnd(shape, x, y, nx, ny) : [nx, ny]
-                shape.creating(...end, {skip: skipBinding, fixed: alt, constrained: shift})
+                return shape.creating(...end, {skip: skipBinding, fixed: alt, constrained: shift})
             },
         }
     }
@@ -733,14 +763,12 @@ export default class ShapeControls extends GenControls {
             this.drawBounds(lockedBounds)
         } else if (this.single) {
             withRotation(this.context, this.single, () => this.single.drawSelection())
-        } else if (this.selection.items.size) {
-            const bounds = this.rotation?.frame || this.selection.bounds()
-            withRotation(this.context, bounds, () => {
-                this.drawBounds(bounds)
-                for (const handle of resizeHandles(bounds)) {
-                    handle.draw(this.context)
-                }
-            })
+        } else if (this.selection.items.size && !this.rotation) {
+            const bounds = this.selection.bounds()
+            this.drawBounds(bounds)
+            for (const handle of resizeHandles(bounds)) {
+                handle.draw(this.context)
+            }
         }
 
         if (!this.single?.dragHandle) {

@@ -27,7 +27,7 @@ export default class ArrowHandle extends GenDragger {
             const point = position()
             arrow.dragHandle = this
             return (x, y, constrained, fixed, skip) => {
-                arrow.setEndpoint(end, point.x + x - px, point.y + y - py, {skip, fixed, constrained, focus})
+                arrow.dragEndpoint(end, point.x + x - px, point.y + y - py, {skip, fixed, constrained, focus})
             }
         }
 

@@ -3,6 +3,25 @@ import GenShape from './gen_shape'
 import {config} from '../config/config'
 import GenDragger from './gen_dragger'
 
+export function snapAngle(x, y, nx, ny) {
+    const dx = nx - x
+    const dy = ny - y
+    const increment = Math.PI / 12
+    const steps = Math.round(Math.atan2(dy, dx) / increment)
+    if (steps % 12 === 0) {
+        return [nx, y]
+    }
+
+    if (steps % 6 === 0) {
+        return [x, ny]
+    }
+
+    const cos = Math.cos(steps * increment)
+    const sin = Math.sin(steps * increment)
+    const projection = dx * cos + dy * sin
+    return [x + projection * cos, y + projection * sin]
+}
+
 export default class GenLine extends GenShape {
     constructor(scene, fromX, fromY, toX = fromX, toY = fromY) {
         super(scene)
@@ -48,16 +67,30 @@ export default class GenLine extends GenShape {
         this[end + 'Y'] = y
     }
 
+    dragEndpoint(end, x, y, modifiers) {
+        if (modifiers.constrained && !modifiers.focus) {
+            const opposite = end === 'to' ? 'from' : 'to'
+            const point = snapAngle(this[opposite + 'X'], this[opposite + 'Y'], x, y)
+            this.setEndpoint(end, ...point, modifiers)
+        } else {
+            this.setEndpoint(end, x, y, modifiers)
+        }
+    }
+
     setupDraggers() {
         for (const end of ['from', 'to']) {
             const position = () => ({x: this[end + 'X'], y: this[end + 'Y']})
-            const start = () => (x, y, shift, alt, skipBinding) => this.setEndpoint(end, x, y, {skip: skipBinding, fixed: alt, constrained: shift})
+            const start = () => (x, y, shift, alt, skipBinding) => this.dragEndpoint(end, x, y, {skip: skipBinding, fixed: alt, constrained: shift})
             this.draggers.push(new GenDragger(position, start))
         }
     }
 
+    get hasPreview() {
+        return this.fromX !== this.toX || this.fromY !== this.toY
+    }
+
     checkStatus() {
-        if (this.fromX === this.toX && this.fromY === this.toY) {
+        if (!this.hasPreview) {
             this.deleted()
         }
     }

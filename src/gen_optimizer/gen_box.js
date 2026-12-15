@@ -26,16 +26,21 @@ export default class GenBox extends GenShape {
         return this.constructor.configAttribute()
     }
 
+    get hasPreview() {
+        return this.w > 0 && this.h > 0
+    }
+
     creating(x, y) {
         const {startX: left, startY: top} = this
         if (x === left || y === top) {
-            return
+            return false
         }
 
         this.x = Math.min(left, x)
         this.y = Math.min(top, y)
         this.w = Math.abs(x - left)
         this.h = Math.abs(y - top)
+        return true
     }
 
     setupDraggers() {

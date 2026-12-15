@@ -302,18 +302,18 @@ export default class Selection {
 
     startMarquee(x, y, additive) {
         const {items, editingGroup} = this
-        const base = additive ? items : new Set()
+        const base = additive ? [...items].filter(shape => !shape.locked) : []
         if (!additive) {
-            this.items = base
+            this.items = new Set()
             this.editingGroup = null
         }
 
         let candidates
         return {
-            move: (nx, ny) => {
+            move: (nx, ny, shift) => {
                 candidates ??= this.marqueeCandidates()
                 const area = rect(x, y, nx, ny)
-                const next = new Set(base)
+                const next = shift ? new Set(base) : new Set()
                 for (const {shape, bounds, members} of candidates) {
                     if (!next.has(shape) && encloses(area, bounds)) {
                         for (const member of members) {

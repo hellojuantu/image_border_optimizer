@@ -209,7 +209,7 @@ export default class GenOptimizer {
         // A mouse release can land on an overlay after capture loss. Chrome
         // also sends mouseup if pointerup was intercepted before the canvas.
         const release = event => {
-            if (mouseDrag && event.button === 0 && (event.target === this.canvas || pendingLoss != null)) {
+            if (mouseDrag && event.button === 0 && (event.type === 'pointerup' || event.target === this.canvas || pendingLoss != null)) {
                 finish(event)
             }
         }

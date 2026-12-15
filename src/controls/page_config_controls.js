@@ -16,10 +16,16 @@ import {layers} from '../scene/layers'
 
 const temporaryTools = new Set(['hand', 'eraser'])
 
-function retreatsOnRelease(start, last, end) {
+function retreatsOnRelease(start, last, end, marquee) {
     const dx = last.x - start.x
     const dy = last.y - start.y
-    return dx * (end.x - last.x) + dy * (end.y - last.y) < 0
+    const horizontal = dx * (end.x - last.x)
+    const vertical = dy * (end.y - last.y)
+    if (marquee) {
+        return horizontal < 0 || vertical < 0
+    }
+
+    return horizontal + vertical < 0
 }
 
 function toolCursor(tool) {
@@ -69,6 +75,10 @@ export default class PageConfigControls extends GenControls {
     }
 
     chooseTool(tool) {
+        if (this.optimizer.drawing) {
+            return
+        }
+
         if (temporaryTools.has(tool)) {
             if (tool === this.scene.tool) {
                 this.exitTool()
@@ -82,6 +92,10 @@ export default class PageConfigControls extends GenControls {
     }
 
     toggleLock() {
+        if (this.optimizer.drawing) {
+            return
+        }
+
         this.toolLocked = !this.toolLocked
         if (this.toolLocked) {
             this.views.toolbar()
@@ -297,7 +311,7 @@ export default class PageConfigControls extends GenControls {
                     modifierPoint = point
                 }
 
-                gesture.move?.(x, y, event.shiftKey, event.altKey, modified)
+                return gesture.move?.(x, y, event.shiftKey, event.altKey, modified)
             } else if (this.scene.tool === 'arrow') {
                 modifierPoint = point
                 this.shapeControl.previewConnection(x, y, {skip: modified, fixed: event.altKey, constrained: event.shiftKey})
@@ -315,7 +329,8 @@ export default class PageConfigControls extends GenControls {
         const resolveRelease = (event, point) => {
             const type = event.type === 'mouseup' ? 'pointerup' : event.type
             const creating = gesture?.marquee || gesture?.shape?.isCreating()
-            if (!creating && !gesture?.endpoint) {
+            const unsampled = lastPoint === startPoint && (gesture?.moving || gesture?.resizing || gesture?.shape)
+            if (!creating && !gesture?.endpoint && !gesture?.erasing && !unsampled) {
                 return type
             }
 
@@ -330,9 +345,8 @@ export default class PageConfigControls extends GenControls {
             }
 
             const {shape, marquee} = gesture
-            const hasPreview = marquee || shape.segments || (shape.w && shape.h)
-            const preservePreview = mouse && creating && hasPreview && this.scene.tool !== 'pen'
-            if (!preservePreview || !retreatsOnRelease(startPoint, lastPoint, point)) {
+            const preview = marquee || (creating && shape.hasPreview)
+            if (!mouse || !preview || !retreatsOnRelease(startPoint, lastPoint, point, marquee)) {
                 move(point, event)
             }
 
@@ -382,8 +396,9 @@ export default class PageConfigControls extends GenControls {
                     gesture = this.shapeControl.startGesture(x, y, event)
                 }
             } else if (action === 'move') {
-                lastPoint = point
-                move(point, event)
+                if (move(point, event) !== false) {
+                    lastPoint = point
+                }
             } else if (action === 'up') {
                 if (gesture) {
                     this.shapeControl.finishGesture(gesture, type)

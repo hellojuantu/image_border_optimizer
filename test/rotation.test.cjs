@@ -1,6 +1,6 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
-const {boardPanel, editor, drag} = require('../test-support/editor.cjs')
+const {boardPanel, editor, drag, choose} = require('../test-support/editor.cjs')
 
 async function layers(page) {
     return (await boardPanel(page)).layers
@@ -58,4 +58,32 @@ test('a group rotates about one pivot and Escape rolls back every member', async
     assert.deepEqual([line.fromX, line.fromY, line.toX, line.toY], [600, 380, 600, 480])
     await page.keyboard.press('Control+z')
     assert.deepEqual(await layers(page), original)
+})
+
+test('multi-rotation hides the stale bounding box until routed arrows settle', async t => {
+    const page = await rectangle(t)
+    await page.keyboard.press('a')
+    await choose(page, 'Route', 'Elbow')
+    await drag(page, [600, 280], [800, 280])
+    await page.keyboard.press('Control+a')
+    const bluePixels = () => page.locator('#id-canvas').evaluate(async canvas => {
+        await new Promise(requestAnimationFrame)
+        const data = canvas.getContext('2d').getImageData(300, 80, 640, 440).data
+        let blue = 0
+        for (let i = 0; i < data.length; i += 4) {
+            if (data[i + 3] && data[i + 2] - data[i] > 100) {
+                blue++
+            }
+        }
+
+        return blue
+    })
+
+    assert.ok(await bluePixels() > 500)
+    await page.mouse.move(600, 216)
+    await page.mouse.down()
+    await page.mouse.move(660, 220)
+    assert.ok(await bluePixels() < 150)
+    await page.mouse.up()
+    assert.ok(await bluePixels() > 500)
 })

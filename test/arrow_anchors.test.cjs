@@ -272,3 +272,28 @@ test('a straight arrow crossing one box keeps distinct ends after release and re
     await page.locator('.canvas-objects button').nth(2).waitFor()
     assert.deepEqual(endpoints((await boardPanel(page)).layers[0]), [300, 180, 400, 180])
 })
+
+test('a zero-length snap cannot swallow the opposite release point', async t => {
+    const page = await boxes(t)
+    const send = await mouseInput(page)
+    await page.keyboard.press('a')
+    await send('mousePressed', 695, 200)
+    await send('mouseMoved', 696, 200)
+    await send('mouseReleased', 405, 200)
+    const [arrow] = (await boardPanel(page)).layers
+    assert.deepEqual(endpoints(arrow), [694, 200, 406, 200])
+})
+
+test('Shift uses the same angle constraint for drawing and adjusting either endpoint', async t => {
+    const page = await editor(t)
+    for (const key of ['a', 'l']) {
+        await page.keyboard.press(key)
+        await page.keyboard.down('Shift')
+        await drag(page, [500, 300], [720, 319])
+        await drag(page, [720, 300], [800, 324])
+        await drag(page, [500, 300], [440, 274])
+        await page.keyboard.up('Shift')
+        assert.deepEqual(endpoints((await boardPanel(page)).layers[0]), [440, 300, 800, 300])
+        await page.keyboard.press('Delete')
+    }
+})

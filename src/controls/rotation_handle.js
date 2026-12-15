@@ -50,7 +50,6 @@ export default class RotationHandle extends GenDragger {
         }
 
         super(position, start, 'grab')
-        this.frame = frame
     }
 
     draw(context) {

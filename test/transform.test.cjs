@@ -52,3 +52,16 @@ test('zero opacity can be recovered through Layers after saving and reopening a 
     await slider.press('End')
     assert.equal((await boardPanel(page)).layers[0].opacity, 100)
 })
+
+test('move and resize accept a different release point without a pointermove', async t => {
+    const page = await editor(t)
+    await page.keyboard.press('r')
+    await drag(page, [340, 200], [530, 355])
+    const send = await mouseInput(page)
+    await send('mousePressed', 440, 265)
+    await send('mouseReleased', 590, 365)
+    await send('mousePressed', 680, 455)
+    await send('mouseReleased', 700, 465)
+    const [box] = (await boardPanel(page)).layers
+    assert.deepEqual([box.x, box.y, box.w, box.h], [490, 300, 210, 165])
+})

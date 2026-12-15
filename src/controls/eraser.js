@@ -79,6 +79,7 @@ export function startErasing(control, x, y, altKey) {
 
     sample(x, y, altKey)
     return {
+        erasing: true,
         move(nx, ny, _shift, alt) {
             if (control.eraser) {
                 sample(nx, ny, alt)

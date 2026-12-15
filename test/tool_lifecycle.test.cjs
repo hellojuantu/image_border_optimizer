@@ -263,7 +263,7 @@ test('a mouse release alone cannot pull a shape or a marquee back across its pre
     await page.keyboard.press('a')
     await drag(page, [400, 290], [638, 260])
     const all = ['Arrow', 'Ellipse', 'Rectangle']
-    for (const [x, y] of [[900, 440], [267, 140]]) {
+    for (const [x, y] of [[900, 440], [267, 140], [970, 440], [780, 711]]) {
         await page.keyboard.press('Escape')
         await send('mousePressed', 250, 115)
         await send('mouseMoved', 900, 510)
@@ -313,4 +313,48 @@ test('a fast reverse drag uses a real move to shrink and accepts a release after
     await send('mouseReleased', 420, 270)
     const {layers} = await boardPanel(page)
     assert.deepEqual(layers.map(({x, y, w, h}) => [x, y, w, h]), [[400, 250, 200, 150], [350, 200, 250, 200]])
+})
+
+test('a flat sample cannot replace the last visible box as the release reference', async t => {
+    const page = await editor(t)
+    const send = await mouseInput(page)
+    for (const key of ['r', 'o', 'd']) {
+        await page.keyboard.press(key)
+        await send('mousePressed', 340, 200)
+        await send('mouseMoved', 530, 355)
+        await send('mouseMoved', 340, 200)
+        await send('mouseReleased', 345, 205)
+        const [box] = (await boardPanel(page)).layers
+        assert.deepEqual([box.x, box.y, box.w, box.h], [340, 200, 190, 155])
+        await page.keyboard.press('Delete')
+    }
+})
+
+test('pen release records the final vertex even when another pointer taps Hand mid-stroke', async t => {
+    const page = await editor(t, null, {hasTouch: true})
+    await page.keyboard.press('p')
+    const send = await mouseInput(page)
+    await send('mousePressed', 300, 150)
+    await send('mouseMoved', 500, 450)
+    await page.getByTitle('Hand', {exact: true}).tap()
+    await send('mouseReleased', 350, 300)
+    const [stroke] = (await boardPanel(page)).layers
+    assert.deepEqual(stroke.vertices.at(-1), [0.25, 0.5])
+})
+
+test('release over Properties before the first captured move finishes the correct gesture', async t => {
+    const page = await editor(t)
+    const send = await mouseInput(page)
+    await page.keyboard.press('r')
+    await page.locator('#id-canvas').evaluate(canvas => {
+        canvas.addEventListener('pointerdown', event => canvas.releasePointerCapture(event.pointerId), {once: true})
+    })
+
+    await send('mousePressed', 340, 200)
+    await send('mouseReleased', 1100, 250)
+    assert.deepEqual(await selected(page), ['Rectangle'])
+    await page.keyboard.press('p')
+    await drag(page, [595, 455], [650, 490])
+    const {layers} = await boardPanel(page)
+    assert.deepEqual(layers.map(({x, y, w, h}) => [x, y, w, h]), [[595, 455, 55, 35], [340, 200, 760, 50]])
 })
