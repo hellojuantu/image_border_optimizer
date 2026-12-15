@@ -99,7 +99,8 @@ export default class GenRect extends GenBox {
             return this.pointInFrame(x, y)
         }
 
-        const radius = Math.max(this.outlineInset + 0.1, 6.8 / (config.zoom.value / 100))
+        const pixel = 100 / config.zoom.value
+        const radius = Math.max(this.outlineInset + 0.1, 7.1 * pixel)
         if (x < this.x - radius || x > this.x + this.w + radius || y < this.y - radius || y > this.y + this.h + radius) {
             return false
         }

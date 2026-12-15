@@ -197,12 +197,17 @@ for (const {stroke, shape} of cartesian({
     })
 }
 
-for (const {zoom, shape} of cartesian({zoom: [50, 200], shape: ['Rectangle', 'Ellipse']})) {
-    test(`the stroke hit area stays in screen pixels across zoom and fill changes [${zoom}%, ${shape}]`, async t => {
+for (const {zoom, shape, width} of cartesian({
+    zoom: [50, 200],
+    shape: ['Rectangle', 'Ellipse', 'Diamond'],
+    width: [2, 4],
+})) {
+    test(`the stroke hit area stays in screen pixels across zoom and fill changes [${zoom}%, ${shape}, ${width}px]`, async t => {
         const page = await editor(t)
         const canvas = page.locator('#id-canvas')
         await setZoom(page, zoom)
         await tool(page, shape)
+        await setWidth(page, width)
         await drag(page, [400, 200], [640, 400])
         const layer = page.locator('.canvas-objects button')
         for (const name of ['Fill Clear', 'Fill Sky']) {

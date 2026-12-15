@@ -182,23 +182,33 @@ for (const {width, height} of cartesian({width: [100, 240], height: [3, 2]})) {
     })
 }
 
-for (const {scale, corner} of cartesian({
+for (const {scale, corner, fill} of cartesian({
     scale: [{zoom: 400, miss: 30, hit: 33}, {zoom: 800, miss: 32, hit: 36}],
     corner: ['left', 'right'],
+    fill: ['filled', 'hollow'],
 })) {
     const {zoom, miss, hit} = scale
-    test(`a filled round rectangle excludes the cutout beyond the stroke tolerance at high zoom [${zoom}%, ${corner}]`, async t => {
+    test(`a ${fill} round rectangle excludes the cutout beyond the stroke tolerance at high zoom [${zoom}%, ${corner}]`, async t => {
         const page = await editor(t)
         await setZoom(page, zoom)
         await page.keyboard.press('r')
         await page.getByRole('button', {name: 'Round', exact: true}).click()
-        await page.getByRole('button', {name: 'Fill Sky'}).click()
+        const paint = fill === 'filled' ? 'Fill Sky' : 'Fill Clear'
+        await page.getByRole('button', {name: paint}).click()
         await setWidth(page, 4)
         await drag(page, [400, 160], [800, 560])
         await page.keyboard.press('Escape')
 
         const selected = page.locator('.canvas-objects button[aria-pressed=true]')
         const x = inset => corner === 'left' ? 400 + inset : 800 - inset
+        const points = [miss, hit].map(inset => [x(inset), 160 + inset])
+        const painted = await page.locator('#id-canvas').evaluate(async (canvas, samples) => {
+            await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+            const context = canvas.getContext('2d')
+            return samples.map(([left, top]) => context.getImageData(left, top, 1, 1).data[3] > 0)
+        }, points)
+
+        assert.deepEqual(painted, [false, true])
         await page.mouse.click(x(miss), 160 + miss)
         assert.equal(await selected.count(), 0)
         await page.mouse.click(x(hit), 160 + hit)
