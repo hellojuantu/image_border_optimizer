@@ -43,7 +43,7 @@ Open the [release flow](https://inktack.com/?demo=release). Double-click **Proto
 | Arrange a diagram | Drag a selection around several objects to group, align or resize them. Click a locked object and use the padlock beside it to unlock it. |
 | Add a reference image | Drag, paste or choose **Insert image**. Multiple images form a grid. Move them together or edit them separately. Double-click to crop, then press **Enter** to apply or **Esc** to cancel. |
 | Find text or labels | Press **Ctrl+F** (**⌘F** on Mac). Use **Enter** and **Shift+Enter** to move between matches on this canvas. |
-| Change the stacking order | Select an object and use **Layers** in the left panel. To reach an object under another, focus the canvas, press Tab, then use ↑ or ↓ and Space. |
+| Change the stacking order | Select an object and use **Layers** in the right panel. To reach an object under another, focus the canvas, press Tab, then use ↑ or ↓ and Space. |
 
 ## Save and share
 

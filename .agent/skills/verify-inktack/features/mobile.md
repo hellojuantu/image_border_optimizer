@@ -8,7 +8,7 @@
 
 ## How to get to it
 
-Start each journey on a blank board at 100% zoom with touch enabled. Use 390 × 780 in portrait unless a step gives another size. Choose **Pen** and tap **Properties** to reach colors.
+Start each journey on a blank board at 100% zoom with touch enabled. Use 390 × 780 in portrait unless a step gives another size. Choose **Pen** and tap **Properties** beside **Export** at the top right to reach colors.
 
 ## Driving it
 

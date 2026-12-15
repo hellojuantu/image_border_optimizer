@@ -24,6 +24,6 @@ node --test test/minimap.test.cjs test/viewport.test.cjs test/focus.test.cjs tes
 ## Gotchas
 
 - Set the canvas background to `#004265` and reload. Reopen the map and save a canvas PNG. Both backgrounds must match the chosen color.
-- At 701 × 500 with a mouse, select a rectangle and open the map. Check the left inspector and the zoom controls remain usable.
+- At 701 × 500 with a mouse, select a rectangle and open the map. Check the right inspector and the zoom controls remain usable.
 - Open the percentage menu and press Escape. Focus returns to the percentage button and the map stays open. Repeat with **Main menu**. A second Escape closes the map and releases its toggle.
 - At 390 × 844 expect inline zoom controls and no map toggle. At desktop width a distant layer with 0% opacity must leave the viewport box at its normal size. See [Return to content](return-to-content.md).

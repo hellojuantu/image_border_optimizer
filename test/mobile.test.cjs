@@ -268,6 +268,7 @@ test('a single empty canvas keeps tool properties available without a layers but
 
 test('phone and landscape layouts leave the entire workspace drawable between the controls', async t => {
     const page = await phone(t)
+    await tap(page, 'Rectangle')
     for (const [width, height] of [[390, 844], [320, 568], [568, 320], [844, 390]]) {
         await page.setViewportSize({width, height})
         await page.waitForFunction(() => document.getElementById('id-canvas').clientWidth === innerWidth)
@@ -286,6 +287,13 @@ test('phone and landscape layouts leave the entire workspace drawable between th
         })
 
         assert.deepEqual(layout, {center: width, canvas: 'id-canvas', blocked: []})
+        const trigger = await page.locator('[data-panel=properties]').boundingBox()
+        const action = await page.locator('.commands .primary').boundingBox()
+        assert.equal(action.x - trigger.x - trigger.width, 8)
+        await tap(page, 'Properties')
+        const panel = await page.locator('.attr-container').boundingBox()
+        assert.equal(panel.x + panel.width, action.x + action.width)
+        await tap(page, 'Properties')
         assert.ok(await page.locator('[data-minimap]').isHidden())
         assert.ok(await page.locator('[data-zoom-menu]').isHidden())
         assert.ok(await page.getByLabel('Zoom percentage').isVisible())
@@ -396,7 +404,8 @@ test('tapping the canvas dismisses mobile panels before drawing or editing text'
     assert.equal(await page.locator('.canvas-objects button').count(), 1)
     await tap(page, 'Text')
     await tap(page, 'Properties')
-    await page.touchscreen.tap(359, 370)
+    await page.touchscreen.tap(31, 370)
+    assert.ok(await page.locator('.attr-container').isHidden())
     assert.equal(await page.locator('#id-text').count(), 0)
     await page.touchscreen.tap(120, 400)
     assert.ok(await page.locator('#id-text').isVisible())

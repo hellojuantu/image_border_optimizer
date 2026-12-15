@@ -25,27 +25,27 @@ test('a rectangle crossing the inspector edge renders and can be selected below 
     const page = await editor(t)
     await page.setViewportSize({width: 1470, height: 830})
     await page.getByTitle('Rectangle', {exact: true}).click()
-    await page.mouse.move(420, 480)
+    await page.mouse.move(1030, 480)
     await page.mouse.down()
-    await page.mouse.move(70, 727, {steps: 5})
+    await page.mouse.move(1420, 727, {steps: 5})
     await page.mouse.up()
     await page.getByTitle('Select', {exact: true}).click()
 
     const pixels = await page.locator('#id-canvas').evaluate(async canvas => {
         await new Promise(requestAnimationFrame)
         const context = canvas.getContext('2d')
-        return [71, 144, 280, 419].map(x => Array.from(context.getImageData(x, 480, 1, 1).data))
+        return [1030, 1202, 1300, 1419].map(x => Array.from(context.getImageData(x, 480, 1, 1).data))
     })
 
     for (const pixel of pixels) {
         assert.deepEqual(pixel, [30, 30, 30, 255])
     }
 
-    await page.mouse.click(71, 650)
+    await page.mouse.click(1419, 650)
     assert.deepEqual(await page.locator('.canvas-objects button[aria-pressed=true]').allInnerTexts(), ['Rectangle'])
 })
 
-test('zoom and history share the menu gutter below the inspector', async t => {
+test('zoom and history share the left gutter opposite the inspector', async t => {
     const page = await editor(t)
     await page.keyboard.press('r')
     for (const [width, height] of [[1470, 830], [701, 450], [701, 499], [701, 500], [1024, 660]]) {

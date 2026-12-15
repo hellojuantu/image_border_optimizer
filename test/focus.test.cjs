@@ -10,7 +10,7 @@ async function style(locator) {
 }
 
 for (const colorScheme of ['light', 'dark']) {
-    test(colorScheme + ' keeps the board clear until a tool or selection needs the left inspector', async t => {
+    test(colorScheme + ' keeps the board clear until a tool or selection needs the right inspector', async t => {
         const page = await editor(t)
         await page.emulateMedia({colorScheme})
         const inspector = page.locator('.attr-container')
@@ -18,7 +18,7 @@ for (const colorScheme of ['light', 'dark']) {
         await page.keyboard.press('r')
         await drag(page, [330, 210], [450, 320])
         const box = await inspector.boundingBox()
-        assert.ok(box.x < 25 && box.x + box.width < 300)
+        assert.equal(box.x + box.width, page.viewportSize().width - 16)
         assert.equal(await page.locator('[data-panel=canvases], .canvas-panel').count(), 0)
         await page.keyboard.press('Escape')
         assert.ok(await inspector.isHidden())

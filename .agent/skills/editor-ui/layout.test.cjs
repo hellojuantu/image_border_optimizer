@@ -4,7 +4,7 @@ const {pathToFileURL} = require('node:url')
 const {test} = require('node:test')
 const {editor, drag, getBrowser} = require('../../../test-support/editor.cjs')
 
-test('the inspector uses only the left edge and gives the space back on deselection', async t => {
+test('the inspector uses only the right edge and gives the space back on deselection', async t => {
     const page = await editor(t)
     const inspector = page.locator('.attr-container')
     const center = page.locator('.center')
@@ -12,10 +12,10 @@ test('the inspector uses only the left edge and gives the space back on deselect
     assert.ok(await inspector.isHidden())
     await page.keyboard.press('r')
     const drawing = await inspector.boundingBox()
-    assert.ok(drawing.x < 32 && drawing.y > 0)
+    assert.equal(drawing.x + drawing.width, initial.width - 16)
     const available = await center.boundingBox()
-    assert.ok(available.x >= drawing.x + drawing.width)
-    assert.equal(available.x + available.width, initial.x + initial.width)
+    assert.equal(available.x, initial.x)
+    assert.equal(available.x + available.width, drawing.x)
     await drag(page, [340, 180], [460, 260])
     const selected = await inspector.boundingBox()
     assert.equal(selected.x, drawing.x)
@@ -24,6 +24,24 @@ test('the inspector uses only the left edge and gives the space back on deselect
     await page.keyboard.press('Escape')
     assert.ok(await inspector.isHidden())
     assert.deepEqual(await center.boundingBox(), initial)
+})
+
+test('the menu and the stroke picker leave the right inspector clear', async t => {
+    const page = await editor(t)
+    await page.keyboard.press('r')
+    await drag(page, [340, 180], [460, 260])
+    for (const width of [1280, 701]) {
+        await page.setViewportSize({width, height: 720})
+        await page.getByRole('button', {name: 'Main menu'}).click()
+        const menu = await page.locator('#file-menu').boundingBox()
+        const panel = await page.locator('.attr-container').boundingBox()
+        assert.ok(menu.x + menu.width < panel.x)
+        const button = page.getByRole('button', {name: 'Stroke color', exact: true})
+        await button.click()
+        const picker = await page.getByRole('dialog', {name: 'Custom color'}).boundingBox()
+        assert.ok(picker.x >= 8 && picker.x + picker.width < panel.x)
+        await page.keyboard.press('Escape')
+    }
 })
 
 test('grouping nonadjacent layers keeps selection controls aligned and undo restores the stack', async t => {

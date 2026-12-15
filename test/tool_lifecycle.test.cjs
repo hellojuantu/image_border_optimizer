@@ -85,11 +85,11 @@ test('capture loss on release over Properties preserves canvas coordinates', asy
     await send('mousePressed', 340, 200)
     await send('mouseMoved', 530, 355)
     await page.locator('#id-canvas').evaluate(canvas => canvas.releasePointerCapture(1))
-    await send('mouseReleased', 110, 250)
+    await send('mouseReleased', 1100, 250)
     assert.equal(await page.evaluate(() => window.overProperties), true)
     assert.deepEqual(await selected(page), ['Rectangle'])
     const [rect] = (await boardPanel(page)).layers
-    assert.deepEqual([rect.x, rect.y, rect.w, rect.h], [110, 200, 230, 50])
+    assert.deepEqual([rect.x, rect.y, rect.w, rect.h], [340, 200, 760, 50])
 })
 
 test('crossing the starting axis keeps the last nonempty box preview', async t => {

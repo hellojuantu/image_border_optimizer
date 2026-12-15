@@ -6,7 +6,7 @@ Inspect the stacking order, select an obscured shape and move it one step or to 
 
 ## How to get to it
 
-Draw a rectangle, then an ellipse. Select either outline and look for **Layers** and **Actions** in the left inspector. On a phone, tap **Properties**.
+Draw a rectangle, then an ellipse. Select either outline and look for **Layers** and **Actions** in the right inspector. On a phone, tap **Properties**.
 
 ## Driving it
 

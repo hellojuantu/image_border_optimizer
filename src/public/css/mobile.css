@@ -11,10 +11,6 @@
         grid-template-columns: minmax(0, 1fr);
     }
 
-    .home .center {
-        grid-area: 1 / 1;
-    }
-
     .home .toolbar {
         grid-template-columns: auto 1fr auto;
         height: var(--top);
@@ -49,6 +45,7 @@
 
     .home .mobile-panels {
         display: flex;
+        justify-self: end;
         width: fit-content;
         background: var(--utility-bg);
         border-radius: 9px;
@@ -146,7 +143,7 @@
         padding: 0;
         width: min(304px, 100vw - 2 * var(--side));
         max-height: calc(min(var(--panel-bottom), var(--viewport-bottom, 100dvh)) - var(--panel-top));
-        left: var(--side);
+        right: var(--side);
     }
 
     .home .attr-container {
@@ -230,7 +227,7 @@
         position: fixed;
         width: auto;
         top: var(--safe-top);
-        left: calc(50% + var(--mobile-action) / 2);
+        left: calc(50% - var(--mobile-action) / 2);
         transform: translateX(-50%);
     }
 

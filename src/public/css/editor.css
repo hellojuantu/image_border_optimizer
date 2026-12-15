@@ -275,7 +275,7 @@ input[type=number]::-webkit-outer-spin-button {
     display: grid;
     --footer-control: 36px;
     grid-template-rows: minmax(0, 1fr) auto;
-    grid-template-columns: var(--properties-width, 268px) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) var(--properties-width, 268px);
     flex: 1;
     min-height: 0;
 }
@@ -295,12 +295,12 @@ input[type=number]::-webkit-outer-spin-button {
 }
 
 .center {
-    grid-area: 1 / 2;
+    grid-area: 1 / 1;
 }
 
 #properties {
-    grid-area: 1 / 1;
-    padding: 4px 0 0 16px;
+    grid-area: 1 / 2;
+    padding: 4px 16px 0 0;
 }
 
 .attr-container {
@@ -474,7 +474,7 @@ footer button:disabled {
 
 @media (max-width: 930px) {
     .home main {
-        grid-template-columns: var(--properties-width, 212px) minmax(0, 1fr);
+        grid-template-columns: minmax(0, 1fr) var(--properties-width, 212px);
     }
 
     .attr-container .title, .gen-attribute {

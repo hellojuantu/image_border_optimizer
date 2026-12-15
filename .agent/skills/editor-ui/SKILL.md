@@ -21,9 +21,9 @@ For layout changes alone, run `.agent/skills/verify-inktack/check.cjs run layout
 | Offscreen navigation and selection export | [Viewport](../../../test/viewport.test.cjs), [Find](../../../test/find.test.cjs), [PNG](../../../test/export_image.test.cjs), [SVG](../../../test/export_svg.test.cjs) |
 | Keyboard focus and panel transitions | [Focus](../../../test/focus.test.cjs), [Welcome](../../../test/welcome.test.cjs) |
 
-## Check the left inspector and controls
+## Check the right inspector and controls
 
-1. Draw a rectangle. The inspector should open on the left. Lock the selection and try the floating unlock button. Press Escape and check that the paper is clear.
+1. Draw a rectangle. The inspector should open on the right. Lock the selection and try the floating unlock button. Press Escape and check that the paper is clear.
 2. Draw an ellipse and diamond. Shift-click the rectangle outline and choose **Group**. Check that Rectangle and Diamond move together above Ellipse. Undo restores the original order.
 3. Choose **Dashed** and **4 px** on a rectangle. Click each style heading. Both choices stay pressed, the color picker stays closed and no input takes focus.
 4. Draw an arrow and set **Route** to **Elbow**. Clicking the heading leaves the list closed and the route unchanged. Open the route list, the layer context menu and the zoom menu in turn. The first two rows of each are 32 px tall with a 2 px gap.
