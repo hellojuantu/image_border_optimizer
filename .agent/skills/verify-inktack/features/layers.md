@@ -11,7 +11,7 @@ Draw a rectangle, then an ellipse. Select either outline and look for **Layers**
 ## Driving it
 
 ```sh
-node --test test/keyed_layers.test.cjs test/context_menu.test.cjs test/pending_paste.test.cjs test/transform.test.cjs
+node --test test/keyed_layers.test.cjs test/context_menu.test.cjs test/pending_paste.test.cjs test/transform.test.cjs test/editor.test.cjs test/lock.test.cjs
 ```
 
 1. Focus the canvas and press Tab to reach **Canvas objects**. With the ellipse selected, press Down then Space to select Rectangle. The canvas regains focus.
@@ -21,4 +21,4 @@ node --test test/keyed_layers.test.cjs test/context_menu.test.cjs test/pending_p
 
 ## Gotchas
 
-Arrow keys on a focused object navigate the stack. On the canvas they nudge the selection. A locked shape permits click-through to an unlocked shape below it.
+Up and Down on a focused object navigate the stack. On the canvas they nudge the selection. A locked shape permits click-through to an unlocked shape below it.

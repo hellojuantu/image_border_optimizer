@@ -15,7 +15,7 @@ Draw Rectangle, Ellipse and Diamond in that order using R, O and D. Place Rectan
 2. Select the pair again by clicking Diamond. Drag the gap between Diamond and Rectangle. Both move by the same distance. Shift-click Ellipse in Layers and choose **Align bottom**. The pair keeps its spacing. Undo the alignment.
 3. Press Ctrl+A and Ctrl+G. Save with Ctrl+S. Double-click Rectangle once to select the inner pair, then again to select only Rectangle. A third double-click edits its label. Type `Member` and press Escape. Only Member remains selected. Press Escape again and click Member to select all three.
 4. Reopen the saved board. Select Rectangle, press Ctrl+Shift+G for **Ungroup**, press Escape and select Rectangle again. Two objects should be selected. Repeat for one object. Undo both ungroup operations, reload and click Rectangle to confirm all three are together again.
-5. Group Rectangle and Diamond, then draw Ellipse. Select the whole group and click **Bring forward**. Both members move above Ellipse together. Undo, redo and reload to check stacking order.
+5. On a fresh board group Rectangle and Diamond, then draw Ellipse. Select the whole group and click **Bring forward**. Both members move above Ellipse together. Undo, redo and reload to check stacking order.
 
 ```sh
 node --test test/group_editing.test.cjs test/nested_groups.test.cjs test/alignment.test.cjs test/group_resize.test.cjs

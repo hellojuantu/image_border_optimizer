@@ -14,6 +14,9 @@ const help = `drive ACTION...   Replay actions on a fresh editor. Files stay und
   within ROLE NAME   Scope named controls, for example within group 'Canvas objects'
   root               Look up controls across the whole page again
   drag X Y X Y       Drag between viewport points
+  down X Y           Start a left mouse drag at a viewport point
+  move X Y           Move the held mouse to a new point
+  up X Y             Release there without sending an extra move
   resize W H         Resize the window in CSS pixels
   reload             Reload the same disposable profile
   snapshot           Save a screenshot and accessibility tree
@@ -33,6 +36,34 @@ async function drive(page, output, args) {
     let scope = page
     const named = (role = take()) => scope.getByRole(role, {name: take(), exact: true})
     const button = () => named('button')
+    let mouse
+    const pointer = async type => {
+        const release = type === 'mouseReleased'
+        if (type === 'mousePressed') {
+            if (mouse) {
+                throw new Error('Finish the previous drag with up X Y')
+            }
+
+            mouse = await page.context().newCDPSession(page)
+        } else if (!mouse) {
+            throw new Error('Start a drag with down X Y')
+        }
+
+        await mouse.send('Input.dispatchMouseEvent', {
+            type,
+            x: Number(take()),
+            y: Number(take()),
+            button: 'left',
+            buttons: release ? 0 : 1,
+            clickCount: 1,
+        })
+
+        if (release) {
+            await mouse.detach()
+            mouse = null
+        }
+    }
+
     let index = 0
     const actions = {
         press: () => page.keyboard.press(take()),
@@ -51,6 +82,9 @@ async function drive(page, output, args) {
         root: () => {
             scope = page
         },
+        down: () => pointer('mousePressed'),
+        move: () => pointer('mouseMoved'),
+        up: () => pointer('mouseReleased'),
         drag: async () => {
             await page.mouse.move(Number(take()), Number(take()))
             await page.mouse.down()

@@ -25,5 +25,5 @@ node --test test/typography.test.cjs test/text_alignment.test.cjs
 ## Gotchas
 
 - Align a rectangle label to the bottom right and rotate the rectangle a quarter turn clockwise. Reopen the label. Its text should stay near the rotated corner during editing and after commit. Reload and verify both alignment buttons remain pressed.
-- In the release example, turn the selected shape red. Open and close its label unchanged with Enter then Escape. A single Undo must restore the blue stroke and leave Redo available.
+- In the release example, turn the selected shape red. Focus the canvas without changing the selection. Open and close its label unchanged with Enter then Escape. A single Undo must restore the blue stroke and leave Redo available.
 - Use the import case in `typography.test.cjs` with `italic 700 27.5px "Open Sans", sans-serif`. Choose **XL** and save. Only the size should change to 36 px. Choose **Times New Roman** and save again. The font must retain italic, weight 700 and the quoted family. At 701 × 760 the controls must fit without horizontal scrolling.

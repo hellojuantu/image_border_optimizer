@@ -48,6 +48,16 @@ Use `activate` to follow gallery links or choose menu items. Use `fill` to repla
 "$check" drive double 450 300 type Review press Escape context 450 300 activate menuitem Duplicate press Control+f type Review see '1 of 2'
 ```
 
+### Fast mouse drags
+
+Use `down`, `move` and `up` with viewport coordinates in CSS pixels. Each action sends one Chrome mouse event. Put `snapshot` before `up` to compare the held preview with the final frame. Skip `move` to test a drag with no intermediate samples.
+
+```sh
+"$check" drive press r down 300 150 move 500 460 snapshot up 480 325 snapshot
+```
+
+The rectangle should keep its 200 × 310 preview. Repeat with `move 480 325` before release to shrink it to 180 × 175. See [selection](features/selection.md) for the three-object case.
+
 ## Proof
 
 ```sh

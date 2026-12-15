@@ -16,10 +16,12 @@ Start on a blank canvas at 100% zoom with focus outside the property fields. In 
 4. Press Q, then R. Draw two rectangles, starting the second at the first one's lower right corner. Both shapes remain unselected and Rectangle stays active. Press Q again and select the first rectangle. Its original size should be unchanged.
 
 ```sh
-node --test test/tool_lifecycle.test.cjs test/drawing.test.cjs
+node --test test/tool_lifecycle.test.cjs test/drawing.test.cjs test/welcome.test.cjs
 node --test .agent/skills/verify-inktack/geometry.test.cjs
 ```
 
 ## Gotchas
+
+Use the [fast drag commands](../SKILL.md#fast-mouse-drags) to check the final coordinates. A release can extend a drag or finish one without any moves. To shrink a visible shape, move back while holding the button. A backward jump only on mouse release should keep the preview. The pen still records the final sample. In the intercepted mouse release test, both up events are blocked. Chrome reports capture loss with no buttons held. The rectangle should remain selected and one Undo should remove it.
 
 A click with Rectangle leaves it active. Pointer cancellation also leaves the tool ready for another drag. Q controls tool reuse. A locked tool still creates editable layers. Line and [Arrow](connectors.md) share 15° Shift increments, but only Arrow binds to shapes.

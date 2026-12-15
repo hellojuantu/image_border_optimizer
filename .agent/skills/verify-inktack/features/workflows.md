@@ -24,8 +24,8 @@ node --test test/crop.test.cjs .agent/skills/verify-inktack/crop.test.cjs
 5. Insert two images together. Save and reopen the drawing. Check both are editable and can move independently.
 6. Cancel a selection export with Escape. Press Delete and undo once. The selected shape returns.
 7. Set the paper to `#123456` and save a canvas PNG. Toggle **Grid** and save again. The two files must be identical. Undo twice to restore plain white paper.
-8. **Transfer a mirrored crop.** Drop the image at (440, 220). Draw a rectangle from (410, 310) to (590, 330). Select all and group. Alt-drag the bottom right corner to (410, 330). Double-click the image at (500, 260), press Enter, drag its left edge from (440, 260) to (500, 260) and press Enter again. Save the board and open it in a fresh profile. In both canvas PNGs expect red at (140, 60) and white at (80, 60).
-9. **Crop by touch.** At 320 × 568 drop the original image at (100, 180). Tap **Fit → Properties → Crop image**. Drag the left edge to the center and lift. Pan offscreen with two fingers and tap **Return to content → Cancel crop**. Check the whole image returns. Repeat with **Apply crop**. The retained half is 60 pixels wide and the PNG is blue at (50, 60).
+8. **Transfer a mirrored crop.** Drop the image at (440, 220). Draw a rectangle from (410, 310) to (590, 330). Select all and group. Alt-drag the bottom right corner to (410, 330). Double-click the image at (500, 260), press Enter, drag its left edge from (440, 260) to (500, 260) and press Enter again. Save the board and open it in a fresh profile. Export both versions with **Canvas**, **Paper** and **1×**. In both PNGs expect red at (140, 60) and white at (80, 60).
+9. **Crop by touch.** At 320 × 568 drop the original image at (100, 180). Tap **Fit → Properties → Crop image**. Drag the left edge to the center and lift. Pan offscreen with two fingers and tap **Return to content → Cancel crop**. Check the whole image returns. Repeat with the [pinch and rotation check](mobile.md) before **Apply crop**. The retained half is 60 pixels wide and the **Canvas** PNG at **1×** is blue at (50, 60).
 
 ## Gotchas
 

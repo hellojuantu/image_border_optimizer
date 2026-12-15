@@ -20,7 +20,7 @@ Draw a rectangle at 2 px and an ellipse at 4 px on an empty canvas. Select both 
 6. Choose **4 px** and immediately move a rectangle. Undo restores its position at 4 px. A second Undo restores its original width. Repeat the width change and reload. The new width should persist.
 
 ```sh
-node --test test/selection_style.test.cjs test/width_commit.test.cjs test/commit.test.cjs test/pending_paste.test.cjs test/color_focus.test.cjs test/board_file.test.cjs test/export_svg.test.cjs
+node --test test/alignment.test.cjs test/selection_style.test.cjs test/width_commit.test.cjs test/commit.test.cjs test/pending_paste.test.cjs test/color_focus.test.cjs test/board_file.test.cjs test/export_svg.test.cjs
 ```
 
 ## Gotchas

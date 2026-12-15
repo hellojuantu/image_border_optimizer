@@ -16,7 +16,7 @@ On an empty board **Return to content** stays hidden. Draw an unfilled rectangle
 node --test test/viewport.test.cjs
 ```
 
-1. On a fresh board at 1280 × 720 draw a single 600 × 395 outline. Center it with Shift+1 and zoom into the empty middle at 400%. Expect **Return to content**. Click it, label the rectangle `ABC` and zoom to 800% over the label. The button stays hidden while letters are visible. Pan 900 screen pixels sideways into blank space inside the outline. One click restores visible ink.
+1. On a fresh board at 1280 × 720 draw a single 600 × 395 outline. Center it with Shift+1 and zoom into the empty middle at 400%. Expect **Return to content**. Click it, select the rectangle by its outline and press Enter. Type `ABC`, press Escape twice, then zoom to 800% over the label. The button stays hidden while letters are visible. Pan 900 screen pixels sideways into blank space inside the outline. One click restores visible ink.
 2. On a fresh board place only the text `Hi`. Pan it fully behind **Drawing tools**, then repeat behind **Zoom**. Each time the button appears and one click reveals the text.
 3. At 390 × 844 insert `test/fixtures/tile.png` on a blank canvas. Choose **Properties → Crop image**. Scroll until the crop toolbar covers the entire tile. Click **Return to content**. The tile becomes visible and **Cancel crop** still works.
 4. At 100% draw two rectangles 5,000 pixels apart on a fresh canvas. Select both with Ctrl+A and group with Ctrl+G. Pan halfway back. Zoom stays at 100% until you click **Return to content**. Both members now fit below 100%. One Undo ungroups them.

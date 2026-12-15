@@ -1,7 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
-const {editor, boardPanel, drag, saveCanvasPng} = require('../../../test-support/editor.cjs')
+const {editor, boardPanel, drag, saveCanvasPng, zoomPercent} = require('../../../test-support/editor.cjs')
 
 async function dropImage(page, x, y) {
     await page.locator('#id-canvas').evaluate(async (target, [clientX, clientY]) => {
@@ -62,7 +62,7 @@ test('mirroring a group then cropping a member preserves the visible half throug
     }
 })
 
-test('a touch crop survives two-finger pan and Return to content until Cancel or Apply', async t => {
+test('a touch crop survives pan, Return to content, pinch and rotation before Apply', async t => {
     const page = await editor(t, null, {isMobile: true, hasTouch: true, viewport: {width: 320, height: 568}})
     const session = await page.context().newCDPSession(page)
     const touch = (type, ...points) => session.send('Input.dispatchTouchEvent', {
@@ -86,6 +86,17 @@ test('a touch crop survives two-finger pan and Return to content until Cancel or
         await touch('Move', [70, 480], [220, 480])
         await touch('End')
         await tap('Return to content')
+        if (action === 'Apply crop') {
+            const zoom = Number(await zoomPercent(page))
+            await touch('Start', [110, 280], [210, 280])
+            await touch('Move', [60, 280], [260, 280])
+            await touch('End')
+            assert.equal(Number(await zoomPercent(page)), zoom * 2)
+            await page.setViewportSize({width: 568, height: 320})
+            await page.waitForFunction(() => document.getElementById('id-canvas').width === 568)
+            assert.equal(Number(await zoomPercent(page)), zoom * 2)
+        }
+
         await tap(action)
         const [saved] = (await boardPanel(page)).layers
         if (action === 'Cancel crop') {

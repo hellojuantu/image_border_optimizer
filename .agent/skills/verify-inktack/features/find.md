@@ -13,7 +13,7 @@ Save a blank board with Ctrl+S. Add text `Review one`, then draw a rectangle and
 ## Driving it
 
 ```sh
-node --test test/find.test.cjs test/file_menu.test.cjs test/pending_paste.test.cjs
+node --test test/find.test.cjs test/file_menu.test.cjs test/pending_paste.test.cjs test/mobile.test.cjs
 node --test .agent/skills/verify-inktack/find-visibility.test.cjs
 .agent/skills/verify-inktack/check.cjs drive double 450 300 type Review press Escape context 450 300 activate menuitem Duplicate press Control+f type Review see '1 of 2'
 ```

@@ -18,7 +18,7 @@ node --test test/export_image.test.cjs test/commit.test.cjs test/find.test.cjs t
 
 The drive command uses a single 150 × 100 rectangle. Its padded PNG should measure 190 × 140 px. Use the two rectangles above for the area checks.
 
-1. Each entry opens **Selection** at 160 × 120 px at 1×. Switch to **Canvas** for 480 × 120 px. Close, click empty paper and reopen. **Canvas** is active and **Selection** is disabled. Escape returns to drawing.
+1. Each entry opens **Selection**. The default scale follows the display resolution. Set 1× and expect 160 × 120 px. Switch to **Canvas** for 480 × 120 px. Close, click empty paper and reopen. **Canvas** is active and **Selection** is disabled. Escape returns to drawing.
 2. Press the shortcut from the main, zoom and context menus. Each menu closes as the preview opens. Repeat with focus on a theme radio and in **Find on canvas**.
 3. On a fresh canvas draw a 120 px horizontal line. Select **4 px** in **Stroke width** and press the export shortcut. At 1× the preview and saved [PNG](png.md) both measure 160 × 44 px.
 4. Select a 180 × 110 rectangle. **Export** defaults to **Selection**. Choose **Canvas**. No batch controls should appear.

@@ -27,6 +27,6 @@ node --test .agent/skills/verify-inktack/menu-target.test.cjs
 
 ## Gotchas
 
-- At 2× browser magnification open the keyboard menu and check the focused item and menu fit the visible area. At 320 × 568 tap **Duplicate**, then **Lock** on the copy. Only **Unlock** remains until unlocked. Delete the unlocked copy and check one object remains. On desktop right-clicking **Zoom in** should still allow the native menu.
+- At 2× browser magnification open the keyboard menu and check the focused item and menu fit the visible area. At 320 × 568 select one rectangle, open **Properties** and tap **Duplicate**, then **Lock** on the copy. Only **Unlock** remains until unlocked. Delete the unlocked copy and check one object remains. On desktop right-clicking **Zoom in** should still allow the native menu.
 - Change text from `Before` to `After` and use **Duplicate** in the context menu before leaving the editor. Expect two copies of `After`. Delete one during another edit and reload. Only one copy remains.
 - Reload to clear any internally copied layers. Deny clipboard access while editing `Draft`. Right-click blank paper and choose **Paste**. Expect a read error and one committed layer. Without clipboard read support, Paste is disabled. Delay a read and undo on the same canvas to allow an undoable paste. Open a different board during the read and check that it receives no paste.

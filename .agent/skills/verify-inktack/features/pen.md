@@ -16,7 +16,7 @@ On a blank canvas at 100% zoom, turn off **Lock tool**. Choose **Pen** (P), choo
 4. Press P and tap once at (340, 170). Press V and drag the dot 70 pixels right. Only the dot moves. Press E and tap its new position to remove just that dot.
 
 ```sh
-node --test test/drawing.test.cjs test/canvas_frames.test.cjs test/rotated_hits.test.cjs test/export_svg.test.cjs
+node --test test/drawing.test.cjs test/canvas_frames.test.cjs test/rotated_hits.test.cjs test/export_svg.test.cjs test/tool_lifecycle.test.cjs
 ```
 
 ## Gotchas

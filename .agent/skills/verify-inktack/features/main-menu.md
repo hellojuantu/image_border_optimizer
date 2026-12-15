@@ -21,7 +21,7 @@ node --test --test-name-pattern='grid changes' .agent/skills/verify-inktack/work
 2. Choose **Open board**. The menu closes before the `.board` picker opens. Cancel and check the canvas stays empty. Open [Settings](settings.md) and press Escape. Focus should move into the dialog and back to the trigger.
 3. Draw a rectangle and keep it selected. Open the menu with Up. Shift+Tab twice passes **Grid** and reaches **Background**. Press Enter, enter `#fdab23` in **Hex color** and press Escape. Focus returns to **Background** with white still selected.
 4. Press Space, enter `#123456` and press Enter. Save a canvas PNG. Reopen the menu, focus **Grid** and press Space. Dots appear and the menu stays open. The selected rectangle keeps its graphite stroke. Compare a second canvas PNG with the first. The bytes should match. Check the white thumb at both ends of the switch in [both themes](theme.md).
-5. With **Grid** focused, Ctrl+Z closes the menu and removes only the dots. Undo again for white paper. Redo twice and reload to check both values persist.
+5. Focus **Main menu**, press Up and then Shift+Tab to focus **Grid**. Ctrl+Z closes the menu and removes only the dots. Undo again for white paper. Redo twice and reload to check both values persist.
 
 ## Gotchas
 

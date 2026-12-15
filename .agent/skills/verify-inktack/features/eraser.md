@@ -6,7 +6,7 @@ Preview a sweep, recover individual hits, cancel or commit the sweep and check w
 
 ## How to get to it
 
-Use Pen (P) at width 8 to draw two vertical strokes from y = 180 to 300 at x = 380 and 520. Choose **Eraser** (E) with **Lock tool** off.
+Use Pen (P) at **4 px** to draw two vertical strokes from y = 180 to 300 at x = 380 and 520. Choose **Eraser** (E) with **Lock tool** off.
 
 ## Driving it
 

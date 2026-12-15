@@ -12,7 +12,7 @@ Use a disposable profile and the same origin for reloads and competing tabs. For
 ## Driving it
 
 ```sh
-node --test test/startup.test.cjs test/activity.test.cjs test/draft_tabs.test.cjs test/teardown.test.cjs test/history_navigation.test.cjs
+node --test test/startup.test.cjs test/activity.test.cjs test/draft_tabs.test.cjs test/teardown.test.cjs test/history_navigation.test.cjs test/viewport.test.cjs
 node --test --test-name-pattern='reload restores editable|history works in memory' test/editor.test.cjs test/history.test.cjs
 node --test .agent/skills/verify-inktack/draft-recovery.test.cjs
 ```
@@ -25,6 +25,6 @@ node --test .agent/skills/verify-inktack/draft-recovery.test.cjs
 
 ## Gotchas
 
-- In a disposable browser profile with a version 5 workspace, launch the new editor. The database upgrade clears old drafts. Draw a new connector and reload to verify that the new draft persists.
+- In a disposable profile with an `image-border-optimizer` v5 workspace, expect a blank board. Draw a rectangle and reload. Only the rectangle returns from `inktack` → `workspace` → `current`. The old database stays untouched.
 - With IndexedDB unavailable, expect **Autosave paused**. Draw a rectangle and verify in-memory undo and redo. Save a board before leaving.
 - The teardown suite simulates page transitions. For a real [browser Back check](../../verify-gen-optimizer/restore.test.cjs), confirm `pageshow.persisted` is true and that undo still works after returning.

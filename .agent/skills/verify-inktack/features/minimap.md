@@ -8,7 +8,7 @@
 
 ## How to get to it
 
-At 1280 × 720 draw a rectangle from (630, 200) to (830, 350). Press Escape and save a canvas PNG. Click **Minimap** beside the zoom percentage. The overview opens above the zoom controls.
+At 1280 × 720 press R, choose **Fill Sky** and draw a rectangle from (630, 200) to (830, 350). Press Escape and save a canvas PNG. Click **Minimap** beside the zoom percentage. The overview opens above the zoom controls.
 
 ## Driving it
 
