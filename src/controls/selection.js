@@ -558,9 +558,46 @@ export default class Selection {
         this.items = items
     }
 
+    layerOrder(step, toEdge) {
+        const shapes = this.getShapes()
+        const siblings = this.editingGroup ? shapes.filter(shape => this.contains(shape)) : shapes
+        const front = step < 0
+        let order
+        if (toEdge) {
+            const moving = siblings.filter(shape => this.items.has(shape))
+            const rest = siblings.filter(shape => !this.items.has(shape))
+            order = front ? moving.concat(rest) : rest.concat(moving)
+        } else {
+            const groups = Array.from(Map.groupBy(siblings, shape => this.groupKey(shape)).values())
+            const first = front ? 1 : groups.length - 2
+            for (let i = first; i >= 0 && i < groups.length; i -= step) {
+                const neighbor = groups[i + step]
+                if (this.items.has(groups[i][0]) && !this.items.has(neighbor[0])) {
+                    groups[i + step] = groups[i]
+                    groups[i] = neighbor
+                }
+            }
+
+            order = groups.flat()
+        }
+
+        if (!this.editingGroup) {
+            return order
+        }
+
+        let index = 0
+        return shapes.map(shape => {
+            if (this.contains(shape)) {
+                return order[index++]
+            }
+
+            return shape
+        })
+    }
+
     bindingOrder(arrow) {
         const shapes = this.getShapes()
-        if (!arrow?.candidate) {
+        if (!arrow?.candidate || arrow.locked) {
             return shapes
         }
 
@@ -572,18 +609,7 @@ export default class Selection {
 
         // Group IDs run from the innermost group out. Move siblings under the nearest common parent.
         const parent = arrow.groupIds.find(id => target.groupIds.includes(id)) ?? null
-        return this.layerOrder(arrow, to, parent)
-    }
-
-    layerOrder(shape, to, parent = this.editingGroup) {
-        const shapes = this.getShapes()
-        const from = shapes.indexOf(shape)
-        const target = shapes[to]
-        if (shape.locked || from < 0 || !target || !this.contains(target, parent)) {
-            return shapes
-        }
-
-        const sourceKey = this.groupKey(shape, parent)
+        const sourceKey = this.groupKey(arrow, parent)
         const targetKey = this.groupKey(target, parent)
         if (sourceKey === targetKey) {
             return shapes
@@ -591,8 +617,7 @@ export default class Selection {
 
         const members = shapes.filter(item => this.groupKey(item, parent) === sourceKey)
         const rest = shapes.filter(item => this.groupKey(item, parent) !== sourceKey)
-        const inTarget = item => this.groupKey(item, parent) === targetKey
-        const index = from < to ? rest.findLastIndex(inTarget) + 1 : rest.findIndex(inTarget)
+        const index = rest.findIndex(item => this.groupKey(item, parent) === targetKey)
         rest.splice(index, 0, ...members)
         return rest
     }

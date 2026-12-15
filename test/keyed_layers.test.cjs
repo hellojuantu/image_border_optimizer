@@ -1,7 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {cartesian} = require('../test-support/cartesian.cjs')
-const {editor, drag} = require('../test-support/editor.cjs')
+const {editor, drag, boardPanel} = require('../test-support/editor.cjs')
 
 for (const {originalTool, insertedTool} of cartesian({
     originalTool: ['r', 'o'],
@@ -78,12 +78,13 @@ for (const {side, fill} of cartesian({
     })
 }
 
-for (const {platform, direction, toEdge} of cartesian({
+for (const {platform, direction, toEdge, focus} of cartesian({
     platform: ['MacIntel', 'Win32'],
     direction: ['front', 'back'],
     toEdge: [true, false],
+    focus: ['canvas', 'menu'],
 })) {
-    test(`layer keyboard actions move toward the ${direction} [${platform}, toEdge=${toEdge}]`, async t => {
+    test(`layer keyboard actions move toward the ${direction} [${platform}, toEdge=${toEdge}, ${focus}]`, async t => {
         const page = await editor(t, null, {platform})
         for (const [index, tool] of ['r', 'o', 'd', 'l', 'a'].entries()) {
             const x = 240 + index * 130
@@ -95,6 +96,12 @@ for (const {platform, direction, toEdge} of cartesian({
         const order = () => rows.allInnerTexts()
         const original = await order()
         await rows.nth(2).press('Space')
+        const menu = page.getByRole('menu', {name: 'Layer actions'})
+        if (focus === 'menu') {
+            await page.keyboard.press('Shift+F10')
+            await menu.waitFor()
+        }
+
         const front = direction === 'front'
         const mac = platform === 'MacIntel'
         const keys = [mac ? 'Meta' : 'Control']
@@ -104,6 +111,7 @@ for (const {platform, direction, toEdge} of cartesian({
 
         keys.push(front ? 'BracketRight' : 'BracketLeft')
         await page.keyboard.press(keys.join('+'))
+        assert.equal(await menu.count(), 0)
         const expected = original.slice()
         const [diamond] = expected.splice(2, 1)
         const distance = toEdge ? 2 : 1
@@ -111,5 +119,46 @@ for (const {platform, direction, toEdge} of cartesian({
         assert.deepEqual(await order(), expected)
         await page.keyboard.press('Control+z')
         assert.deepEqual(await order(), original)
+    })
+}
+
+for (const {direction, toEdge} of cartesian({
+    direction: [
+        {step: 'Bring forward', edge: 'Bring to front', once: [2, 3, 1, 6, 4, 5, 7], all: [2, 3, 6, 1, 4, 5, 7]},
+        {step: 'Send backward', edge: 'Send to back', once: [1, 4, 5, 2, 3, 7, 6], all: [1, 4, 5, 7, 2, 3, 6]},
+    ],
+    toEdge: [true, false],
+})) {
+    const action = toEdge ? direction.edge : direction.step
+    test(`${action} moves disjoint siblings inside their parent and preserves subgroup order`, async t => {
+        const page = await editor(t)
+        const rows = page.locator('.canvas-objects button')
+        for (let i = 8; i >= 0; i--) {
+            const x = 260 + 80 * i
+            await page.keyboard.press('r')
+            await drag(page, [x, 180], [x + 50, 240])
+        }
+
+        for (const index of [2, 4]) {
+            await rows.nth(index).press('Space')
+            await rows.nth(index + 1).press('Shift+Space')
+            await page.keyboard.press('Control+g')
+        }
+
+        await drag(page, [330, 150], [890, 280])
+        await page.keyboard.press('Control+g')
+        await page.mouse.dblclick(420, 210)
+        await rows.nth(6).press('Shift+Space')
+        assert.equal(await page.locator('.canvas-objects button[aria-pressed=true]').count(), 3)
+        const before = (await boardPanel(page)).layers
+        assert.deepEqual(before.map(layer => layer.groupIds.length), [0, 1, 2, 2, 2, 2, 1, 1, 0])
+        await page.getByRole('button', {name: action, exact: true}).click()
+        const order = toEdge ? direction.all : direction.once
+        const after = [0, ...order, 8].map(index => before[index])
+        assert.deepEqual((await boardPanel(page)).layers, after)
+        await page.keyboard.press('Control+z')
+        assert.deepEqual((await boardPanel(page)).layers, before)
+        await page.keyboard.press('Control+Shift+z')
+        assert.deepEqual((await boardPanel(page)).layers, after)
     })
 }

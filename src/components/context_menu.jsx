@@ -1,6 +1,6 @@
 import {element} from '@inktack/gen-optimizer'
 
-import {isFindShortcut, shortcutLabel} from '../controls/shortcuts'
+import {isFindShortcut, layerShortcut, shortcutLabel} from '../controls/shortcuts'
 
 import '../public/css/context_menu.css'
 
@@ -47,7 +47,7 @@ export function showContextMenu(page, trigger, x, y, position) {
 
     const remove = () => control.deleteSelection()
     function navigate(event) {
-        if (page.boardFiles.shortcut(event) || isFindShortcut(event)) {
+        if (page.boardFiles.shortcut(event) || isFindShortcut(event) || (selected && !selection.hasLocked && layerShortcut(event))) {
             dismiss()
             return
         }

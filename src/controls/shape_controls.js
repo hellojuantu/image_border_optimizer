@@ -762,26 +762,7 @@ export default class ShapeControls extends GenControls {
             return
         }
 
-        const {items} = this.selection
-        const order = this.shapes.filter(shape => items.has(shape))
-        if (step > 0) {
-            order.reverse()
-        }
-
-        for (const shape of order) {
-            let index = this.shapes.indexOf(shape) + step
-            if (toEdge) {
-                while (this.shapes[index + step] && this.selection.contains(this.shapes[index + step])
-                    && !items.has(this.shapes[index + step])) {
-                    index += step
-                }
-            }
-
-            if (!items.has(this.shapes[index])) {
-                this.panel.shapes = this.selection.layerOrder(shape, index)
-            }
-        }
-
+        this.panel.shapes = this.selection.layerOrder(step, toEdge)
         this.showProperties()
     }
 
