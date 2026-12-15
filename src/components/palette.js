@@ -31,12 +31,13 @@ export function colorFamilies(fill, paper) {
     return Object.entries({...first, ...families})
 }
 
-function validPick(value, fill) {
+function invalidPick(value, fill) {
     if (typeof value !== 'string') {
-        return false
+        return true
     }
 
-    return /^#[a-f0-9]{6}$/i.test(value) || value === (fill ? 'none' : 'transparent')
+    const clear = fill ? 'none' : 'transparent'
+    return value !== clear && !/^#[a-f0-9]{6}$/i.test(value)
 }
 
 export function topPicks(fill) {
@@ -46,7 +47,7 @@ export function topPicks(fill) {
         if (Array.isArray(pinned)) {
             return defaults.map(([label, color], index) => {
                 const value = pinned[index]
-                if (value === color || !validPick(value, fill)) {
+                if (value === color || invalidPick(value, fill)) {
                     return [label, color]
                 }
 
@@ -61,7 +62,7 @@ export function topPicks(fill) {
 }
 
 export function pinColor(fill, picks, index, value) {
-    if (!validPick(value, fill)) {
+    if (invalidPick(value, fill)) {
         return false
     }
 

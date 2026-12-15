@@ -14,8 +14,8 @@ import {config} from '../config/config'
 import GenImage from '../gen_optimizer/gen_image'
 import {snapAngle} from '../gen_optimizer/gen_line'
 
-function deliberateDrag(dx, dy) {
-    return Math.hypot(dx, dy) * config.zoom.value / 100 >= 10
+function belowDragThreshold(dx, dy) {
+    return Math.hypot(dx, dy) * config.zoom.value / 100 < 10
 }
 
 function constrainedEnd(shape, x, y, nx, ny) {
@@ -298,7 +298,7 @@ export default class ShapeControls extends GenControls {
         return {
             moving: true,
             move: (nx, ny, ...modifiers) => {
-                if (!drag && !deliberateDrag(nx - x, ny - y)) {
+                if (!drag && belowDragThreshold(nx - x, ny - y)) {
                     return false
                 }
 
@@ -348,7 +348,7 @@ export default class ShapeControls extends GenControls {
                 }
 
                 if (alt && !copies) {
-                    if (!deliberateDrag(nx - x, ny - y)) {
+                    if (belowDragThreshold(nx - x, ny - y)) {
                         return false
                     }
 
