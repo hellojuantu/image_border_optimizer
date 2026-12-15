@@ -1,13 +1,18 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
-const {editor, drag, boardPanel, setZoom} = require('../test-support/editor.cjs')
+const {cartesian} = require('../test-support/cartesian.cjs')
+const {editor, drag, boardPanel, setZoom, mouseInput} = require('../test-support/editor.cjs')
 
 function selected(page) {
     return page.locator('.canvas-objects button[aria-pressed=true]').allInnerTexts()
 }
 
-async function overlapping(t) {
+async function overlapping(t, zoom = 100) {
     const page = await editor(t)
+    if (zoom !== 100) {
+        await setZoom(page, zoom)
+    }
+
     await page.keyboard.press('r')
     await page.getByRole('button', {name: 'Fill Sky'}).click()
     await drag(page, [320, 180], [460, 300])
@@ -101,25 +106,95 @@ test('Alt uses the locked axis and keeps the last pointer position when Ctrl tog
     assert.ok(Math.abs((copy.x - source.x) * 1.5 - 10) < 1e-9)
 })
 
+async function altDrag(page, start, move, release) {
+    const alt = 1
+    const send = await mouseInput(page, alt)
+    await send('mousePressed', ...start)
+    await send('mouseMoved', ...move)
+    await send('mouseReleased', ...release)
+}
+
 test('a short Alt move followed by a distant release duplicates instead of cycling', async t => {
     const page = await overlapping(t)
-    const client = await page.context().newCDPSession(page)
-    const pointer = (type, x, y, buttons) => client.send('Input.dispatchMouseEvent', {
-        type,
-        x,
-        y,
-        buttons,
-        modifiers: 1,
-        button: 'left',
-        clickCount: 1,
-    })
-
-    await pointer('mousePressed', 430, 250, 1)
-    await pointer('mouseMoved', 435, 250, 1)
-    await pointer('mouseReleased', 620, 320, 0)
+    await altDrag(page, [430, 250], [435, 250], [620, 320])
     const layers = (await boardPanel(page)).layers
     assert.deepEqual(layers.map(shape => [shape.x, shape.y]), [[580, 280], [390, 210], [320, 180]])
 })
+
+for (const [move, release] of [[366, 366], [390, 450]]) {
+    test(`Alt drags a bound arrow tip over its target via x=${move} to x=${release}`, async t => {
+        const page = await editor(t)
+        await page.keyboard.press('r')
+        await page.getByRole('button', {name: 'Fill Sky'}).click()
+        await drag(page, [300, 160], [500, 320])
+        await page.keyboard.press('a')
+        await page.keyboard.down('Alt')
+        await drag(page, [180, 240], [360, 240])
+        await page.keyboard.up('Alt')
+        await altDrag(page, [360, 240], [move, 240], [release, 240])
+        assert.deepEqual(await selected(page), ['Arrow'])
+        const [arrow, box] = (await boardPanel(page)).layers
+        assert.deepEqual([arrow.toX, arrow.toY], [release, 240])
+        assert.equal(arrow.toBinding.nodeId, box.nodeId)
+        assert.equal(arrow.toBinding.mode, 'inside')
+    })
+}
+
+test('pressing Shift while paused at an overlapping Alt resize handle preserves the aspect ratio', async t => {
+    const page = await overlapping(t)
+    await page.mouse.click(350, 250)
+    await page.keyboard.down('Alt')
+    await page.mouse.move(460, 300)
+    await page.mouse.down()
+    await page.mouse.move(500, 310, {steps: 5})
+    await page.keyboard.down('Shift')
+    await page.mouse.up()
+    await page.keyboard.up('Shift')
+    await page.keyboard.up('Alt')
+    const [, box] = (await boardPanel(page)).layers
+    assert.equal(box.w, 220)
+    assert.ok(Math.abs(box.h - 220 * 120 / 140) < 1e-9)
+})
+
+const overlapCases = cartesian({
+    zoom: [100, 150, 200],
+    shift: [false, true],
+    dx: [9, 10],
+    dy: [0, 8],
+    sample: ['none', 'early', 'full'],
+})
+
+for (const {zoom, shift, dx, dy, sample} of overlapCases) {
+    test(`Alt overlap at ${zoom}% Shift=${shift} delta=(${dx},${dy}) move=${sample}`, async t => {
+        const page = await overlapping(t, zoom)
+        const alt = 1
+        const altShift = 9
+        const keys = shift ? altShift : alt
+        const send = await mouseInput(page, alt)
+        await send('mousePressed', 430, 250)
+        if (sample === 'early') {
+            await send('mouseMoved', 431, 250, keys)
+        } else if (sample === 'full') {
+            await send('mouseMoved', 430 + dx, 250 + dy, keys)
+        }
+
+        await send('mouseReleased', 430 + dx, 250 + dy, keys)
+        const {layers} = await boardPanel(page)
+        const cycle = dx === 9 && (dy === 0 || shift)
+        if (cycle) {
+            assert.deepEqual(await selected(page), ['Rectangle'])
+            assert.equal(layers.length, 2)
+            return
+        }
+
+        assert.deepEqual(await selected(page), ['Ellipse'])
+        assert.equal(layers.length, 3)
+        const [copy, source] = layers
+        const expectedY = shift ? 0 : dy
+        assert.ok(Math.abs((copy.x - source.x) * zoom / 100 - dx) < 1e-9)
+        assert.ok(Math.abs((copy.y - source.y) * zoom / 100 - expectedY) < 1e-9)
+    })
+}
 
 test('dragging through a lock requires selecting the lower shape first', async t => {
     const page = await overlapping(t)
@@ -156,4 +231,15 @@ test('Ctrl selects a group member but Ctrl+Shift toggles the entire group', asyn
     await page.keyboard.press('Escape')
     await page.mouse.click(430, 250)
     assert.deepEqual(await selected(page), ['Ellipse', 'Rectangle'])
+})
+
+test('Shift adds an overlapping layer without moving the selection on a two-pixel wobble', async t => {
+    const page = await overlapping(t)
+    await page.mouse.click(340, 240)
+    await page.keyboard.down('Shift')
+    await drag(page, [430, 250], [432, 250], 1)
+    await page.keyboard.up('Shift')
+    assert.deepEqual(await selected(page), ['Ellipse', 'Rectangle'])
+    const {layers} = await boardPanel(page)
+    assert.deepEqual(layers.map(shape => shape.x), [390, 320])
 })

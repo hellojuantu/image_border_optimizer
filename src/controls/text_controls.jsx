@@ -32,13 +32,33 @@ export default class TextControls extends GenControls {
     }
 
     submit(selectText) {
-        const {editingGroup} = this.shapeControl.selection
         const text = this.closeInputAndAddText()
+        const {editingGroup} = this.shapeControl.selection
         const {page} = this.scene
         page.setTool(page.toolLocked ? this.scene.tool : 'select')
         if (selectText && text && this.scene.tool === 'select') {
             this.shapeControl.selection.editingGroup = editingGroup
             this.shapeControl.select(text)
+        }
+
+        return editingGroup
+    }
+
+    startDrag(x, y, event) {
+        const {selection} = this.shapeControl
+        const editingGroup = this.submit(false)
+        selection.editingGroup = editingGroup
+        const drag = this.shapeControl.startGesture(x, y, event)
+        return {
+            ...drag,
+            finish: type => {
+                drag.finish?.(type)
+                if (type !== 'pointerup') {
+                    selection.items.clear()
+                    selection.editingGroup = editingGroup
+                    this.shapeControl.showProperties()
+                }
+            },
         }
     }
 

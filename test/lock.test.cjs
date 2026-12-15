@@ -194,6 +194,45 @@ test('locked layers allow click-through but keep their own right-click and keybo
     assert.deepEqual(await page.locator('.canvas-objects button[aria-pressed=true]').allInnerTexts(), ['Ellipse'])
 })
 
+test('Shift-click through a lock adds only editable layers even with pointer jitter', async t => {
+    const page = await editor(t)
+    const selected = page.locator('.canvas-objects button[aria-pressed=true]')
+    await draw(page, 'r', [320, 180], [560, 290])
+    await page.getByRole('button', {name: 'Fill Sky'}).click()
+    await draw(page, 'o', [430, 190], [570, 290])
+    await page.keyboard.press('Control+Shift+l')
+    await page.keyboard.down('Shift')
+    await page.mouse.click(500, 240)
+    await page.keyboard.up('Shift')
+    assert.deepEqual(await selected.allInnerTexts(), ['Rectangle'])
+    await draw(page, 'd', [600, 180], [700, 280])
+    await page.keyboard.down('Shift')
+    await drag(page, [500, 240], [502, 240])
+    await page.keyboard.up('Shift')
+    assert.deepEqual(await selected.allInnerTexts(), ['Diamond', 'Rectangle'])
+    await page.keyboard.press('Delete')
+    assert.deepEqual(await page.locator('.canvas-objects button').allInnerTexts(), ['Ellipse'])
+})
+
+test('Shift-drag from a locked layer adds only enclosed shapes even above another shape', async t => {
+    const page = await editor(t)
+    const selected = page.locator('.canvas-objects button[aria-pressed=true]')
+    await draw(page, 'r', [320, 180], [460, 300])
+    await page.getByRole('button', {name: 'Fill Sky'}).click()
+    await draw(page, 'o', [390, 210], [530, 330])
+    await page.keyboard.press('Control+Shift+l')
+    await draw(page, 'd', [600, 180], [700, 280])
+    await draw(page, 'o', [590, 310], [710, 370])
+    for (const x of [480, 430]) {
+        await page.mouse.click(650, 230)
+        assert.deepEqual(await selected.allInnerTexts(), ['Diamond'])
+        await page.keyboard.down('Shift')
+        await drag(page, [x, 250], [800, 400])
+        await page.keyboard.up('Shift')
+        assert.deepEqual(await selected.allInnerTexts(), ['Ellipse', 'Diamond'])
+    }
+})
+
 test('Unlock still targets the locked row when a pending paste inserts a layer above it', async t => {
     const page = await editor(t, () => {
         navigator.clipboard.read = () => new Promise(resolve => {

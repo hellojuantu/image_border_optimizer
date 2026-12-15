@@ -195,34 +195,74 @@ test('an image fits on import and keeps zoom and PNG bounds after navigation', a
     assert.deepEqual(await exportPng(page), png)
 })
 
+async function readWorkspace(page, name) {
+    return page.evaluate(async name => {
+        const read = request => new Promise((resolve, reject) => {
+            request.onsuccess = () => resolve(request.result)
+            request.onerror = () => reject(request.error)
+        })
+
+        const db = await read(indexedDB.open(name))
+        try {
+            const store = db.transaction('workspace').objectStore('workspace')
+            const [keys, values] = await Promise.all([read(store.getAllKeys()), read(store.getAll())])
+            return {version: db.version, entries: keys.map((key, index) => [key, values[index]])}
+        } finally {
+            db.close()
+        }
+    }, name)
+}
+
 test('old drafts stay isolated and new whiteboard edits survive reload', async t => {
     const page = await editor(t, () => {
-        if (sessionStorage.seeded) {
+        if (sessionStorage.oldDrafts) {
             return
         }
 
-        sessionStorage.seeded = 'yes'
-        const request = indexedDB.open('image-border-optimizer', 5)
+        const panel = {
+            id: 'old',
+            name: 'Whiteboard.png',
+            paper: {color: '#ffffff', grid: false},
+            view: {x: 0, y: 0, zoom: 100},
+            layers: [
+                {
+                    type: 'arrow',
+                    fromX: 110,
+                    fromY: 40,
+                    toX: 220,
+                    toY: 40,
+                    route: 'Straight',
+                    groupIds: [],
+                    fromBinding: {nodeId: 'box', mode: 'inside', x: 1, y: 0.5},
+                },
+                {type: 'rect', nodeId: 'box', x: 30, y: 20, w: 80, h: 40, color: '#123456', border: 2, groupIds: []},
+            ],
+        }
+
+        const entries = [
+            ['current', {panels: [panel], index: 0}],
+            ['demo/release', {panels: [{...panel, id: 'demo', name: 'Release.png'}], index: 0}],
+            [['current', 'revision-a'], {revisionOf: 'current'}],
+            [['demo/release', 'revision-b'], {revisionOf: 'demo/release'}],
+        ]
+
+        sessionStorage.oldDrafts = JSON.stringify(entries)
+        const request = indexedDB.open('image-border-optimizer', 6)
         request.onupgradeneeded = () => {
             const workspace = request.result.createObjectStore('workspace')
             workspace.createIndex('revisionOf', 'revisionOf', {unique: true})
-            const panel = {
-                id: 'old',
-                name: 'Whiteboard.png',
-                paper: {color: '#ffffff', grid: false},
-                view: {x: 0, y: 0, zoom: 100},
-                layers: [
-                    {type: 'arrow', fromId: 'box', fromX: 116, fromY: 40, toX: 220, toY: 40, route: 'Straight', groupIds: []},
-                    {type: 'rect', nodeId: 'box', x: 30, y: 20, w: 80, h: 40, color: '#123456', border: 2, groupIds: []},
-                ],
+            for (const [key, value] of entries) {
+                workspace.put(value, key)
             }
-
-            workspace.put({panels: [panel], index: 0}, 'current')
-            workspace.put({panels: [panel], index: 0}, 'demo/release')
         }
 
         request.onsuccess = () => request.result.close()
     })
+
+    const entries = await page.evaluate(() => JSON.parse(sessionStorage.oldDrafts))
+    const checkOldDrafts = async () => {
+        assert.deepEqual(await readWorkspace(page, 'image-border-optimizer'), {version: 6, entries})
+    }
 
     const layers = page.locator('.canvas-objects button')
     assert.equal(await layers.count(), 0)
@@ -234,17 +274,7 @@ test('old drafts stay isolated and new whiteboard edits survive reload', async t
     await page.waitForFunction(() =>
         getComputedStyle(document.querySelector('#id-canvas-wrapper')).backgroundColor === 'rgb(255, 255, 255)')
 
-    const result = await page.evaluate(() => new Promise(resolve => {
-        const request = indexedDB.open('image-border-optimizer')
-        request.onsuccess = () => {
-            const db = request.result
-            const previous = db.transaction('workspace').objectStore('workspace').get('demo/release')
-            previous.onsuccess = () => resolve({version: db.version, removed: previous.result === undefined})
-            db.close()
-        }
-    }))
-
-    assert.deepEqual(result, {version: 5, removed: false})
+    await checkOldDrafts()
     await page.keyboard.press('r')
     await drag(page, [350, 220], [450, 280])
     await layers.waitFor()
@@ -252,22 +282,19 @@ test('old drafts stay isolated and new whiteboard edits survive reload', async t
     const png = await exportPng(page)
     assert.equal(png.readUInt32BE(16), 140)
     assert.equal(png.readUInt32BE(20), 100)
+    const checkSavedDrafts = async () => {
+        const saved = await readWorkspace(page, 'inktack')
+        const current = new Map(saved.entries).get('current')
+        assert.deepEqual(Object.keys(current).sort(), ['id', 'layers', 'name', 'paper', 'view'])
+        assert.equal(current.layers[0].type, 'rect')
+        await checkOldDrafts()
+    }
+
+    await checkSavedDrafts()
     await page.reload()
     await layers.waitFor()
     assert.deepEqual(await layers.allInnerTexts(), ['Rectangle'])
-    const keys = await page.evaluate(() => new Promise((resolve, reject) => {
-        const request = indexedDB.open('inktack')
-        request.onerror = () => reject(request.error)
-        request.onsuccess = () => {
-            const db = request.result
-            const draft = db.transaction('workspace').objectStore('workspace').get('current')
-            draft.onerror = () => reject(draft.error)
-            draft.onsuccess = () => resolve(Object.keys(draft.result).sort())
-            db.close()
-        }
-    }))
-
-    assert.deepEqual(keys, ['id', 'layers', 'name', 'paper', 'view'])
+    await checkSavedDrafts()
     assert.deepEqual(await exportPng(page), png)
 })
 

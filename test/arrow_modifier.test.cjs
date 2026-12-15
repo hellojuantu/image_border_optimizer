@@ -39,6 +39,32 @@ for (const key of ['Control', 'Meta']) {
     })
 }
 
+test('Shift-click with only a pen pressure change deselects the arrow without detaching it or adding history', async t => {
+    const page = await diagram(t)
+    await drag(page, [405, 200], [695, 200])
+    const {layers} = await boardPanel(page)
+    assert.ok(layers[0].fromBinding && layers[0].toBinding)
+    const client = await page.context().newCDPSession(page)
+    for (const [type, force] of [['mousePressed', 0.1], ['mouseMoved', 0.7], ['mouseReleased', 0]]) {
+        await client.send('Input.dispatchMouseEvent', {
+            type,
+            force,
+            pointerType: 'pen',
+            x: 550,
+            y: 200,
+            modifiers: 8, // Shift
+            button: 'left',
+            buttons: type === 'mouseReleased' ? 0 : 1,
+            clickCount: 1,
+        })
+    }
+
+    assert.equal(await page.locator('.canvas-objects button[aria-pressed=true]').count(), 0)
+    assert.deepEqual((await boardPanel(page)).layers, layers)
+    await page.keyboard.press('Control+z')
+    assert.deepEqual((await boardPanel(page)).layers, layers.slice(1))
+})
+
 test('changing the modifier before release only detaches the end being placed', async t => {
     const page = await diagram(t)
     await page.mouse.move(405, 200)

@@ -108,6 +108,44 @@ test('crossing the starting axis keeps the last nonempty box preview', async t =
     }
 })
 
+test('a wider release cannot collapse a rectangle preview to one pixel high', async t => {
+    const page = await editor(t)
+    const send = await mouseInput(page)
+    await page.keyboard.press('r')
+    await send('mousePressed', 300, 150)
+    await send('mouseMoved', 800, 250)
+    await send('mouseReleased', 850, 151)
+    const [box] = (await boardPanel(page)).layers
+    assert.deepEqual([box.x, box.y, box.w, box.h], [300, 150, 500, 100])
+})
+
+test('a fast release can expand a shallow preview across the starting horizontal', async t => {
+    const page = await editor(t)
+    const send = await mouseInput(page)
+    await page.keyboard.press('r')
+    await send('mousePressed', 300, 250)
+    await send('mouseMoved', 310, 251)
+    await send('mouseReleased', 750, 160)
+    const [box] = (await boardPanel(page)).layers
+    assert.deepEqual([box.x, box.y, box.w, box.h], [300, 160, 450, 90])
+})
+
+test('a Shift square can change its longer axis on release without flipping across the origin', async t => {
+    const page = await editor(t)
+    const shift = 8
+    const send = await mouseInput(page, shift)
+    await page.keyboard.press('r')
+    await send('mousePressed', 350, 200)
+    await send('mouseMoved', 550, 200)
+    await send('mouseReleased', 540, 500)
+    await page.keyboard.press('r')
+    await send('mousePressed', 600, 350)
+    await send('mouseMoved', 700, 450)
+    await send('mouseReleased', 480, 230)
+    const {layers} = await boardPanel(page)
+    assert.deepEqual(layers.map(({x, y, w, h}) => [x, y, w, h]), [[600, 350, 100, 100], [350, 200, 300, 300]])
+})
+
 test('releasing Shift without moving keeps the previewed line angle', async t => {
     const page = await editor(t)
     await page.keyboard.press('l')

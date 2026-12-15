@@ -28,9 +28,12 @@ function nearest(moving, targets, axis, delta, tolerance) {
     return best
 }
 
-export function snapMove(moving, targets, dx, dy, zoom) {
-    const vertical = nearest(moving, targets, 'x', dx, 8 / zoom)
-    const horizontal = nearest(moving, targets, 'y', dy, 8 / zoom)
+export function snapMove(moving, targets, dx, dy, zoom, axisLocked) {
+    const threshold = 8 / zoom
+    const lockX = axisLocked && dx === 0
+    const lockY = axisLocked && dy === 0
+    const vertical = nearest(moving, targets, 'x', dx, lockX ? 0 : threshold)
+    const horizontal = nearest(moving, targets, 'y', dy, lockY ? 0 : threshold)
     dx += vertical?.offset ?? 0
     dy += horizontal?.offset ?? 0
     const guides = []

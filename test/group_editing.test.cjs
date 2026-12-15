@@ -63,6 +63,23 @@ test('group editing permits sibling selection and deletes only the chosen member
     assert.equal(await selected(page), 2)
 })
 
+for (const key of ['Control', 'Meta']) {
+    test(key + '-click through a locked layer selects and deletes only the covered group member', async t => {
+        const page = await group(t)
+        await page.keyboard.press('o')
+        await drag(page, [370, 170], [470, 270])
+        await page.getByRole('button', {name: 'Fill Sky'}).click()
+        await page.keyboard.press('Control+Shift+l')
+        await page.keyboard.press('Escape')
+        await page.locator('#id-canvas').click({position: {x: 420, y: 220}, modifiers: [key]})
+        assert.equal(await selected(page), 1)
+        await page.keyboard.press('Delete')
+        assert.deepEqual((await layers(page)).map(shape => shape.x), [370, 500])
+        await page.keyboard.press('Control+z')
+        assert.deepEqual((await layers(page)).map(shape => shape.x), [370, 500, 320])
+    })
+}
+
 test('duplicates inside a group stay in that group, clipboard copies leave it', async t => {
     const page = await group(t)
     await page.mouse.dblclick(360, 220)

@@ -1,6 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
+const {cartesian} = require('../test-support/cartesian.cjs')
 const {editor, drag, boardPanel, mouseInput} = require('../test-support/editor.cjs')
 
 test('a single shape has only style controls and moves, resizes and rotates directly on the canvas', async t => {
@@ -64,4 +65,66 @@ test('move and resize accept a different release point without a pointermove', a
     await send('mouseReleased', 700, 465)
     const [box] = (await boardPanel(page)).layers
     assert.deepEqual([box.x, box.y, box.w, box.h], [490, 300, 210, 165])
+})
+
+for (const {action, sample, axis} of cartesian({
+    action: ['move', 'resize'],
+    sample: ['none', 'early', 'full'],
+    axis: ['horizontal', 'vertical', 'diagonal'],
+})) {
+    test(`${action} follows the ${axis} release with move=${sample}`, async t => {
+        const page = await editor(t)
+        await page.keyboard.press('r')
+        await drag(page, [340, 200], [530, 355])
+        const send = await mouseInput(page)
+        const moving = action === 'move'
+        const [x, y] = moving ? [440, 265] : [530, 355]
+        const vertical = axis === 'vertical'
+        const horizontal = axis === 'horizontal'
+        const dx = vertical ? 0 : 150
+        const dy = horizontal ? 0 : 100
+        await send('mousePressed', x, y)
+        if (sample === 'early') {
+            await send('mouseMoved', x + Math.sign(dx), y + Math.sign(dy))
+        } else if (sample === 'full') {
+            await send('mouseMoved', x + dx, y + dy)
+        }
+
+        await send('mouseReleased', x + dx, y + dy)
+        const [box] = (await boardPanel(page)).layers
+        const expected = moving ? [340 + dx, 200 + dy, 190, 155] : [340, 200, 190 + dx, 155 + dy]
+        assert.deepEqual([box.x, box.y, box.w, box.h], expected)
+        await page.keyboard.press('Control+z')
+        const [original] = (await boardPanel(page)).layers
+        assert.deepEqual([original.x, original.y, original.w, original.h], [340, 200, 190, 155])
+    })
+}
+
+test('a line endpoint follows a fast release beyond the first move', async t => {
+    const page = await editor(t)
+    await page.keyboard.press('l')
+    await drag(page, [300, 400], [500, 400])
+    const send = await mouseInput(page)
+    await send('mousePressed', 500, 400)
+    await send('mouseMoved', 520, 400)
+    await send('mouseReleased', 620, 400)
+    const [line] = (await boardPanel(page)).layers
+    assert.deepEqual([line.fromX, line.fromY, line.toX, line.toY], [300, 400, 620, 400])
+})
+
+test('a flat final move preserves the last nonempty resize for a multi-selection', async t => {
+    const page = await editor(t)
+    for (const x of [340, 460]) {
+        await page.keyboard.press('r')
+        await drag(page, [x, 200], [x + 70, 355])
+    }
+
+    await page.keyboard.press('Control+a')
+    const send = await mouseInput(page)
+    await send('mousePressed', 530, 355)
+    await send('mouseMoved', 410, 320)
+    await send('mouseMoved', 340, 320)
+    await send('mouseReleased', 300, 320)
+    const [right, left] = (await boardPanel(page)).layers
+    assert.deepEqual([left.x, right.x + right.w, left.h, right.h], [340, 410, 120, 120])
 })

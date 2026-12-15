@@ -33,15 +33,11 @@ export function bindTouch(viewport) {
         event.stopImmediatePropagation()
     }
 
-    function interruptTouch(reason) {
-        // A one-finger pan leaves selection edits made with the keyboard intact.
-        if (!optimizer.drawing) {
-            return
-        }
-
+    function restoreSelection() {
         const previous = beforeTouch
-        page.cancelGesture(reason)
-        if (!previous || page.textControl.inputOpen) {
+        beforeTouch = null
+        // A one-finger pan leaves selection edits made with the keyboard intact.
+        if (!previous || !optimizer.drawing || page.textControl.inputOpen) {
             return
         }
 
@@ -62,7 +58,7 @@ export function bindTouch(viewport) {
         }
 
         if (event.pointerType === 'pen' && event.isPrimary && event.button === 0 && touches.size === 1 && !viewport.pan) {
-            interruptTouch()
+            page.cancelGesture()
         }
 
         if (event.pointerType !== 'touch') {
@@ -75,7 +71,7 @@ export function bindTouch(viewport) {
                 return
             }
 
-            if (scene.tool === 'select') {
+            if (scene.tool === 'select' && !page.textControl.inputOpen) {
                 const {items, editingGroup} = shapeControl.selection
                 beforeTouch = {items: new Set(items), editingGroup}
             }
@@ -90,7 +86,7 @@ export function bindTouch(viewport) {
         if (!viewport.pan?.pinch) {
             viewport.pan = {pinch: true, restoreWelcome: viewport.pan?.restoreWelcome}
             viewport.updateCursor()
-            interruptTouch('pinch')
+            page.cancelGesture('pinch')
         }
 
         if (touches.size === 2) {
@@ -148,7 +144,7 @@ export function bindTouch(viewport) {
             }
         } else {
             if (event.type !== 'pointerup') {
-                interruptTouch()
+                page.cancelGesture()
             }
 
             beforeTouch = null
@@ -160,8 +156,7 @@ export function bindTouch(viewport) {
     }
 
     scene.listen(window, 'blur', () => {
-        if (touches.size || viewport.pan) {
-            optimizer.drawing = false
+        if (viewport.pan) {
             reset()
         }
     })
@@ -177,13 +172,13 @@ export function bindTouch(viewport) {
     }, {once: true})
 
     return function cancelSingleTouch() {
+        restoreSelection()
         if (touches.size !== 1 || viewport.pan) {
             return
         }
 
         const [id] = touches.keys()
         touches.clear()
-        beforeTouch = null
         if (page.canvas.hasPointerCapture(id)) {
             page.canvas.releasePointerCapture(id)
         }

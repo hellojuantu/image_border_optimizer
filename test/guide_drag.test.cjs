@@ -90,3 +90,17 @@ test('snapping a group on both axes preserves the offset between members', async
     const {layers} = await boardPanel(page)
     assert.deepEqual(layers.map(({x, y}) => [x, y]), [[700, 110], [640, 305], [500, 200]])
 })
+
+test('Shift keeps the drag on its axis while Control snaps the moving edge', async t => {
+    const page = await editor(t)
+    await page.keyboard.press('r')
+    await drag(page, [700, 205], [800, 305])
+    await page.keyboard.press('o')
+    await drag(page, [300, 200], [400, 300])
+    await page.keyboard.down('Shift')
+    await page.keyboard.down('Control')
+    await drag(page, [350, 200], [646, 210])
+    await page.keyboard.up('Control')
+    await page.keyboard.up('Shift')
+    assert.deepEqual(await position(page), [600, 200])
+})

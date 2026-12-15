@@ -9,6 +9,7 @@ import CanvasObjects from '../components/canvas_objects'
 import {config, uploadConfig} from '../config/config'
 import {e} from '../gen_optimizer/gen_utils'
 import Viewport from './board'
+import {belowDragThreshold} from './shape_controls'
 import {bindBoardFiles} from './board_files'
 import {bindClipboard} from './clipboard'
 import {renderPanel} from '../scene/render'
@@ -16,16 +17,25 @@ import {layers} from '../scene/layers'
 
 const temporaryTools = new Set(['hand', 'eraser'])
 
-function retreatsOnRelease(start, last, end, marquee) {
+function retreatsOnRelease(start, last, end, gesture, shift) {
     const dx = last.x - start.x
     const dy = last.y - start.y
     const horizontal = dx * (end.x - last.x)
     const vertical = dy * (end.y - last.y)
-    if (marquee) {
+    if (gesture.marquee) {
         return horizontal < 0 || vertical < 0
     }
 
-    return horizontal + vertical < 0
+    const width = end.x - start.x
+    const height = end.y - start.y
+    if (shift && !gesture.shape.segments) {
+        const flipped = (dx < 0) !== (width < 0) || (dy < 0) !== (height < 0)
+        const size = Math.max(Math.abs(dx), Math.abs(dy))
+        return flipped || Math.max(Math.abs(width), Math.abs(height)) < size
+    }
+
+    const shrinking = !gesture.shape.segments && Math.abs(width * height) < Math.abs(dx * dy)
+    return shrinking || horizontal + vertical < 0
 }
 
 function toolCursor(tool) {
@@ -337,12 +347,11 @@ export default class PageConfigControls extends GenControls {
 
         const resolveRelease = (event, point) => {
             const type = event.type === 'mouseup' ? 'pointerup' : event.type
-            const creating = gesture?.marquee || gesture?.shape?.isCreating()
-            const unsampled = lastPoint === startPoint && (gesture?.moving || gesture?.resizing || gesture?.shape)
-            if (!creating && !gesture?.endpoint && !gesture?.erasing && !unsampled) {
+            if (!gesture?.move) {
                 return type
             }
 
+            const creating = gesture.marquee || gesture.shape?.isCreating()
             const mouse = event.pointerType === 'mouse' || event.type === 'mouseup'
             if (type === 'lostpointercapture' && mouse && !event.buttons && !this.canvas.hasPointerCapture(event.pointerId)
                 && creating && lastPoint !== startPoint) {
@@ -354,8 +363,13 @@ export default class PageConfigControls extends GenControls {
             }
 
             const {shape, marquee} = gesture
+            const resizing = gesture.resizing || (shape && !creating)
+            if (resizing && lastPoint !== startPoint && modifierPoint !== lastPoint) {
+                return type
+            }
+
             const preview = marquee || (creating && shape.hasPreview)
-            if (!mouse || !preview || !retreatsOnRelease(startPoint, lastPoint, point, marquee)) {
+            if (!mouse || !preview || !retreatsOnRelease(startPoint, lastPoint, point, gesture, event.shiftKey)) {
                 move(point, event)
             }
 
@@ -363,7 +377,6 @@ export default class PageConfigControls extends GenControls {
         }
 
         this.cancelGesture = reason => {
-            this.viewport.cancelSingleTouch()
             modifierPoint = null
             if (gesture) {
                 const keepStroke = reason === 'pinch' && gesture.shape?.samples?.length >= 10
@@ -372,6 +385,7 @@ export default class PageConfigControls extends GenControls {
                 this.optimizer.requestDraw()
             }
 
+            this.viewport.cancelSingleTouch()
             this.optimizer.drawing = false
         }
 
@@ -405,18 +419,20 @@ export default class PageConfigControls extends GenControls {
                 gesture = null
                 if (!this.textControl.inputOpen) {
                     gesture = this.shapeControl.startGesture(x, y, event)
-                } else if (tool === 'select' || !this.toolLocked) {
+                } else {
+                    event.preventDefault()
+                    this.textControl.focusInput()
                     const {editor} = this.textControl
+                    const canDrag = tool === 'select' || !this.toolLocked
                     gesture = {
-                        moving: true,
-                        move: (nx, ny, ...modifiers) => {
-                            if (this.textControl.editor !== editor || (nx === x && ny === y)) {
+                        moving: canDrag,
+                        move: (nx, ny, shift, alt, snap, pointer) => {
+                            if (!canDrag || this.textControl.editor !== editor || belowDragThreshold(event, pointer, shift)) {
                                 return false
                             }
 
-                            this.textControl.submit(false)
-                            gesture = this.shapeControl.startGesture(x, y, event)
-                            return gesture.move?.(nx, ny, ...modifiers)
+                            gesture = this.textControl.startDrag(x, y, event)
+                            return gesture.move?.(nx, ny, shift, alt, snap, pointer)
                         },
                         finish: type => {
                             if (type === 'pointerup' && this.textControl.editor === editor) {

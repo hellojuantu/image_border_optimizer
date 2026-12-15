@@ -63,7 +63,7 @@ export function setupHistory(scene, capture, restore, persist) {
     }
 
     function save({separate = false} = {}) {
-        if (busy()) {
+        if (busy() && !scene.page.textControl.inputOpen) {
             return
         }
 
@@ -155,7 +155,10 @@ export function setupHistory(scene, capture, restore, persist) {
     })
 
     scene.listen(document, 'focusout', () => {
-        editing = null
+        // Canvas pointerdown briefly blurs the same live text editor.
+        if (editing?.id !== 'id-text' || !scene.page.textControl.inputOpen) {
+            editing = null
+        }
     })
 
     for (const type of ['input', 'submit', 'click', 'pointerup', 'dragend', 'keyup']) {

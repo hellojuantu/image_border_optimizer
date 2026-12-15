@@ -14,14 +14,14 @@ import {config} from '../config/config'
 import GenImage from '../gen_optimizer/gen_image'
 import {snapAngle} from '../gen_optimizer/gen_line'
 
-function belowDragThreshold(origin, point, axisLocked) {
+export function belowDragThreshold(origin, point, axisLocked) {
     const dx = Math.abs(point.clientX - origin.clientX)
     const dy = Math.abs(point.clientY - origin.clientY)
     const distance = axisLocked ? Math.max(dx, dy) : Math.hypot(dx, dy)
     return distance < 10
 }
 
-function constrainedEnd(shape, x, y, nx, ny) {
+function constrainedEnd(shape, {x, y}, nx, ny) {
     const dx = nx - x
     const dy = ny - y
     if (shape.segments) {
@@ -296,12 +296,14 @@ export default class ShapeControls extends GenControls {
         return stack[(current + 1) % stack.length]
     }
 
-    cycleOrDrag(origin, next, start) {
+    cycleOrDrag(hit, origin, next, start) {
+        const moving = hit.target === hit.shape
         let drag
         return {
-            moving: true,
+            moving,
+            resizing: !moving,
             move: (nx, ny, shift, alt, snap, point) => {
-                if (!drag && belowDragThreshold(origin, point)) {
+                if (!drag && belowDragThreshold(origin, point, moving && shift)) {
                     return false
                 }
 
@@ -325,7 +327,7 @@ export default class ShapeControls extends GenControls {
                 this.selection.editingGroup = clicked.groupIds[0]
             }
 
-            this.selection.select(clicked, shiftKey)
+            this.selection.select(clicked, shiftKey && !this.selection.hasLocked)
         } else if (!altKey && !shiftKey && this.single && !this.single.groupId) {
             this.selection.clear()
         }
@@ -343,18 +345,23 @@ export default class ShapeControls extends GenControls {
             moving: true,
             move: (nx, ny, shift, alt, snap, point) => {
                 if (shift) {
-                    if (Math.abs(nx - x) >= Math.abs(ny - y)) {
+                    if (Math.abs(point.clientX - event.clientX) >= Math.abs(point.clientY - event.clientY)) {
                         ny = y
                     } else {
                         nx = x
                     }
                 }
 
-                if (alt && !copies) {
-                    if (belowDragThreshold(event, point, shift)) {
-                        return false
-                    }
+                if (!dragged && nx === x && ny === y) {
+                    return false
+                }
 
+                const duplicate = alt && !copies && !belowDragThreshold(event, point, shift)
+                if (!dragged && alt && !duplicate) {
+                    return false
+                }
+
+                if (duplicate) {
                     transform.finish('pointercancel')
                     copies = this.copySelection()
                     this.insertLayers(copies, 0, 0)
@@ -362,10 +369,10 @@ export default class ShapeControls extends GenControls {
                     targets = null
                 }
 
-                dragged ||= nx !== x || ny !== y
+                dragged = true
                 if (snap) {
                     targets ??= this.guideTargets()
-                    const {dx, dy, guides} = snapMove(moving, targets, nx - x, ny - y, config.zoom.value / 100)
+                    const {dx, dy, guides} = snapMove(moving, targets, nx - x, ny - y, config.zoom.value / 100, shift)
                     this.guides = guides
                     move(x + dx, y + dy)
                 } else {
@@ -394,12 +401,17 @@ export default class ShapeControls extends GenControls {
         }
     }
 
-    startMarquee(x, y, additive, clickTarget) {
+    startMarquee(x, y, event, {throughLock = false} = {}) {
+        const additive = event.shiftKey
         const selection = this.selection.startMarquee(x, y, additive)
         this.showProperties()
         return {
             marquee: true,
-            move: (nx, ny, shift) => {
+            move: (nx, ny, shift, _alt, _snap, point) => {
+                if (throughLock && additive && !this.marquee && belowDragThreshold(event, point)) {
+                    return false
+                }
+
                 this.marquee = {x, y, w: nx - x, h: ny - y}
                 if (selection.move(nx, ny, shift)) {
                     this.showProperties()
@@ -408,9 +420,11 @@ export default class ShapeControls extends GenControls {
             finish: type => {
                 if (type !== 'pointerup') {
                     selection.cancel()
+                } else if (!this.marquee && throughLock) {
+                    this.clickSelection(x, y, event)
                 } else if (!this.marquee && !additive) {
-                    const shape = clickTarget || this.pointInShape(x, y)
-                    if (clickTarget || shape?.locked) {
+                    const shape = this.pointInShape(x, y)
+                    if (shape?.locked) {
                         this.selection.select(shape)
                     }
                 }
@@ -442,10 +456,11 @@ export default class ShapeControls extends GenControls {
         }
 
         if (hit) {
-            if (altKey && !additive && !ctrlKey && !metaKey && hit.shape) {
+            const endpoint = hit.shape?.segments && hit.target !== hit.shape
+            if (altKey && !additive && !ctrlKey && !metaKey && hit.shape && !endpoint) {
                 const next = this.cycleTarget(x, y)
                 if (next) {
-                    return this.cycleOrDrag(event, next, () => this.startHit(hit, x, y, event))
+                    return this.cycleOrDrag(hit, event, next, () => this.startHit(hit, x, y, event))
                 }
             }
 
@@ -457,19 +472,20 @@ export default class ShapeControls extends GenControls {
         }
 
         if (tool === 'select') {
-            return this.startMarquee(x, y, additive)
+            return this.startMarquee(x, y, event)
         }
 
         this.selection.clear()
         const Shape = layers[tool].type
         const shape = Shape.new(this.scene, x, y)
         shape.beginConnection?.({skip: ctrlKey || metaKey, fixed: altKey, constrained: additive})
+        const start = shape.segments ? shape.anchorPoint('from') : {x, y}
         this.addLayer(shape)
         return {
             shape,
             move: (nx, ny, shift = additive, alt, skipBinding) => {
                 const constrained = shift && tool !== 'pen'
-                const end = constrained ? constrainedEnd(shape, x, y, nx, ny) : [nx, ny]
+                const end = constrained ? constrainedEnd(shape, start, nx, ny) : [nx, ny]
                 return shape.creating(...end, {skip: skipBinding, fixed: alt, constrained: shift})
             },
         }
@@ -486,8 +502,13 @@ export default class ShapeControls extends GenControls {
         }
 
         if (hit.target === hit.shape) {
-            if (this.canDragSelection(hit.shape, x, y)) {
+            const selected = this.selection.items.has(hit.shape)
+            if ((!additive || selected) && this.canDragSelection(hit.shape, x, y)) {
                 return this.dragSelection(x, y, event)
+            }
+
+            if (this.pointInShape(x, y)?.locked) {
+                return this.startMarquee(x, y, event, {throughLock: true})
             }
 
             if (additive) {
@@ -496,10 +517,6 @@ export default class ShapeControls extends GenControls {
                         this.select(hit.shape, !this.selection.hasLocked)
                     }
                 }}
-            }
-
-            if (this.pointInShape(x, y)?.locked) {
-                return this.startMarquee(x, y, additive, hit.shape)
             }
 
             this.select(hit.shape)

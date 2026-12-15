@@ -2,12 +2,12 @@ const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {editor, drag, boardPanel, zoomPercent} = require('../test-support/editor.cjs')
 
-async function touchEditor(t) {
+async function touchEditor(t, {alt = false} = {}) {
     const page = await editor(t, null, {hasTouch: true})
     const client = await page.context().newCDPSession(page)
     function touch(action, ...points) {
         const touchPoints = points.map(([x, y], index) => ({id: index + 1, x, y}))
-        return client.send('Input.dispatchTouchEvent', {type: 'touch' + action, touchPoints})
+        return client.send('Input.dispatchTouchEvent', {type: 'touch' + action, touchPoints, modifiers: alt ? 1 : 0})
     }
 
     return {page, touch, client, rows: page.locator('.canvas-objects button')}
@@ -85,19 +85,38 @@ test('switching from a pan to a pinch cannot restore a deleted selection', async
     assert.deepEqual((await boardPanel(page)).layers, [])
 })
 
-test('browser cancellation restores both the dragged layer and the previous selection', async t => {
-    const {page, touch} = await touchEditor(t)
-    await page.keyboard.press('r')
-    await drag(page, [340, 220], [500, 380])
-    await page.keyboard.press('d')
-    await drag(page, [610, 220], [770, 380])
-    const selected = page.locator('.canvas-objects button[aria-pressed=true]')
-    assert.deepEqual(await selected.allInnerTexts(), ['Diamond'])
-    await touch('Start', [340, 300])
-    await touch('Move', [400, 320])
-    assert.deepEqual(await selected.allInnerTexts(), ['Rectangle'])
-    await touch('Cancel')
-    assert.deepEqual(await selected.allInnerTexts(), ['Diamond'])
-    const rectangle = (await boardPanel(page)).layers.find(layer => layer.type === 'rect')
-    assert.deepEqual([rectangle.x, rectangle.y], [340, 220])
-})
+for (const {reason, alt} of [
+    {reason: 'touchCancel'},
+    {reason: 'Escape'},
+    {reason: 'Escape', alt: true},
+    {reason: 'blur'},
+    {reason: 'pinch'},
+]) {
+    test(`${reason} rolls back a touch ${alt ? 'copy' : 'drag'} and restores the previous selection for Delete`, async t => {
+        const {page, touch, rows} = await touchEditor(t, {alt})
+        await page.keyboard.press('r')
+        await drag(page, [340, 220], [500, 380])
+        await page.keyboard.press('d')
+        await drag(page, [610, 220], [770, 380])
+        const selected = page.locator('.canvas-objects button[aria-pressed=true]')
+        assert.deepEqual(await selected.allInnerTexts(), ['Diamond'])
+        await touch('Start', [340, 300])
+        await touch('Move', [400, 320])
+        assert.deepEqual(await selected.allInnerTexts(), ['Rectangle'])
+        assert.equal(await rows.count(), alt ? 3 : 2)
+        if (reason === 'Escape') {
+            await page.keyboard.press('Escape')
+        } else if (reason === 'blur') {
+            await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+        } else if (reason === 'pinch') {
+            await touch('Start', [400, 320], [700, 320])
+        }
+
+        await touch(reason === 'touchCancel' ? 'Cancel' : 'End')
+        assert.deepEqual(await selected.allInnerTexts(), ['Diamond'])
+        await page.keyboard.press('Delete')
+        assert.deepEqual(await rows.allInnerTexts(), ['Rectangle'])
+        const [rectangle] = (await boardPanel(page)).layers
+        assert.deepEqual([rectangle.x, rectangle.y], [340, 220])
+    })
+}
