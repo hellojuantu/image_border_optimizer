@@ -43,11 +43,17 @@ export default class GenBox extends GenShape {
         return true
     }
 
+    resizeTo(width, height) {
+        this.w = Math.abs(width)
+        this.h = Math.abs(height)
+    }
+
     setupDraggers() {
         for (const [right, bottom] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
             const position = () => ({x: this.x + right * this.w, y: this.y + bottom * this.h})
-            const startDrag = (px, py) => {
-                const {x, y, w, h, angle} = this
+            const startDrag = (px, py, before) => {
+                const original = before.get(this)
+                const {x, y, w, h, angle} = original
                 const cx = x + w / 2, cy = y + h / 2
                 return (nx, ny, shift, alt) => {
                     const delta = rotatePoint(nx - px, ny - py, 0, 0, -angle)
@@ -73,8 +79,7 @@ export default class GenBox extends GenShape {
                         center = rotatePoint(nextX, nextY, cx, cy, angle)
                     }
 
-                    this.w = Math.abs(width)
-                    this.h = Math.abs(height)
+                    this.resizeTo(width, height, original)
                     this.x = center.x - this.w / 2
                     this.y = center.y - this.h / 2
                 }

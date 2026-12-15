@@ -92,6 +92,12 @@ export default class GenImage extends GenBox {
         this.h = image.height
     }
 
+    resizeTo(width, height, original) {
+        super.resizeTo(width, height)
+        this.flipX = original.flipX !== (width < 0)
+        this.flipY = original.flipY !== (height < 0)
+    }
+
     static configAttribute() {
         return {
             'config.shapeBorder': {...config.shapeBorder, min: 0, default: 0},

@@ -75,11 +75,12 @@ function resize(before, anchorX, anchorY, sx, sy, proportional) {
         }
 
         if (shape.segments) {
-            shape.fromX = mapX(original.fromX)
-            shape.fromY = mapY(original.fromY)
-            shape.toX = mapX(original.toX)
-            shape.toY = mapY(original.toY)
-            for (const key of ['fromBinding', 'toBinding']) {
+            for (const end of ['from', 'to']) {
+                const x = end + 'X'
+                const y = end + 'Y'
+                shape[x] = mapX(original[x])
+                shape[y] = mapY(original[y])
+                const key = end + 'Binding'
                 const binding = original[key]
                 if (binding && before.has(binding.target)) {
                     shape[key] = {
@@ -87,6 +88,9 @@ function resize(before, anchorX, anchorY, sx, sy, proportional) {
                         x: flipX ? 1 - binding.x : binding.x,
                         y: flipY ? 1 - binding.y : binding.y,
                     }
+                } else if (binding) {
+                    const moved = shape[x] !== original[x] || shape[y] !== original[y]
+                    shape[key] = moved ? null : binding
                 }
             }
 
@@ -99,13 +103,7 @@ function resize(before, anchorX, anchorY, sx, sy, proportional) {
         if (shape.isText) {
             shape.font = scaleFont(shape.context, original.font, fontScale)
         } else {
-            shape.w = original.w * Math.abs(sx)
-            shape.h = original.h * Math.abs(sy)
-        }
-
-        if (shape.image) {
-            shape.flipX = original.flipX !== flipX
-            shape.flipY = original.flipY !== flipY
+            shape.resizeTo(original.w * sx, original.h * sy, original)
         }
 
         if (original.vertices) {
