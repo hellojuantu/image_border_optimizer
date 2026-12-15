@@ -52,7 +52,7 @@ Report only the [named scenarios](../../../doc/gen_optimizer.md#react-comparison
 
 ## Evidence
 
-For proof runs, read `run.log` in the printed directory. Check for skipped cases, failures and the final exit status. The helper saves **Move up** with Shift+F10 directly in the output directory. The other recordings are in `up-ContextMenu`, `down-Shift+F10` and `down-ContextMenu`. For each case, compare the trace, screenshots and accessibility snapshots before the move, after the menu closes and after reload. Keep partial evidence and identify the first failing action.
+For proof runs, read `run.log` in the printed directory. Check for skipped cases, failures and the final exit status. The helper saves **Bring forward** with Shift+F10 directly in the output directory. The other recordings are in `up-ContextMenu`, `down-Shift+F10` and `down-ContextMenu`. For each case, compare the trace, screenshots and accessibility snapshots before the move, after the menu closes and after reload. Keep partial evidence and identify the first failing action.
 
 ## Cleanup
 

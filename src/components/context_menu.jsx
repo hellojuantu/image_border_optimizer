@@ -1,8 +1,10 @@
 import {element} from '@inktack/gen-optimizer'
 
-import {isFindShortcut, layerShortcut, shortcutLabel} from '../controls/shortcuts'
+import {isFindShortcut, layerCommands, layerShortcut, shortcutLabel} from '../controls/shortcuts'
 
 import '../public/css/context_menu.css'
+
+const menuLayerCommands = layerCommands.toSorted((a, b) => a.toEdge - b.toEdge)
 
 export function showContextMenu(page, trigger, x, y, position) {
     const {shapeControl: control, clipboard} = page
@@ -88,8 +90,11 @@ export function showContextMenu(page, trigger, x, y, position) {
                 {selection.canGroup && <MenuItem label="Group" action={() => control.changeGrouping(true)} shortcut="group"/>}
                 {selection.canUngroup && <MenuItem label="Ungroup" action={() => control.changeGrouping(false)} shortcut="ungroup"/>}
                 <MenuItem label="Lock" action={() => control.toggleLock()} shortcut="lock"/>
-                {control.canMoveSelection(-1) && <MenuItem label="Move up" action={() => control.moveSelection(-1)}/>}
-                {control.canMoveSelection(1) && <MenuItem label="Move down" action={() => control.moveSelection(1)}/>}
+                <hr/>
+                {menuLayerCommands.map(command => (
+                    <MenuItem key={command.symbol} label={command.name} shortcut={command.symbol}
+                        action={() => control.moveSelection(command)}/>
+                ))}
                 <hr/>
                 <MenuItem label="Export selection…" action={page.boardFiles.exportImage} shortcut="exportImage"/>
                 <MenuItem label="Copy style" action={clipboard.copyStyle} shortcut="copyStyle"/>

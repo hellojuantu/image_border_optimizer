@@ -223,7 +223,7 @@ for (const {overlay, modifier} of cartesian({
         assert.equal(await page.locator('[aria-description="Locked"]').count(), 0)
         await page.keyboard.press(modifier + '+Shift+l')
         await page.locator('.canvas-objects button').first().press('Shift+F10')
-        assert.equal(await action(page, 'Move down').count(), 0)
+        assert.equal(await action(page, 'Send backward').count(), 0)
         await action(page, 'Unlock').press('Enter')
         await canvas.click({position})
         assert.deepEqual(await page.locator('.canvas-objects button[aria-pressed=true]').allInnerTexts(), [overlay.name])

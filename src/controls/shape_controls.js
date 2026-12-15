@@ -659,7 +659,7 @@ export default class ShapeControls extends GenControls {
             const layer = layerShortcut(event)
             if (layer && this.selection.items.size && !this.crop && !this.selection.hasLocked) {
                 event.preventDefault()
-                this.moveSelection(layer.step, layer)
+                this.moveSelection(layer)
                 return
             }
 
@@ -788,11 +788,7 @@ export default class ShapeControls extends GenControls {
         }
     }
 
-    canMoveSelection(step) {
-        return this.selection.layerOrder(step, false) !== this.shapes
-    }
-
-    moveSelection(step, {toEdge} = {}) {
+    moveSelection({step, toEdge}) {
         const order = this.selection.layerOrder(step, toEdge)
         if (order === this.shapes) {
             return

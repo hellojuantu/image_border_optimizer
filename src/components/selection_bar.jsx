@@ -92,7 +92,7 @@ function Layers({control}) {
             <div className="image-buttons">
                 {layerCommands.map(command => (
                     <ActionButton key={command.symbol} label={command.name} symbol={command.symbol}
-                        shortcut={command.symbol} onClick={() => control.moveSelection(command.step, command)}/>
+                        shortcut={command.symbol} onClick={() => control.moveSelection(command)}/>
                 ))}
             </div>
         </div>

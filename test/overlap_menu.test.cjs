@@ -26,7 +26,7 @@ for (const {filled, upper} of cartesian({
         assert.deepEqual(await selected.allInnerTexts(), ['Rectangle'])
         await page.mouse.click(455, 275, {button: 'right'})
         if (filled) {
-            await page.getByRole('menuitem', {name: 'Move up'}).waitFor()
+            await page.getByRole('menuitem', {name: 'Bring forward'}).waitFor()
             await page.keyboard.press('Escape')
             assert.deepEqual(await selected.allInnerTexts(), ['Rectangle'])
             await page.mouse.click(555, 275, {button: 'right'})

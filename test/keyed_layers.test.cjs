@@ -122,7 +122,8 @@ for (const {platform, direction, toEdge, focus} of cartesian({
     })
 }
 
-for (const {direction, toEdge} of cartesian({
+for (const {direction, toEdge, entry} of cartesian({
+    entry: ['button', 'menuitem'],
     direction: [
         {step: 'Bring forward', edge: 'Bring to front', once: [2, 3, 1, 6, 4, 5, 7], all: [2, 3, 6, 1, 4, 5, 7]},
         {step: 'Send backward', edge: 'Send to back', once: [1, 4, 5, 2, 3, 7, 6], all: [1, 4, 5, 7, 2, 3, 6]},
@@ -130,7 +131,7 @@ for (const {direction, toEdge} of cartesian({
     toEdge: [true, false],
 })) {
     const action = toEdge ? direction.edge : direction.step
-    test(`${action} moves disjoint siblings inside their parent and preserves subgroup order`, async t => {
+    test(`${action} moves disjoint siblings inside their parent and preserves subgroup order [${entry}]`, async t => {
         const page = await editor(t)
         const rows = page.locator('.canvas-objects button')
         for (let i = 8; i >= 0; i--) {
@@ -152,7 +153,11 @@ for (const {direction, toEdge} of cartesian({
         assert.equal(await page.locator('.canvas-objects button[aria-pressed=true]').count(), 3)
         const before = (await boardPanel(page)).layers
         assert.deepEqual(before.map(layer => layer.groupIds.length), [0, 1, 2, 2, 2, 2, 1, 1, 0])
-        await page.getByRole('button', {name: action, exact: true}).click()
+        if (entry === 'menuitem') {
+            await page.mouse.click(420, 210, {button: 'right'})
+        }
+
+        await page.getByRole(entry, {name: action, exact: true}).click()
         const order = toEdge ? direction.all : direction.once
         const after = [0, ...order, 8].map(index => before[index])
         assert.deepEqual((await boardPanel(page)).layers, after)
@@ -187,20 +192,40 @@ for (const {demo, action} of cartesian({
     })
 }
 
-for (const {direction, paint} of cartesian({
+for (const {direction, paint, tool, entry} of cartesian({
+    tool: ['r', 'o', 'd'],
+    entry: ['button', 'menuitem', 'shortcut'],
     direction: ['Bring to front', 'Bring forward'],
     paint: ['Rose', 'Clear'],
 })) {
-    test(`a selected arrow crosses the ${paint} target without moving its bindings on ${direction}`, async t => {
-        const page = await editor(t)
+    test(`a selected arrow crosses the ${paint} target without moving its bindings on ${direction} [${tool}, ${entry}]`, async t => {
+        const page = await editor(t, null, {platform: 'Win32'})
         await page.keyboard.press('r')
         await drag(page, [260, 160], [500, 320])
-        await page.keyboard.press('r')
+        await page.keyboard.press(tool)
         await page.getByRole('button', {name: 'Fill ' + paint, exact: true}).click()
-        await drag(page, [630, 190], [850, 320])
+        await drag(page, [630, 160], [850, 320])
         await page.keyboard.press('a')
         await drag(page, [840, 240], [505, 240])
-        const button = name => page.getByRole('button', {name, exact: true})
+        async function reorder(name) {
+            if (entry === 'shortcut') {
+                const keys = {
+                    'Send to back': 'Control+Shift+BracketLeft',
+                    'Bring forward': 'Control+BracketRight',
+                    'Bring to front': 'Control+Shift+BracketRight',
+                }
+
+                await page.keyboard.press(keys[name])
+                return
+            }
+
+            if (entry === 'menuitem') {
+                await page.mouse.click(560, 240, {button: 'right'})
+            }
+
+            await page.getByRole(entry, {name, exact: true}).click()
+        }
+
         const selected = page.locator('.canvas-objects button[aria-pressed=true]')
         const [arrow, target, left] = (await boardPanel(page)).layers
         assert.equal(arrow.fromBinding.nodeId, target.nodeId)
@@ -218,12 +243,12 @@ for (const {direction, paint} of cartesian({
             assert.deepEqual(colors, [visible, pixel])
         }
 
-        await button('Send to back').click()
+        await reorder('Send to back')
         await check([target, left, arrow], behind)
-        await button('Bring forward').click()
+        await reorder('Bring forward')
         assert.deepEqual(await selected.allInnerTexts(), ['Arrow'])
         await check([target, arrow, left], behind)
-        await button(direction).click()
+        await reorder(direction)
         assert.deepEqual(await selected.allInnerTexts(), ['Arrow'])
         await check([arrow, target, left], visible)
         await page.keyboard.press('Control+z')

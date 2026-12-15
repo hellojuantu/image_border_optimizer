@@ -42,7 +42,7 @@ for (const {direction, shortcut} of cartesian({
             }
 
             await page.keyboard.press(shortcut)
-            await page.getByRole('menuitem', {name: 'Move ' + direction}).press('Enter')
+            await page.getByRole('menuitem', {name: moveUp ? 'Bring forward' : 'Send backward'}).press('Enter')
             assert.deepEqual(await labels.allInnerTexts(), ['Rectangle', 'Ellipse'])
             const moved = moveUp ? labels.first() : labels.last()
             const checkFocus = async () => {
