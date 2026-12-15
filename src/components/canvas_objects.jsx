@@ -15,11 +15,13 @@ export default class CanvasObjects extends GenComponent {
     }
 
     componentDidMount() {
-        const {canvas, shapeControl} = this.control
-        this.listen(canvas, 'contextmenu', event => {
-            const {x, y} = this.scene.coordinates(event)
-            this.openMenu(event, shapeControl.selectionTarget(x, y), canvas)
-        })
+        const {canvas, canvasArea, shapeControl} = this.control
+        this.listen(canvasArea, 'contextmenu', event => {
+            // Panning captures the pointer on the area instead of the canvas.
+            if (event.target === canvas || (event.target === canvasArea && this.control.viewport.pan)) {
+                this.openMenu(event, null, canvas)
+            }
+        }, {capture: true})
 
         this.listen(document, 'keydown', event => {
             if (event.target !== canvas && event.target !== document.body) {
@@ -51,12 +53,21 @@ export default class CanvasObjects extends GenComponent {
             return
         }
 
-        const {shapeControl, optimizer} = this.control
-        if (optimizer.drawing || shape?.isDeleted()) {
+        event.preventDefault()
+        const {shapeControl, optimizer, viewport} = this.control
+        if (optimizer.drawing || viewport.pan) {
             return
         }
 
-        event.preventDefault()
+        const point = keyboard ? null : this.scene.coordinates(event)
+        if (point) {
+            shape = shapeControl.selectionTarget(point.x, point.y, {preferSelected: !shapeControl.crop})
+        }
+
+        if (shape?.isDeleted()) {
+            return
+        }
+
         if (shapeControl.crop) {
             shapeControl.finishCrop(true)
         }
@@ -78,9 +89,7 @@ export default class CanvasObjects extends GenComponent {
         const x = anchored ? rect.left + rect.width / 2 : event.clientX
         const y = anchored ? rect.top + rect.height / 2 : event.clientY
         this.closeMenu?.()
-        const canvasPointer = !shape && !keyboard
-        const position = canvasPointer ? this.scene.coordinates(event) : null
-        this.closeMenu = showContextMenu(this.control, trigger, x, y, position)
+        this.closeMenu = showContextMenu(this.control, trigger, x, y, shape ? null : point)
     }
 
     select(shape, {additive = false, preserve = false} = {}) {

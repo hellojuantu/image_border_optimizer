@@ -307,20 +307,29 @@ export default class PageConfigControls extends GenControls {
             const {x, y} = point
             const modified = event.ctrlKey || event.metaKey
             if (gesture) {
-                if (gesture.moving || gesture.shape?.beginConnection) {
-                    modifierPoint = point
+                modifierPoint = point
+                if (gesture.move?.(x, y, event.shiftKey, event.altKey, modified) !== false) {
+                    lastPoint = point
                 }
-
-                return gesture.move?.(x, y, event.shiftKey, event.altKey, modified)
             } else if (this.scene.tool === 'arrow') {
                 modifierPoint = point
                 this.shapeControl.previewConnection(x, y, {skip: modified, fixed: event.altKey, constrained: event.shiftKey})
             }
         }
 
+        this.optimizer.registerAction('Shift', (status, event) => {
+            // Releasing Shift keeps the constrained preview until the pointer moves.
+            const constrain = gesture?.resizing || (gesture?.shape && this.scene.tool !== 'pen')
+            if (constrain && modifierPoint && status === 'down' && !event.repeat) {
+                move(modifierPoint, event)
+            }
+        })
+
         for (const key of ['Control', 'Meta', 'Alt']) {
             this.optimizer.registerAction(key, (_status, event) => {
-                if (modifierPoint && !event.repeat && (key !== 'Alt' || !gesture?.moving)) {
+                const connecting = !gesture || gesture.shape?.beginConnection
+                const snapping = gesture?.moving && key !== 'Alt'
+                if (modifierPoint && !event.repeat && (connecting || snapping)) {
                     move(modifierPoint, event)
                 }
             })
@@ -353,11 +362,12 @@ export default class PageConfigControls extends GenControls {
             return type
         }
 
-        this.cancelGesture = () => {
+        this.cancelGesture = reason => {
             this.viewport.cancelSingleTouch()
             modifierPoint = null
             if (gesture) {
-                this.shapeControl.finishGesture(gesture, 'pointercancel')
+                const keepStroke = reason === 'pinch' && gesture.shape?.samples?.length >= 10
+                this.shapeControl.finishGesture(gesture, keepStroke ? 'pointerup' : 'pointercancel')
                 gesture = null
                 this.optimizer.requestDraw()
             }
@@ -395,11 +405,28 @@ export default class PageConfigControls extends GenControls {
                 gesture = null
                 if (!this.textControl.inputOpen) {
                     gesture = this.shapeControl.startGesture(x, y, event)
+                } else if (tool === 'select' || !this.toolLocked) {
+                    const {editor} = this.textControl
+                    gesture = {
+                        moving: true,
+                        move: (nx, ny, ...modifiers) => {
+                            if (this.textControl.editor !== editor || (nx === x && ny === y)) {
+                                return false
+                            }
+
+                            this.textControl.submit(false)
+                            gesture = this.shapeControl.startGesture(x, y, event)
+                            return gesture.move?.(nx, ny, ...modifiers)
+                        },
+                        finish: type => {
+                            if (type === 'pointerup' && this.textControl.editor === editor) {
+                                this.textControl.submit(false)
+                            }
+                        },
+                    }
                 }
             } else if (action === 'move') {
-                if (move(point, event) !== false) {
-                    lastPoint = point
-                }
+                move(point, event)
             } else if (action === 'up') {
                 if (gesture) {
                     this.shapeControl.finishGesture(gesture, type)

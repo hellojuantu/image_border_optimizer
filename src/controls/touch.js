@@ -15,7 +15,7 @@ export function bindTouch(viewport) {
     const {optimizer, shapeControl, scene} = page
     const touches = new Map()
     let anchor
-    let selection
+    let beforeTouch
 
     function remember(event) {
         touches.set(event.pointerId, {x: event.clientX, y: event.clientY})
@@ -33,13 +33,27 @@ export function bindTouch(viewport) {
         event.stopImmediatePropagation()
     }
 
-    function interruptTouch() {
-        const previous = selection
-        page.cancelGesture()
-        if (!page.textControl.inputOpen) {
-            Object.assign(shapeControl.selection, previous)
-            shapeControl.showProperties()
+    function interruptTouch(reason) {
+        // A one-finger pan leaves selection edits made with the keyboard intact.
+        if (!optimizer.drawing) {
+            return
         }
+
+        const previous = beforeTouch
+        page.cancelGesture(reason)
+        if (!previous || page.textControl.inputOpen) {
+            return
+        }
+
+        const {items, editingGroup} = previous
+        const {shapes, selection} = shapeControl
+        selection.items = new Set(shapes.filter(shape => items.has(shape) && !shape.isDeleted()))
+        selection.editingGroup = editingGroup
+        if (editingGroup && !shapes.some(shape => selection.contains(shape) && !shape.isDeleted())) {
+            selection.editingGroup = null
+        }
+
+        shapeControl.showProperties()
     }
 
     scene.listen(area, 'pointerdown', event => {
@@ -61,9 +75,9 @@ export function bindTouch(viewport) {
                 return
             }
 
-            selection = {
-                items: new Set(shapeControl.selection.items),
-                editingGroup: shapeControl.selection.editingGroup,
+            if (scene.tool === 'select') {
+                const {items, editingGroup} = shapeControl.selection
+                beforeTouch = {items: new Set(items), editingGroup}
             }
 
             remember(event)
@@ -74,9 +88,9 @@ export function bindTouch(viewport) {
         remember(event)
         page.canvas.setPointerCapture(event.pointerId)
         if (!viewport.pan?.pinch) {
-            viewport.pan = {pinch: true}
+            viewport.pan = {pinch: true, restoreWelcome: viewport.pan?.restoreWelcome}
             viewport.updateCursor()
-            interruptTouch()
+            interruptTouch('pinch')
         }
 
         if (touches.size === 2) {
@@ -114,7 +128,7 @@ export function bindTouch(viewport) {
 
     function reset() {
         touches.clear()
-        selection = null
+        beforeTouch = null
         anchor = null
         viewport.endPan()
         optimizer.requestDraw()
@@ -133,7 +147,11 @@ export function bindTouch(viewport) {
                 reset()
             }
         } else {
-            selection = null
+            if (event.type !== 'pointerup') {
+                interruptTouch()
+            }
+
+            beforeTouch = null
         }
     }
 
@@ -165,7 +183,7 @@ export function bindTouch(viewport) {
 
         const [id] = touches.keys()
         touches.clear()
-        selection = null
+        beforeTouch = null
         if (page.canvas.hasPointerCapture(id)) {
             page.canvas.releasePointerCapture(id)
         }

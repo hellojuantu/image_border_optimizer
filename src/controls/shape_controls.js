@@ -14,6 +14,10 @@ import {config} from '../config/config'
 import GenImage from '../gen_optimizer/gen_image'
 import {snapAngle} from '../gen_optimizer/gen_line'
 
+function deliberateDrag(dx, dy) {
+    return Math.hypot(dx, dy) * config.zoom.value / 100 >= 10
+}
+
 function constrainedEnd(shape, x, y, nx, ny) {
     const dx = nx - x
     const dy = ny - y
@@ -110,8 +114,17 @@ export default class ShapeControls extends GenControls {
         this.showProperties()
     }
 
-    selectionTarget(x, y, {includeLocked = true} = {}) {
-        const shape = this.pointInShape(x, y, {includeLocked})
+    selectionTarget(x, y, {includeLocked = true, preferSelected = false} = {}) {
+        const hits = this.shapesAt(x, y, {includeLocked})
+        const shape = hits.next().value
+        if (preferSelected && shape && !shape.locked && !this.selection.items.has(shape)) {
+            for (const candidate of hits) {
+                if (this.selection.items.has(candidate)) {
+                    return candidate
+                }
+            }
+        }
+
         if (shape || !this.selection.items.size || (!includeLocked && this.selection.hasLocked)) {
             return shape
         }
@@ -252,7 +265,70 @@ export default class ShapeControls extends GenControls {
         return this.inGroupBounds(x, y)
     }
 
-    dragSelection(x, y, toggle) {
+    cycleTarget(x, y) {
+        const {selection} = this
+        if (!selection.items.size || selection.hasLocked) {
+            return null
+        }
+
+        const chosen = new Set(Array.from(selection.items, shape => selection.groupKey(shape)))
+        if (chosen.size !== 1) {
+            return null
+        }
+
+        const hits = new Map()
+        for (const shape of this.shapesAt(x, y, {includeLocked: false})) {
+            const key = selection.groupKey(shape)
+            if (selection.contains(shape) && !hits.has(key)) {
+                hits.set(key, shape)
+            }
+        }
+
+        const stack = [...hits.values()]
+        const current = stack.findIndex(shape => selection.items.has(shape))
+        if (current < 0 || stack.length < 2) {
+            return null
+        }
+
+        return stack[(current + 1) % stack.length]
+    }
+
+    cycleOrDrag(x, y, next, start) {
+        let drag
+        return {
+            moving: true,
+            move: (nx, ny, ...modifiers) => {
+                if (!drag && !deliberateDrag(nx - x, ny - y)) {
+                    return false
+                }
+
+                drag ??= start()
+                return drag.move(nx, ny, ...modifiers)
+            },
+            finish: type => {
+                if (drag) {
+                    this.finishGesture(drag, type)
+                } else if (type === 'pointerup') {
+                    this.select(next)
+                }
+            },
+        }
+    }
+
+    clickSelection(x, y, {shiftKey, altKey, ctrlKey, metaKey}) {
+        const clicked = this.pointInShape(x, y, {includeLocked: false})
+        if (clicked) {
+            if (!shiftKey && (ctrlKey || metaKey) && clicked.groupIds.length) {
+                this.selection.editingGroup = clicked.groupIds[0]
+            }
+
+            this.selection.select(clicked, shiftKey)
+        } else if (!altKey && !shiftKey && this.single && !this.single.groupId) {
+            this.selection.clear()
+        }
+    }
+
+    dragSelection(x, y, event) {
         const originals = this.selection.items
         const transform = startTransform(this.selection, this.single, x, y)
         const moving = anchors(this.single?.segments ? this.single : this.selection.bounds())
@@ -272,8 +348,8 @@ export default class ShapeControls extends GenControls {
                 }
 
                 if (alt && !copies) {
-                    if (Math.hypot(nx - x, ny - y) * config.zoom.value / 100 < 3) {
-                        return
+                    if (!deliberateDrag(nx - x, ny - y)) {
+                        return false
                     }
 
                     transform.finish('pointercancel')
@@ -297,10 +373,7 @@ export default class ShapeControls extends GenControls {
             finish: type => {
                 this.guides = null
                 if (!dragged && type === 'pointerup') {
-                    const clicked = this.pointInShape(x, y, {includeLocked: false})
-                    if (clicked) {
-                        this.selection.select(clicked, toggle)
-                    }
+                    this.clickSelection(x, y, event)
                 }
 
                 if (!copies) {
@@ -318,7 +391,7 @@ export default class ShapeControls extends GenControls {
         }
     }
 
-    startMarquee(x, y, additive) {
+    startMarquee(x, y, additive, clickTarget) {
         const selection = this.selection.startMarquee(x, y, additive)
         this.showProperties()
         return {
@@ -333,8 +406,8 @@ export default class ShapeControls extends GenControls {
                 if (type !== 'pointerup') {
                     selection.cancel()
                 } else if (!this.marquee && !additive) {
-                    const shape = this.pointInShape(x, y)
-                    if (shape?.locked) {
+                    const shape = clickTarget || this.pointInShape(x, y)
+                    if (clickTarget || shape?.locked) {
                         this.selection.select(shape)
                     }
                 }
@@ -345,7 +418,8 @@ export default class ShapeControls extends GenControls {
         }
     }
 
-    startGesture(x, y, {shiftKey: additive, altKey, ctrlKey, metaKey}) {
+    startGesture(x, y, event) {
+        const {shiftKey: additive, altKey, ctrlKey, metaKey} = event
         const {tool} = this.scene
         if (tool === 'eraser') {
             return this.eraseGesture(x, y, altKey)
@@ -365,32 +439,14 @@ export default class ShapeControls extends GenControls {
         }
 
         if (hit) {
-            if (hit.target instanceof RotationHandle) {
-                this.rotation = hit.target
-            }
-
-            if (!hit.shape) {
-                return {resizing: true, ...startTransform(this.selection, hit.target, x, y)}
-            }
-
-            if (hit.target === hit.shape) {
-                if (this.canDragSelection(hit.shape, x, y)) {
-                    return this.dragSelection(x, y, additive)
+            if (altKey && !additive && !ctrlKey && !metaKey && hit.shape) {
+                const next = this.cycleTarget(x, y)
+                if (next) {
+                    return this.cycleOrDrag(x, y, next, () => this.startHit(hit, x, y, event))
                 }
-
-                if (additive) {
-                    return {finish: type => {
-                        if (type === 'pointerup') {
-                            this.select(hit.shape, !this.selection.hasLocked)
-                        }
-                    }}
-                }
-
-                this.select(hit.shape)
-                return this.dragSelection(x, y)
             }
 
-            return {shape: this.single, endpoint: !!this.single?.beginConnection, ...startTransform(this.selection, hit.target, x, y)}
+            return this.startHit(hit, x, y, event)
         }
 
         if (tool === 'text') {
@@ -414,6 +470,40 @@ export default class ShapeControls extends GenControls {
                 return shape.creating(...end, {skip: skipBinding, fixed: alt, constrained: shift})
             },
         }
+    }
+
+    startHit(hit, x, y, event) {
+        const {shiftKey: additive} = event
+        if (hit.target instanceof RotationHandle) {
+            this.rotation = hit.target
+        }
+
+        if (!hit.shape) {
+            return {resizing: true, ...startTransform(this.selection, hit.target, x, y)}
+        }
+
+        if (hit.target === hit.shape) {
+            if (this.canDragSelection(hit.shape, x, y)) {
+                return this.dragSelection(x, y, event)
+            }
+
+            if (additive) {
+                return {finish: type => {
+                    if (type === 'pointerup') {
+                        this.select(hit.shape, !this.selection.hasLocked)
+                    }
+                }}
+            }
+
+            if (this.pointInShape(x, y)?.locked) {
+                return this.startMarquee(x, y, additive, hit.shape)
+            }
+
+            this.select(hit.shape)
+            return this.dragSelection(x, y, event)
+        }
+
+        return {shape: this.single, endpoint: !!this.single?.beginConnection, ...startTransform(this.selection, hit.target, x, y)}
     }
 
     get singleUseTool() {
@@ -601,7 +691,11 @@ export default class ShapeControls extends GenControls {
         })
     }
 
-    pointInShape(x, y, {includeLocked = true, includeInterior = false} = {}) {
+    pointInShape(x, y, options) {
+        return this.shapesAt(x, y, options).next().value ?? null
+    }
+
+    *shapesAt(x, y, {includeLocked = true, includeInterior = false} = {}) {
         for (const shape of this.shapes) {
             if ((!includeLocked && shape.locked) || shape.isDeleted() || shape.editing) {
                 continue
@@ -609,11 +703,9 @@ export default class ShapeControls extends GenControls {
 
             const point = localPoint(shape, x, y)
             if (shape.pointInShapeFrame(point.x, point.y, {includeInterior})) {
-                return shape
+                yield shape
             }
         }
-
-        return null
     }
 
     addLayer(shape) {

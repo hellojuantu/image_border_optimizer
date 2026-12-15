@@ -10,6 +10,8 @@ import {shortcutLabel} from './shortcuts'
 
 import '../public/css/text_edit.css'
 
+const doubleClickDistance = 35
+
 export default class TextControls extends GenControls {
     constructor(scene, shapeControl) {
         super(scene)
@@ -64,12 +66,23 @@ export default class TextControls extends GenControls {
             }
         })
 
+        let lastClick
+        let allowDoubleClick = true
+        this.scene.listen(this.canvas, 'click', ({button, clientX, clientY}) => {
+            allowDoubleClick = button === 0 && !!lastClick
+                && Math.hypot(clientX - lastClick.x, clientY - lastClick.y) <= doubleClickDistance
+
+            lastClick = button === 0 ? {x: clientX, y: clientY} : null
+        })
+
         this.optimizer.registerPointer((event, action, {x, y}) => {
-            if (action !== 'dblclick' || this.inputOpen || this.shapeControl.crop || this.scene.tool !== 'select') {
+            if (action !== 'dblclick' || !allowDoubleClick || this.inputOpen || this.shapeControl.crop || this.scene.tool !== 'select') {
                 return
             }
 
-            this.editAt(event, x, y)
+            if (!event.altKey || !this.shapeControl.cycleTarget(x, y)) {
+                this.editAt(event, x, y)
+            }
         })
     }
 
