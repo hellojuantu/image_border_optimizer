@@ -1,4 +1,5 @@
 import {hasVisibleInk, visibleBounds} from '../controls/selection'
+import {labelLayout} from '../gen_optimizer/shape_label'
 
 export function drawingBounds(panel) {
     const bounds = visibleBounds(panel.shapes)
@@ -17,18 +18,24 @@ export function drawingBounds(panel) {
 }
 
 export function exportSize(bounds, ratio) {
-    const pixels = size => {
+    const pixels = (size, origin = 0) => {
         const scaled = size * ratio
-        return Math.ceil(scaled - scaled * Number.EPSILON)
+        const precision = Math.max(size, Math.abs(origin), Math.abs(origin + size)) * Number.EPSILON * ratio
+        const nearest = Math.round(scaled)
+        if (nearest > 0 && Math.abs(scaled - nearest) <= precision) {
+            return nearest
+        }
+
+        return Math.ceil(scaled)
     }
 
-    const width = pixels(bounds.w)
-    const height = pixels(bounds.h)
+    const width = pixels(bounds.w, bounds.x)
+    const height = pixels(bounds.h, bounds.y)
     return {width, height, tooLarge: width > 32767 || height > 32767 || width * height > 64000000}
 }
 
 // Canvas paths lose small offsets at large world coordinates, before transforms apply.
-function relativeShape(shape, {x, y}) {
+export function relativeShape(shape, {x, y}) {
     const local = Object.create(shape)
     local.x = shape.x - x
     local.y = shape.y - y
@@ -40,6 +47,11 @@ function relativeShape(shape, {x, y}) {
         if (shape.routeSegments) {
             local.routeSegments = shape.routeSegments.map(([a, b, c, d]) => [a - x, b - y, c - x, d - y])
         }
+    }
+
+    if (shape.label && shape.labelBox) {
+        const layout = labelLayout(shape, shape.label)
+        local.projectedLabel = {...layout, x: layout.x - x, y: layout.y - y}
     }
 
     return local

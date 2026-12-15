@@ -35,7 +35,7 @@ function retreatsOnRelease(start, last, end, {marquee, shape}, shift) {
     }
 
     const shrinking = !shape.segments && Math.abs(width * height) < shape.w * shape.h
-    return shrinking || (!startsDrag && horizontal + vertical < 0)
+    return !startsDrag && (shrinking || horizontal + vertical < 0)
 }
 
 function toolCursor(tool) {
@@ -150,18 +150,22 @@ export default class PageConfigControls extends GenControls {
         this.optimizer.requestDraw(frame)
     }
 
-    async readImage(file) {
-        if (file.size > uploadConfig.max_size) {
-            this.scene.message.warning(`${file.name} exceeds the ${uploadConfig.max_size_desc} limit.`)
-            return null
+    async readImage(files) {
+        let warning
+        for await (const file of files) {
+            if (file.size > uploadConfig.max_size) {
+                warning = `${file.name} exceeds the ${uploadConfig.max_size_desc} limit.`
+                continue
+            }
+
+            try {
+                return {image: await importImage(file)}
+            } catch {
+                warning = `Could not open ${file.name}.`
+            }
         }
 
-        try {
-            return await importImage(file)
-        } catch {
-            this.scene.message.warning(`Could not open ${file.name}.`)
-            return null
-        }
+        return {warning}
     }
 
     isCurrentVisit(visit) {
@@ -203,12 +207,25 @@ export default class PageConfigControls extends GenControls {
     }
 
     importImages(files, position) {
+        return this.importImageItems(Array.from(files, file => [file]), position)
+    }
+
+    importImageItems(items, position) {
         const visit = this.canvasVisit
         return this.scene.run('Importing images', async () => {
-            const results = await Promise.all(Array.from(files, file => this.readImage(file)))
-            const images = results.filter(Boolean)
+            const results = await Promise.all(items.map(files => this.readImage(files)))
+            const available = results.filter(({image, warning}) => image || warning)
+            const images = []
+            for (const {image, warning} of available) {
+                if (image) {
+                    images.push(image)
+                } else if (warning) {
+                    this.scene.message.warning(warning)
+                }
+            }
+
             if (!images.length || !this.canInsert(visit)) {
-                return
+                return available.length > 0
             }
 
             const select = this.prepareInsertion()
@@ -221,8 +238,12 @@ export default class PageConfigControls extends GenControls {
             }).reverse()
 
             let target = position ?? this.viewport.centerItem(grid.width, grid.height)
-            if (position && files.length > 1) {
+            if (position && available.length > 1) {
                 target = {x: position.x - grid.width / 2, y: position.y - grid.height / 2}
+            }
+
+            if (select) {
+                this.scene.saveDraft()
             }
 
             this.shapeControl.insertLayers(shapes, target.x, target.y, select)
@@ -238,8 +259,12 @@ export default class PageConfigControls extends GenControls {
                 }
             }
 
-            this.scene.saveDraft()
+            if (select) {
+                this.scene.saveDraft({separate: true})
+            }
+
             this.scene.message.success(images.length === 1 ? 'Image imported' : `${images.length} images imported`)
+            return true
         })
     }
 
@@ -323,7 +348,9 @@ export default class PageConfigControls extends GenControls {
     }
 
     refreshHover(event = this.hover, point) {
-        if (!this.hover) {
+        if (point) {
+            this.hover = {clientX: point.clientX, clientY: point.clientY}
+        } else if (!this.hover) {
             return
         }
 
@@ -345,6 +372,7 @@ export default class PageConfigControls extends GenControls {
         let startPoint
         let lastPoint
         let modifierPoint
+        let previewConstrained = false
         const move = (point, event) => {
             const {x, y} = point
             const modified = event.ctrlKey || event.metaKey
@@ -357,34 +385,50 @@ export default class PageConfigControls extends GenControls {
                 }
 
                 modifierPoint = point
+                const constrain = event.shiftKey || (stationary && previewConstrained)
                 const alt = event.altKey && !stationary
-                if (gesture.move?.(x, y, event.shiftKey, alt, modified, point) !== false) {
+                if (gesture.move?.(x, y, constrain, alt, modified, point) !== false) {
+                    previewConstrained = constrain
                     lastPoint = point
                 }
             }
         }
 
-        this.optimizer.registerAction('Shift', (status, event) => {
-            // Releasing Shift keeps the constrained preview until the pointer moves.
-            const constrain = gesture?.resizing || (gesture?.shape && this.scene.tool !== 'pen')
-            if (constrain && modifierPoint && status === 'down' && !event.repeat) {
-                move(modifierPoint, event)
-            }
-        })
-
-        for (const key of ['Control', 'Meta', 'Alt']) {
+        for (const key of ['Shift', 'Control', 'Meta', 'Alt']) {
             this.optimizer.registerAction(key, (status, event) => {
-                if (!gesture && !event.repeat && this.scene.tool === 'arrow') {
-                    this.refreshHover(event)
+                if (event.repeat) {
                     return
                 }
 
-                const connecting = gesture?.shape?.beginConnection
-                const snapping = gesture?.moving && key !== 'Alt'
-                const centering = key === 'Alt' && status === 'down' && !this.shapeControl.rotation
-                    && (gesture?.resizing || (gesture?.shape && !gesture.shape.segments && !gesture.shape.isCreating()))
+                if (!gesture) {
+                    if (this.scene.tool === 'arrow') {
+                        this.refreshHover(event)
+                    }
 
-                if (modifierPoint && !event.repeat && (connecting || snapping || centering)) {
+                    return
+                }
+
+                if (!modifierPoint) {
+                    return
+                }
+
+                if (key === 'Shift') {
+                    const constrain = gesture.resizing || (gesture.shape && this.scene.tool !== 'pen')
+                        || (gesture.moving && (event.ctrlKey || event.metaKey))
+
+                    if (constrain && status === 'down') {
+                        move(modifierPoint, event)
+                    }
+
+                    return
+                }
+
+                const connecting = gesture.shape?.beginConnection
+                const snapping = gesture.moving && key !== 'Alt'
+                const centering = key === 'Alt' && status === 'down' && !this.shapeControl.rotation
+                    && (gesture.resizing || (gesture.shape && !gesture.shape.segments && !gesture.shape.isCreating()))
+
+                if (connecting || snapping || centering) {
                     move(modifierPoint, event)
                 }
             })
@@ -414,6 +458,12 @@ export default class PageConfigControls extends GenControls {
             }
 
             const preview = marquee || (creating && shape.hasPreview)
+            const releasedShift = mouse && lastPoint !== startPoint && previewConstrained && !event.shiftKey
+            if (releasedShift && (gesture.moving || resizing || (preview && shape?.segments))
+                && belowDragThreshold(lastPoint, point, event.shiftKey, 3)) {
+                return type
+            }
+
             if (!mouse || !preview || !retreatsOnRelease(startPoint, lastPoint, point, gesture, event.shiftKey)) {
                 move(point, event)
             }
@@ -450,10 +500,10 @@ export default class PageConfigControls extends GenControls {
             }
 
             if (action === 'overmove') {
-                this.hover = {clientX: event.clientX, clientY: event.clientY}
                 this.refreshHover(event, point)
             } else if (action === 'down') {
                 startPoint = point
+                previewConstrained = false
                 lastPoint = point
                 gesture = null
                 if (!this.textControl.inputOpen) {
@@ -492,7 +542,7 @@ export default class PageConfigControls extends GenControls {
                 if (gesture) {
                     this.shapeControl.finishGesture(gesture, type)
                     if (gesture.endpoint && type === 'pointerup') {
-                        this.shapeControl.hoverArrowHandle(this.shapeControl.hitTest(x, y))
+                        this.refreshHover(event, point)
                     }
 
                     gesture = null

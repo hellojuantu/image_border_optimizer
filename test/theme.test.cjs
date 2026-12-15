@@ -233,3 +233,58 @@ for (const {viewport: [width, height], colorScheme} of cartesian({
         await page.keyboard.press('Escape')
     })
 }
+
+for (const {origin, colorScheme} of cartesian({
+    origin: [999999872, -999999872],
+    colorScheme: ['light', 'dark'],
+})) {
+    test(`the grid and ink pan together near ${origin} in ${colorScheme} mode`, async t => {
+        const page = await editor(t, null, {colorScheme})
+        const pen = {
+            type: 'pen',
+            x: origin,
+            y: origin,
+            w: 16,
+            h: 16,
+            border: 8,
+            color: '#245dd1',
+            groupIds: [],
+            vertices: [[0, 0], [0.5, 1], [1, 0]],
+        }
+
+        const paper = {grid: true, color: '#858c99'}
+        const header = Buffer.from(JSON.stringify({format: 'inktack', version: 5, name: 'Ink', layers: [pen], paper}))
+        const size = Buffer.alloc(4)
+        size.writeUInt32BE(header.length)
+        await page.locator('#board-upload').setInputFiles({
+            name: 'ink.board',
+            mimeType: 'application/octet-stream',
+            buffer: Buffer.concat([size, header]),
+        })
+
+        await page.locator('.canvas-objects button').waitFor()
+        await page.locator('#id-canvas-wrapper.grid').waitFor()
+        const canvas = page.locator('#id-canvas')
+        const snapshot = async (dx, dy) => {
+            const clip = {x: 540 - dx, y: 260 - dy, width: 200, height: 200}
+            const index = await canvas.evaluate(async (node, {x, y, width, height}) => {
+                await new Promise(requestAnimationFrame)
+                const {data} = node.getContext('2d').getImageData(x, y, width, height)
+                return data.findIndex((value, i) => i % 4 === 3 && value === 255)
+            }, clip)
+
+            assert.ok(index >= 0)
+            const pixel = Math.floor(index / 4)
+            const x = clip.x + pixel % clip.width
+            const y = clip.y + Math.floor(pixel / clip.width)
+            return {x, y, image: await page.screenshot({clip})}
+        }
+
+        const before = await snapshot(0, 0)
+        await canvas.dispatchEvent('wheel', {deltaX: 8, deltaY: 64})
+        const after = await snapshot(8, 64)
+        assert.ok(before.image.equals(after.image))
+        await page.mouse.click(after.x + 0.5, after.y + 0.5)
+        assert.equal(await page.locator('.canvas-objects button').getAttribute('aria-pressed'), 'true')
+    })
+}

@@ -96,6 +96,69 @@ for (const {action, left} of cartesian({
     })
 }
 
+for (const {rotated, flipX} of cartesian({
+    rotated: [false, true],
+    flipX: [false, true],
+})) {
+    test(`cropping at the board limit keeps the last valid frame [rotated=${rotated}, flipX=${flipX}]`, async t => {
+        const page = await editor(t)
+        const asset = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="120" height="80"><rect width="120" height="80"/></svg>')
+        const image = {
+            type: 'image',
+            groupIds: [],
+            color: '#000000',
+            opacity: 100,
+            border: 0,
+            x: 999999985,
+            y: 0,
+            w: 120,
+            h: 80,
+            angle: rotated ? Math.PI / 2 : 0,
+            flipX,
+            source: {name: 'tile.png', file: {type: 'image/svg+xml', size: asset.length, id: 0}},
+        }
+
+        const header = Buffer.from(JSON.stringify({
+            format: 'inktack',
+            version: 5,
+            name: 'Edge',
+            layers: [image],
+            paper: {color: '#ffffff', grid: false},
+        }))
+
+        const size = Buffer.alloc(4)
+        size.writeUInt32BE(header.length)
+        await page.locator('#board-upload').setInputFiles({
+            name: 'edge.board',
+            mimeType: 'application/octet-stream',
+            buffer: Buffer.concat([size, header, asset]),
+        })
+
+        await page.locator('.canvas-objects button').waitFor()
+        const before = await layer(page)
+        const {x, y, width, height} = await page.locator('.center').boundingBox()
+        const cx = Math.round(x + width / 2), cy = Math.round(y + height / 2)
+        await page.keyboard.press('Control+a')
+        await page.keyboard.press('Enter')
+        const trim = rotated ? 30 : 15
+        const send = await mouseInput(page)
+        const edge = (event, delta) => rotated ? send(event, cx, cy - 60 + delta) : send(event, cx - 60 + delta, cy)
+        await edge('mousePressed', 0)
+        await edge('mouseMoved', trim)
+        await edge('mouseReleased', 40)
+        assert.deepEqual(await layer(page), {
+            ...before,
+            x: 1000000000,
+            y: rotated ? 15 : 0,
+            w: 120 - trim,
+            crop: {x: flipX ? 0 : trim / 120, y: 0, w: 1 - trim / 120, h: 1},
+        })
+
+        await page.keyboard.press('Control+z')
+        assert.deepEqual(await layer(page), before)
+    })
+}
+
 for (const {left, top} of cartesian({
     left: [60, 30],
     top: [20, 40],

@@ -99,7 +99,7 @@ export default class Find extends GenComponent {
         }
 
         const {page} = this.props
-        const area = page.viewport.visibleArea()
+        const area = page.viewport.fitArea()
         const left = Math.max(area.x - area.width / 2, offsetLeft + 12)
         const right = Math.min(area.x + area.width / 2, offsetLeft + width - 12)
         const barBottom = this.bar.getBoundingClientRect().bottom
@@ -116,7 +116,7 @@ export default class Find extends GenComponent {
                 height: Math.max(1, offsetTop + height - barBottom - 12),
             }
         } else {
-            target = {x: (left + right) / 2, y: (top + bottom) / 2, width: right - left, height: bottom - top}
+            target = {x: (left + right) / 2, y: (top + bottom) / 2, width: right - left, height: bottom - top, map: area.map}
         }
 
         const bounds = labelInkBounds(this.match) ?? shapeBounds([this.match])

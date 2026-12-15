@@ -88,6 +88,95 @@ for (const {control, dx} of cartesian({
     })
 }
 
+for (const {gesture, key} of cartesian({
+    gesture: ['click', 'drag'],
+    key: ['ArrowLeft', 'ArrowRight'],
+})) {
+    test(`Space pans after an opacity ${gesture} while Tab restores slider keys [${key}]`, async t => {
+        const page = await editor(t)
+        await setGrid(page, 'Dots')
+        await page.keyboard.press('a')
+        await drag(page, [340, 180], [510, 280])
+        const slider = page.getByLabel('Opacity')
+        if (gesture === 'click') {
+            await slider.click()
+        } else {
+            const {x, y, width, height} = await slider.boundingBox()
+            await page.mouse.move(x + width - 8, y + height / 2)
+            await page.mouse.down()
+            await page.mouse.move(x + width / 2, y + height / 2, {steps: 5})
+            await page.mouse.up()
+        }
+
+        assert.ok(await slider.evaluate(node => node === document.activeElement))
+        const value = Number(await slider.inputValue())
+        await page.keyboard.down('Space')
+        await drag(page, [510, 280], [600, 380])
+        await page.keyboard.up('Space')
+        const [arrow] = (await boardPanel(page)).layers
+        assert.deepEqual([arrow.toX, arrow.toY, arrow.opacity], [510, 280, value])
+        assert.equal(await page.locator('#id-canvas-wrapper').evaluate(node => node.style.backgroundPosition), '90px 100px')
+        await slider.press('Tab')
+        await page.keyboard.press('Shift+Tab')
+        await page.keyboard.press('Space')
+        assert.ok(await slider.evaluate(node => node === document.activeElement))
+        await page.keyboard.press(key)
+        assert.equal(Number(await slider.inputValue()), value + (key === 'ArrowLeft' ? -1 : 1))
+    })
+}
+
+for (const {action, dx} of cartesian({
+    action: ['Send backward', 'Duplicate'],
+    dx: [90, -90],
+})) {
+    test(`Space pans after clicking ${action} without moving the selected arrow [dx=${dx}]`, async t => {
+        const page = await editor(t)
+        await setGrid(page, 'Dots')
+        await page.keyboard.press('r')
+        await drag(page, [280, 420], [430, 530])
+        await page.keyboard.press('a')
+        await drag(page, [340, 180], [510, 280])
+        const button = page.getByRole('button', {name: action, exact: true})
+        await button.click()
+        assert.ok(await button.evaluate(node => node === document.activeElement))
+        const [x, y] = action === 'Duplicate' ? [526, 296] : [510, 280]
+        await page.keyboard.down('Space')
+        await drag(page, [x, y], [x + dx, y + 100])
+        await page.keyboard.up('Space')
+        const {layers} = await boardPanel(page)
+        const tips = layers.filter(layer => layer.toX != null).map(layer => [layer.toX, layer.toY])
+        assert.deepEqual(tips, action === 'Duplicate' ? [[526, 296], [510, 280]] : [[510, 280]])
+        assert.equal(await page.locator('#id-canvas-wrapper').evaluate(node => node.style.backgroundPosition), dx + 'px 100px')
+    })
+}
+
+for (const {action, key} of cartesian({
+    action: ['Zoom in', 'Reset zoom'],
+    key: ['Space', 'Enter'],
+})) {
+    test(`Space pans with Eraser after clicking ${action} and ${key} reopens Zoom after Tab`, async t => {
+        const page = await editor(t)
+        await setGrid(page, 'Dots')
+        await page.keyboard.press('a')
+        await drag(page, [340, 180], [510, 280])
+        await page.keyboard.press('e')
+        await zoomAction(page, action)
+        const zoom = page.locator('[data-zoom-menu]')
+        assert.ok(await zoom.evaluate(node => node === document.activeElement))
+        const gridY = () => page.locator('#id-canvas-wrapper').evaluate(node => parseFloat(node.style.backgroundPositionY))
+        await page.evaluate(() => new Promise(requestAnimationFrame))
+        const before = await gridY()
+        await page.keyboard.down('Space')
+        await drag(page, [410, 80], [410, 400], 20)
+        await page.keyboard.up('Space')
+        assert.equal((await boardPanel(page)).layers.length, 1)
+        assert.equal(await gridY(), before + 320)
+        await page.locator('[data-minimap]').press('Shift+Tab')
+        await page.keyboard.press(key)
+        assert.equal(await zoom.getAttribute('aria-expanded'), 'true')
+    })
+}
+
 for (const {pan, end} of cartesian({
     pan: ['h', 'Space'],
     end: [[480, 280], [360, 200]],

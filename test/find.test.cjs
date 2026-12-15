@@ -412,3 +412,31 @@ for (const {tool, align} of cartesian({
         assert.ok(box.left > 0 && box.right < 1280 && box.top > 0 && box.bottom < 720, JSON.stringify(box))
     })
 }
+
+for (const {width, tool} of cartesian({
+    width: [701, 760],
+    tool: ['r', 'o'],
+})) {
+    test(`find keeps the last line of a label clear of the minimap [${width}px, ${tool}]`, async t => {
+        const page = await editor(t)
+        await setZoom(page, 1)
+        await page.keyboard.press(tool)
+        await drag(page, [320, 120], [1150, 580])
+        await setZoom(page, 100)
+        await page.keyboard.press('Enter')
+        const input = page.locator('#id-text')
+        await input.fill('Long label words 0123456789 abcdefghijklmnop\nSecond\nThird\nFourth\nFifth\nReview')
+        await page.getByRole('button', {name: 'Align text left', exact: true}).click()
+        await input.press('Escape')
+        await page.getByLabel('Stroke color').click()
+        await page.keyboard.press('q')
+        await page.keyboard.press('Escape')
+        await page.getByRole('button', {name: 'Minimap', exact: true}).click()
+        await page.setViewportSize({width, height: 500})
+        await page.keyboard.press('Control+f')
+        await page.getByRole('searchbox').fill('Review')
+        assert.equal(await page.getByRole('search').getByRole('status').innerText(), '1 of 1')
+        assert.ok(await page.locator('.minimap').isVisible())
+        await waitForVisibleText(page)
+    })
+}

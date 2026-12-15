@@ -6,7 +6,7 @@ import {config} from '../config/config'
 import CommandMenu from './command_menu'
 import {compact} from './mobile'
 import {applyCanvasTheme} from './theme'
-import {hasVisibleInk, visibleBounds} from '../controls/selection'
+import {hasVisibleInk, viewportBounds} from '../controls/selection'
 
 import '../public/css/minimap.css'
 
@@ -75,6 +75,7 @@ class ZoomMenu extends CommandMenu {
             this.returnToTrigger()
         }
 
+        page.scene.getComponent('footer').release()
         action.run(page.viewport)
     }
 
@@ -236,7 +237,7 @@ export default class Footer extends GenComponent {
         }
 
         if (!this.drag) {
-            this.transform = projection(this.canvas, view, visibleBounds(panel.shapes))
+            this.transform = projection(this.canvas, view, viewportBounds(panel.shapes))
             paint(this.canvas, panel, this.transform)
         }
 

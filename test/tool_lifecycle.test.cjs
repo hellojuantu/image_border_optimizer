@@ -149,6 +149,19 @@ for (const {tool, axis} of cartesian({
     })
 }
 
+for (const {key, direction} of cartesian({key: ['r', 'o'], direction: [1, -1]})) {
+    test(`a thin opposite drag after initial jitter uses the release [${key}, direction=${direction}]`, async t => {
+        const page = await editor(t)
+        const send = await mouseInput(page)
+        await page.keyboard.press(key)
+        await send('mousePressed', 550, 350)
+        await send('mouseMoved', 550 + 6 * direction, 350 + 7 * direction)
+        await send('mouseReleased', 550 - 40 * direction, 350 - direction)
+        const [box] = (await boardPanel(page)).layers
+        assert.deepEqual([box.x, box.y, box.w, box.h], [direction > 0 ? 510 : 550, direction > 0 ? 349 : 350, 40, 1])
+    })
+}
+
 for (const {jitter, shift} of cartesian({
     jitter: [1, -1],
     shift: [false, true],

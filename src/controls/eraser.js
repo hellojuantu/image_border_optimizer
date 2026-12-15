@@ -5,8 +5,7 @@ import {localPoint, rotatePoint} from '../gen_optimizer/rotation'
 import '../public/css/eraser.css'
 
 function target(shape) {
-    const outline = shape.hollow ? shape.outlinePath() : null
-    return {shape, outline, bounds: shapeBounds([shape])}
+    return {shape, outline: null, bounds: shapeBounds([shape])}
 }
 
 function crossesFrame(candidate, {x, y, nx, ny, length, angle}) {
@@ -15,21 +14,31 @@ function crossesFrame(candidate, {x, y, nx, ny, length, angle}) {
         return intersects(shape, {x: Math.min(x, nx), y: Math.min(y, ny), w: Math.abs(nx - x), h: Math.abs(ny - y)})
     }
 
-    // Rotate both around the shape center so the sweep is a zero-height selection.
     const start = rotatePoint(x, y, shape.x + shape.w / 2, shape.y + shape.h / 2, -angle)
     const frame = candidate.frame ??= Object.assign(Object.create(Object.getPrototypeOf(shape)), shape)
     frame.angle = shape.angle - angle
-    return intersects(frame, {x: start.x, y: start.y, w: length, h: 0})
+    const scale = Math.max(1, Math.abs(start.x), Math.abs(start.y), length, shape.w, shape.h)
+    const epsilon = 8 * Number.EPSILON * scale
+    return intersects(frame, {x: start.x - epsilon, y: start.y - epsilon, w: length + 2 * epsilon, h: 2 * epsilon})
 }
 
 function touches(context, candidate, sweep) {
-    const {shape, outline} = candidate
-    if (outline) {
-        context.lineWidth = Math.max(shape.border, 2 * sweep.margin)
-    } else if (!shape.segments && !shape.vertices) {
-        return crossesFrame(candidate, sweep)
+    const {shape} = candidate
+    if (!shape.segments && !shape.vertices) {
+        if (!shape.hollow && crossesFrame(candidate, sweep)) {
+            return true
+        }
+
+        if (!shape.outlinePath || shape.tiny || (!shape.hollow && shape.color === 'transparent')) {
+            return false
+        }
+
+        candidate.outline ??= shape.outlinePath()
+        context.lineWidth = shape.hollow ? Math.max(shape.border, 2 * sweep.margin) : shape.border
+        context.lineJoin = shape.hollow ? 'miter' : 'round'
     }
 
+    const {outline} = candidate
     const {x, y, nx, ny, steps} = sweep
     const start = localPoint(shape, x, y)
     const end = localPoint(shape, nx, ny)
@@ -116,18 +125,18 @@ export function startErasing(control, x, y, altKey) {
 
             cancel()
         },
-        draw(shape) {
+        draw(shape, frame) {
             if (!pending.has(key(shape))) {
-                shape.render()
+                frame.render()
                 return
             }
 
             context.save()
             context.globalAlpha *= 0.22
-            shape.render()
+            frame.render()
             context.restore()
         },
-        drawTrail() {
+        drawTrail(origin) {
             const now = performance.now()
             if (trail.length < 2 || now - trail.at(-1).time >= 180) {
                 return
@@ -136,6 +145,8 @@ export function startErasing(control, x, y, altKey) {
             context.save()
             context.lineCap = 'round'
             context.strokeStyle = '#20212438'
+            const dx = origin?.x ?? 0
+            const dy = origin?.y ?? 0
             for (let i = 1; i < trail.length; i++) {
                 const point = trail[i]
                 const fade = 1 - (now - point.time) / 180
@@ -145,8 +156,8 @@ export function startErasing(control, x, y, altKey) {
 
                 context.lineWidth = 5 * Math.min(fade, i / (trail.length - 1)) / zoom
                 context.beginPath()
-                context.moveTo(trail[i - 1].x, trail[i - 1].y)
-                context.lineTo(point.x, point.y)
+                context.moveTo(trail[i - 1].x - dx, trail[i - 1].y - dy)
+                context.lineTo(point.x - dx, point.y - dy)
                 context.stroke()
             }
 

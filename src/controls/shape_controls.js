@@ -15,6 +15,8 @@ import {config} from '../config/config'
 import GenImage from '../gen_optimizer/gen_image'
 import {snapAngle} from '../gen_optimizer/gen_line'
 import {nearestHandle} from '../gen_optimizer/gen_dragger'
+import {boardOrigin, setBoardTransform} from './board'
+import {relativeShape} from '../scene/render'
 
 export function belowDragThreshold(origin, point, axisLocked, threshold = 10) {
     const dx = Math.abs(point.clientX - origin.clientX)
@@ -124,8 +126,18 @@ export default class ShapeControls extends GenControls {
     }
 
     selectionTarget(x, y, {includeLocked = true, preferSelected = false} = {}) {
-        const hits = this.shapesAt(x, y, {includeLocked})
+        const hits = this.shapesAt(x, y)
         const shape = hits.next().value
+        if (!includeLocked && shape?.locked) {
+            for (const candidate of hits) {
+                if (!candidate.locked) {
+                    return candidate
+                }
+            }
+
+            return null
+        }
+
         if (preferSelected && shape && !shape.locked && !this.selection.items.has(shape)) {
             for (const candidate of hits) {
                 if (this.selection.items.has(candidate)) {
@@ -222,7 +234,7 @@ export default class ShapeControls extends GenControls {
                 handle.hovered = true
             }
 
-            this.optimizer.requestDraw()
+            this.optimizer.requestDraw({viewOnly: true})
         }
     }
 
@@ -231,7 +243,7 @@ export default class ShapeControls extends GenControls {
         const binding = pickBinding(this.shapes, x, y, route, modifiers)
         if (binding || this.hoverTarget) {
             this.hoverTarget = binding && {binding, x, y, route, constrained: modifiers.constrained}
-            this.optimizer.requestDraw()
+            this.optimizer.requestDraw({viewOnly: true})
         }
     }
 
@@ -345,7 +357,7 @@ export default class ShapeControls extends GenControls {
 
     dragSelection(x, y, event) {
         const originals = this.selection.items
-        const transform = startTransform(this.selection, this.single, x, y)
+        const transform = startTransform(this.selection, null, x, y)
         const moving = anchors(this.single?.segments ? this.single : this.selection.bounds())
         let targets
         let copies
@@ -362,17 +374,13 @@ export default class ShapeControls extends GenControls {
                     }
                 }
 
-                const shiftClick = event.shiftKey && belowDragThreshold(event, point, shift, 3)
-                if (!dragged && (shiftClick || (nx === x && ny === y))) {
+                const shiftClick = event.shiftKey && belowDragThreshold(event, point, event.shiftKey, 3)
+                const altClick = (event.altKey || alt) && belowDragThreshold(event, point, shift)
+                if (!dragged && (shiftClick || altClick || (nx === x && ny === y))) {
                     return false
                 }
 
-                const duplicate = alt && !copies && !belowDragThreshold(event, point, shift)
-                if (!dragged && alt && !duplicate) {
-                    return false
-                }
-
-                if (duplicate) {
+                if (alt && !copies && !altClick) {
                     transform.finish('pointercancel')
                     copies = this.copySelection()
                     this.insertLayers(copies, 0, 0)
@@ -434,6 +442,7 @@ export default class ShapeControls extends GenControls {
                 if (type !== 'pointerup') {
                     selection.cancel()
                 } else if (!this.marquee && throughLock) {
+                    selection.cancel()
                     this.clickSelection(x, y, event)
                 } else if (!this.marquee && !additive && target?.locked) {
                     this.selection.select(target)
@@ -494,6 +503,10 @@ export default class ShapeControls extends GenControls {
         return {
             shape,
             move: (nx, ny, shift = additive, alt, skipBinding) => {
+                if (tool === 'arrow' && nx === x && ny === y) {
+                    return shape.resetConnection()
+                }
+
                 const constrained = shift && tool !== 'pen'
                 const end = constrained ? constrainedEnd(shape, start, nx, ny) : [nx, ny]
                 return shape.creating(...end, {skip: skipBinding, fixed: alt, constrained: shift})
@@ -513,12 +526,12 @@ export default class ShapeControls extends GenControls {
 
         if (hit.target === hit.shape) {
             const selected = this.selection.items.has(hit.shape)
-            if ((!additive || selected) && this.canDragSelection(hit.shape, x, y)) {
-                return this.dragSelection(x, y, event)
+            if (!selected && this.pointInShape(x, y)?.locked) {
+                return this.startMarquee(x, y, event, {throughLock: true})
             }
 
-            if (this.pointInShape(x, y)?.locked) {
-                return this.startMarquee(x, y, event, {throughLock: true})
+            if ((!additive || selected) && this.canDragSelection(hit.shape, x, y)) {
+                return this.dragSelection(x, y, event)
             }
 
             if (additive) {
@@ -533,7 +546,9 @@ export default class ShapeControls extends GenControls {
             return this.dragSelection(x, y, event)
         }
 
-        return {shape: this.single, endpoint: !!this.single?.beginConnection, ...startTransform(this.selection, hit.target, x, y)}
+        const shape = this.single
+        shape.beginEndpointDrag?.(hit.target.end)
+        return {shape, endpoint: !!shape.beginEndpointDrag, ...startTransform(this.selection, hit.target, x, y)}
     }
 
     get singleUseTool() {
@@ -568,7 +583,7 @@ export default class ShapeControls extends GenControls {
             return
         }
 
-        if (endpoint && eventType === 'pointerup') {
+        if (endpoint && eventType === 'pointerup' && shape.bindingChanged) {
             this.panel.shapes = this.selection.bindingOrder(shape)
         }
 
@@ -778,6 +793,7 @@ export default class ShapeControls extends GenControls {
     refreshLayers() {
         this.scene.syncWelcome()
         this.scene.getComponent('layers').buildWith()
+        this.canvas.dispatchEvent(new Event('layerschange'))
         this.optimizer.requestDraw()
     }
 
@@ -824,9 +840,22 @@ export default class ShapeControls extends GenControls {
         }
     }
 
-    drawShape(shape) {
+    drawShape(source, origin) {
+        const shape = origin ? relativeShape(source, origin) : source
+        if (origin && source.editingLayout) {
+            const layout = source.editingLayout
+            shape.editingLayout = {...layout, x: layout.x - origin.x, y: layout.y - origin.y}
+        }
+
+        if (origin && source.candidate) {
+            const {candidate} = source
+            const target = relativeShape(candidate.binding.target, origin)
+            const binding = {...candidate.binding, target}
+            shape.candidate = {...candidate, binding, x: candidate.x - origin.x, y: candidate.y - origin.y}
+        }
+
         const preview = this.colorPreview
-        if (!preview || !this.selection.items.has(shape) || shape[preview.property] == null) {
+        if (!preview || !this.selection.items.has(source) || shape[preview.property] == null) {
             shape.render()
             return
         }
@@ -843,18 +872,28 @@ export default class ShapeControls extends GenControls {
 
     draw() {
         const crop = this.crop
-        const shapes = this.selection.bindingOrder(this.single)
+        const shapes = this.single?.bindingChanged ? this.selection.bindingOrder(this.single) : this.shapes
         const view = this.canvasView()
+        const origin = boardOrigin(this)
+        if (origin) {
+            this.context.save()
+            setBoardTransform(this.context, this, origin)
+        }
+
         for (let i = shapes.length - 1; i >= 0; i--) {
             const shape = shapes[i]
             if (this.eraser) {
-                this.eraser.draw(shape)
+                this.eraser.draw(shape, origin ? relativeShape(shape, origin) : shape)
             } else if (!shape.editing && shape !== crop?.shape && !shape.outside?.(view)) {
-                this.drawShape(shape)
+                this.drawShape(shape, origin)
             }
         }
 
-        this.eraser?.drawTrail()
+        this.eraser?.drawTrail(origin)
+        if (origin) {
+            this.context.restore()
+        }
+
         const lockedBounds = this.selection.hasLocked ? this.selection.bounds() : null
         this.scene.getComponent('unlock').refresh(lockedBounds)
         if (crop) {
@@ -894,7 +933,7 @@ export default class ShapeControls extends GenControls {
         }
 
         if (!this.single?.dragHandle) {
-            this.rotationHandle()?.draw(this.context)
+            this.rotationHandle()?.draw(this.context, this.panel.view)
         }
 
         if (this.guides?.length) {

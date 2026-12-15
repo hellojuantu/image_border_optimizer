@@ -67,6 +67,75 @@ for (const {key, deltaX} of cartesian({
     })
 }
 
+async function panWithoutSnapshot(page, deltaX) {
+    const captures = await page.locator('#id-canvas').evaluate(async (canvas, deltaX) => {
+        const stringify = JSON.stringify
+        let count = 0
+        JSON.stringify = function (value, ...args) {
+            if (Array.isArray(value?.layers)) {
+                count++
+            }
+
+            return stringify(value, ...args)
+        }
+
+        try {
+            canvas.dispatchEvent(new WheelEvent('wheel', {bubbles: true, deltaX}))
+            await new Promise(requestAnimationFrame)
+        } finally {
+            JSON.stringify = stringify
+        }
+
+        return count
+    }, deltaX)
+
+    assert.equal(captures, 0)
+}
+
+for (const {shift, deltaX} of cartesian({shift: [true, false], deltaX: [-1, 1]})) {
+    test(`stationary midpoint preview follows Shift before and after pan [shift=${shift}, dx=${deltaX}]`, async t => {
+        const page = await diagram(t)
+        if (!shift) {
+            await page.keyboard.down('Shift')
+        }
+
+        await page.mouse.move(405, 205)
+        assert.deepEqual(await ink(page, 402), [shift])
+        if (shift) {
+            await page.keyboard.down('Shift')
+        } else {
+            await page.keyboard.up('Shift')
+        }
+
+        assert.deepEqual(await ink(page, 402), [!shift])
+        await panWithoutSnapshot(page, deltaX)
+        assert.deepEqual(await ink(page, 402 - deltaX), [!shift])
+        await page.mouse.down()
+        await page.mouse.move(600, 205)
+        await page.mouse.up()
+        await page.keyboard.up('Shift')
+        const [arrow] = (await boardPanel(page)).layers
+        assert.equal(arrow.fromBinding.y === 0.5, !shift)
+    })
+}
+
+for (const {end, deltaX} of cartesian({end: [550, 590], deltaX: [-100, 100]})) {
+    test(`wheel clears the released endpoint hover under a stationary pointer [end=${end}, dx=${deltaX}]`, async t => {
+        const page = await editor(t)
+        await page.keyboard.press('a')
+        await drag(page, [400, 200], [550, 200])
+        if (end === 550) {
+            await page.mouse.click(end, 200)
+        } else {
+            await drag(page, [550, 200], [end, 200])
+        }
+
+        assert.deepEqual(await ink(page, end + 8), [true])
+        await panWithoutSnapshot(page, deltaX)
+        assert.deepEqual(await ink(page, end + 8 - deltaX), [false])
+    })
+}
+
 async function penClick(page, {x, y, modifiers, start, change}) {
     const client = await page.context().newCDPSession(page)
     for (const [type, force] of [['mousePressed', start], ['mouseMoved', change], ['mouseReleased', 0]]) {

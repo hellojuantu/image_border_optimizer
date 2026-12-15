@@ -230,6 +230,75 @@ for (const {overlay, modifier} of cartesian({
     })
 }
 
+for (const {gap, jitter, covered} of cartesian({
+    gap: ['hollow rectangle', 'multiple selection'],
+    jitter: [0, 2],
+    covered: [false, true],
+})) {
+    test(`a lock inside a ${gap} bypasses empty selection bounds [jitter ${jitter}, covered=${covered}]`, async t => {
+        const page = await editor(t)
+        if (gap === 'hollow rectangle') {
+            await draw(page, 'r', [320, 160], [680, 440])
+        } else {
+            await draw(page, 'r', [320, 160], [400, 280])
+            await draw(page, 'd', [600, 320], [680, 440])
+        }
+
+        if (covered) {
+            await draw(page, 'l', [460, 300], [540, 300])
+        }
+
+        await draw(page, 'o', [420, 220], [580, 380])
+        await page.getByRole('button', {name: 'Fill Sky'}).click()
+        await page.keyboard.press('Control+Shift+l')
+        await page.keyboard.press('Control+a')
+        if (covered) {
+            await page.locator('.canvas-objects button').filter({hasText: 'Line'}).press('Shift+Space')
+        }
+
+        const before = (await boardPanel(page)).layers
+        await drag(page, [500, 300], [500 + jitter, 300], 1)
+        assert.deepEqual((await boardPanel(page)).layers, before)
+        assert.deepEqual(await page.locator('.canvas-objects button[aria-pressed=true]').allInnerTexts(), [covered ? 'Line' : 'Ellipse'])
+    })
+}
+
+for (const {jitter, nested} of cartesian({
+    jitter: [0, 9],
+    nested: [false, true],
+})) {
+    test(`clicking a sibling through a lock preserves group editing [jitter ${jitter}, nested=${nested}]`, async t => {
+        const page = await editor(t)
+        await page.keyboard.press('r')
+        await page.getByRole('button', {name: 'Fill Sky'}).click()
+        await drag(page, [320, 180], [420, 290])
+        await draw(page, 'd', [520, 180], [630, 290])
+        await page.keyboard.press('Control+a')
+        await page.keyboard.press('Control+g')
+        if (nested) {
+            await draw(page, 'r', [750, 180], [850, 290])
+            await page.keyboard.press('Control+a')
+            await page.keyboard.press('Control+g')
+        }
+
+        await draw(page, 'o', [510, 150], [670, 320])
+        await page.keyboard.press('Control+Shift+l')
+        await page.keyboard.press('Escape')
+        await page.mouse.dblclick(360, 230)
+        if (nested) {
+            await page.mouse.dblclick(360, 230)
+        }
+
+        const selected = page.locator('.canvas-objects button[aria-pressed=true]')
+        assert.deepEqual(await selected.allInnerTexts(), ['Rectangle'])
+        await drag(page, [570, 235], [570 + jitter, 235], 1)
+        assert.deepEqual(await selected.allInnerTexts(), ['Diamond'])
+        await page.keyboard.press('Delete')
+        const remaining = (await boardPanel(page)).layers
+        assert.deepEqual(remaining.map(layer => layer.x), nested ? [510, 750, 320] : [510, 320])
+    })
+}
+
 for (const {x, jitter} of cartesian({
     x: [500, 430],
     jitter: [2, 9],

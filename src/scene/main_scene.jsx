@@ -72,10 +72,7 @@ export default class MainScene extends GenScene {
     }
 
     afterFrame(frame) {
-        // During a pan, edits save at their own boundaries without snapshotting every pointer move.
-        if (!this.page.viewport.pan || this.page.textControl.inputOpen) {
-            this.saveDraft(frame)
-        }
+        this.saveDraft(frame)
     }
 
     unmount() {

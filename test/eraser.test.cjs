@@ -135,6 +135,60 @@ for (const {zoom, slope} of cartesian({
     })
 }
 
+for (const {reverse, steps} of cartesian({
+    reverse: [false, true],
+    steps: [1, 20],
+})) {
+    test(`a filled diamond edge catches the same sweep and Alt retrace [reverse=${reverse}, steps=${steps}]`, async t => {
+        const page = await editor(t)
+        await page.keyboard.press('d')
+        await setWidth(page, 4)
+        await drag(page, [400, 200], [600, 400])
+        await page.getByRole('button', {name: 'Fill Sky'}).click()
+        await page.keyboard.press('r')
+        await drag(page, [700, 300], [820, 420])
+        await page.keyboard.press('Control+a')
+        await page.keyboard.press('Control+g')
+        await page.keyboard.press('e')
+
+        const path = [[320, 380], [543, 157]]
+        const [from, to] = reverse ? path.reverse() : path
+        const sibling = () => alpha(page, 755, 355)
+        assert.equal(await sibling(), 255)
+        await page.mouse.move(...from)
+        await page.mouse.down()
+        await page.mouse.move(...to, {steps})
+        const preview = await sibling()
+        assert.ok(preview > 0 && preview < 128)
+        await page.keyboard.down('Alt')
+        await page.mouse.move(...from, {steps})
+        await page.mouse.up()
+        await page.keyboard.up('Alt')
+        assert.equal(await sibling(), 255)
+        assert.equal(await page.locator('.canvas-objects button').count(), 2)
+    })
+}
+
+for (const {tool, fill} of cartesian({
+    tool: ['o', 'd'],
+    fill: ['Sky', 'Clear'],
+})) {
+    test(`a flat shape can be erased on its outer dashed stroke [${tool}, ${fill}]`, async t => {
+        const page = await editor(t)
+        await setZoom(page, 800)
+        await page.keyboard.press(tool)
+        await setWidth(page, 4)
+        await page.getByRole('button', {name: 'Dashed', exact: true}).click()
+        await page.getByRole('button', {name: `Fill ${fill}`}).click()
+        await drag(page, [360, 200], [840, 240])
+        await page.keyboard.press('e')
+        assert.equal(await alpha(page, 808, 210), 255)
+        await page.mouse.click(808, 210)
+        assert.equal(await alpha(page, 808, 210), 0)
+        assert.equal(await page.locator('.canvas-objects button').count(), 0)
+    })
+}
+
 for (const {edge, opacity} of cartesian({
     edge: [340, 579],
     opacity: [50, 20],

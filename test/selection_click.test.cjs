@@ -356,3 +356,95 @@ for (const {key, hit} of cartesian({
         assert.deepEqual(await selected(page), [])
     })
 }
+
+async function drawBoundArrow(page, start, end) {
+    await page.keyboard.press('r')
+    await drag(page, [300, 160], [400, 240])
+    await page.keyboard.press('r')
+    await drag(page, [700, 160], [800, 240])
+    await page.keyboard.press('a')
+    await drag(page, [start, 200], [end, 200])
+    const {layers} = await boardPanel(page)
+    assert.ok(layers[0].fromBinding && layers[0].toBinding)
+    return layers
+}
+
+for (const {key, sample} of cartesian({
+    key: ['Alt', 'Shift'],
+    sample: ['move', 'release'],
+})) {
+    test(`a slight ${sample} after releasing ${key} preserves the click and arrow bindings`, async t => {
+        const page = await editor(t)
+        const before = await drawBoundArrow(page, 350, 750)
+        const shift = key === 'Shift'
+        const send = await mouseInput(page, shift ? 8 : 1)
+        await send('mousePressed', 550, 200)
+        await send('mouseMoved', shift ? 552.5 : 551, shift ? 202.5 : 200)
+        const end = shift ? [552.25, 202.25] : [552, 200]
+        if (sample === 'move') {
+            await send('mouseMoved', ...end, 0)
+        }
+
+        await send('mouseReleased', ...end, 0)
+        assert.deepEqual(await selected(page), shift ? [] : ['Arrow'])
+        assert.deepEqual((await boardPanel(page)).layers, before)
+    })
+}
+
+for (const {key, shiftFirst} of cartesian({key: ['Control', 'Meta'], shiftFirst: [false, true]})) {
+    test(`paused arrow drag combines ${key} snapping and axis lock [Shift first=${shiftFirst}]`, async t => {
+        const page = await editor(t)
+        const before = await drawBoundArrow(page, 405, 695)
+        await page.mouse.move(550, 200)
+        await page.mouse.down()
+        await page.mouse.move(552, 204)
+        await page.keyboard.down(shiftFirst ? 'Shift' : key)
+        await page.keyboard.down(shiftFirst ? key : 'Shift')
+        await page.mouse.up()
+        await page.keyboard.up('Shift')
+        await page.keyboard.up(key)
+        assert.deepEqual((await boardPanel(page)).layers, before)
+    })
+}
+
+for (const {key, copy} of cartesian({key: ['Control', 'Meta'], copy: [false, true]})) {
+    test(`toggling ${key} after releasing Shift keeps the last drag axis [copy=${copy}]`, async t => {
+        const page = await editor(t)
+        await page.keyboard.press('r')
+        await drag(page, [300, 160], [500, 300])
+        if (copy) {
+            await page.keyboard.down('Alt')
+        }
+
+        await page.keyboard.down('Shift')
+        await page.mouse.move(360, 160)
+        await page.mouse.down()
+        await page.mouse.move(440, 195)
+        await page.keyboard.up('Shift')
+        await page.keyboard.press(key)
+        await page.mouse.up()
+        if (copy) {
+            await page.keyboard.up('Alt')
+        }
+
+        const {layers} = await boardPanel(page)
+        assert.deepEqual(layers.map(({x, y}) => [x, y]), copy ? [[380, 160], [300, 160]] : [[380, 160]])
+    })
+}
+
+for (const {copy, dx} of cartesian({copy: [false, true], dx: [1, 30]})) {
+    test(`a ${dx}px mouse release after Shift distinguishes jitter from a final drag [copy=${copy}]`, async t => {
+        const page = await editor(t)
+        await page.keyboard.press('r')
+        await drag(page, [300, 160], [500, 300])
+        const alt = copy ? 1 : 0
+        const shift = 8
+        const send = await mouseInput(page, alt | shift)
+        await send('mousePressed', 360, 160)
+        await send('mouseMoved', 440, 195)
+        await send('mouseReleased', 440 + dx, 195, alt)
+        const {layers} = await boardPanel(page)
+        const expected = dx === 1 ? [380, 160] : [410, 195]
+        assert.deepEqual(layers.map(({x, y}) => [x, y]), copy ? [expected, [300, 160]] : [expected])
+    })
+}

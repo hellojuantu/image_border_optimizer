@@ -1,12 +1,58 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {cartesian} = require('../test-support/cartesian.cjs')
-const {boardPanel, editor, drag} = require('../test-support/editor.cjs')
+const {boardPanel, editor, drag, mouseInput} = require('../test-support/editor.cjs')
 
 async function pauseDrag(page, from, to) {
     await page.mouse.move(...from)
     await page.mouse.down()
     await page.mouse.move(...to)
+}
+
+for (const {tool, release} of cartesian({
+    tool: ['r', 'l', 'a'],
+    release: ['drift', 'move', 'far', 'plain', 'held'],
+})) {
+    test(`Shift preview survives only release drift [tool=${tool}, release=${release}]`, async t => {
+        const page = await editor(t)
+        const send = await mouseInput(page)
+        const resize = tool === 'r'
+        await page.keyboard.press(tool)
+        if (resize) {
+            await drag(page, [340, 200], [540, 300])
+        }
+
+        const [x, y] = resize ? [640, 201] : [530, 220]
+        const endX = x + (release === 'far' ? 40 : 1)
+        await send('mousePressed', resize ? 540 : 340, resize ? 300 : 200)
+        if (release !== 'plain') {
+            await page.keyboard.down('Shift')
+        }
+
+        await send('mouseMoved', x, y, release === 'plain' ? 0 : 8)
+        if (release !== 'plain' && release !== 'held') {
+            await page.keyboard.up('Shift')
+        }
+
+        if (release === 'move') {
+            await send('mouseMoved', endX, y)
+        }
+
+        await send('mouseReleased', endX, y, release === 'held' ? 8 : 0)
+        if (release === 'held') {
+            await page.keyboard.up('Shift')
+        }
+
+        const [layer] = (await boardPanel(page)).layers
+        const expectedX = release === 'drift' ? x : endX
+        const constrained = release === 'drift' || release === 'held'
+        if (resize) {
+            const width = expectedX - 340
+            assert.deepEqual([layer.w, layer.h], [width, constrained ? width / 2 : 1])
+        } else {
+            assert.deepEqual([layer.toX, layer.toY], [expectedX, constrained ? 200 : y])
+        }
+    })
 }
 
 for (const {axis, size} of cartesian({

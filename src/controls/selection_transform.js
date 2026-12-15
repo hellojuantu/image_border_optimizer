@@ -133,6 +133,17 @@ function resize(before, {anchorX, anchorY, sx, sy, proportional, capRadii}) {
     }
 }
 
+function resizeScale(size, start, end, multiplier) {
+    if (!size || start === end) {
+        return 1
+    }
+
+    const delta = (end - start) * multiplier
+    const tolerance = 4 * Number.EPSILON * Math.max(size, Math.abs(start), Math.abs(end))
+    const collapsed = Math.abs(size + delta) <= tolerance
+    return collapsed ? 0 : 1 + delta / size
+}
+
 export function resizeHandles({x, y, w, h}) {
     return [[0, 0], [1, 0], [0, 1], [1, 1]].map(([right, bottom]) => {
         const position = () => ({x: x + right * w, y: y + bottom * h})
@@ -149,10 +160,8 @@ export function resizeHandles({x, y, w, h}) {
                 const anchorX = x + (alt ? 0.5 : 1 - right) * w
                 const anchorY = y + (alt ? 0.5 : 1 - bottom) * h
                 const multiplier = alt ? 2 : 1
-                const dx = right ? nx - px : px - nx
-                const dy = bottom ? ny - py : py - ny
-                let sx = w ? 1 + dx * multiplier / w : 1
-                let sy = h ? 1 + dy * multiplier / h : 1
+                let sx = resizeScale(w, px, nx, right ? multiplier : -multiplier)
+                let sy = resizeScale(h, py, ny, bottom ? multiplier : -multiplier)
                 const proportional = fixedRatio || shift
                 if (proportional) {
                     const scale = Math.max(Math.abs(sx), Math.abs(sy))

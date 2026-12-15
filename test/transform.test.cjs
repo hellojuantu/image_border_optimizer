@@ -6,6 +6,46 @@ const {editor, drag, boardPanel, mouseInput} = require('../test-support/editor.c
 
 const shapes = [{key: 'r', name: 'Rectangle'}, {key: 'o', name: 'Ellipse'}]
 
+for (const {grouped, pastAnchor} of cartesian({
+    grouped: [false, true],
+    pastAnchor: [0, 1],
+})) {
+    test(`a multi-selection at fractional zoom flips only after crossing the anchor [grouped=${grouped}, past=${pastAnchor}px]`, async t => {
+        const page = await editor(t)
+        await page.locator('#id-canvas').dispatchEvent('wheel', {
+            ctrlKey: true,
+            clientX: 640,
+            clientY: 260,
+            deltaY: -200 * Math.log(1.2),
+        })
+
+        for (const x of [400, 560]) {
+            await page.keyboard.press('r')
+            await drag(page, [x, 200], [x + 80, 260])
+        }
+
+        await page.keyboard.press('Control+a')
+        if (grouped) {
+            await page.keyboard.press('Control+g')
+        }
+
+        const before = (await boardPanel(page)).layers
+        await page.mouse.move(641, 260)
+        await page.mouse.down()
+        await page.mouse.move(461, 260)
+        await page.mouse.move(401 - pastAnchor, 260)
+        await page.mouse.up()
+        const [right, left] = (await boardPanel(page)).layers
+        const freeScale = pastAnchor ? 1 / 240 : 1 / 4
+        const scale = grouped ? 1 : freeScale
+        assert.equal(right.x < left.x, Boolean(pastAnchor))
+        assert.ok(Math.abs(right.w - before[0].w * scale) < 1e-9)
+        assert.ok(Math.abs(left.w - before[1].w * scale) < 1e-9)
+        const anchor = pastAnchor ? left.x + left.w : left.x
+        assert.ok(Math.abs(anchor - before[1].x) < 1e-9)
+    })
+}
+
 for (const {count, alt} of cartesian({
     count: [1, 2],
     alt: [false, true],

@@ -1,4 +1,5 @@
 import {config} from '../config/config'
+import {canResizeBox} from '../gen_optimizer/geometry_limits'
 import {localPoint, withRotation, worldPoint} from '../gen_optimizer/rotation'
 
 const cursors = ['ew-resize', 'nwse-resize', 'ns-resize', 'nesw-resize']
@@ -28,6 +29,11 @@ function adjust({start, size, low, span, pixels}, side, delta) {
     }
 
     return [clamp(start + delta, low, low + span - size), size]
+}
+
+function croppedBox(shape, {x, y, w, h}) {
+    const center = worldPoint(shape, x + w / 2, y + h / 2)
+    return {x: center.x - w / 2, y: center.y - h / 2, w, h}
 }
 
 export default class ImageCrop {
@@ -76,7 +82,11 @@ export default class ImageCrop {
                 const dy = moveY ? point.y - origin.y : 0
                 const [x, w] = adjust(horizontal, u, dx)
                 const [y, h] = adjust(vertical, v, dy)
-                this.frame = {x, y, w, h}
+                const next = {x, y, w, h}
+                const box = croppedBox(shape, next)
+                if (canResizeBox(box.x, box.y, w, h)) {
+                    this.frame = next
+                }
             },
             finish: type => {
                 if (type !== 'pointerup') {
@@ -93,8 +103,7 @@ export default class ImageCrop {
             return
         }
 
-        const center = worldPoint(shape, x + w / 2, y + h / 2)
-        Object.assign(shape, {x: center.x - w / 2, y: center.y - h / 2, w, h})
+        Object.assign(shape, croppedBox(shape, frame))
         const width = Math.min(1, w / full.w)
         const height = Math.min(1, h / full.h)
         if (width === 1 && height === 1) {

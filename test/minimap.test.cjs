@@ -237,3 +237,69 @@ for (const {axis, distance} of cartesian({
         assert.equal(await page.locator('.canvas-objects button').getAttribute('aria-pressed'), 'true')
     })
 }
+
+for (const {action, size} of cartesian({
+    action: ['Shift+1', 'Shift+2', 'Return to content'],
+    size: [36, 48],
+})) {
+    test(`${action} fits both corners at 1% when the minimap covers only empty space [${size}px]`, async t => {
+        const page = await editor(t)
+        await setZoom(page, 1)
+        const selection = action === 'Shift+2'
+        const right = selection ? 960 : 1150
+        for (const [x, y] of [[80, 115], [right, 550]]) {
+            await page.keyboard.press('r')
+            await page.getByRole('button', {name: 'Fill Sky'}).click()
+            await drag(page, [x, y], [x + size, y + size])
+            await page.keyboard.press('Escape')
+        }
+
+        await toggle(page).click()
+        if (selection) {
+            await page.keyboard.press('Control+a')
+        }
+
+        if (action === 'Return to content') {
+            await page.locator('#id-canvas').dispatchEvent('wheel', {deltaX: 5000})
+            await page.getByRole('button', {name: action}).click()
+        } else {
+            await page.keyboard.press(action)
+        }
+
+        assert.equal(await page.locator('[data-zoom-menu]').innerText(), '1%')
+        assert.ok(await viewport(page).isVisible())
+        const ink = await page.locator('#id-canvas').evaluate(async canvas => {
+            await new Promise(requestAnimationFrame)
+            const {width, height} = canvas
+            const context = canvas.getContext('2d')
+            const filled = (x, y) => context.getImageData(x, y, width / 2, height / 2).data.some((value, i, pixels) =>
+                i % 4 === 0 && value === 165 && pixels[i + 1] === 216 && pixels[i + 2] === 255)
+
+            return [filled(0, 0), filled(width / 2, height / 2)]
+        })
+
+        assert.deepEqual(ink, [true, true])
+    })
+}
+
+for (const {axis, distance} of cartesian({
+    axis: ['deltaX', 'deltaY'],
+    distance: [2200, -2200],
+})) {
+    test(`fit during a minimap drag survives pointer release [${axis}=${distance}]`, async t => {
+        const page = await editor(t)
+        await rectangle(page)
+        await toggle(page).click()
+        await page.locator('#id-canvas').dispatchEvent('wheel', {[axis]: distance})
+        const back = page.getByRole('button', {name: 'Return to content'})
+        await back.waitFor()
+        const box = await viewport(page).boundingBox()
+        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+        await page.mouse.down()
+        await page.keyboard.press('Shift+1')
+        await back.waitFor({state: 'hidden'})
+        await page.mouse.up()
+        await page.mouse.click(640, 360)
+        assert.equal(await page.locator('.canvas-objects button').getAttribute('aria-pressed'), 'true')
+    })
+}

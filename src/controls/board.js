@@ -1,6 +1,6 @@
 import {showShortcuts} from '../components/shortcuts.jsx'
 import {applyCanvasTheme} from '../components/theme'
-import {hasVisibleInk, shapeBounds, visibleBounds, visibleIntersection} from './selection'
+import {hasVisibleInk, shapeBounds, viewportBounds, visibleIntersection} from './selection'
 import {bindTouch} from './touch'
 import {config} from '../config/config'
 import {e} from '../gen_optimizer/gen_utils'
@@ -50,14 +50,26 @@ function pointOnShape(shape) {
     return [shape.x + shape.w / 2, shape.y]
 }
 
-function fitRegion(bounds, area, limit) {
+function fitRegion(bounds, area, limit, shapes) {
     const {map, x, y, width, height} = area
     if (!map?.width) {
         return area
     }
 
-    const scale = Math.min(limit / 100, width / bounds.w, height / bounds.h)
-    if (x - bounds.w * scale / 2 >= map.right || y + bounds.h * scale / 2 <= map.top) {
+    const view = fitView(bounds, area, limit)
+    const unit = 100 / view.zoom
+    const behind = {
+        x: view.x + map.left * unit,
+        y: view.y + map.top * unit,
+        w: map.width * unit,
+        h: map.height * unit,
+    }
+
+    if (bounds.x >= behind.x + behind.w || bounds.y + bounds.h <= behind.y) {
+        return area
+    }
+
+    if (shapes && !shapes.some(shape => hasVisibleInk(shape) && visibleIntersection(shape, behind))) {
         return area
     }
 
@@ -71,27 +83,26 @@ function fitRegion(bounds, area, limit) {
 }
 
 function fitContent(shapes, area, selectionOnly = false) {
-    const measure = selectionOnly ? shapeBounds : visibleBounds
-    const bounds = measure(shapes)
+    const bounds = selectionOnly ? shapeBounds(shapes) : viewportBounds(shapes)
     if (!bounds) {
         return null
     }
 
     const limit = selectionOnly ? 1600 : 100
-    const fit = box => {
-        const region = fitRegion(box, area, limit)
+    const fit = (box, members) => {
+        const region = fitRegion(box, area, limit, members)
         if (box.w <= region.width * 100 && box.h <= region.height * 100) {
             return fitView(box, region, limit)
         }
     }
 
-    const all = fit(bounds)
+    const all = fit(bounds, shapes)
     if (all) {
         return all
     }
 
     const first = shapes.find(hasVisibleInk) ?? shapes[0]
-    const single = fit(measure([first]))
+    const single = fit(viewportBounds([first]) ?? shapeBounds([first]), [first])
     if (single) {
         return single
     }
@@ -100,10 +111,20 @@ function fitContent(shapes, area, selectionOnly = false) {
     return fitView({...worldPoint(first, x, y), w: 0, h: 0}, area)
 }
 
-export function setBoardTransform(context, page) {
+export function boardOrigin(page) {
+    const {view} = page.panel
+    // Beyond this point a float loses 1/64 px in the path or the device transform.
+    const distance = Math.max(Math.abs(view.x), Math.abs(view.y))
+    const needsOffset = distance * Math.max(1, scale() * page.ratio) >= 2 ** 18
+    return needsOffset ? view : null
+}
+
+export function setBoardTransform(context, page, origin) {
     const {view} = page.panel
     const unit = scale() * page.ratio
-    context.setTransform(unit, 0, 0, unit, -view.x * unit, -view.y * unit)
+    const x = (origin?.x ?? 0) - view.x
+    const y = (origin?.y ?? 0) - view.y
+    context.setTransform(unit, 0, 0, unit, x * unit, y * unit)
 }
 
 export function prepareBoard(page) {
@@ -120,7 +141,10 @@ export function prepareBoard(page) {
     if (grid) {
         const spacing = 24 * 2 ** -Math.floor(Math.log2(zoom))
         style.backgroundSize = spacing * zoom + 'px ' + spacing * zoom + 'px'
-        style.backgroundPosition = -view.x * zoom + 'px ' + -view.y * zoom + 'px'
+        const origin = boardOrigin(page)
+        const x = origin ? view.x % spacing : view.x
+        const y = origin ? view.y % spacing : view.y
+        style.backgroundPosition = -x * zoom + 'px ' + -y * zoom + 'px'
     }
 }
 
@@ -252,8 +276,9 @@ export default class Viewport {
         this.applyView(fitContent(shapes, this.fitArea(), selectionOnly) ?? {x: 0, y: 0, zoom: 100})
     }
 
-    fitBounds(bounds, limit = 100, area = this.visibleArea()) {
-        this.applyView(fitView(bounds, area, limit))
+    fitBounds(bounds, limit = 100, area = this.fitArea()) {
+        const region = fitRegion(bounds, area, limit)
+        this.applyView(fitView(bounds, region, limit))
     }
 
     applyView(next) {
@@ -339,28 +364,33 @@ export default class Viewport {
             }
         })
 
-        let pointerButton
+        let pointerControl
         const home = e('.home')
         scene.listen(home, 'click', event => {
-            const button = event.target.closest('button')
-            if (!event.detail || button !== document.activeElement || button.closest('.file-menu, [popover]')) {
+            const control = document.activeElement
+            if (!event.detail || !control || control.closest('.file-menu, [popover]')) {
                 return
             }
 
-            if (button.closest('.toolbar')) {
-                button.blur()
-            } else if (button.matches('.attr-container [aria-pressed], [data-minimap], .history button')) {
-                pointerButton = button
+            const returnedToZoom = control.hasAttribute('data-zoom-menu') && event.target.closest('#zoom-options .command')
+            if (!control.contains(event.target) && !returnedToZoom) {
+                return
+            }
+
+            if (control.matches('.toolbar button')) {
+                control.blur()
+            } else if (control.matches('.attr-container [aria-pressed], .opacity-slider input[type=range], .selection-bar button, .canvas-zoom button, .history button')) {
+                pointerControl = control
             }
         })
 
         scene.listen(home, 'focusout', () => {
-            pointerButton = null
+            pointerControl = null
         })
 
-        optimizer.registerAction(' ', (status, event) => {
-            if (event.target === pointerButton) {
-                pointerButton.blur()
+        const space = (status, event) => {
+            if (event.target === pointerControl) {
+                pointerControl.blur()
             } else if (event.target.matches('button:focus-visible') && !this.space) {
                 return
             }
@@ -368,6 +398,13 @@ export default class Viewport {
             event.preventDefault()
             this.space = status === 'down'
             this.updateCursor()
+        }
+
+        optimizer.registerAction(' ', space)
+        scene.listen(home, 'keydown', event => {
+            if (event.key === ' ' && event.target === pointerControl && event.target.type === 'range') {
+                space('down', event)
+            }
         })
 
         const reset = () => {
@@ -421,7 +458,7 @@ export default class Viewport {
             const dy = this.pan.y - event.clientY
             view.x = this.pan.left + dx / scale()
             view.y = this.pan.top + dy / scale()
-            this.refresh()
+            this.refresh({viewOnly: true})
         }
 
         for (const type of ['pointermove', 'pointerup', 'pointercancel', 'lostpointercapture']) {
