@@ -3,6 +3,7 @@ import {runAll} from './run_all.js'
 export default class GenOptimizer {
     #lifetime = new AbortController()
     #ready = false
+    #viewOnly = false
 
     constructor(canvas, {area = canvas.parentElement, wrapper, keyboardTarget = canvas, pixelRatio = () => 1} = {}) {
         this.canvas = canvas
@@ -12,6 +13,7 @@ export default class GenOptimizer {
         this.pixelRatio = pixelRatio
         this.applyResolution()
         window.addEventListener('resize', () => this.applyResolution(), {signal: this.#lifetime.signal})
+        this.#watchDisplay()
         this.setupKeys(keyboardTarget)
         this.setupMouse(keyboardTarget)
     }
@@ -45,17 +47,32 @@ export default class GenOptimizer {
         }
     }
 
-    applyResolution() {
+    #watchDisplay() {
+        const display = window.matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`)
+        display.addEventListener('change', () => {
+            this.#watchDisplay()
+            this.applyResolution()
+        }, {once: true, signal: this.#lifetime.signal})
+    }
+
+    #syncResolution() {
         const ratio = this.pixelRatio()
         if (ratio === this.ratio) {
-            return
+            return false
         }
 
         this.ratio = ratio
         this.context.setTransform(ratio, 0, 0, ratio, 0, 0)
         if (this.#ready) {
             this.scene.onResolutionChange?.()
-            this.updateAndDraw()
+        }
+
+        return true
+    }
+
+    applyResolution() {
+        if (this.#syncResolution() && this.#ready) {
+            this.#drawFrame()
         }
     }
 
@@ -140,6 +157,7 @@ export default class GenOptimizer {
         this.mouseActions = []
         let pointerId
         let mouseDrag
+        let penReleased
         let pendingLoss
         const clearLoss = () => {
             clearTimeout(pendingLoss)
@@ -168,6 +186,12 @@ export default class GenOptimizer {
 
         const listen = (type, handler) => this.#listenInput(this.canvas, type, handler)
         listen('pointerdown', event => {
+            if (this.drawing && mouseDrag && event.pointerType === 'pen') {
+                // Suppress the pen's compatibility mouseup during a mouse drag.
+                event.preventDefault()
+                return
+            }
+
             if (this.drawing || this.scene.blocksDrawing?.() || !event.isPrimary || event.button !== 0) {
                 return
             }
@@ -186,12 +210,14 @@ export default class GenOptimizer {
             this.canvas.setPointerCapture(event.pointerId)
             pointerId = event.pointerId
             mouseDrag = event.pointerType === 'mouse'
+            penReleased = false
             this.drawing = true
             dispatch(event, 'down')
         })
 
         listen('pointermove', event => {
             if (event.isPrimary && (!this.drawing || pointerId === event.pointerId)) {
+                penReleased = false
                 dispatch(event, this.drawing ? 'move' : 'overmove')
             }
         })
@@ -209,9 +235,20 @@ export default class GenOptimizer {
         // A mouse release can land on an overlay after capture loss. Chrome
         // also sends mouseup if pointerup was intercepted before the canvas.
         const release = event => {
-            if (mouseDrag && event.button === 0 && (event.type === 'pointerup' || event.target === this.canvas || pendingLoss != null)) {
-                finish(event)
+            if (!this.drawing || !mouseDrag || event.button !== 0) {
+                return
             }
+
+            if (event.pointerType === 'pen') {
+                penReleased = this.canvas.hasPointerCapture(pointerId)
+                return
+            }
+
+            if (event.type === 'mouseup' && (penReleased || event.sourceCapabilities?.firesTouchEvents)) {
+                return
+            }
+
+            finish(event)
         }
 
         const view = this.canvas.ownerDocument.defaultView
@@ -224,12 +261,22 @@ export default class GenOptimizer {
         listen('lostpointercapture', event => {
             // Chrome can deliver capture loss immediately before the same mouse
             // release. Give pointerup this turn, otherwise cancel the gesture.
-            if (this.drawing && event.pointerId === pointerId && mouseDrag
-                && !event.buttons && !this.canvas.hasPointerCapture(pointerId)) {
-                pendingLoss ??= setTimeout(() => finish(event), 0)
-            } else {
-                finish(event)
+            if (this.drawing && event.pointerId === pointerId && mouseDrag && !this.canvas.hasPointerCapture(pointerId)) {
+                if (!event.buttons) {
+                    penReleased = false
+                    pendingLoss ??= setTimeout(() => finish(event), 0)
+                    return
+                }
+
+                // Chrome can drop mouse capture on the first move after a pen tap.
+                if (penReleased && (event.buttons & 1)) {
+                    penReleased = false
+                    this.canvas.setPointerCapture(pointerId)
+                    return
+                }
             }
+
+            finish(event)
         })
 
         for (const action of ['dblclick', 'mouseenter', 'mouseleave']) {
@@ -267,12 +314,13 @@ export default class GenOptimizer {
                 return
             }
 
+            this.#syncResolution()
             this.#ready = true
             if (this.ratio !== ratio) {
                 scene.onResolutionChange?.()
             }
 
-            this.updateAndDraw()
+            this.#drawFrame()
         } catch (error) {
             try {
                 this.destroy()
@@ -302,21 +350,35 @@ export default class GenOptimizer {
         }
     }
 
-    requestDraw() {
-        if (!this.#ready || this.frame != null) {
+    requestDraw({viewOnly = false} = {}) {
+        if (!this.#ready) {
             return
         }
 
+        if (this.frame != null) {
+            this.#viewOnly &&= viewOnly
+            return
+        }
+
+        this.#viewOnly = viewOnly
         this.frame = requestAnimationFrame(() => {
+            const frame = {viewOnly: this.#viewOnly}
             this.frame = null
             this.updateAndDraw()
             if (this.#ready) {
-                this.scene.afterFrame?.()
+                this.scene.afterFrame?.(frame)
             }
         })
     }
 
     updateAndDraw() {
+        if (this.#ready) {
+            this.#syncResolution()
+            this.#drawFrame()
+        }
+    }
+
+    #drawFrame() {
         this.update()
         if (!this.#ready) {
             return

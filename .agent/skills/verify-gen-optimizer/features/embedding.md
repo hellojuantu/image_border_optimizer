@@ -22,6 +22,7 @@ node --test --test-name-pattern='destroy during blur|edits inside a shadow root'
 5. In the [lifecycle consumer](../../../../test/gen_engine_lifecycle.test.cjs), try a second scene during restoration and again after startup. Both reject with `Scene already started`. Only the first scene draws, once at startup and once on request. Starting after destruction rejects with `Engine destroyed`.
 6. Call `requestDraw()` and throw during restore, then repeat during the first draw. Only the draw can queue a frame. Expect the original error, an aborted scene, no pending frame, no temporary tab stop and no response to `ping`. If unmount also throws, expect both errors in order, `restore` then `cleanup`. Registering either pointer or key input then throws `Engine destroyed`.
 7. Queue another draw and destroy the engine inside `update` or `draw`. After two animation frames the traces must be `update` and `update draw` respectively. No sibling element runs after destruction. Destroy on canvas focus during pointerdown and check that `drawing` stays false.
+8. Request two draws before the same animation frame. Mix `requestDraw({viewOnly: true})` and `requestDraw()` in both orders. Expect one `afterFrame` with `viewOnly` false. Two view changes alone report true, including immediately after an edit.
 
 ## Gotchas
 

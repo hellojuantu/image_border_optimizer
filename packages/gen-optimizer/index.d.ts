@@ -156,7 +156,7 @@ interface SceneDriver {
     update(): void
     draw(): void
     afterDraw?(): void
-    afterFrame?(): void
+    afterFrame?(frame: {viewOnly: boolean}): void
     onResolutionChange?(): void
     coordinates?(event: MouseEvent): Point
     blocksDrawing?(): boolean
@@ -188,7 +188,7 @@ export class GenOptimizer {
     runWithScene(scene: SceneDriver): Promise<void>
     draw(): void
     update(): void
-    requestDraw(): void
+    requestDraw(options?: {viewOnly?: boolean}): void
     updateAndDraw(): void
     destroy(): void
 }

@@ -48,6 +48,36 @@ async function waitForInk(page, x, y) {
     }, [x, y])
 }
 
+for (const {tool, moveAfterPen} of cartesian({
+    tool: ['a', 'p'],
+    moveAfterPen: [true, false],
+})) {
+    test(`a pen tap cannot finish a mouse drag [${tool}, move after tap=${moveAfterPen}]`, async t => {
+        const {page, pen, rows} = await touchscreen(t)
+        await page.keyboard.press(tool)
+        await page.mouse.move(340, 180)
+        await page.mouse.down()
+        await page.mouse.move(340, 240)
+        await pen('mousePressed', 720, 280)
+        await pen('mouseReleased', 720, 280)
+        assert.equal(await rows.count(), 0)
+        if (moveAfterPen) {
+            await page.mouse.move(340, 360)
+        }
+
+        await page.mouse.up()
+        const {layers} = await boardPanel(page)
+        assert.equal(layers.length, 1)
+        const [shape] = layers
+        const end = moveAfterPen ? 360 : 240
+        if (tool === 'a') {
+            assert.deepEqual([shape.fromX, shape.fromY, shape.toX, shape.toY], [340, 180, 340, end])
+        } else {
+            assert.deepEqual([shape.x, shape.y, shape.w, shape.h], [339.5, 180, 1, end - 180])
+        }
+    })
+}
+
 for (const {scale, panX} of cartesian({
     scale: [2, 1.5],
     panX: [60, -60],

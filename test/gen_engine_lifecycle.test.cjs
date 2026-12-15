@@ -286,3 +286,35 @@ for (const {ownerType, abortedAtRegistration} of cartesian({
         assert.equal(second.signal.aborted, false)
     })
 }
+
+for (const {first, second} of cartesian({
+    first: ['view', 'edit'],
+    second: ['view', 'edit'],
+})) {
+    test(`a frame can reuse layers only if all requests change the view [${first}, ${second}]`, async t => {
+        const page = await openRuntime(t)
+        const frames = await page.evaluate(async requests => {
+            const {GenOptimizer, GenScene} = await import('/index.js')
+            const engine = new GenOptimizer(document.querySelector('canvas'))
+            const scene = new GenScene(engine)
+            const frames = []
+            scene.afterFrame = frame => frames.push(frame.viewOnly)
+            await engine.runWithScene(scene)
+            for (const request of requests) {
+                if (request === 'view') {
+                    engine.requestDraw({viewOnly: true})
+                } else {
+                    engine.requestDraw()
+                }
+            }
+
+            await new Promise(requestAnimationFrame)
+            engine.requestDraw({viewOnly: true})
+            await new Promise(requestAnimationFrame)
+            engine.destroy()
+            return frames
+        }, [first, second])
+
+        assert.deepEqual(frames, [first === 'view' && second === 'view', true])
+    })
+}
