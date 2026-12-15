@@ -688,7 +688,7 @@ for (const {dx, dy} of cartesian({
     })
 }
 
-async function interleavedBoard(t, groupIds) {
+async function interleavedBoard(t, groupIds, platform) {
     const source = await editor(t)
     for (let index = 0; index < 6; index++) {
         const x = 280 + 100 * index
@@ -702,10 +702,21 @@ async function interleavedBoard(t, groupIds) {
         layer.groupIds = groupIds[index]
     })
 
-    const page = await editor(t)
+    const page = await editor(t, null, {platform})
     await open(page, withHeader(file, data))
     await page.locator('.canvas-objects button').nth(5).waitFor({state: 'attached'})
     return page
+}
+
+async function enterBoardGroup(page, index) {
+    const [x, y] = await page.locator('#id-canvas').evaluate((canvas, index) => {
+        const {width, height} = canvas
+        const {data} = canvas.getContext('2d').getImageData(0, 0, width, height)
+        const first = data.findIndex((value, i) => i % 4 === 3 && value > 0) >> 2
+        return [first % width + (5 - index) * 100, Math.floor(first / width) + 40]
+    }, index)
+
+    await page.mouse.dblclick(x, y)
 }
 
 for (const {groups, direction} of cartesian({
@@ -742,14 +753,7 @@ for (const {direction, edge} of cartesian({
     test(`${action} reaches the next group member across an unrelated layer`, async t => {
         const page = await interleavedBoard(t, [['group'], [], ['group'], [], ['group'], []])
         const before = (await boardPanel(page)).layers
-        const [x, y] = await page.locator('#id-canvas').evaluate((canvas, index) => {
-            const {width, height} = canvas
-            const {data} = canvas.getContext('2d').getImageData(0, 0, width, height)
-            const first = data.findIndex((value, i) => i % 4 === 3 && value > 0) >> 2
-            return [first % width + (5 - index) * 100, Math.floor(first / width) + 40]
-        }, direction.index)
-
-        await page.mouse.dblclick(x, y)
+        await enterBoardGroup(page, direction.index)
         const selected = page.locator('.canvas-objects button[aria-pressed=true]')
         assert.equal(await selected.count(), 1)
         await page.getByRole('button', {name: action, exact: true}).click()
@@ -757,5 +761,37 @@ for (const {direction, edge} of cartesian({
         assert.deepEqual((await boardPanel(page)).layers, Array.from(order, index => before[Number(index)]))
         await page.keyboard.press('Control+z')
         assert.deepEqual((await boardPanel(page)).layers, before)
+    })
+}
+
+for (const {direction, input} of cartesian({
+    direction: [
+        {action: 'Bring forward', shortcut: 'BracketRight', index: 0, order: '420135'},
+        {action: 'Send backward', shortcut: 'BracketLeft', index: 5, order: '024531'},
+    ],
+    input: [
+        {name: 'button'},
+        {name: 'keyboard on Mac', platform: 'MacIntel', modifier: 'Meta'},
+        {name: 'keyboard on Windows', platform: 'Win32', modifier: 'Control'},
+    ],
+})) {
+    test(`${direction.action} respects inner groups across intervening layers [${input.name}]`, async t => {
+        const groups = [['middle', 'outer'], [], ['inner', 'middle', 'outer'], [], ['inner', 'middle', 'outer'], ['outer']]
+        const page = await interleavedBoard(t, direction.index === 0 ? groups : groups.reverse(), input.platform)
+        const before = (await boardPanel(page)).layers
+        await enterBoardGroup(page, direction.index)
+        assert.equal(await page.locator('.canvas-objects button[aria-pressed=true]').count(), 3)
+        if (input.modifier) {
+            await page.keyboard.press(input.modifier + '+' + direction.shortcut)
+        } else {
+            await page.getByRole('button', {name: direction.action, exact: true}).click()
+        }
+
+        const expected = Array.from(direction.order, index => before[Number(index)])
+        assert.deepEqual((await boardPanel(page)).layers, expected)
+        await page.keyboard.press('Control+z')
+        assert.deepEqual((await boardPanel(page)).layers, before)
+        await page.keyboard.press('Control+Shift+z')
+        assert.deepEqual((await boardPanel(page)).layers, expected)
     })
 }

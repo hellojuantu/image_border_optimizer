@@ -609,8 +609,8 @@ export default class Selection {
             if (!this.items.has(shape)) {
                 target = null
             } else if (sibling && !this.items.has(shapes[index - 1])) {
-                const previous = this.groupKey(sibling)
-                target = key === previous ? sibling : firstInGroup.get(previous)
+                const sameParent = shape.groupIds[0] === sibling.groupIds[0]
+                target = sameParent ? sibling : firstInGroup.get(this.groupKey(sibling))
             }
 
             if (!firstInGroup.has(key) || firstInGroup.get(key) === target) {
