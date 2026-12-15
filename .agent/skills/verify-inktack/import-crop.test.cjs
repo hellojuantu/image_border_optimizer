@@ -1,5 +1,6 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
+const {cartesian} = require('../../../test-support/cartesian.cjs')
 const {editor, drag, boardPanel} = require('../../../test-support/editor.cjs')
 
 async function dropTile(page, includeGeneric = false) {
@@ -28,8 +29,14 @@ test('a mixed drop skips decodable PNG bytes with a generic MIME type', async t 
     assert.deepEqual([x, y, w, h], [440, 220, 120, 80])
 })
 
-for (const action of ['Cancel crop', 'Apply crop']) {
-    test(`a delayed paste leaves the pending crop on its original image through ${action}`, async t => {
+for (const {action, handle} of cartesian({
+    action: ['Cancel crop', 'Apply crop'],
+    handle: [
+        {edge: 'left', start: [440, 260], frame: {x: 500, w: 60, crop: {x: .5, y: 0, w: .5, h: 1}}},
+        {edge: 'top', start: [500, 220], frame: {y: 260, h: 40, crop: {x: 0, y: .5, w: 1, h: .5}}},
+    ],
+})) {
+    test(`a delayed paste leaves the ${handle.edge} edge crop on its original image through ${action}`, async t => {
         const page = await editor(t, () => {
             navigator.clipboard.read = () => new Promise(resolve => {
                 window.finishPaste = () => resolve([{types: ['text/plain'], getType: () => new Blob(['Late paste'])}])
@@ -41,7 +48,7 @@ for (const action of ['Cancel crop', 'Apply crop']) {
         await page.mouse.click(350, 430, {button: 'right'})
         await page.getByRole('menuitem', {name: 'Paste', exact: true}).click()
         await page.mouse.dblclick(500, 260)
-        await drag(page, [440, 260], [500, 260])
+        await drag(page, handle.start, [500, 260])
         const button = page.getByRole('button', {name: action, exact: true})
         await button.waitFor()
         await page.evaluate(() => window.finishPaste())
@@ -51,7 +58,7 @@ for (const action of ['Cancel crop', 'Apply crop']) {
         const [paste, ...images] = (await boardPanel(page)).layers
         assert.equal(paste.type, 'text')
         assert.equal(paste.text, 'Late paste')
-        const cropped = {...original, x: 500, w: 60, crop: {x: .5, y: 0, w: .5, h: 1}}
-        assert.deepEqual(images, [action === 'Cancel crop' ? original : cropped])
+        const cancelled = action === 'Cancel crop'
+        assert.deepEqual(images, [cancelled ? original : {...original, ...handle.frame}])
     })
 }

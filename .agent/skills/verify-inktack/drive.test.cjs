@@ -3,6 +3,7 @@ const assert = require('node:assert/strict')
 const {mkdtemp, rm} = require('node:fs/promises')
 const {tmpdir} = require('node:os')
 const {join} = require('node:path')
+const {cartesian} = require('../../../test-support/cartesian.cjs')
 const {editor, boardPanel} = require('../../../test-support/editor.cjs')
 const {drive} = require('./drive.cjs')
 
@@ -43,18 +44,31 @@ test('drive rejects bad coordinates before opening a session and closes held dra
     assert.deepEqual(send.mock.calls.map(call => call.arguments[1].type), Array(4).fill('mousePressed'))
 })
 
-test('a failed pointer dispatch releases the session and reports the original error', async t => {
-    const {page, run} = await fixture(t)
-    const detach = t.mock.fn(async () => {
-        throw new Error('session already closed')
+for (const {dispatch, detachFails} of cartesian({
+    dispatch: [
+        {type: 'mousePressed', actions: 'down 300 200'},
+        {type: 'mouseMoved', actions: 'down 300 200 move 310 210'},
+        {type: 'mouseReleased', actions: 'down 300 200 move 310 210 up 320 220'},
+    ],
+    detachFails: [true, false],
+})) {
+    test(`failed ${dispatch.type} releases the session and reports the original error (detachFails=${detachFails})`, async t => {
+        const {page, run} = await fixture(t)
+        const detach = t.mock.fn(async () => {
+            if (detachFails) {
+                throw new Error('session already closed')
+            }
+        })
+
+        const failure = new Error('dispatch failed')
+        const send = async (_, {type}) => {
+            if (type === dispatch.type) {
+                throw failure
+            }
+        }
+
+        t.mock.method(page.context(), 'newCDPSession', async () => ({detach, send}))
+        await assert.rejects(run(dispatch.actions), failure)
+        assert.equal(detach.mock.callCount(), 1)
     })
-
-    const failure = new Error('dispatch failed')
-    const send = async () => {
-        throw failure
-    }
-
-    t.mock.method(page.context(), 'newCDPSession', async () => ({detach, send}))
-    await assert.rejects(run('down 300 200'), failure)
-    assert.equal(detach.mock.callCount(), 1)
-})
+}

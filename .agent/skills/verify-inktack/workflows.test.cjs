@@ -2,6 +2,7 @@ const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
 const {editor, boardPanel, drag, saveCanvasPng, setGrid} = require('../../../test-support/editor.cjs')
+const {cartesian} = require('../../../test-support/cartesian.cjs')
 
 const button = (page, name) => page.getByRole('button', {name, exact: true})
 
@@ -16,34 +17,46 @@ async function download(page, name) {
     return {name: file.suggestedFilename(), bytes: await readFile(await file.path())}
 }
 
-test('export from a Find navigation button saves only the second match', async t => {
-    const page = await editor(t)
-    for (const [x, label] of [[350, 'Review one'], [620, 'Review two']]) {
-        await page.mouse.dblclick(x, 230)
-        await page.locator('#id-text').fill(label)
-        await page.keyboard.press('Escape')
-    }
+for (const {match, focus} of cartesian({
+    match: ['Review one', 'Review two'],
+    focus: ['Previous match', 'Next match'],
+})) {
+    test(`export with Find focus on ${focus} saves only ${match}`, async t => {
+        const page = await editor(t)
+        for (const [x, label] of [[350, 'Review one'], [620, 'Review two']]) {
+            await page.mouse.dblclick(x, 230)
+            await page.locator('#id-text').fill(label)
+            await page.keyboard.press('Escape')
+        }
 
-    await page.keyboard.press('Control+f')
-    const input = page.getByRole('searchbox')
-    await input.fill('review')
-    const selected = page.locator('.canvas-objects button[aria-pressed=true]')
-    assert.equal(await selected.innerText(), 'Review two')
-    await input.press('Enter')
-    assert.equal(await selected.innerText(), 'Review one')
-    await input.press('Tab')
-    await button(page, 'Previous match').and(page.locator(':focus')).waitFor()
-    await page.keyboard.press('Control+Shift+e')
-    await button(page, 'SVG').click()
-    const {bytes} = await download(page, 'Save SVG')
-    const labels = await page.evaluate(source => {
-        const svg = new DOMParser().parseFromString(source, 'image/svg+xml')
-        return [...svg.querySelectorAll('text')].map(text => text.textContent)
-    }, bytes.toString())
+        await page.keyboard.press('Control+f')
+        const input = page.getByRole('searchbox')
+        await input.fill('review')
+        const selected = page.locator('.canvas-objects button[aria-pressed=true]')
+        assert.equal(await selected.innerText(), 'Review two')
+        if (match === 'Review one') {
+            await input.press('Enter')
+            assert.equal(await selected.innerText(), match)
+        }
 
-    assert.deepEqual(labels, ['Review one'])
-    await page.locator('#id-canvas:focus').waitFor()
-})
+        await input.press('Tab')
+        if (focus === 'Next match') {
+            await page.keyboard.press('Tab')
+        }
+
+        await button(page, focus).and(page.locator(':focus')).waitFor()
+        await page.keyboard.press('Control+Shift+e')
+        await button(page, 'SVG').click()
+        const {bytes} = await download(page, 'Save SVG')
+        const labels = await page.evaluate(source => {
+            const svg = new DOMParser().parseFromString(source, 'image/svg+xml')
+            return [...svg.querySelectorAll('text')].map(text => text.textContent)
+        }, bytes.toString())
+
+        assert.deepEqual(labels, [match])
+        await page.locator('#id-canvas:focus').waitFor()
+    })
+}
 
 test('grid changes leave exported paper untouched', async t => {
     const page = await editor(t)

@@ -1,5 +1,6 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
+const {cartesian} = require('../../../test-support/cartesian.cjs')
 const {editor} = require('../../../test-support/editor.cjs')
 
 async function textBoard(t) {
@@ -39,24 +40,30 @@ async function visibleInk(page) {
     })
 }
 
-test('Escape after a failed and successful Find keeps all of hello visible at 720 × 390 and 3×', async t => {
-    const page = await textBoard(t)
-    const ink = await visibleInk(page)
-    assert.ok(ink > 0)
-    await page.setViewportSize({width: 720, height: 390})
-    const session = await page.context().newCDPSession(page)
-    await session.send('Emulation.setPageScaleFactor', {pageScaleFactor: 3})
-    await page.keyboard.press('Control+f')
-    const input = page.getByRole('searchbox', {name: 'Find on canvas'})
-    const search = page.getByRole('search')
-    await input.fill('missing')
-    await search.getByText('No results').waitFor()
-    await input.fill('hello')
-    await search.getByText('1 of 1').waitFor()
-    await input.press('Escape')
-    await input.waitFor({state: 'hidden'})
-    assert.equal(await page.evaluate(() => visualViewport.scale), 3)
-    assert.equal(await visibleInk(page), ink)
-    await page.keyboard.press('r')
-    await page.getByRole('button', {name: 'Fill Sky'}).waitFor()
-})
+for (const {viewport, pageScaleFactor} of cartesian({
+    viewport: [{width: 720, height: 390}, {width: 1280, height: 720}],
+    pageScaleFactor: [3, 2],
+})) {
+    const size = `${viewport.width} × ${viewport.height}`
+    test(`Escape after a failed and successful Find keeps all of hello visible at ${size} and ${pageScaleFactor}×`, async t => {
+        const page = await textBoard(t)
+        const ink = await visibleInk(page)
+        assert.ok(ink > 0)
+        await page.setViewportSize(viewport)
+        const session = await page.context().newCDPSession(page)
+        await session.send('Emulation.setPageScaleFactor', {pageScaleFactor})
+        await page.keyboard.press('Control+f')
+        const input = page.getByRole('searchbox', {name: 'Find on canvas'})
+        const search = page.getByRole('search')
+        await input.fill('missing')
+        await search.getByText('No results').waitFor()
+        await input.fill('hello')
+        await search.getByText('1 of 1').waitFor()
+        await input.press('Escape')
+        await input.waitFor({state: 'hidden'})
+        assert.equal(await page.evaluate(() => visualViewport.scale), pageScaleFactor)
+        assert.equal(await visibleInk(page), ink)
+        await page.keyboard.press('r')
+        await page.getByRole('button', {name: 'Fill Sky'}).waitFor()
+    })
+}

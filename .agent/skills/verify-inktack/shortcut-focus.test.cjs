@@ -1,6 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {editor, drag, boardPanel} = require('../../../test-support/editor.cjs')
+const {cartesian} = require('../../../test-support/cartesian.cjs')
 
 const help = page => page.getByRole('dialog', {name: 'Keyboard shortcuts'})
 
@@ -42,9 +43,16 @@ test('a question mark typed into a rectangle label is saved without opening help
     assert.equal(layers[0].label.text, 'Ready?')
 })
 
-for (const gesture of ['pen stroke', 'Space drag']) {
-    test('question mark opens help only after releasing a ' + gesture, async t => {
+for (const {gesture, shortcut} of cartesian({
+    gesture: ['pen stroke', 'Space drag'],
+    shortcut: [
+        {key: 'Shift+Slash', target: help},
+        {key: 'Control+f', target: page => page.getByRole('searchbox')},
+    ],
+})) {
+    test(`${shortcut.key} opens its panel only after releasing a ${gesture}`, async t => {
         const page = await editor(t)
+        const panel = shortcut.target(page)
         const pan = gesture === 'Space drag'
         const {x, y} = await page.locator('#id-canvas').boundingBox()
         if (pan) {
@@ -56,16 +64,16 @@ for (const gesture of ['pen stroke', 'Space drag']) {
         await page.mouse.move(x + 340, y + 180)
         await page.mouse.down()
         await page.mouse.move(x + 400, y + 220, {steps: 4})
-        await page.keyboard.press('Shift+Slash')
-        assert.ok(await help(page).isHidden())
+        await page.keyboard.press(shortcut.key)
+        assert.ok(await panel.isHidden())
         await page.mouse.move(x + 460, y + 260, {steps: 4})
         await page.mouse.up()
         if (pan) {
             await page.keyboard.up('Space')
         }
 
-        await page.keyboard.press('Shift+Slash')
-        await help(page).waitFor()
+        await page.keyboard.press(shortcut.key)
+        await panel.waitFor()
         await page.keyboard.press('Escape')
         if (pan) {
             await page.keyboard.press('r')

@@ -1,6 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
+const {cartesian} = require('../../../test-support/cartesian.cjs')
 const {editor, boardPanel, drag, saveCanvasPng, zoomPercent} = require('../../../test-support/editor.cjs')
 
 async function dropImage(page, x, y) {
@@ -29,38 +30,49 @@ async function exportedColor(page, x, y) {
     }, {bytes: [...png], x, y})
 }
 
-test('mirroring a group then cropping a member preserves the visible half through board transfer', async t => {
-    const page = await editor(t)
-    await dropImage(page, 440, 220)
-    await page.keyboard.press('r')
-    await drag(page, [410, 310], [590, 330])
-    await page.keyboard.press('Control+a')
-    await page.keyboard.press('Control+g')
-    await page.keyboard.down('Alt')
-    await drag(page, [590, 330], [410, 330])
-    await page.keyboard.up('Alt')
-    await page.mouse.dblclick(500, 260)
-    await page.keyboard.press('Enter')
-    await drag(page, [440, 260], [500, 260])
-    await page.keyboard.press('Enter')
-    const [file] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Control+s')])
-    const other = await editor(t)
-    const [chooser] = await Promise.all([
-        other.waitForEvent('filechooser'),
-        other.getByRole('button', {name: 'Open board'}).click(),
-    ])
+for (const {mirror, edge} of cartesian({
+    mirror: [true, false],
+    edge: ['left', 'right'],
+})) {
+    test(`cropping the ${edge} edge of a group member preserves the visible half through board transfer (mirror=${mirror})`, async t => {
+        const page = await editor(t)
+        await dropImage(page, 440, 220)
+        await page.keyboard.press('r')
+        await drag(page, [410, 310], [590, 330])
+        await page.keyboard.press('Control+a')
+        await page.keyboard.press('Control+g')
+        if (mirror) {
+            await page.keyboard.down('Alt')
+            await drag(page, [590, 330], [410, 330])
+            await page.keyboard.up('Alt')
+        }
 
-    await chooser.setFiles(await file.path())
-    await other.getByRole('button', {name: 'colors.png'}).waitFor()
-    for (const current of [page, other]) {
-        const {layers} = await boardPanel(current)
-        const image = layers.find(item => item.type === 'image')
-        assert.equal(image.flipX, true)
-        assert.deepEqual(image.crop, {x: 0, y: 0, w: .5, h: 1})
-        assert.deepEqual(await exportedColor(current, 140, 60), [255, 0, 0, 255])
-        assert.deepEqual(await exportedColor(current, 80, 60), [255, 255, 255, 255])
-    }
-})
+        await page.mouse.dblclick(500, 260)
+        await page.keyboard.press('Enter')
+        const trimLeft = edge === 'left'
+        await drag(page, [trimLeft ? 440 : 560, 260], [500, 260])
+        await page.keyboard.press('Enter')
+        const [file] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Control+s')])
+        const other = await editor(t)
+        const [chooser] = await Promise.all([
+            other.waitForEvent('filechooser'),
+            other.getByRole('button', {name: 'Open board'}).click(),
+        ])
+
+        await chooser.setFiles(await file.path())
+        await other.getByRole('button', {name: 'colors.png'}).waitFor()
+        const keepRed = trimLeft === mirror
+        const color = keepRed ? [255, 0, 0, 255] : [0, 0, 255, 255]
+        for (const current of [page, other]) {
+            const {layers} = await boardPanel(current)
+            const image = layers.find(item => item.type === 'image')
+            assert.equal(image.flipX, mirror ? true : undefined)
+            assert.deepEqual(image.crop, {x: keepRed ? 0 : .5, y: 0, w: .5, h: 1})
+            assert.deepEqual(await exportedColor(current, trimLeft ? 140 : 80, 60), color)
+            assert.deepEqual(await exportedColor(current, trimLeft ? 80 : 140, 60), [255, 255, 255, 255])
+        }
+    })
+}
 
 test('a touch crop survives pan, Return to content, pinch and rotation before Apply', async t => {
     const page = await editor(t, null, {isMobile: true, hasTouch: true, viewport: {width: 320, height: 568}})

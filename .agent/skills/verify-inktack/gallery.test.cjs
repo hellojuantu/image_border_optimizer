@@ -2,6 +2,7 @@ const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {waitForPreviews} = require('./gallery.cjs')
 const {readFile} = require('node:fs/promises')
+const {cartesian} = require('../../../test-support/cartesian.cjs')
 const {editor, boardPanel} = require('../../../test-support/editor.cjs')
 
 function bindingRadius(type, binding) {
@@ -64,27 +65,45 @@ test('every gallery link opens a drawing that survives Save board and Open board
     }
 })
 
-test('reopening Examples after observation recovers replaces fallback links with drawn cards', async t => {
-    const page = await editor(t)
-    const open = page.getByRole('link', {name: 'Browse examples'})
-    const gallery = page.getByRole('dialog', {name: 'Examples'})
-    await page.evaluate(() => {
-        window.restoreObserver = window.IntersectionObserver
-        window.IntersectionObserver = undefined
-    })
+for (const {observer, dismiss} of cartesian({
+    observer: ['missing', 'observe throws'],
+    dismiss: ['Escape', 'Close'],
+})) {
+    test(`reopening Examples restores drawn cards after observer=${observer} and dismiss=${dismiss}`, async t => {
+        const page = await editor(t)
+        const open = page.getByRole('link', {name: 'Browse examples'})
+        const gallery = page.getByRole('dialog', {name: 'Examples'})
+        await page.evaluate(failure => {
+            window.restoreObserver = window.IntersectionObserver
+            if (failure === 'missing') {
+                window.IntersectionObserver = undefined
+            } else {
+                window.IntersectionObserver = class extends IntersectionObserver {
+                    observe() {
+                        throw new Error('Preview observation unavailable')
+                    }
+                }
+            }
+        }, observer)
 
-    await open.click()
-    const release = gallery.getByRole('link', {name: 'Release flow'})
-    await release.waitFor()
-    assert.equal(await gallery.locator('canvas').count(), 0)
-    await page.keyboard.press('Escape')
-    await gallery.waitFor({state: 'hidden'})
-    await page.evaluate(() => window.IntersectionObserver = window.restoreObserver)
-    await open.click()
-    const preview = release.locator('canvas')
-    await preview.scrollIntoViewIfNeeded()
-    await waitForPreviews(page)
-    await release.click()
-    await page.locator('.canvas-objects button').nth(7).waitFor()
-    assert.equal((await boardPanel(page)).name, 'Release flow.png')
-})
+        await open.click()
+        const release = gallery.getByRole('link', {name: 'Release flow'})
+        await release.waitFor()
+        assert.equal(await gallery.locator('canvas').count(), 0)
+        if (dismiss === 'Escape') {
+            await page.keyboard.press('Escape')
+        } else {
+            await gallery.getByRole('button', {name: 'Close'}).click()
+        }
+
+        await gallery.waitFor({state: 'hidden'})
+        await page.evaluate(() => window.IntersectionObserver = window.restoreObserver)
+        await open.click()
+        const preview = release.locator('canvas')
+        await preview.scrollIntoViewIfNeeded()
+        await waitForPreviews(page)
+        await release.click()
+        await page.locator('.canvas-objects button').nth(7).waitFor()
+        assert.equal((await boardPanel(page)).name, 'Release flow.png')
+    })
+}

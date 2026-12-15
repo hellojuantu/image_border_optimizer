@@ -1,6 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
-const {boardPanel, drag, editor} = require('../../../test-support/editor.cjs')
+const {boardPanel, command, drag, editor} = require('../../../test-support/editor.cjs')
+const {cartesian} = require('../../../test-support/cartesian.cjs')
 
 test('a board decoded during drawing is rejected without disturbing the gesture and can be retried', async t => {
     const source = await editor(t)
@@ -40,24 +41,44 @@ test('a board decoded during drawing is rejected without disturbing the gesture 
     assert.deepEqual(await boardPanel(page), before)
 })
 
-test('a failed board save reports an error and a retry downloads the unchanged drawing', async t => {
-    const page = await editor(t)
-    await page.keyboard.press('d')
-    await drag(page, [320, 180], [470, 260])
-    const original = await boardPanel(page)
-    const downloads = []
-    page.on('download', file => downloads.push(file.suggestedFilename()))
-    await page.evaluate(() => {
-        const create = URL.createObjectURL
-        URL.createObjectURL = () => {
-            URL.createObjectURL = create
-            throw new Error('Cannot create download URL')
-        }
-    })
+for (const {trigger, failure} of cartesian({
+    trigger: ['shortcut', 'menu'],
+    failure: ['download URL', 'encoding'],
+})) {
+    test(`saving via ${trigger} reports ${failure} failure and a retry downloads the unchanged drawing`, async t => {
+        const page = await editor(t)
+        await page.keyboard.press('d')
+        await drag(page, [320, 180], [470, 260])
+        const original = await boardPanel(page)
+        const downloads = []
+        page.on('download', file => downloads.push(file.suggestedFilename()))
+        await page.evaluate(stage => {
+            if (stage === 'encoding') {
+                const originalBlob = window.Blob
+                window.Blob = function() {
+                    window.Blob = originalBlob
+                    throw new Error('Cannot encode board')
+                }
 
-    await page.keyboard.press('Control+s')
-    await page.getByText('Could not save this board.').waitFor()
-    assert.deepEqual(downloads, [])
-    assert.deepEqual(await boardPanel(page), original)
-    assert.deepEqual(downloads, ['Whiteboard.board'])
-})
+                return
+            }
+
+            const create = URL.createObjectURL
+            URL.createObjectURL = () => {
+                URL.createObjectURL = create
+                throw new Error('Cannot create download URL')
+            }
+        }, failure)
+
+        if (trigger === 'shortcut') {
+            await page.keyboard.press('Control+s')
+        } else {
+            await command(page, 'Save board')
+        }
+
+        await page.getByText('Could not save this board.').waitFor()
+        assert.deepEqual(downloads, [])
+        assert.deepEqual(await boardPanel(page), original)
+        assert.deepEqual(downloads, ['Whiteboard.board'])
+    })
+}

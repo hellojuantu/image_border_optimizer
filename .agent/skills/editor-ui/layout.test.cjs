@@ -2,6 +2,7 @@
 const assert = require('node:assert/strict')
 const {pathToFileURL} = require('node:url')
 const {test} = require('node:test')
+const {cartesian} = require('../../../test-support/cartesian.cjs')
 const {editor, drag, getBrowser} = require('../../../test-support/editor.cjs')
 
 test('the inspector uses only the right edge and gives the space back on deselection', async t => {
@@ -317,15 +318,23 @@ test('the eyedropper samples the fill inside an active label without ending the 
     assert.equal(await label.innerText(), 'AB')
 })
 
-for (const [width, height, hasTouch] of [[568, 320, true], [844, 390, true], [600, 720, false]]) {
-    test(`Cancel picking clears the view controls at ${width} × ${height}`, async t => {
+for (const {device: [width, height, hasTouch], cancel} of cartesian({
+    device: [[568, 320, true], [844, 390, true], [600, 720, false]],
+    cancel: ['button', 'Escape'],
+})) {
+    test(`Cancel picking via ${cancel} restores view controls at ${width} × ${height}, touch=${hasTouch}`, async t => {
         const page = await editor(t, null, {viewport: {width, height}, hasTouch, isMobile: hasTouch})
         await page.getByRole('button', {name: 'Main menu'}).click()
         await page.locator('#board-color').click()
         await page.keyboard.press('i')
         const controls = page.locator('.view-controls')
         assert.ok(await controls.isHidden())
-        await page.getByRole('button', {name: 'Cancel picking'}).click()
+        if (cancel === 'button') {
+            await page.getByRole('button', {name: 'Cancel picking'}).click()
+        } else {
+            await page.keyboard.press('Escape')
+        }
+
         assert.ok(await controls.isVisible())
     })
 }
