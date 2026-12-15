@@ -9,10 +9,12 @@
 
 Press `?` with the canvas focused or choose **Main menu → Keyboard shortcuts**. Use Ctrl for the Windows checks below and ⌘ on Mac.
 
+Select a middle layer. Ctrl+[ moves it back one step and Ctrl+] brings it forward. Add Shift for the back or front of the stack. On Mac use ⌘ with the brackets and add ⌥ to move to either end.
+
 ## Driving it
 
 ```sh
-node --test test/file_menu.test.cjs test/zoom_menu.test.cjs
+node --test test/keyed_layers.test.cjs test/file_menu.test.cjs test/zoom_menu.test.cjs
 node --test test/context_menu.test.cjs test/find.test.cjs test/board_file.test.cjs
 node --test .agent/skills/verify-inktack/shortcut-focus.test.cjs
 ```

@@ -247,10 +247,16 @@ for (const {shape, opacity} of cartesian({
         await page.locator('#layer-upload').setInputFiles('test/fixtures/tile.png')
         const front = page.getByRole('button', {name: 'Bring to front', exact: true})
         await front.waitFor()
-        assert.ok(await front.isDisabled())
+        await front.click()
+        assert.equal((await boardPanel(page)).layers[0].type, 'image')
         await page.getByLabel('Opacity').fill(String(opacity))
         await finishPaste(page)
-        assert.ok(await front.isEnabled())
+        const pasted = (await boardPanel(page)).layers
+        assert.equal(pasted[0].type, 'text')
+        await front.click()
+        assert.equal((await boardPanel(page)).layers[0].type, 'image')
+        await page.getByTitle('Undo', {exact: true}).click()
+        assert.deepEqual((await boardPanel(page)).layers, pasted)
         await page.getByTitle('Undo', {exact: true}).click()
         const layers = (await boardPanel(page)).layers
         assert.deepEqual(layers.map(layer => layer.type), ['image', shape.type])

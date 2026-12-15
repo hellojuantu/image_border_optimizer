@@ -3,7 +3,29 @@ const cmd = mac ? '⌘' : 'Ctrl'
 const shift = mac ? ['⇧', cmd] : [cmd, 'Shift']
 const alt = mac ? ['⌥', cmd] : [cmd, 'Alt']
 
+const layerEdge = mac ? alt : shift
+export const layerCommands = [
+    {name: 'Send to back', symbol: 'back', step: 1, toEdge: true, keys: [...layerEdge, '[']},
+    {name: 'Send backward', symbol: 'backward', step: 1, toEdge: false, keys: [cmd, '[']},
+    {name: 'Bring forward', symbol: 'forward', step: -1, toEdge: false, keys: [cmd, ']']},
+    {name: 'Bring to front', symbol: 'front', step: -1, toEdge: true, keys: [...layerEdge, ']']},
+]
+
+export function layerShortcut(event) {
+    const primary = mac ? event.metaKey : event.ctrlKey
+    if (!primary || event.isComposing || (mac ? event.shiftKey : event.altKey)) {
+        return
+    }
+
+    if (event.code === 'BracketLeft' || event.code === 'BracketRight') {
+        const step = event.code === 'BracketLeft' ? 1 : -1
+        const toEdge = mac ? event.altKey : event.shiftKey
+        return layerCommands.find(command => command.step === step && command.toEdge === toEdge)
+    }
+}
+
 export const shortcuts = {
+    ...Object.fromEntries(layerCommands.map(({symbol, keys}) => [symbol, keys])),
     open: [cmd, 'O'],
     save: [cmd, 'S'],
     exportImage: [...shift, 'E'],

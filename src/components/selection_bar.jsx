@@ -1,6 +1,6 @@
 import {GenComponent} from '@inktack/gen-optimizer'
 
-import {shortcutLabel} from '../controls/shortcuts'
+import {layerCommands, shortcutLabel} from '../controls/shortcuts'
 import {icon} from './icons'
 
 import '../public/css/selection.css'
@@ -86,16 +86,14 @@ function ActionButton({label, symbol, shortcut, ...props}) {
 }
 
 function Layers({control}) {
-    const back = control.canMoveSelection(1)
-    const front = control.canMoveSelection(-1)
     return (
         <div role="group" aria-label="Layers">
             Layers
             <div className="image-buttons">
-                <ActionButton label="Send to back" symbol="back" disabled={!back} onClick={() => control.moveSelection(1, {toEdge: true})}/>
-                <ActionButton label="Send backward" symbol="backward" disabled={!back} onClick={() => control.moveSelection(1)}/>
-                <ActionButton label="Bring forward" symbol="forward" disabled={!front} onClick={() => control.moveSelection(-1)}/>
-                <ActionButton label="Bring to front" symbol="front" disabled={!front} onClick={() => control.moveSelection(-1, {toEdge: true})}/>
+                {layerCommands.map(command => (
+                    <ActionButton key={command.symbol} label={command.name} symbol={command.symbol}
+                        shortcut={command.symbol} onClick={() => control.moveSelection(command.step, command)}/>
+                ))}
             </div>
         </div>
     )

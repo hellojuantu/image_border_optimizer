@@ -1,3 +1,4 @@
+import {layerShortcut} from './shortcuts'
 import RotationHandle from './rotation_handle'
 import ImageCrop from './image_crop'
 import {localPoint, withRotation} from '../gen_optimizer/rotation'
@@ -640,8 +641,19 @@ export default class ShapeControls extends GenControls {
     setupKey() {
         const directions = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]}
         this.scene.listen(document, 'keydown', event => {
-            if (event.altKey || event.defaultPrevented || this.optimizer.drawing
+            if (event.defaultPrevented || this.optimizer.drawing
                 || event.target.closest('input, textarea, select, dialog, [contenteditable]')) {
+                return
+            }
+
+            const layer = layerShortcut(event)
+            if (layer && this.selection.items.size && !this.crop && !this.selection.hasLocked) {
+                event.preventDefault()
+                this.moveSelection(layer.step, layer)
+                return
+            }
+
+            if (event.altKey) {
                 return
             }
 
@@ -742,6 +754,10 @@ export default class ShapeControls extends GenControls {
     }
 
     moveSelection(step, {toEdge} = {}) {
+        if (!this.canMoveSelection(step)) {
+            return
+        }
+
         const {items} = this.selection
         const order = this.shapes.filter(shape => items.has(shape))
         if (step > 0) {

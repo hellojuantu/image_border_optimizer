@@ -49,7 +49,7 @@ for (const {end, pin} of cartesian({
 
         await drag(page, [600, 300], [pin.dropX, 300])
         assert.deepEqual(await page.locator('.canvas-objects button[aria-pressed=true]').allTextContents(), ['Arrow'])
-        assert.ok(await page.getByRole('button', {name: 'Send backward'}).isDisabled())
+        await page.getByRole('button', {name: 'Send backward'}).click()
         await page.keyboard.press('Escape')
         assert.deepEqual(await shaftPixel(page), [30, 30, 30, 255])
         const {layers} = await boardPanel(page)

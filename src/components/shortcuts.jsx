@@ -1,4 +1,4 @@
-import {shortcuts} from '../controls/shortcuts'
+import {layerCommands, shortcuts} from '../controls/shortcuts'
 import {zoomCommands} from '../controls/zoom'
 import {createDialog} from './dialog.jsx'
 
@@ -50,6 +50,7 @@ export function showShortcuts() {
         ['Enter group', ['Double-click']],
         ['Leave group', ['Esc']],
         ['Lock or unlock', shortcuts.lock],
+        ...layerCommands.map(({name, keys}) => [name, keys]),
         ['Crop image', ['Enter']],
         ['Snap to objects', shortcuts.snap],
         ['Pin arrow endpoint', shortcuts.pinEndpoint],
