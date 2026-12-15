@@ -92,8 +92,8 @@ for (const {tool, width} of cartesian({
 
 for (const {line, width} of cartesian({
     line: [
-        {name: 'horizontal', end: [450, 240], size: width => [160, 40 + width]},
-        {name: 'vertical', end: [330, 360], size: width => [40 + width, 160]},
+        {name: 'horizontal', end: [450, 240], size: width => [160 + width, 40 + width]},
+        {name: 'vertical', end: [330, 360], size: width => [40 + width, 160 + width]},
     ],
     width: [4, 1],
 })) {
@@ -104,10 +104,27 @@ for (const {line, width} of cartesian({
         await setWidth(page, width)
         await page.keyboard.press('Meta+Shift+e')
         const dialog = page.getByRole('dialog', {name: 'Export image'})
+        await dialog.getByRole('button', {name: 'Transparent'}).click()
         const size = await dialog.locator('canvas').evaluate(canvas => [canvas.width, canvas.height])
         const [file] = await Promise.all([page.waitForEvent('download'), dialog.getByRole('button', {name: 'Save PNG'}).click()])
         const png = await readFile(await file.path())
         assert.deepEqual(size, [png.readUInt32BE(16), png.readUInt32BE(20)])
         assert.deepEqual(size, line.size(width))
+        const coverage = await page.evaluate(async source => {
+            const image = new Image()
+            image.src = source
+            await image.decode()
+            const {width, height} = image
+            const ctx = new OffscreenCanvas(width, height).getContext('2d')
+            ctx.drawImage(image, 0, 0)
+            const middle = Math.floor(Math.min(width, height) / 2)
+            const length = Math.max(width, height)
+            return [19, 20, length - 21, length - 20].map(offset => {
+                const [x, y] = width > height ? [offset, middle] : [middle, offset]
+                return ctx.getImageData(x, y, 1, 1).data[3] > 0
+            })
+        }, 'data:image/png;base64,' + png.toString('base64'))
+
+        assert.deepEqual(coverage, [false, true, true, false])
     })
 }
