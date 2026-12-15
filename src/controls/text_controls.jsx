@@ -12,6 +12,32 @@ import '../public/css/text_edit.css'
 
 const doubleClickDistance = 35
 
+function editableText(input) {
+    if (!input.querySelector('div')) {
+        return input.innerText.replace(/\n$/, '')
+    }
+
+    let value = ''
+    for (const node of input.childNodes) {
+        const block = node.nodeName === 'DIV'
+        const followsBlock = node.previousSibling?.nodeName === 'DIV'
+        const startsLine = block && node.previousSibling && !value.endsWith('\n')
+        if (followsBlock || startsLine) {
+            value += '\n'
+        }
+
+        if (block) {
+            value += editableText(node)
+        } else if (node.nodeName === 'BR' && node.nextSibling && node.nextSibling.nodeName !== 'DIV') {
+            value += '\n'
+        } else {
+            value += node.textContent
+        }
+    }
+
+    return value
+}
+
 export default class TextControls extends GenControls {
     constructor(scene, shapeControl) {
         super(scene)
@@ -243,7 +269,7 @@ export default class TextControls extends GenControls {
         }
 
         const edit = ({currentTarget}) => {
-            currentTarget.dataset.value = currentTarget.innerText.replace(/\n$/, '')
+            currentTarget.dataset.value = editableText(currentTarget)
             if (this.container) {
                 this.updateFloatTextPosition()
             } else {
