@@ -1,6 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
+const {cartesian} = require('../test-support/cartesian.cjs')
 const {zoomPercent, editor, drag} = require('../test-support/editor.cjs')
 
 async function layers(page) {
@@ -55,15 +56,37 @@ test('zoomed corner handles use screen-size hit targets and resize in board coor
     assert.deepEqual(geometry(await layers(page)), [[400, 200, 100, 60], [600, 290, 100, 90]])
 })
 
-test('Shift preserves proportions and Alt resizes around the center even when both are held', async t => {
-    const page = await boxes(t)
-    await page.keyboard.down('Shift')
-    await page.keyboard.down('Alt')
-    await drag(page, [640, 200], [700, 200])
-    await page.keyboard.up('Alt')
-    await page.keyboard.up('Shift')
-    assert.deepEqual(geometry(await layers(page)), [[340, 170, 120, 60], [580, 260, 120, 90]])
-})
+for (const {shift, alt} of cartesian({
+    shift: [false, true],
+    alt: [false, true],
+})) {
+    test(`multi-selection corner resize with Shift=${shift} and Alt=${alt} respects proportions and anchor`, async t => {
+        const page = await boxes(t)
+        const keys = [shift && 'Shift', alt && 'Alt'].filter(Boolean)
+        for (const key of keys) {
+            await page.keyboard.down(key)
+        }
+
+        await drag(page, [640, 200], [700, 200])
+        for (const key of keys.reverse()) {
+            await page.keyboard.up(key)
+        }
+
+        const centered = {
+            free: [[340, 200, 120, 40], [580, 260, 120, 60]],
+            proportional: [[340, 170, 120, 60], [580, 260, 120, 90]],
+        }
+
+        const anchored = {
+            free: [[400, 200, 100, 40], [600, 260, 100, 60]],
+            proportional: [[400, 170, 100, 50], [600, 245, 100, 75]],
+        }
+
+        const bounds = alt ? centered : anchored
+        const expected = shift ? bounds.proportional : bounds.free
+        assert.deepEqual(geometry(await layers(page)), expected)
+    })
+}
 
 test('groups scale proportionally, retain their membership and cannot be resized while locked', async t => {
     const page = await boxes(t)

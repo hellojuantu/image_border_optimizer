@@ -1,6 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
+const {cartesian} = require('../test-support/cartesian.cjs')
 const {editor, drag, setZoom} = require('../test-support/editor.cjs')
 
 async function layers(page) {
@@ -30,9 +31,9 @@ test('Alt-drag leaves the original in place, selects one copy and ignores clicks
     assert.deepEqual(shapes.map(({x, y, w, h}) => [x, y, w, h]), [[481, 270, 120, 100], [290, 150, 120, 100]])
 })
 
-for (const x of [411, 412]) {
-    test(`Alt+Shift locks a 45 degree drag from x=${x} horizontally at fractional zoom`, async t => {
-        const page = await editor(t, null, {deviceScaleFactor: 1.5, viewport: {width: 1280, height: 800}})
+for (const {x, deviceScaleFactor} of cartesian({x: [411, 412], deviceScaleFactor: [1, 1.5, 2]})) {
+    test(`Alt+Shift locks a 45 degree drag from x=${x} horizontally at 150% zoom and DPR ${deviceScaleFactor}`, async t => {
+        const page = await editor(t, null, {deviceScaleFactor, viewport: {width: 1280, height: 800}})
         await setZoom(page, 150)
         await page.keyboard.press('r')
         await drag(page, [320, 180], [560, 300])
@@ -112,13 +113,21 @@ test('pressing Alt during a group drag restores originals and duplicates interna
     assert.deepEqual(await layers(page), after)
 })
 
-for (const action of ['Escape', 'pointercancel', 'lostpointercapture']) {
-    test(action + ' removes the drag copy and restores selection without adding undo history', async t => {
+for (const {action, altTiming} of cartesian({
+    action: ['Escape', 'pointercancel', 'lostpointercapture'],
+    altTiming: ['before', 'during'],
+})) {
+    test(`${action} restores selection and history after pressing Alt ${altTiming} the drag`, async t => {
         const page = await rectangle(t)
-        await page.keyboard.down('Alt')
-        await page.mouse.move(350, 200)
-        await page.mouse.down()
-        await page.mouse.move(550, 200)
+        if (altTiming === 'before') {
+            await page.keyboard.down('Alt')
+            await page.mouse.move(350, 200)
+            await page.mouse.down()
+            await page.mouse.move(550, 200)
+        } else {
+            await startLateAltDrag(page, 200)
+        }
+
         assert.equal(await page.locator('.canvas-objects button').count(), 2)
         await page.keyboard.up('Alt')
         if (action === 'Escape') {

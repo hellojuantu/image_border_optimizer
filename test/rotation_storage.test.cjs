@@ -1,6 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
+const {cartesian} = require('../test-support/cartesian.cjs')
 const {editor, drag} = require('../test-support/editor.cjs')
 
 async function save(page) {
@@ -107,14 +108,19 @@ test('board files preserve signed rotations and live text without rotating line 
     assert.deepEqual(layers(await save(page)), expected)
 })
 
-test('a malformed rotation is rejected without changing the current board or history', async t => {
-    const page = await editor(t)
-    await page.keyboard.press('d')
-    await drag(page, [340, 180], [450, 240])
-    const before = await save(page)
-    await open(page, withAngles(before, {diamond: '45'}))
-    await page.getByText('Could not open this board.', {exact: false}).waitFor()
-    assert.deepEqual(await save(page), before)
-    await page.keyboard.press('Control+z')
-    assert.deepEqual(layers(await save(page)), [])
-})
+for (const {shape, angle} of cartesian({
+    shape: [{key: 'd', type: 'diamond'}, {key: 'r', type: 'rect'}],
+    angle: ['45', null],
+})) {
+    test(`rejecting ${shape.type} angle ${JSON.stringify(angle)} keeps the current board and history`, async t => {
+        const page = await editor(t)
+        await page.keyboard.press(shape.key)
+        await drag(page, [340, 180], [450, 240])
+        const before = await save(page)
+        await open(page, withAngles(before, {[shape.type]: angle}))
+        await page.getByText('Could not open this board.', {exact: false}).waitFor()
+        assert.deepEqual(await save(page), before)
+        await page.keyboard.press('Control+z')
+        assert.deepEqual(layers(await save(page)), [])
+    })
+}

@@ -1,6 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
+const {cartesian} = require('../test-support/cartesian.cjs')
 const {setWidth, editor, drag} = require('../test-support/editor.cjs')
 
 const button = (page, name) => page.getByRole('button', {name, exact: true})
@@ -146,25 +147,28 @@ test('stroke presets follow exact widths, mixed selections and undo', async t =>
     assert.equal(await medium.getAttribute('aria-pressed'), 'true')
 })
 
-for (const method of ['click', 'keyboard', 'tap']) {
-    test(method + ' on a stroke preset applies to all selected shapes in one undo step', async t => {
+for (const {method, width} of cartesian({
+    method: ['click', 'keyboard', 'tap'],
+    width: [4, 1],
+})) {
+    test(`${method} on the ${width} px preset applies to all selected shapes in one undo step`, async t => {
         const page = await editor(t, null, {hasTouch: method === 'tap'})
         await pair(page)
-        const thick = button(page, '4 px')
-        await thick.click()
+        const preset = button(page, `${width} px`)
+        await preset.click()
         await page.keyboard.press('Control+a')
-        assert.equal(await thick.getAttribute('aria-pressed'), 'mixed')
+        assert.equal(await preset.getAttribute('aria-pressed'), 'mixed')
         if (method === 'keyboard') {
-            await thick.press('Enter')
+            await preset.press('Enter')
         } else {
-            await thick[method]()
+            await preset[method]()
         }
 
         assert.equal(await page.locator('.canvas-objects button[aria-pressed=true]').count(), 2)
-        assert.deepEqual((await layers(page)).map(layer => layer.border), [4, 4])
-        assert.equal(await thick.getAttribute('aria-pressed'), 'true')
+        assert.deepEqual((await layers(page)).map(layer => layer.border), [width, width])
+        assert.equal(await preset.getAttribute('aria-pressed'), 'true')
         await button(page, 'Undo').click()
-        assert.deepEqual((await layers(page)).map(layer => layer.border), [4, 2])
+        assert.deepEqual((await layers(page)).map(layer => layer.border), [width, 2])
     })
 }
 

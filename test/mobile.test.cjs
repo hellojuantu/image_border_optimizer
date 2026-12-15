@@ -1,6 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const path = require('node:path')
+const {cartesian} = require('../test-support/cartesian.cjs')
 const {boardPanel, getBrowser, drag} = require('../test-support/editor.cjs')
 
 async function phone(t) {
@@ -557,18 +558,24 @@ test('the top resize handle of a rotated ellipse is draggable on a phone', async
     assert.equal(ellipse.w, ellipse.h)
 })
 
-for (const tool of ['Rectangle', 'Pen']) {
-    test(tool + ' handles stay clear above the phone toolbar', async t => {
+for (const {tool, screen} of cartesian({
+    tool: ['Rectangle', 'Pen'],
+    screen: [{width: 320, height: 568}, {width: 844, height: 390}],
+})) {
+    test(`${tool} handles stay clear above the ${screen.width}×${screen.height} phone toolbar`, async t => {
         const page = await phone(t)
-        await page.setViewportSize({width: 320, height: 568})
+        await page.setViewportSize(screen)
         await tap(page, tool)
-        await drag(page, [70, 315], [250, 430])
+        const center = screen.width / 2
+        const bottom = screen.height - 138
+        await drag(page, [center - 90, bottom - 115], [center + 90, bottom])
         if (tool === 'Pen') {
             await tap(page, 'Select')
-            await page.touchscreen.tap(160, 373)
+            await page.touchscreen.tap(center, bottom - 57)
         }
 
-        for (const [x, y] of [[160, 291], [70, 430], [250, 430]]) {
+        assert.equal(await page.locator('.canvas-objects button').getAttribute('aria-pressed'), 'true')
+        for (const [x, y] of [[center, bottom - 139], [center - 90, bottom], [center + 90, bottom]]) {
             assert.equal(await page.evaluate(([x, y]) => document.elementFromPoint(x, y).id, [x, y]), 'id-canvas')
         }
     })

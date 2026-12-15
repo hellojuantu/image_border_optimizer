@@ -1,5 +1,6 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
+const {cartesian} = require('../test-support/cartesian.cjs')
 const {editor, drag} = require('../test-support/editor.cjs')
 
 async function style(locator) {
@@ -19,7 +20,9 @@ async function checkFieldFocus(input) {
     return focused
 }
 
-for (const colorScheme of ['light', 'dark']) {
+const colorSchemes = ['light', 'dark']
+
+for (const colorScheme of colorSchemes) {
     test(colorScheme + ' keeps the board clear until a tool or selection needs the right inspector', async t => {
         const page = await editor(t)
         await page.emulateMedia({colorScheme})
@@ -69,11 +72,16 @@ for (const colorScheme of ['light', 'dark']) {
         assert.equal(focused.borderColor, before.borderColor)
         assert.equal(focused.boxShadow, before.boxShadow)
     })
+}
 
-    test(colorScheme + ' HEX focus and sampling keep a continuous field background', async t => {
+for (const {colorScheme, control} of cartesian({
+    colorScheme: colorSchemes,
+    control: ['Stroke color', 'Fill'],
+})) {
+    test(`${colorScheme} ${control} HEX focus and sampling keep a continuous field background`, async t => {
         const page = await editor(t, null, {colorScheme})
         await page.keyboard.press('r')
-        await page.getByRole('button', {name: 'Stroke color', exact: true}).click()
+        await page.getByRole('button', {name: control, exact: true}).click()
         const field = page.locator('.hex-input')
         const input = page.getByLabel('Hex color')
         const dropper = page.getByRole('button', {name: 'Pick color from canvas'})
@@ -97,7 +105,9 @@ for (const colorScheme of ['light', 'dark']) {
         await input.fill('1e1e1e')
         assert.equal((await style(field)).borderColor, focused.borderColor)
     })
+}
 
+for (const colorScheme of colorSchemes) {
     test(colorScheme + ' link and search fields keep their fill on focus and zoom frames the percent sign', async t => {
         const page = await editor(t, null, {colorScheme})
         await page.locator('#layer-upload').setInputFiles('test/fixtures/tile.png')

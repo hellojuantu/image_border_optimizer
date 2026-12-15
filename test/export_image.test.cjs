@@ -2,6 +2,7 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
 const {pathToFileURL} = require('node:url')
+const {cartesian} = require('../test-support/cartesian.cjs')
 const {editor, command, drag, getBrowser, setZoom} = require('../test-support/editor.cjs')
 
 test('PNG export defaults to fractional display resolution and accepts manual scales', async t => {
@@ -277,27 +278,35 @@ test('a paste that finishes behind the preview cannot change the downloaded draw
     assert.equal(png.readUInt32BE(16) + ' × ' + png.readUInt32BE(20) + ' px', size)
 })
 
-test('display resolution uses the exact multiplier shown in the scale list', async t => {
-    for (const ratio of [1.6, 2.001]) {
+for (const {ratio, frame} of cartesian({
+    ratio: [1.6, 2.001],
+    frame: [
+        {width: 5000, height: 5000, zoom: 5, end: [598, 438]},
+        {width: 200, height: 170, zoom: 100, end: [510, 320]},
+    ],
+})) {
+    test(`display resolution uses the exact ${ratio}× scale for a ${frame.width} × ${frame.height} frame`, async t => {
         const page = await getBrowser().newPage({deviceScaleFactor: ratio})
         t.after(() => page.close())
         await page.goto(pathToFileURL('dist/index.html').href)
         await page.locator('#app[aria-busy=false]').waitFor({state: 'attached'})
-        if (ratio === 1.6) {
-            await setZoom(page, 5)
+        if (frame.zoom !== 100) {
+            await setZoom(page, frame.zoom)
         }
 
         await page.keyboard.press('r')
-        await drag(page, [350, 190], ratio === 1.6 ? [598, 438] : [510, 320])
+        await drag(page, [350, 190], frame.end)
         await page.keyboard.press('Control+Shift+e')
         const dialog = page.getByRole('dialog', {name: 'Export image'})
         const selected = dialog.getByRole('button', {name: ratio + '×', pressed: true, exact: true})
         assert.ok(await selected.isVisible())
-        assert.ok(await dialog.getByRole('button', {name: 'Save PNG'}).isEnabled())
-        assert.equal(await dialog.getByRole('status').textContent(), ratio === 1.6 ? '8000 × 8000 px' : '401 × 341 px')
+        const width = Math.ceil(frame.width * ratio)
+        const height = Math.ceil(frame.height * ratio)
+        assert.equal(await dialog.getByRole('button', {name: 'Save PNG'}).isEnabled(), width * height <= 64000000)
+        assert.equal(await dialog.getByRole('status').textContent(), `${width} × ${height} px`)
         assert.equal(await dialog.getByRole('button', {name: '2×', exact: true}).count(), 1)
-    }
-})
+    })
+}
 
 test('a failed clipboard write reports an error after the preview closes', async t => {
     const page = await editor(t, () => {

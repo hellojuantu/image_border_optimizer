@@ -1,6 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
+const {cartesian} = require('../test-support/cartesian.cjs')
 const {editor, drag} = require('../test-support/editor.cjs')
 
 async function nestedGroup(t) {
@@ -49,19 +50,34 @@ test('ungroup removes one level at a time after undo, reload and board import', 
     await checkInnerGroup(reopened)
 })
 
-test('duplicated subgroups have independent selection and membership', async t => {
-    const page = await nestedGroup(t)
-    await page.keyboard.press('Control+d')
-    await drag(page, [350, 285], [350, 460])
-    await page.keyboard.press('Control+Shift+g')
-    await page.keyboard.press('Escape')
-    await page.mouse.click(300, 280)
-    assert.equal(await selected(page), 3)
-    await page.keyboard.press('Control+Shift+g')
-    await page.keyboard.press('Escape')
-    await page.mouse.click(316, 460)
-    assert.equal(await selected(page), 2)
-    await page.keyboard.press('Delete')
-    await page.locator('.canvas-objects button').nth(4).waitFor({state: 'detached'})
-    assert.equal(await page.locator('.canvas-objects button').count(), 4)
-})
+for (const {method, target} of cartesian({
+    method: ['Control+d', 'Alt drag'],
+    target: [
+        {name: 'subgroup', x: 316, count: 2},
+        {name: 'outer member', x: 676, count: 1},
+    ],
+})) {
+    test(`${method} keeps selection and membership independent when deleting the copied ${target.name}`, async t => {
+        const page = await nestedGroup(t)
+        if (method === 'Control+d') {
+            await page.keyboard.press('Control+d')
+            await drag(page, [350, 285], [350, 460])
+        } else {
+            await page.keyboard.down('Alt')
+            await drag(page, [350, 280], [366, 471])
+            await page.keyboard.up('Alt')
+        }
+
+        await page.keyboard.press('Control+Shift+g')
+        await page.keyboard.press('Escape')
+        await page.mouse.click(300, 280)
+        assert.equal(await selected(page), 3)
+        await page.keyboard.press('Control+Shift+g')
+        await page.keyboard.press('Escape')
+        await page.mouse.click(target.x, 460)
+        assert.equal(await selected(page), target.count)
+        await page.keyboard.press('Delete')
+        await page.locator('.canvas-objects button').nth(6 - target.count).waitFor({state: 'detached'})
+        assert.equal(await page.locator('.canvas-objects button').count(), 6 - target.count)
+    })
+}

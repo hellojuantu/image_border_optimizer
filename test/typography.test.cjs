@@ -1,6 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
+const {cartesian} = require('../test-support/cartesian.cjs')
 const {editor, drag, command, choose} = require('../test-support/editor.cjs')
 
 const size = page => page.getByRole('spinbutton', {name: 'Font size', exact: true})
@@ -121,12 +122,25 @@ test('group typography changes only the chosen property on free and attached tex
     assert.ok(await family(page).isHidden())
 })
 
-test('typing a fractional font size keeps the trailing zero until the next digit', async t => {
-    const page = await editor(t)
-    await write(page, 'Sample')
-    const field = size(page)
-    await field.fill('')
-    await field.pressSequentially('12.05')
-    assert.equal(await field.inputValue(), '12.05')
-    assert.match(await page.locator('#id-text').getAttribute('data-font'), /12\.05px/)
-})
+for (const {target, value} of cartesian({
+    target: ['free text', 'rectangle label'],
+    value: ['12.05', '12.005'],
+})) {
+    test(`typing ${value}px for ${target} keeps trailing zeros until the next digit`, async t => {
+        const page = await editor(t)
+        if (target === 'free text') {
+            await write(page, 'Sample')
+        } else {
+            await page.keyboard.press('r')
+            await drag(page, [380, 280], [680, 410])
+            await page.keyboard.press('Enter')
+            await page.locator('#id-text').fill('Sample')
+        }
+
+        const field = size(page)
+        await field.fill('')
+        await field.pressSequentially(value)
+        assert.equal(await field.inputValue(), value)
+        assert.equal(await page.locator('#id-text').getAttribute('data-font'), `${value}px system-ui`)
+    })
+}

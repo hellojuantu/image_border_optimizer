@@ -1,5 +1,6 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
+const {cartesian} = require('../test-support/cartesian.cjs')
 const {zoomPercent, editor, zoomAction, drag, command} = require('../test-support/editor.cjs')
 
 async function rectangle(page) {
@@ -67,27 +68,38 @@ test('text entry and property typing each produce one history entry', async t =>
     assert.deepEqual(await layers.allInnerTexts(), ['Caption'])
 })
 
-test('rapid undo and redo reuse decoded images and preserve layer order', async t => {
-    const page = await editor(t)
-    await rectangle(page)
-    await page.locator('#layer-upload').setInputFiles('test/fixtures/tile.png')
-    await page.locator('.canvas-objects button').nth(1).waitFor()
-    await page.evaluate(() => {
-        HTMLImageElement.prototype.decode = () => {
-            throw new Error('History should reuse the original decoded image')
-        }
+for (const {modifier, redo} of cartesian({
+    modifier: ['Control', 'Meta'],
+    redo: [
+        {key: 'y', shiftKey: false},
+        {key: 'z', shiftKey: true},
+    ],
+})) {
+    const shortcut = redo.shiftKey ? 'Shift+z' : 'y'
+    test(`rapid ${modifier}+z and ${modifier}+${shortcut} reuse decoded images and preserve layer order`, async t => {
+        const page = await editor(t)
+        await rectangle(page)
+        await page.locator('#layer-upload').setInputFiles('test/fixtures/tile.png')
+        await page.locator('.canvas-objects button').nth(1).waitFor()
+        await page.evaluate(({modifier, redo}) => {
+            HTMLImageElement.prototype.decode = () => {
+                throw new Error('History should reuse the original decoded image')
+            }
 
-        for (const key of ['z', 'z', 'y', 'y']) {
-            document.body.dispatchEvent(new KeyboardEvent('keydown', {key, ctrlKey: true, bubbles: true}))
-        }
+            const keys = {ctrlKey: modifier === 'Control', metaKey: modifier === 'Meta', bubbles: true}
+            const undoKey = {key: 'z'}
+            for (const action of [undoKey, undoKey, redo, redo]) {
+                document.body.dispatchEvent(new KeyboardEvent('keydown', {...keys, ...action}))
+            }
+        }, {modifier, redo})
+
+        assert.deepEqual(await page.locator('.canvas-objects button').allInnerTexts(), ['tile.png', 'Rectangle'])
+        await page.keyboard.press(`${modifier}+z`)
+        assert.deepEqual(await page.locator('.canvas-objects button').allInnerTexts(), ['Rectangle'])
+        await page.keyboard.press('Control+z')
+        assert.equal(await page.locator('.canvas-objects button').count(), 0)
     })
-
-    assert.deepEqual(await page.locator('.canvas-objects button').allInnerTexts(), ['tile.png', 'Rectangle'])
-    await page.keyboard.press('Control+z')
-    assert.deepEqual(await page.locator('.canvas-objects button').allInnerTexts(), ['Rectangle'])
-    await page.keyboard.press('Control+z')
-    assert.equal(await page.locator('.canvas-objects button').count(), 0)
-})
+}
 
 test('history works in memory when browser storage is unavailable', async t => {
     const page = await editor(t, () => Object.defineProperty(window, 'indexedDB', {value: undefined}))

@@ -1,5 +1,6 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
+const {cartesian} = require('../test-support/cartesian.cjs')
 const {editor, drag, boardPanel, zoomPercent} = require('../test-support/editor.cjs')
 
 async function touchEditor(t, {alt = false} = {}) {
@@ -85,13 +86,10 @@ test('switching from a pan to a pinch cannot restore a deleted selection', async
     assert.deepEqual((await boardPanel(page)).layers, [])
 })
 
-for (const {reason, alt} of [
-    {reason: 'touchCancel'},
-    {reason: 'Escape'},
-    {reason: 'Escape', alt: true},
-    {reason: 'blur'},
-    {reason: 'pinch'},
-]) {
+for (const {reason, alt} of cartesian({
+    reason: ['touchCancel', 'Escape', 'blur', 'pinch'],
+    alt: [false, true],
+})) {
     test(`${reason} rolls back a touch ${alt ? 'copy' : 'drag'} and restores the previous selection for Delete`, async t => {
         const {page, touch, rows} = await touchEditor(t, {alt})
         await page.keyboard.press('r')

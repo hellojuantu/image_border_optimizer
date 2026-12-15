@@ -1,5 +1,6 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
+const {cartesian} = require('../test-support/cartesian.cjs')
 const {editor, drag, choose, boardPanel, mouseInput} = require('../test-support/editor.cjs')
 
 async function boxes(t) {
@@ -286,19 +287,25 @@ test('a zero-length snap cannot swallow the opposite release point', async t => 
     assert.deepEqual(endpoints(arrow), [694, 200, 406, 200])
 })
 
-test('Shift uses the same angle constraint for drawing and adjusting either endpoint', async t => {
-    const page = await editor(t)
-    for (const key of ['a', 'l']) {
-        await page.keyboard.press(key)
+for (const {tool, axis} of cartesian({
+    tool: [{name: 'arrow', key: 'a'}, {name: 'line', key: 'l'}],
+    axis: [
+        {name: 'horizontal', start: [500, 300], draw: [720, 319], tip: [720, 300], end: [800, 324], tail: [440, 274], expected: [440, 300, 800, 300]},
+        {name: 'vertical', start: [500, 240], draw: [519, 460], tip: [500, 460], end: [524, 540], tail: [474, 180], expected: [500, 180, 500, 540]},
+    ],
+})) {
+    test(`Shift keeps the ${tool.name} ${axis.name} when drawing and adjusting either endpoint`, async t => {
+        const page = await editor(t)
+        await page.keyboard.press(tool.key)
         await page.keyboard.down('Shift')
-        await drag(page, [500, 300], [720, 319])
-        await drag(page, [720, 300], [800, 324])
-        await drag(page, [500, 300], [440, 274])
+        await drag(page, axis.start, axis.draw)
+        await drag(page, axis.tip, axis.end)
+        await drag(page, axis.start, axis.tail)
         await page.keyboard.up('Shift')
-        assert.deepEqual(endpoints((await boardPanel(page)).layers[0]), [440, 300, 800, 300])
+        assert.deepEqual(endpoints((await boardPanel(page)).layers[0]), axis.expected)
         await page.keyboard.press('Delete')
-    }
-})
+    })
+}
 
 test('Shift snaps about the opposite binding focus regardless of drag samples', async t => {
     const page = await editor(t)

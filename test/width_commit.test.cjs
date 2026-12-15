@@ -1,5 +1,6 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
+const {cartesian} = require('../test-support/cartesian.cjs')
 const {editor, confirmOpenBoard, drag, setWidth, boardPanel} = require('../test-support/editor.cjs')
 
 async function rectangle(t) {
@@ -62,13 +63,19 @@ test('an immediate reload keeps the selected preset', async t => {
     assert.equal((await boardPanel(page)).layers[0].border, 4)
 })
 
-for (const [action, value] of [['Home', 0], ['End', 100], ['click', 50]]) {
-    test(action + ' resolves mixed opacity when the first layer already has the requested value', async t => {
+for (const {preset, matchingLayer} of cartesian({
+    preset: [['Home', 0], ['End', 100], ['click', 50]],
+    matchingLayer: ['first', 'last'],
+})) {
+    const [action, value] = preset
+    test(`${action} resolves mixed opacity when the ${matchingLayer} layer already has the requested value`, async t => {
         const page = await rectangle(t)
         const opacity = page.getByLabel('Opacity')
-        await opacity.fill('45')
+        const firstMatches = matchingLayer === 'first'
+        const original = firstMatches ? [value, 45] : [45, value]
+        await opacity.fill(String(original[1]))
         await ellipse(page)
-        await opacity.fill(String(value))
+        await opacity.fill(String(original[0]))
         await page.locator('.canvas-objects button').last().press('Shift+Space')
         assert.equal(await opacity.getAttribute('aria-valuetext'), 'Mixed')
         if (action === 'click') {
@@ -81,7 +88,7 @@ for (const [action, value] of [['Home', 0], ['End', 100], ['click', 50]]) {
         const values = async () => (await boardPanel(page)).layers.map(layer => layer.opacity)
         assert.deepEqual(await values(), [value, value])
         await page.getByTitle('Undo').click()
-        assert.deepEqual(await values(), [value, 45])
+        assert.deepEqual(await values(), original)
     })
 }
 

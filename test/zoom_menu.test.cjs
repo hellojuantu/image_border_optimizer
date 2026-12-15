@@ -1,5 +1,6 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
+const {cartesian} = require('../test-support/cartesian.cjs')
 const {setZoom, zoomPercent, editor, drag} = require('../test-support/editor.cjs')
 
 const menu = page => page.locator('[data-zoom-menu]')
@@ -85,17 +86,27 @@ test('buttons and wheel can zoom back out of the minimum scale', async t => {
     assert.equal(await menu(page).innerText(), '1%')
 })
 
-for (const [platform, modifier, key] of [['MacIntel', 'Cmd', 'Meta'], ['Win32', 'Ctrl', 'Control']]) {
-    test(platform + ' zoom hints match the keyboard commands on the board and inside the menu', async t => {
+for (const {system, zoom} of cartesian({
+    system: [
+        {platform: 'MacIntel', modifier: 'Cmd', key: 'Meta'},
+        {platform: 'Win32', modifier: 'Ctrl', key: 'Control'},
+    ],
+    zoom: [
+        {command: '=', reverse: '-', expected: '125%'},
+        {command: '-', reverse: '=', expected: '80%'},
+    ],
+})) {
+    const {platform, modifier, key} = system
+    test(`${platform} zoom hints match ${key}+${zoom.command} in the menu and its reverse on the board`, async t => {
         const page = await editor(t, null, {platform})
         await menu(page).click()
         assert.deepEqual(await options(page).locator('kbd').allTextContents(),
             [modifier + '++', modifier + '+-', 'Shift+1', 'Shift+2', 'Shift+0'])
 
-        await page.keyboard.press(key + '+=')
+        await page.keyboard.press(key + '+' + zoom.command)
         assert.ok(await options(page).isHidden())
-        assert.equal(await menu(page).innerText(), '125%')
-        await page.keyboard.press(key + '+-')
+        assert.equal(await menu(page).innerText(), zoom.expected)
+        await page.keyboard.press(key + '+' + zoom.reverse)
         assert.equal(await menu(page).innerText(), '100%')
         await page.keyboard.press(key + '+Shift+=')
         assert.equal(await menu(page).innerText(), '125%')
@@ -103,7 +114,7 @@ for (const [platform, modifier, key] of [['MacIntel', 'Cmd', 'Meta'], ['Win32', 
         assert.equal(await menu(page).innerText(), '100%')
         await page.keyboard.press('?')
         await page.locator('dialog.shortcuts').waitFor()
-        await page.keyboard.press(key + '+=')
+        await page.keyboard.press(key + '+' + zoom.command)
         assert.equal(await menu(page).innerText(), '100%')
     })
 }

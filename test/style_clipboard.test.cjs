@@ -1,5 +1,6 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
+const {cartesian} = require('../test-support/cartesian.cjs')
 const {readFile} = require('node:fs/promises')
 const {setWidth, editor, drag} = require('../test-support/editor.cjs')
 
@@ -95,21 +96,38 @@ test('copy the first selected label style to existing text without changing cont
     ])
 })
 
-test('a borderless image can supply color without hiding strokes on other layers', async t => {
-    const page = await editor(t)
-    await page.keyboard.press('l')
-    await drag(page, [350, 180], [550, 190])
-    const [picker] = await Promise.all([
-        page.waitForEvent('filechooser'),
-        button(page, 'Insert image').click(),
-    ])
+for (const {shape, opacity} of cartesian({
+    shape: ['line', 'rectangle'],
+    opacity: [100, 0, 50],
+})) {
+    test(`a borderless image at ${opacity}% opacity supplies color without hiding a ${shape} stroke`, async t => {
+        const page = await editor(t)
+        const line = shape === 'line'
+        await page.keyboard.press(line ? 'l' : 'r')
+        await drag(page, [350, 180], [550, 190])
+        const [picker] = await Promise.all([
+            page.waitForEvent('filechooser'),
+            button(page, 'Insert image').click(),
+        ])
 
-    await picker.setFiles('test/fixtures/tile.png')
-    await page.locator('.canvas-objects button').first().getByText('tile.png').waitFor()
-    await button(page, 'Blue').click()
-    await page.keyboard.press('Control+Alt+c')
-    await page.locator('.canvas-objects button').last().press('Space')
-    const [image, line] = await layers(page)
-    await page.keyboard.press('Control+Alt+v')
-    assert.deepEqual(await layers(page), [image, {...line, color: image.color}])
-})
+        await picker.setFiles('test/fixtures/tile.png')
+        await page.locator('.canvas-objects button').first().getByText('tile.png').waitFor()
+        await button(page, 'Blue').click()
+        if (opacity !== 100) {
+            await page.getByLabel('Opacity').fill(String(opacity))
+            await page.locator('#id-canvas').focus()
+        }
+
+        await page.keyboard.press('Control+Alt+c')
+        await page.locator('.canvas-objects button').last().press('Space')
+        const [image, target] = await layers(page)
+        assert.equal(target.type, line ? 'line' : 'rect')
+        assert.ok(target.border > 0)
+        assert.equal(target.opacity, 100)
+        assert.equal(image.opacity, opacity)
+        assert.equal(image.border, 0)
+        assert.notEqual(image.color, target.color)
+        await page.keyboard.press('Control+Alt+v')
+        assert.deepEqual(await layers(page), [image, {...target, color: image.color, opacity: opacity || target.opacity}])
+    })
+}

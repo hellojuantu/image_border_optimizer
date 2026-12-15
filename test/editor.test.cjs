@@ -2,6 +2,7 @@ const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
 const path = require('node:path')
+const {cartesian} = require('../test-support/cartesian.cjs')
 const {
     setWidth,
     zoomPercent,
@@ -124,10 +125,17 @@ async function drawShape(page, tool, from, to) {
     await page.locator('.canvas-objects button[aria-pressed=true]').waitFor()
 }
 
-test('reverse drags normalize rectangle and ellipse bounds before moving and resizing', async t => {
-    const page = await editor(t)
-    for (const tool of ['Rectangle', 'Ellipse']) {
-        await drawShape(page, tool, [530, 330], [410, 250])
+for (const {tool, reverse} of cartesian({
+    tool: ['Rectangle', 'Ellipse'],
+    reverse: [
+        {axes: 'both axes', from: [530, 330], to: [410, 250]},
+        {axes: 'x only', from: [530, 250], to: [410, 330]},
+        {axes: 'y only', from: [410, 330], to: [530, 250]},
+    ],
+})) {
+    test(`${tool} normalizes a drag reversed on ${reverse.axes} before moving and resizing`, async t => {
+        const page = await editor(t)
+        await drawShape(page, tool, reverse.from, reverse.to)
         const [shape] = (await boardPanel(page)).layers
         assert.deepEqual([shape.x, shape.y, shape.w, shape.h], [410, 250, 120, 80])
         await dragOnCanvas(page, [470, 290], [390, 290])
@@ -135,8 +143,8 @@ test('reverse drags normalize rectangle and ellipse bounds before moving and res
         const [resized] = (await boardPanel(page)).layers
         assert.deepEqual([resized.x, resized.y, resized.w, resized.h], [330, 250, 80, 80])
         await command(page, 'Clear')
-    }
-})
+    })
+}
 
 async function resizeTile(page, width, height) {
     await importTile(page)

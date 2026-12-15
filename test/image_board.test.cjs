@@ -1,6 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
+const {cartesian} = require('../test-support/cartesian.cjs')
 const {saveCanvasPng, editor, drag} = require('../test-support/editor.cjs')
 
 async function download(page, action) {
@@ -43,42 +44,51 @@ async function fixture(t) {
     }
 }
 
-test('crop precedes mirroring and rounded borders have the same opacity as the pixels inside', async t => {
-    const open = await fixture(t)
-    const page = await editor(t)
-    const crop = {x: 0, y: 0, w: 0.5, h: 1}
-    await open(page, {
-        crop,
-        w: 100,
-        flipX: true,
-        opacity: 50,
-        color: '#000000',
-        border: 6,
-        rounded: true,
-        link: 'HTTPS://EXAMPLE.ORG',
-    })
+for (const {flipX, opacity} of cartesian({
+    flipX: [true, false],
+    opacity: [50, 100],
+})) {
+    test(`crop precedes mirroring and rounded borders match the pixels inside with flipX=${flipX} opacity=${opacity}`, async t => {
+        const open = await fixture(t)
+        const page = await editor(t)
+        const crop = {x: 0, y: 0, w: 0.5, h: 1}
+        await open(page, {
+            crop,
+            w: 100,
+            flipX,
+            opacity,
+            color: '#000000',
+            border: 6,
+            rounded: true,
+            link: 'HTTPS://EXAMPLE.ORG',
+        })
 
-    await page.locator('.canvas-objects button').waitFor()
-    await page.reload()
-    await page.locator('.canvas-objects button').waitFor()
-    const [image] = (await save(page)).data.layers
-    assert.deepEqual(image.crop, crop)
-    assert.equal(image.link, 'https://example.org/')
-    const file = await saveCanvasPng(page)
-    const png = await readFile(await file.path())
-    const colors = await page.evaluate(async bytes => {
-        const bitmap = await createImageBitmap(new Blob([Uint8Array.from(bytes)]))
-        const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d')
-        context.drawImage(bitmap, 0, 0)
-        return [[21, 21], [23, 70], [45, 70], [95, 70]].map(([x, y]) =>
-            [...context.getImageData(x, y, 1, 1).data].slice(0, 3))
-    }, [...png])
+        await page.locator('.canvas-objects button').waitFor()
+        await page.reload()
+        await page.locator('.canvas-objects button').waitFor()
+        const [image] = (await save(page)).data.layers
+        assert.deepEqual(image.crop, crop)
+        assert.equal(image.link, 'https://example.org/')
+        const file = await saveCanvasPng(page)
+        const png = await readFile(await file.path())
+        const colors = await page.evaluate(async bytes => {
+            const bitmap = await createImageBitmap(new Blob([Uint8Array.from(bytes)]))
+            const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d')
+            context.drawImage(bitmap, 0, 0)
+            return [[21, 21], [23, 70], [45, 70], [95, 70]].map(([x, y]) =>
+                [...context.getImageData(x, y, 1, 1).data].slice(0, 3))
+        }, [...png])
 
-    const expected = [[255, 255, 255], [128, 128, 128], [128, 128, 255], [255, 128, 128]]
-    colors.forEach((pixel, i) => {
-        assert.ok(pixel.every((value, j) => Math.abs(value - expected[i][j]) <= 1), pixel.join(','))
+        const shade = Math.round(255 * (100 - opacity) / 100)
+        const blue = [shade, shade, 255]
+        const red = [255, shade, shade]
+        const bands = flipX ? [blue, red] : [red, blue]
+        const expected = [[255, 255, 255], [shade, shade, shade], ...bands]
+        colors.forEach((pixel, i) => {
+            assert.ok(pixel.every((value, j) => Math.abs(value - expected[i][j]) <= 1), pixel.join(','))
+        })
     })
-})
+}
 
 test('invalid image fields reject the entire board', async t => {
     const open = await fixture(t)

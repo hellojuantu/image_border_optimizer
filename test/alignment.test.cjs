@@ -1,5 +1,6 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
+const {cartesian} = require('../test-support/cartesian.cjs')
 const {boardPanel, editor, drag} = require('../test-support/editor.cjs')
 
 const button = (page, name) => page.getByRole('button', {name, exact: true})
@@ -18,24 +19,37 @@ async function positions(page) {
     return layers.reverse().map(({x, y}) => [x, y])
 }
 
-test('alignment uses selection bounds and each command is one undo step', async t => {
-    const page = await editor(t)
-    await rectangles(page, [[300, 120, 80, 40], [480, 200, 40, 60], [650, 340, 100, 80]])
-    await page.setViewportSize({width: 820, height: 640})
-    assert.ok(await page.locator('.gen-attribute').evaluate(form => form.scrollWidth <= form.clientWidth))
-    await button(page, 'Align horizontal centers').press('Enter')
-    await button(page, 'Align bottom').click()
-    assert.deepEqual(await positions(page), [[485, 380], [505, 360], [475, 340]])
-    await page.keyboard.press('Control+z')
-    assert.deepEqual(await positions(page), [[485, 120], [505, 200], [475, 340]])
-    await page.keyboard.press('Control+z')
-    assert.deepEqual(await positions(page), [[300, 120], [480, 200], [650, 340]])
-    await page.keyboard.press('Control+y')
-    await page.keyboard.press('Control+y')
-    await page.reload()
-    await page.locator('.canvas-objects button').last().waitFor()
-    assert.deepEqual(await positions(page), [[485, 380], [505, 360], [475, 340]])
-})
+for (const {horizontal, vertical} of cartesian({
+    horizontal: [
+        {name: 'Align horizontal centers', x: [485, 505, 475]},
+        {name: 'Align right', x: [670, 710, 650]},
+    ],
+    vertical: [
+        {name: 'Align bottom', y: [380, 360, 340]},
+        {name: 'Align vertical centers', y: [250, 240, 230]},
+    ],
+})) {
+    test(`${horizontal.name} then ${vertical.name} use selection bounds and undo independently`, async t => {
+        const page = await editor(t)
+        const boxes = [[300, 120, 80, 40], [480, 200, 40, 60], [650, 340, 100, 80]]
+        await rectangles(page, boxes)
+        await page.setViewportSize({width: 820, height: 640})
+        assert.ok(await page.locator('.gen-attribute').evaluate(form => form.scrollWidth <= form.clientWidth))
+        await button(page, horizontal.name).press('Enter')
+        await button(page, vertical.name).click()
+        const aligned = horizontal.x.map((x, i) => [x, vertical.y[i]])
+        assert.deepEqual(await positions(page), aligned)
+        await page.keyboard.press('Control+z')
+        assert.deepEqual(await positions(page), horizontal.x.map((x, i) => [x, boxes[i][1]]))
+        await page.keyboard.press('Control+z')
+        assert.deepEqual(await positions(page), [[300, 120], [480, 200], [650, 340]])
+        await page.keyboard.press('Control+y')
+        await page.keyboard.press('Control+y')
+        await page.reload()
+        await page.locator('.canvas-objects button').last().waitFor()
+        assert.deepEqual(await positions(page), aligned)
+    })
+}
 
 test('align and distribute treat a group as one object without changing member offsets', async t => {
     const page = await editor(t)

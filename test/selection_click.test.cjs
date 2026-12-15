@@ -51,7 +51,7 @@ test('Alt cycles overlapping objects without creating text or resizing on a slig
     assert.deepEqual(layers.map(shape => [shape.w, shape.h]), [[140, 120], [140, 120]])
 })
 
-for (const [zoom, x] of [[150, 411], [150, 412], [200, 410]]) {
+for (const {zoom, x} of cartesian({zoom: [150, 200], x: [410, 411, 412]})) {
     test(`Alt duplication starts at ten screen pixels from x=${x} at ${zoom}% zoom`, async t => {
         const page = await editor(t)
         await setZoom(page, zoom)
@@ -121,7 +121,7 @@ test('a short Alt move followed by a distant release duplicates instead of cycli
     assert.deepEqual(layers.map(shape => [shape.x, shape.y]), [[580, 280], [390, 210], [320, 180]])
 })
 
-for (const [move, release] of [[366, 366], [390, 450]]) {
+for (const {move, release} of cartesian({move: [366, 390], release: [366, 450]})) {
     test(`Alt drags a bound arrow tip over its target via x=${move} to x=${release}`, async t => {
         const page = await editor(t)
         await page.keyboard.press('r')

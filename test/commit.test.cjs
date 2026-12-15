@@ -1,6 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
+const {cartesian} = require('../test-support/cartesian.cjs')
 const {editor, saveCanvasPng, drag, setWidth, boardPanel} = require('../test-support/editor.cjs')
 
 async function addText(page) {
@@ -54,15 +55,20 @@ test('Enter edits the selected text layer but respects focus on the menu button'
     assert.deepEqual(await page.locator('.canvas-objects button[aria-pressed=true]').allInnerTexts(), ['Updated'])
 })
 
-test('saving a board records the chosen width preset', async t => {
-    const page = await editor(t)
-    await page.keyboard.press('r')
-    await drag(page, [330, 240], [450, 320])
-    await setWidth(page, 4)
-    assert.equal((await boardPanel(page)).layers[0].border, 4)
-    await page.keyboard.press('Control+z')
-    assert.equal((await boardPanel(page)).layers[0].border, 2)
-})
+for (const {tool, width} of cartesian({
+    tool: [{key: 'r', name: 'Rectangle'}, {key: 'l', name: 'Line'}],
+    width: [4, 1],
+})) {
+    test(`the saved ${tool.name} records the ${width} px preset until undo`, async t => {
+        const page = await editor(t)
+        await page.keyboard.press(tool.key)
+        await drag(page, [330, 240], [450, 320])
+        await setWidth(page, width)
+        assert.equal((await boardPanel(page)).layers[0].border, width)
+        await page.keyboard.press('Control+z')
+        assert.equal((await boardPanel(page)).layers[0].border, 2)
+    })
+}
 
 test('the export shortcut uses the chosen width for previewing and saving the line', async t => {
     const page = await editor(t)

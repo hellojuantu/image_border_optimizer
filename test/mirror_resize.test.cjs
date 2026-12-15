@@ -1,12 +1,19 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
+const {cartesian} = require('../test-support/cartesian.cjs')
 const {boardPanel, drag, editor} = require('../test-support/editor.cjs')
 
-for (const grouped of [false, true]) {
-    test(`a ${grouped ? 'grouped' : 'single'} pen stroke mirrors from its initial vertices across each axis`, async t => {
+for (const {grouped, strokePath} of cartesian({
+    grouped: [false, true],
+    strokePath: [
+        {slope: 'falling', from: [400, 200], to: [500, 300], horizontal: [[1, 0], [0, 1]], vertical: [[0, 1], [1, 0]]},
+        {slope: 'rising', from: [400, 300], to: [500, 200], horizontal: [[1, 1], [0, 0]], vertical: [[0, 0], [1, 1]]},
+    ],
+})) {
+    test(`a ${grouped ? 'grouped' : 'single'} ${strokePath.slope} pen stroke mirrors from its initial vertices across each axis`, async t => {
         const page = await editor(t)
         await page.keyboard.press('p')
-        await drag(page, [400, 200], [500, 300], 1)
+        await drag(page, strokePath.from, strokePath.to, 1)
         await page.keyboard.press('v')
         if (grouped) {
             await page.keyboard.press('r')
@@ -35,8 +42,8 @@ for (const grouped of [false, true]) {
             assert.deepEqual((await boardPanel(page)).layers, original)
         }
 
-        await checkMirror([300, 300], [[1, 0], [0, 1]])
-        await checkMirror([500, 100], [[0, 1], [1, 0]])
+        await checkMirror([300, 300], strokePath.horizontal)
+        await checkMirror([500, 100], strokePath.vertical)
     })
 }
 

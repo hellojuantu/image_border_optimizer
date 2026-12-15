@@ -1,5 +1,6 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
+const {cartesian} = require('../test-support/cartesian.cjs')
 const {editor, openEmptyBoard, drag, boardPanel, setWidth} = require('../test-support/editor.cjs')
 
 async function paste(page) {
@@ -7,14 +8,14 @@ async function paste(page) {
     await page.getByRole('menuitem', {name: 'Paste', exact: true}).click()
 }
 
-async function pendingPaste(t) {
+async function pendingPaste(t, tool = 'r') {
     const page = await editor(t, () => {
         navigator.clipboard.read = () => new Promise(resolve => {
             window.finishPaste = () => resolve([{types: ['text/plain'], getType: () => new Blob(['Late paste'])}])
         })
     })
 
-    await page.keyboard.press('r')
+    await page.keyboard.press(tool)
     await drag(page, [340, 180], [460, 260])
     await paste(page)
     return page
@@ -51,13 +52,20 @@ test('late paste preserves text input and focus', async t => {
     assert.deepEqual(await page.locator('.canvas-objects button').allInnerTexts(), ['part', 'Rectangle'])
 })
 
-test('late paste keeps the chosen width on its original shape', async t => {
-    const page = await pendingPaste(t)
-    await page.locator('.canvas-objects button').press('Space')
-    await setWidth(page, 4)
-    await finishPaste(page)
-    assert.equal((await boardPanel(page)).layers.at(-1).border, 4)
-})
+for (const {shape, width} of cartesian({
+    shape: [{key: 'r', type: 'rect'}, {key: 'o', type: 'circle'}],
+    width: [4, 1],
+})) {
+    test(`late paste keeps the ${width}px width on the original ${shape.type}`, async t => {
+        const page = await pendingPaste(t, shape.key)
+        await page.locator('.canvas-objects button').press('Space')
+        await setWidth(page, width)
+        await finishPaste(page)
+        const original = (await boardPanel(page)).layers.at(-1)
+        assert.equal(original.type, shape.type)
+        assert.equal(original.border, width)
+    })
+}
 
 test('late paste closes an outdated search', async t => {
     const page = await pendingPaste(t)

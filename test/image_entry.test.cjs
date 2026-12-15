@@ -1,6 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
+const {cartesian} = require('../test-support/cartesian.cjs')
 const {drag, editor, boardPanel, setZoom} = require('../test-support/editor.cjs')
 
 test('image shortcuts reuse the same picker and one undo removes each batch', async t => {
@@ -31,36 +32,47 @@ test('image shortcuts reuse the same picker and one undo removes each batch', as
     }
 })
 
-test('a mixed drop skips broken images, centers uneven rows at the pointer and scales gaps with zoom', async t => {
-    const page = await editor(t)
-    await setZoom(page, 200)
-    await page.locator('#id-canvas').evaluate(async canvas => {
-        const dataTransfer = new DataTransfer()
-        dataTransfer.items.add(new File(['bad'], 'broken.png', {type: 'image/png'}))
-        for (const [w, h] of [[40, 60], [80, 20], [50, 40]]) {
-            const tile = new OffscreenCanvas(w, h)
-            tile.getContext('2d').fillRect(0, 0, w, h)
-            const blob = await tile.convertToBlob()
-            dataTransfer.items.add(new File([blob], w + '.png', {type: 'image/png'}))
-        }
+for (const {zoom, brokenIndex} of cartesian({
+    zoom: [200, 100],
+    brokenIndex: [0, 2],
+})) {
+    test(`drop at ${zoom}% skips broken image ${brokenIndex} and centers uneven rows at the pointer with scaled gaps`, async t => {
+        const page = await editor(t)
+        await setZoom(page, zoom)
+        await page.locator('#id-canvas').evaluate(async (canvas, index) => {
+            const dataTransfer = new DataTransfer()
+            const files = []
+            for (const [w, h] of [[40, 60], [80, 20], [50, 40]]) {
+                const tile = new OffscreenCanvas(w, h)
+                tile.getContext('2d').fillRect(0, 0, w, h)
+                const blob = await tile.convertToBlob()
+                files.push(new File([blob], w + '.png', {type: 'image/png'}))
+            }
 
-        const bounds = canvas.getBoundingClientRect()
-        canvas.dispatchEvent(new DragEvent('drop', {dataTransfer, clientX: bounds.x + 640, clientY: bounds.y + 364}))
+            files.splice(index, 0, new File(['bad'], 'broken.png', {type: 'image/png'}))
+            for (const file of files) {
+                dataTransfer.items.add(file)
+            }
+
+            const bounds = canvas.getBoundingClientRect()
+            canvas.dispatchEvent(new DragEvent('drop', {dataTransfer, clientX: bounds.x + 640, clientY: bounds.y + 364}))
+        }, brokenIndex)
+
+        await page.getByText('Could not open broken.png.').waitFor()
+        await page.locator('.canvas-objects [aria-pressed=true]').nth(2).waitFor()
+        const {layers} = await boardPanel(page)
+        assert.deepEqual(layers.map(layer => layer.source.name), ['50.png', '80.png', '40.png'])
+        const [bottom, right, left] = layers
+        const gap = 50 * 100 / zoom
+        assert.equal(right.y, left.y)
+        assert.equal(right.x - left.x - left.w, gap)
+        assert.equal(bottom.y - left.y - left.h, gap)
+        assert.equal(bottom.x + bottom.w / 2, 640)
+        assert.equal((left.x + right.x + right.w) / 2, 640)
+        assert.equal((left.y + bottom.y + bottom.h) / 2, 364)
+        await page.keyboard.press('Control+z')
+        assert.equal(await page.locator('.canvas-objects button').count(), 0)
+        await page.keyboard.press('Control+Shift+z')
+        assert.deepEqual((await boardPanel(page)).layers, layers)
     })
-
-    await page.getByText('Could not open broken.png.').waitFor()
-    await page.locator('.canvas-objects [aria-pressed=true]').nth(2).waitFor()
-    const {layers} = await boardPanel(page)
-    assert.deepEqual(layers.map(layer => layer.source.name), ['50.png', '80.png', '40.png'])
-    const [bottom, right, left] = layers
-    assert.equal(right.y, left.y)
-    assert.equal(right.x - left.x - left.w, 25)
-    assert.equal(bottom.y - left.y - left.h, 25)
-    assert.equal(bottom.x + bottom.w / 2, 640)
-    assert.equal((left.x + right.x + right.w) / 2, 640)
-    assert.equal((left.y + bottom.y + bottom.h) / 2, 364)
-    await page.keyboard.press('Control+z')
-    assert.equal(await page.locator('.canvas-objects button').count(), 0)
-    await page.keyboard.press('Control+Shift+z')
-    assert.deepEqual((await boardPanel(page)).layers, layers)
-})
+}

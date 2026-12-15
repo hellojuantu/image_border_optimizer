@@ -1,5 +1,6 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
+const {cartesian} = require('../test-support/cartesian.cjs')
 const {editor, drag, choose, setZoom} = require('../test-support/editor.cjs')
 const {inkBounds} = require('../test-support/ink_bounds.cjs')
 
@@ -96,13 +97,20 @@ test('an arrow within a rotated box follows the box while its label stays horizo
     await verifyInk(page, [[545, 200], [545, 380]], [[465, 345], [565, 345]])
 })
 
-test('an oblique diamond uses its sloped edge rather than its old horizontal vertex', async t => {
-    const page = await editor(t)
-    await draw(page, 'd', [350, 250], [550, 350])
-    await drag(page, [450, 226], [525, 225])
-    await draw(page, 'a', [503, 300], [790, 300])
-    await verifyInk(page, [[505, 300]], [[500, 300], [470, 300]])
-})
+for (const {degrees, axis} of cartesian({
+    degrees: [45, -45],
+    axis: ['horizontal', 'vertical'],
+})) {
+    test(`a ${axis} arrow binds to the sloped edge of a diamond rotated ${degrees} degrees`, async t => {
+        const page = await editor(t)
+        await draw(page, 'd', [350, 250], [550, 350])
+        await drag(page, [450, 226], [450 + Math.sign(degrees) * 75, 225])
+        const horizontal = axis === 'horizontal'
+        const point = offset => horizontal ? [450 + offset, 300] : [450, 300 + offset]
+        await draw(page, 'a', point(53), point(horizontal ? 340 : 260))
+        await verifyInk(page, [point(55)], [point(50), point(20)])
+    })
+}
 
 async function verifyEditor(page, clip, text) {
     const input = page.locator('#id-text')

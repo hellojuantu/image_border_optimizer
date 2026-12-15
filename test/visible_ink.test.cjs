@@ -1,5 +1,6 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
+const {cartesian} = require('../test-support/cartesian.cjs')
 const {editor, drag, setWidth, setZoom} = require('../test-support/editor.cjs')
 
 async function sample(page, points) {
@@ -10,25 +11,39 @@ async function sample(page, points) {
     }, points)
 }
 
-test('at 800% an arrow tail is clickable on the round cap while a solid line ends flush', async t => {
-    const page = await editor(t)
-    await setZoom(page, 800)
-    await page.keyboard.press('a')
-    await setWidth(page, 4)
-    await drag(page, [440, 260], [840, 260])
-    await page.keyboard.press('l')
-    await drag(page, [440, 420], [840, 420])
-    await page.keyboard.press('Escape')
+for (const {axis, direction} of cartesian({
+    axis: ['horizontal', 'vertical'],
+    direction: ['forward', 'reverse'],
+})) {
+    test(`at 800% only the round arrow tail is clickable past the endpoint (${axis}, ${direction})`, async t => {
+        const page = await editor(t)
+        const horizontal = axis === 'horizontal'
+        const forward = direction === 'forward'
+        const point = (offset, lane) => {
+            const distance = forward ? offset : 400 - offset
+            return horizontal ? [440 + distance, 260 + lane] : [440 + lane, 160 + distance]
+        }
 
-    const [tail, line] = await sample(page, [[429, 260], [429, 420]])
-    assert.equal(tail[3], 255)
-    assert.equal(line[3], 0)
-    const selected = page.locator('.canvas-objects button[aria-pressed=true]')
-    await page.mouse.click(429, 420)
-    assert.equal(await selected.count(), 0)
-    await page.mouse.click(429, 260)
-    assert.deepEqual(await selected.allInnerTexts(), ['Arrow'])
-})
+        await setZoom(page, 800)
+        await page.keyboard.press('a')
+        await setWidth(page, 4)
+        await drag(page, point(0, 0), point(400, 0))
+        await page.keyboard.press('l')
+        await drag(page, point(0, 160), point(400, 160))
+        await page.keyboard.press('Escape')
+
+        const cap = point(-11, 0)
+        const flush = point(-11, 160)
+        const [tail, line] = await sample(page, [cap, flush])
+        assert.equal(tail[3], 255)
+        assert.equal(line[3], 0)
+        const selected = page.locator('.canvas-objects button[aria-pressed=true]')
+        await page.mouse.click(...flush)
+        assert.equal(await selected.count(), 0)
+        await page.mouse.click(...cap)
+        assert.deepEqual(await selected.allInnerTexts(), ['Arrow'])
+    })
+}
 
 test('tiny shapes with transparent strokes retain their fill on the canvas and in SVG', async t => {
     const page = await editor(t)

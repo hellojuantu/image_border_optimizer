@@ -1,6 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
+const {cartesian} = require('../test-support/cartesian.cjs')
 const {saveCanvasPng, editor, drag} = require('../test-support/editor.cjs')
 
 async function fixture(t) {
@@ -87,33 +88,41 @@ test('group flips mirror image pixels on each axis, cancel cleanly and survive u
     assert.deepEqual(await colors(page), both)
 })
 
-test('PNG and board files preserve mirrored pixels and reject invalid orientation flags', async t => {
-    const source = await fixture(t)
-    await mirror(source, [410, 330])
-    const png = async page => {
-        const file = await saveCanvasPng(page)
-        return readFile(await file.path())
-    }
+for (const {axis, invalid} of cartesian({
+    axis: [
+        {flag: 'flipX', corner: [410, 330], expected: ['green', 'red', 'yellow', 'blue']},
+        {flag: 'flipY', corner: [570, 190], expected: ['blue', 'yellow', 'red', 'green']},
+    ],
+    invalid: ['null', '"on"'],
+})) {
+    test(`PNG and board files preserve mirrored pixels and import rejects ${axis.flag}=${invalid}`, async t => {
+        const source = await fixture(t)
+        await mirror(source, axis.corner)
+        const png = async page => {
+            const file = await saveCanvasPng(page)
+            return readFile(await file.path())
+        }
 
-    const exported = await png(source)
-    assert.deepEqual(await colors(source, exported), ['green', 'red', 'yellow', 'blue'])
-    const board = await download(source, () => source.keyboard.press('Control+s'))
-    const page = await editor(t)
-    const open = buffer => page.locator('#board-upload').setInputFiles({
-        name: 'mirror.board',
-        mimeType: 'application/octet-stream',
-        buffer,
+        const exported = await png(source)
+        assert.deepEqual(await colors(source, exported), axis.expected)
+        const board = await download(source, () => source.keyboard.press('Control+s'))
+        const page = await editor(t)
+        const open = buffer => page.locator('#board-upload').setInputFiles({
+            name: 'mirror.board',
+            mimeType: 'application/octet-stream',
+            buffer,
+        })
+
+        await open(board)
+        await page.locator('.canvas-objects button').last().waitFor()
+        assert.deepEqual(await png(page), exported)
+
+        const header = board.subarray(4, 4 + board.readUInt32BE(0))
+        const flag = header.indexOf(`"${axis.flag}":true`)
+        assert.ok(flag >= 0)
+        header.write(`"${axis.flag}":${invalid}`, flag)
+        await open(board)
+        await page.getByText('Could not open this board.', {exact: false}).waitFor()
+        assert.deepEqual(await png(page), exported)
     })
-
-    await open(board)
-    await page.locator('.canvas-objects button').last().waitFor()
-    assert.deepEqual(await png(page), exported)
-
-    const header = board.subarray(4, 4 + board.readUInt32BE(0))
-    const flag = header.indexOf('"flipX":true')
-    assert.ok(flag >= 0)
-    header.write('"flipX":null', flag)
-    await open(board)
-    await page.getByText('Could not open this board.', {exact: false}).waitFor()
-    assert.deepEqual(await png(page), exported)
-})
+}

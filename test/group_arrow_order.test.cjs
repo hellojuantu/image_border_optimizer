@@ -1,11 +1,13 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
+const {cartesian} = require('../test-support/cartesian.cjs')
 const {editor, drag, boardPanel} = require('../test-support/editor.cjs')
 
-async function groupedArrow(t) {
+async function groupedArrow(t, end = 'to') {
     const page = await editor(t)
     await page.keyboard.press('a')
-    await drag(page, [400, 300], [600, 300])
+    const head = end === 'to'
+    await drag(page, [head ? 400 : 600, 300], [head ? 600 : 400, 300])
     await page.keyboard.press('d')
     await drag(page, [420, 380], [540, 500])
     await page.keyboard.press('Control+a')
@@ -53,24 +55,32 @@ test('binding outside a group previews and commits the whole group above the tar
     assert.deepEqual((await boardPanel(page)).layers, layers)
 })
 
-test('binding between sibling groups moves only the intact subgroup at their common parent', async t => {
-    const page = await groupedArrow(t)
-    await page.keyboard.press('o')
-    await drag(page, [720, 410], [840, 510])
-    await page.keyboard.press('Escape')
-    await drag(page, [660, 180], [900, 550])
-    await page.keyboard.press('Control+g')
-    await page.keyboard.press('Control+a')
-    await page.keyboard.press('Control+g')
-    await page.keyboard.press('Escape')
-    const [circle, rect, diamond, arrow] = (await boardPanel(page)).layers
-    assert.equal(rect.groupIds.length, 2)
-    assert.equal(arrow.groupIds.length, 2)
-    await page.mouse.dblclick(500, 300)
-    await page.mouse.dblclick(500, 300)
-    await drag(page, [600, 300], [780, 300])
-    const {layers} = await boardPanel(page)
-    assert.deepEqual([layers[0], layers[2], layers[3]], [diamond, circle, rect])
-    assert.deepEqual(layers[1].groupIds, arrow.groupIds)
-    assert.equal(layers[1].toBinding.nodeId, rect.nodeId)
-})
+for (const {end, binding} of cartesian({
+    end: ['to', 'from'],
+    binding: [
+        {mode: 'inside', dropX: 780, x: 0.5},
+        {mode: 'orbit', dropX: 695, x: 0},
+    ],
+})) {
+    test(`binding the ${end} endpoint in ${binding.mode} mode between sibling groups moves only the intact subgroup at their common parent`, async t => {
+        const page = await groupedArrow(t, end)
+        await page.keyboard.press('o')
+        await drag(page, [720, 410], [840, 510])
+        await page.keyboard.press('Escape')
+        await drag(page, [660, 180], [900, 550])
+        await page.keyboard.press('Control+g')
+        await page.keyboard.press('Control+a')
+        await page.keyboard.press('Control+g')
+        await page.keyboard.press('Escape')
+        const [circle, rect, diamond, arrow] = (await boardPanel(page)).layers
+        assert.equal(rect.groupIds.length, 2)
+        assert.equal(arrow.groupIds.length, 2)
+        await page.mouse.dblclick(500, 300)
+        await page.mouse.dblclick(500, 300)
+        await drag(page, [600, 300], [binding.dropX, 300])
+        const {layers} = await boardPanel(page)
+        assert.deepEqual([layers[0], layers[2], layers[3]], [diamond, circle, rect])
+        assert.deepEqual(layers[1].groupIds, arrow.groupIds)
+        assert.deepEqual(layers[1][end + 'Binding'], {nodeId: rect.nodeId, mode: binding.mode, x: binding.x, y: 0.5})
+    })
+}

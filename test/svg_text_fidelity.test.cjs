@@ -1,5 +1,6 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
+const {cartesian} = require('../test-support/cartesian.cjs')
 const {editor, choose} = require('../test-support/editor.cjs')
 
 async function comparePreviews(t, layers) {
@@ -54,14 +55,11 @@ function textLayer(text, font, textAlign = 'left') {
     return {type: 'text', x: 0, y: 0, color: '#000000', groupIds: [], text, font, textAlign}
 }
 
-for (const [text, align] of [
-    ['א\tווווו', 'left'],
-    ['א\u0001\u0001ב', 'right'],
-    ['س\vلام\rא', 'center'],
-    ['א!\t12ב\nA\t12ב', 'right'],
-    ['א!\t12\nא!\t!12A\nא!\tA12', 'left'],
-]) {
-    test('SVG preserves RTL glyph order and advances for ' + JSON.stringify(text), async t => {
+for (const {text, align} of cartesian({
+    text: ['א\tווווו', 'א\u0001\u0001ב', 'س\vلام\rא', 'א!\t12ב\nA\t12ב', 'א!\t12\nא!\t!12A\nא!\tA12'],
+    align: ['left', 'right', 'center'],
+})) {
+    test(`SVG preserves RTL glyph order and advances for ${JSON.stringify(text)} aligned ${align}`, async t => {
         const {ink, difference} = await comparePreviews(t, [textLayer(text, '96px system-ui', align)])
         assert.ok(ink > 0 && difference < ink * 0.05, 'Relative ink difference ' + difference / ink)
     })

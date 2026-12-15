@@ -1,5 +1,6 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
+const {cartesian} = require('../test-support/cartesian.cjs')
 const {editor, drag, choose} = require('../test-support/editor.cjs')
 
 async function draw(page, key, from, to) {
@@ -153,15 +154,33 @@ test('elbow and loopback shafts stay selectable and follow the nodes after a rel
     await verifyInk(page, [[600, 240]], [[500, 200]])
 })
 
-test('dashed and dotted arrows retain two full solid wings at a normal stroke width', async t => {
-    const page = await editor(t)
-    await draw(page, 'a', [350, 200], [750, 200])
-    for (const name of ['Solid', 'Dashed', 'Dotted']) {
+for (const {pattern, arrow} of cartesian({
+    pattern: ['Solid', 'Dashed', 'Dotted'],
+    arrow: [
+        {
+            length: 400,
+            from: [350, 200],
+            to: [750, 200],
+            ink: [[722, 187], [722, 212], [735, 193], [735, 206]],
+            blank: [[716, 185], [716, 215]],
+        },
+        {
+            length: 30,
+            from: [450, 210],
+            to: [480, 210],
+            ink: [[467, 203], [467, 217]],
+            blank: [[461, 201], [461, 219]],
+        },
+    ],
+})) {
+    test(`${pattern} arrows of length ${arrow.length} retain two solid wings at a normal stroke width`, async t => {
+        const page = await editor(t)
+        await draw(page, 'a', arrow.from, arrow.to)
         await page.locator('.canvas-objects button').press('Space')
-        await page.getByTitle(name, {exact: true}).click()
-        await verifyInk(page, [[722, 187], [722, 212], [735, 193], [735, 206]], [[716, 185], [716, 215]])
-    }
-})
+        await page.getByTitle(pattern, {exact: true}).click()
+        await verifyInk(page, arrow.ink, arrow.blank)
+    })
+}
 
 test('short and elbow connectors keep distinct wings without crossing the bend', async t => {
     const page = await editor(t)

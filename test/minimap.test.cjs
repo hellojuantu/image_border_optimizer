@@ -1,6 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
+const {cartesian} = require('../test-support/cartesian.cjs')
 const {saveCanvasPng, boardPanel, editor, drag, zoomAction} = require('../test-support/editor.cjs')
 
 const toggle = page => page.getByRole('button', {name: 'Minimap', exact: true})
@@ -71,30 +72,46 @@ test('the map sits above zoom, reserves space for layers and yields Escape to an
     assert.ok(await toggle(page).isHidden())
 })
 
-test('clicking distant content recenters the canvas without editing layers, exports or undo history', async t => {
-    const page = await editor(t)
-    await rectangle(page)
-    const original = await png(page)
-    await toggle(page).click()
-    const full = await viewport(page).boundingBox()
-    await page.locator('#id-canvas').dispatchEvent('wheel', {deltaX: 2200})
-    const ink = await boardInk(page)
-    assert.ok(ink)
-    const map = await page.locator('.minimap').boundingBox()
-    const away = await viewport(page).boundingBox()
-    assert.ok(away.width < full.width / 2 && ink.x + map.x < away.x)
-    await page.mouse.click(map.x + ink.x, map.y + ink.y)
-    await page.mouse.click(640, 360)
-    assert.equal(await page.locator('.canvas-objects button').getAttribute('aria-pressed'), 'true')
-    assert.equal((await boardPanel(page)).layers[0].x, 630)
-    await zoomAction(page, 'Zoom in')
-    assert.equal(await page.locator('[data-zoom-menu]').innerText(), '125%')
-    assert.ok(await viewport(page).isVisible())
-    assert.deepEqual(await png(page), original)
-    await page.keyboard.press('Control+z')
-    await page.locator('.canvas-objects button').waitFor({state: 'detached'})
-    assert.equal(await boardInk(page), null)
-})
+for (const {axis, distance} of cartesian({
+    axis: [
+        {wheel: 'deltaX', coordinate: 'x', size: 'width'},
+        {wheel: 'deltaY', coordinate: 'y', size: 'height'},
+    ],
+    distance: [2200, -2200],
+})) {
+    test(`clicking distant content after ${axis.wheel}=${distance} recenters without editing layers, exports or undo history`, async t => {
+        const page = await editor(t)
+        await rectangle(page)
+        const original = await png(page)
+        await toggle(page).click()
+        const full = await viewport(page).boundingBox()
+        await page.locator('#id-canvas').dispatchEvent('wheel', {[axis.wheel]: distance})
+        const ink = await boardInk(page)
+        assert.ok(ink)
+        const map = await page.locator('.minimap').boundingBox()
+        const away = await viewport(page).boundingBox()
+        assert.ok(away.width < full.width / 2)
+        const {coordinate, size} = axis
+        const position = ink[coordinate] + map[coordinate]
+        if (distance > 0) {
+            assert.ok(position < away[coordinate])
+        } else {
+            assert.ok(position > away[coordinate] + away[size])
+        }
+
+        await page.mouse.click(map.x + ink.x, map.y + ink.y)
+        await page.mouse.click(640, 360)
+        assert.equal(await page.locator('.canvas-objects button').getAttribute('aria-pressed'), 'true')
+        assert.equal((await boardPanel(page)).layers[0].x, 630)
+        await zoomAction(page, 'Zoom in')
+        assert.equal(await page.locator('[data-zoom-menu]').innerText(), '125%')
+        assert.ok(await viewport(page).isVisible())
+        assert.deepEqual(await png(page), original)
+        await page.keyboard.press('Control+z')
+        await page.locator('.canvas-objects button').waitFor({state: 'detached'})
+        assert.equal(await boardInk(page), null)
+    })
+}
 
 test('dragging the viewport tracks pointer movement and idle hover leaves the overview alone', async t => {
     const page = await editor(t)

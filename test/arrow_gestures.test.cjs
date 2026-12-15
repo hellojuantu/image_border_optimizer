@@ -1,5 +1,6 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
+const {cartesian} = require('../test-support/cartesian.cjs')
 const {editor, drag} = require('../test-support/editor.cjs')
 
 async function diagram(t) {
@@ -30,10 +31,16 @@ async function hasInk(page, x) {
     }, x)
 }
 
-for (const action of ['Escape', 'pointercancel', 'lostpointercapture']) {
-    test(action + ' discards a new connector without adding an undo step', async t => {
+for (const {action, source} of cartesian({
+    action: ['Escape', 'pointercancel', 'lostpointercapture'],
+    source: [
+        {name: 'bound', creationX: 350, rebindX: 405},
+        {name: 'free', creationX: 450, rebindX: 450},
+    ],
+})) {
+    test(`${action} discards a new connector with a ${source.name} start without adding an undo step`, async t => {
         const page = await diagram(t)
-        await page.mouse.move(350, 200)
+        await page.mouse.move(source.creationX, 200)
         await page.mouse.down()
         await page.mouse.move(750, 200, {steps: 4})
         assert.ok(await hasInk(page, 550))
@@ -44,9 +51,9 @@ for (const action of ['Escape', 'pointercancel', 'lostpointercapture']) {
         assert.deepEqual(await page.locator('.canvas-objects button').allInnerTexts(), ['Rectangle'])
     })
 
-    test(action + ' restores a dragged arrow endpoint and its binding', async t => {
+    test(`${action} restores a dragged endpoint and its binding with a ${source.name} start`, async t => {
         const page = await diagram(t)
-        await drag(page, [405, 200], [695, 200])
+        await drag(page, [source.rebindX, 200], [695, 200])
         await page.mouse.move(694, 200)
         await page.mouse.down()
         await page.mouse.move(560, 330, {steps: 4})

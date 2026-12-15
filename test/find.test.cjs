@@ -1,6 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
+const {cartesian} = require('../test-support/cartesian.cjs')
 const {editor, drag, command} = require('../test-support/editor.cjs')
 
 async function label(page, tool, text) {
@@ -211,12 +212,15 @@ test('board shortcuts save and export while navigating search results', async t 
     assert.ok(await input.evaluate(node => node === document.activeElement))
 })
 
-test('find keeps the input, count and navigation inside the magnified viewport', async t => {
-    const page = await editor(t)
-    await label(page, 't', 'hello')
-    const session = await page.context().newCDPSession(page)
-    for (const [width, height, pageScaleFactor] of [[1280, 720, 2], [390, 720, 3]]) {
-        await page.setViewportSize({width, height})
+for (const {width, pageScaleFactor} of cartesian({
+    width: [1280, 390],
+    pageScaleFactor: [2, 3],
+})) {
+    test(`find keeps the input, count and navigation inside a ${width}px viewport at ${pageScaleFactor}×`, async t => {
+        const page = await editor(t)
+        await label(page, 't', 'hello')
+        const session = await page.context().newCDPSession(page)
+        await page.setViewportSize({width, height: 720})
         await session.send('Emulation.setPageScaleFactor', {pageScaleFactor})
         await page.keyboard.press('Control+f')
         await page.getByRole('searchbox').fill('hello')
@@ -232,8 +236,8 @@ test('find keeps the input, count and navigation inside the magnified viewport',
         })
 
         await page.keyboard.press('Escape')
-    }
-})
+    })
+}
 
 async function waitForVisibleText(page) {
     await page.waitForFunction(() => {

@@ -1,6 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
+const {cartesian} = require('../test-support/cartesian.cjs')
 const {saveCanvasPng, boardPanel, editor, confirmOpenBoard, command, setGrid, drag} = require('../test-support/editor.cjs')
 
 async function download(page, action) {
@@ -150,8 +151,14 @@ test('a labeled line survives opening, saving and reopening a board', async t =>
     assert.deepEqual((await boardPanel(target)).layers, [line])
 })
 
-for (const source of ['board', 'draft']) {
-    test('a ' + source + ' with mixed-case hex colors selects one palette shade across layers', async t => {
+for (const {source, stroke} of cartesian({
+    source: ['board', 'draft'],
+    stroke: [
+        {family: 'Blue', color: '#1971C2'},
+        {family: 'Green', color: '#2F9E44'},
+    ],
+})) {
+    test(`a ${source} with mixed-case hex colors selects one ${stroke.family} palette shade across layers`, async t => {
         const page = await editor(t)
         const rect = {
             type: 'rect',
@@ -163,7 +170,7 @@ for (const source of ['board', 'draft']) {
             border: 2,
             pattern: 'Solid',
             opacity: 100,
-            color: '#1971C2',
+            color: stroke.color,
             fill: '#A5d8FF',
             label: {text: 'Note', font: '20px Arial', color: '#AbCdEf'},
         }
@@ -171,7 +178,10 @@ for (const source of ['board', 'draft']) {
         const panel = {
             name: 'Colors.png',
             paper: {color: '#FFFFFF', grid: false},
-            layers: [{...rect, nodeId: 'a'}, {...rect, nodeId: 'b', x: 620, color: '#1971c2', fill: '#a5d8ff'}],
+            layers: [
+                {...rect, nodeId: 'a'},
+                {...rect, nodeId: 'b', x: 620, color: stroke.color.toLowerCase(), fill: '#a5d8ff'},
+            ],
         }
 
         if (source === 'board') {
@@ -202,12 +212,12 @@ for (const source of ['board', 'draft']) {
         const objects = page.locator('.canvas-objects button')
         await objects.first().press('Space')
         await button('Stroke color').click()
-        assert.equal(await button('Blue color').getAttribute('aria-pressed'), 'true')
+        assert.equal(await button(stroke.family + ' color').getAttribute('aria-pressed'), 'true')
         assert.equal(await button('Shade 5').getAttribute('aria-pressed'), 'true')
         await page.keyboard.press('Escape')
         await objects.last().press('Shift+Space')
         assert.equal(await page.locator('.canvas-objects button[aria-pressed=true]').count(), 2)
-        assert.equal(await button('Blue').getAttribute('aria-pressed'), 'true')
+        assert.equal(await button(stroke.family).getAttribute('aria-pressed'), 'true')
         assert.equal(await button('Fill Sky').getAttribute('aria-pressed'), 'true')
         const saved = await boardPanel(page)
         assert.equal(saved.paper.color, '#ffffff')

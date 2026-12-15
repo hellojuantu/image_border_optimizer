@@ -1,6 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
+const {cartesian} = require('../test-support/cartesian.cjs')
 const {editor, drag, mouseInput} = require('../test-support/editor.cjs')
 
 async function fixture(t) {
@@ -73,20 +74,26 @@ test('several crop drags commit as one edit and re-opening can recover the entir
     assert.deepEqual(await layer(page), initial)
 })
 
-for (const moves of [[], [545]]) {
-    test(`the right crop edge follows release after ${moves.length ? 'one move' : 'no moves'}`, async t => {
+for (const {edge, moves} of cartesian({
+    edge: [
+        {name: 'right', start: [560, 260], move: [545, 260], expected: {w: 60, crop: {x: 0, y: 0, w: .5, h: 1}}},
+        {name: 'top', start: [500, 220], move: [500, 230], expected: {y: 260, h: 40, crop: {x: 0, y: .5, w: 1, h: .5}}},
+    ],
+    moves: [0, 1],
+})) {
+    test(`the ${edge.name} crop edge follows release after ${moves ? 'one move' : 'no moves'}`, async t => {
         const page = await fixture(t)
         const initial = await layer(page)
         await page.keyboard.press('Enter')
         const send = await mouseInput(page)
-        await send('mousePressed', 560, 260)
-        for (const x of moves) {
-            await send('mouseMoved', x, 260)
+        await send('mousePressed', ...edge.start)
+        if (moves) {
+            await send('mouseMoved', ...edge.move)
         }
 
         await send('mouseReleased', 500, 260)
         await page.keyboard.press('Enter')
-        assert.deepEqual(await layer(page), {...initial, w: 60, crop: {x: 0, y: 0, w: .5, h: 1}})
+        assert.deepEqual(await layer(page), {...initial, ...edge.expected})
         await page.keyboard.press('Control+z')
         assert.deepEqual(await layer(page), initial)
     })

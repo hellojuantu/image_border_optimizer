@@ -1,5 +1,6 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
+const {cartesian} = require('../test-support/cartesian.cjs')
 const {boardPanel, editor, openEmptyBoard, command, drag} = require('../test-support/editor.cjs')
 
 async function clipboard(page, type, text) {
@@ -160,29 +161,48 @@ test('context paste uses the plain text of copied layers from another tab', asyn
     assert.deepEqual(await layer.allInnerTexts(), ['Roadmap'])
 })
 
-test('only canvas Paste falls back to text when the advertised image is unavailable', async t => {
-    const page = await editor(t, () => {
-        navigator.clipboard.read = async () => [{
-            types: ['image/png', 'text/plain'],
-            async getType(type) {
-                if (type === 'image/png') {
-                    throw new DOMException('Unavailable', 'NotFoundError')
-                }
+for (const {image, layers} of cartesian({
+    image: ['unavailable', 'absent'],
+    layers: ['absent', 'unavailable'],
+})) {
+    test(`only canvas Paste falls back to text with image ${image} and layers ${layers}`, async t => {
+        const page = await editor(t)
+        const types = []
+        if (image === 'unavailable') {
+            types.push('image/png')
+        }
 
-                return new Blob(['Roadmap'], {type})
-            },
-        }]
+        if (layers === 'unavailable') {
+            types.push('application/x-inktack')
+        }
+
+        await page.evaluate(types => {
+            window.readTypes = []
+            navigator.clipboard.read = async () => [{
+                types: [...types, 'text/plain'],
+                async getType(type) {
+                    window.readTypes.push(type)
+                    if (type !== 'text/plain') {
+                        throw new DOMException('Unavailable', 'NotFoundError')
+                    }
+
+                    return new Blob(['Roadmap'], {type})
+                },
+            }]
+        }, types)
+
+        const rows = page.locator('.canvas-objects button')
+        await command(page, 'Paste image')
+        await page.getByText('The clipboard contains no images.').waitFor()
+        assert.equal(await rows.count(), 0)
+        assert.deepEqual(await page.evaluate(() => window.readTypes.splice(0)), types.filter(type => type === 'image/png'))
+
+        await page.locator('#id-canvas').click({position: {x: 350, y: 180}, button: 'right'})
+        await page.getByRole('menuitem', {name: 'Paste', exact: true}).click()
+        await rows.first().waitFor()
+        assert.deepEqual(await page.evaluate(() => window.readTypes), [...types, 'text/plain'])
+        assert.deepEqual(await rows.allInnerTexts(), ['Roadmap'])
+        await page.keyboard.press('Enter')
+        assert.equal(await page.locator('#id-text').innerText(), 'Roadmap')
     })
-
-    const rows = page.locator('.canvas-objects button')
-    await command(page, 'Paste image')
-    await page.getByText('The clipboard contains no images.').waitFor()
-    assert.equal(await rows.count(), 0)
-
-    await page.locator('#id-canvas').click({position: {x: 350, y: 180}, button: 'right'})
-    await page.getByRole('menuitem', {name: 'Paste', exact: true}).click()
-    await rows.first().waitFor()
-    assert.deepEqual(await rows.allInnerTexts(), ['Roadmap'])
-    await page.keyboard.press('Enter')
-    assert.equal(await page.locator('#id-text').innerText(), 'Roadmap')
-})
+}

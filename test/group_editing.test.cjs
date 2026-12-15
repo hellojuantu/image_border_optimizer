@@ -1,6 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
+const {cartesian} = require('../test-support/cartesian.cjs')
 const {editor, drag} = require('../test-support/editor.cjs')
 
 const selected = page => page.locator('.canvas-objects button[aria-pressed=true]').count()
@@ -63,9 +64,13 @@ test('group editing permits sibling selection and deletes only the chosen member
     assert.equal(await selected(page), 2)
 })
 
-for (const key of ['Control', 'Meta']) {
-    test(key + '-click through a locked layer selects and deletes only the covered group member', async t => {
-        const page = await group(t)
+for (const {key, nested} of cartesian({
+    key: ['Control', 'Meta'],
+    nested: [false, true],
+})) {
+    test(`${key}-click through a locked layer deletes only the covered group member with nested=${nested}`, async t => {
+        const page = await group(t, nested)
+        const remaining = nested ? [370, 680, 500] : [370, 500]
         await page.keyboard.press('o')
         await drag(page, [370, 170], [470, 270])
         await page.getByRole('button', {name: 'Fill Sky'}).click()
@@ -74,9 +79,9 @@ for (const key of ['Control', 'Meta']) {
         await page.locator('#id-canvas').click({position: {x: 420, y: 220}, modifiers: [key]})
         assert.equal(await selected(page), 1)
         await page.keyboard.press('Delete')
-        assert.deepEqual((await layers(page)).map(shape => shape.x), [370, 500])
+        assert.deepEqual((await layers(page)).map(shape => shape.x), remaining)
         await page.keyboard.press('Control+z')
-        assert.deepEqual((await layers(page)).map(shape => shape.x), [370, 500, 320])
+        assert.deepEqual((await layers(page)).map(shape => shape.x), [...remaining, 320])
     })
 }
 

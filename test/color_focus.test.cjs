@@ -253,8 +253,8 @@ for (const colorScheme of ['light', 'dark']) {
     })
 }
 
-for (const interruption of ['blur', 'resize']) {
-    test(interruption + ' during paper sampling discards the pending HEX without adding history', async t => {
+for (const {interruption, button} of cartesian({interruption: ['blur', 'resize'], button: ['left', 'right']})) {
+    test(`${interruption} during ${button}-button paper sampling discards the pending HEX without adding history`, async t => {
         const page = await editor(t)
         await page.keyboard.press('r')
         await drag(page, [310, 150], [490, 240])
@@ -264,7 +264,7 @@ for (const interruption of ['blur', 'resize']) {
         await page.getByLabel('Hex color').fill('abcdef')
         await page.getByRole('button', {name: 'Pick color from canvas'}).click()
         await page.mouse.move(720, 350)
-        await page.mouse.down({button: 'right'})
+        await page.mouse.down({button})
         if (interruption === 'resize') {
             await page.setViewportSize({width: 1260, height: 712})
         } else {
@@ -272,7 +272,7 @@ for (const interruption of ['blur', 'resize']) {
         }
 
         await page.locator('.eye-dropper').waitFor({state: 'detached'})
-        await page.mouse.up({button: 'right'})
+        await page.mouse.up({button})
         assert.ok(await paper.isHidden())
         assert.equal(await paper.getAttribute('value'), '#ffffff')
         await page.keyboard.press('Control+z')

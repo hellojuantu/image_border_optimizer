@@ -1,10 +1,14 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
+const {cartesian} = require('../test-support/cartesian.cjs')
 const {editor} = require('../test-support/editor.cjs')
 
-test('empty space around floating controls remains drawable on narrow and wide boards', async t => {
-    const page = await editor(t)
-    for (const [width, height] of [[701, 450], [1470, 830]]) {
+for (const {width, height} of cartesian({
+    width: [701, 1470],
+    height: [450, 830],
+})) {
+    test(`empty space around floating controls remains drawable at ${width} × ${height}`, async t => {
+        const page = await editor(t)
         await page.setViewportSize({width, height})
         await page.waitForFunction(() => {
             const canvas = document.getElementById('id-canvas')
@@ -18,8 +22,8 @@ test('empty space around floating controls remains drawable on narrow and wide b
         })
 
         assert.deepEqual(blocked, [])
-    }
-})
+    })
+}
 
 test('a rectangle crossing the inspector edge renders and can be selected below it', async t => {
     const page = await editor(t)

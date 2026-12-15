@@ -1,5 +1,6 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
+const {cartesian} = require('../test-support/cartesian.cjs')
 const {boardPanel, editor, drag, mouseInput} = require('../test-support/editor.cjs')
 
 const pressed = async (page, tool) => {
@@ -92,21 +93,25 @@ test('capture loss on release over Properties preserves canvas coordinates', asy
     assert.deepEqual([rect.x, rect.y, rect.w, rect.h], [340, 200, 760, 50])
 })
 
-test('crossing the starting axis keeps the last nonempty box preview', async t => {
-    const page = await editor(t)
-    for (const key of ['r', 'd', 'o']) {
+for (const {key, axis} of cartesian({
+    key: ['r', 'd', 'o'],
+    axis: ['horizontal', 'vertical'],
+})) {
+    test(`returning to the starting ${axis} axis keeps the last nonempty box preview for ${key}`, async t => {
+        const page = await editor(t)
         await page.keyboard.press(key)
         await page.mouse.move(340, 200)
         await page.mouse.down()
         await page.mouse.move(450, 295)
-        await page.mouse.move(530, 200)
+        const [x, y] = axis === 'horizontal' ? [530, 200] : [340, 355]
+        await page.mouse.move(x, y)
         await page.mouse.up()
         await pressed(page, 'Select')
         const [box] = (await boardPanel(page)).layers
         assert.deepEqual([box.x, box.y, box.w, box.h], [340, 200, 110, 95])
         await page.keyboard.press('Delete')
-    }
-})
+    })
+}
 
 test('a wider release cannot collapse a rectangle preview to one pixel high', async t => {
     const page = await editor(t)

@@ -1,6 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
+const {cartesian} = require('../test-support/cartesian.cjs')
 const {editor} = require('../test-support/editor.cjs')
 
 async function insert(page, names) {
@@ -34,30 +35,36 @@ test('image actions use the same stacking order as the layer list', async t => {
     assert.ok(await action('Bring to front').isEnabled())
 })
 
-test('rounded edges, opacity and a web link follow a duplicated image', async t => {
-    const page = await editor(t)
-    const action = await insert(page, ['tile.png'])
-    await action('Round').click()
-    const slider = page.getByRole('slider', {name: 'Opacity'})
-    await slider.focus()
-    assert.equal(await slider.evaluate(input => getComputedStyle(input).backgroundColor), 'rgba(0, 0, 0, 0)')
-    await slider.fill('50')
-    await action('Add link').click()
-    const url = page.getByRole('textbox', {name: 'URL'})
-    await url.fill('https://example.org/notes')
-    await page.getByRole('dialog').getByRole('button', {name: 'Save'}).click()
-    await action('Duplicate').click()
-    const href = page.getByRole('link', {name: 'Open link'})
-    assert.equal(await href.getAttribute('href'), 'https://example.org/notes')
-    assert.equal(await action('Round').getAttribute('aria-pressed'), 'true')
-    assert.equal(await page.getByRole('slider', {name: 'Opacity'}).inputValue(), '50')
-    await action('Remove link').click()
-    await action('Sharp').click()
-    await action('Delete').click()
-    await page.locator('.canvas-objects button').press('Space')
-    assert.equal(await href.getAttribute('href'), 'https://example.org/notes')
-    assert.equal(await action('Round').getAttribute('aria-pressed'), 'true')
-})
+for (const {edges, opacity} of cartesian({
+    edges: ['Round', 'Sharp'],
+    opacity: ['50', '0'],
+})) {
+    test(`${edges} edges, ${opacity}% opacity and a web link follow a duplicated image`, async t => {
+        const page = await editor(t)
+        const action = await insert(page, ['tile.png'])
+        await action(edges).click()
+        const slider = page.getByRole('slider', {name: 'Opacity'})
+        await slider.focus()
+        assert.equal(await slider.evaluate(input => getComputedStyle(input).backgroundColor), 'rgba(0, 0, 0, 0)')
+        await slider.fill(opacity)
+        await action('Add link').click()
+        const url = page.getByRole('textbox', {name: 'URL'})
+        await url.fill('https://example.org/notes')
+        await page.getByRole('dialog').getByRole('button', {name: 'Save'}).click()
+        await action('Duplicate').click()
+        const href = page.getByRole('link', {name: 'Open link'})
+        assert.equal(await href.getAttribute('href'), 'https://example.org/notes')
+        assert.equal(await action(edges).getAttribute('aria-pressed'), 'true')
+        assert.equal(await slider.inputValue(), opacity)
+        await action('Remove link').click()
+        const rounded = edges === 'Round'
+        await action(rounded ? 'Sharp' : 'Round').click()
+        await action('Delete').click()
+        await page.locator('.canvas-objects button').press('Space')
+        assert.equal(await href.getAttribute('href'), 'https://example.org/notes')
+        assert.equal(await action(edges).getAttribute('aria-pressed'), 'true')
+    })
+}
 
 async function insertScreenshot(page, width, height) {
     const buffer = Buffer.from(await page.evaluate(async ([w, h]) => {

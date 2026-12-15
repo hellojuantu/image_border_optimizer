@@ -2,6 +2,7 @@ const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const path = require('node:path')
 const {readFile} = require('node:fs/promises')
+const {cartesian} = require('../test-support/cartesian.cjs')
 const {editor, drag, getBrowser} = require('../test-support/editor.cjs')
 
 const welcome = page => page.locator('[aria-label="Getting started"]')
@@ -154,10 +155,18 @@ test('an empty board keeps its guide through menus, blank clicks and cancelled a
     await checkEmpty()
 })
 
-for (const tool of ['Rectangle', 'Text']) {
-    test(`Escape during the first ${tool} drag restores the guide without an edit`, async t => {
+for (const {tool, source} of cartesian({
+    tool: [{name: 'Rectangle', key: 'r'}, {name: 'Text', key: 't'}],
+    source: ['toolbar', 'shortcut'],
+})) {
+    test(`Escape during the first ${tool.name} drag via ${source} restores the guide without an edit`, async t => {
         const page = await starter(t)
-        await page.getByTitle(tool, {exact: true}).click()
+        if (source === 'toolbar') {
+            await page.getByTitle(tool.name, {exact: true}).click()
+        } else {
+            await page.keyboard.press(tool.key)
+        }
+
         await page.mouse.move(340, 160)
         await page.mouse.down()
         await page.mouse.move(440, 250)

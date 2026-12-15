@@ -1,5 +1,6 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
+const {cartesian} = require('../test-support/cartesian.cjs')
 const {boardPanel, editor, drag} = require('../test-support/editor.cjs')
 
 async function pauseDrag(page, from, to) {
@@ -26,15 +27,25 @@ test('pressing Shift after the last move previews and saves a square', async t =
     assert.deepEqual([rect.w, rect.h], [200, 200])
 })
 
-test('Shift uses the latest pointer even when a horizontal drag had no box preview', async t => {
-    const page = await editor(t)
-    await page.keyboard.press('r')
-    await pauseDrag(page, [350, 200], [550, 200])
-    await page.keyboard.press('Shift')
-    await page.mouse.up()
-    const [rect] = (await boardPanel(page)).layers
-    assert.deepEqual([rect.w, rect.h], [200, 200])
-})
+for (const {axis, direction} of cartesian({
+    axis: ['horizontal', 'vertical'],
+    direction: ['forward', 'reverse'],
+})) {
+    test(`Shift uses the latest pointer after a ${direction} ${axis} drag with no box preview`, async t => {
+        const page = await editor(t)
+        await page.keyboard.press('r')
+        const origin = [350, 200]
+        const horizontal = axis === 'horizontal'
+        const end = horizontal ? [550, 200] : [350, 400]
+        const forward = direction === 'forward'
+        const [from, to] = forward ? [origin, end] : [end, origin]
+        await pauseDrag(page, from, to)
+        await page.keyboard.press('Shift')
+        await page.mouse.up()
+        const [rect] = (await boardPanel(page)).layers
+        assert.deepEqual([rect.x, rect.y, rect.w, rect.h], [350, 200, 200, 200])
+    })
+}
 
 test('pressing Shift on a stationary rotation handle snaps the angle in the same undo step', async t => {
     const page = await editor(t)

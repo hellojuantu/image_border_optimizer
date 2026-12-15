@@ -1,5 +1,6 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
+const {cartesian} = require('../test-support/cartesian.cjs')
 const {boardPanel, command, editor, drag, setGrid, zoomAction, zoomPercent} = require('../test-support/editor.cjs')
 
 test('clearing an example allows undo and reloading the empty canvas restores the example', async t => {
@@ -32,24 +33,40 @@ test('clearing an example allows undo and reloading the empty canvas restores th
     assert.equal(await layers.count(), original.length - 1)
 })
 
-test('browsing examples and closing with Escape preserves the active demo and undo', async t => {
-    const page = await editor(t)
-    await page.goto('https://editor.test/?demo=release')
-    await page.locator('.canvas-objects button[aria-pressed=true]').waitFor()
-    await page.keyboard.press('Delete')
-    const layers = page.locator('.canvas-objects button')
-    await layers.nth(7).waitFor({state: 'detached'})
-    await page.getByRole('button', {name: 'Main menu'}).click()
-    await page.getByRole('link', {name: 'Examples', exact: true}).click()
-    const gallery = page.getByRole('dialog', {name: 'Examples'})
-    await gallery.waitFor()
-    await page.keyboard.press('Escape')
-    await gallery.waitFor({state: 'detached'})
-    assert.equal(page.url(), 'https://editor.test/?demo=release')
-    assert.equal(await layers.count(), 7)
-    await page.getByRole('button', {name: 'Undo'}).click()
-    assert.equal(await layers.count(), 8)
-})
+for (const {section, dismiss} of cartesian({
+    section: ['All', 'Design'],
+    dismiss: ['Escape', 'Close'],
+})) {
+    test(`closing the ${section} examples with ${dismiss} preserves the active demo and undo`, async t => {
+        const page = await editor(t)
+        await page.goto('https://editor.test/?demo=release')
+        await page.locator('.canvas-objects button[aria-pressed=true]').waitFor()
+        await page.keyboard.press('Delete')
+        const layers = page.locator('.canvas-objects button')
+        await layers.nth(7).waitFor({state: 'detached'})
+        await page.getByRole('button', {name: 'Main menu'}).click()
+        await page.getByRole('link', {name: 'Examples', exact: true}).click()
+        const gallery = page.getByRole('dialog', {name: 'Examples'})
+        await gallery.waitFor()
+        if (section !== 'All') {
+            await gallery.getByRole('button', {name: section}).click()
+        }
+
+        const release = gallery.getByRole('link', {name: 'Release flow'})
+        assert.equal(await release.isVisible(), section === 'All')
+        if (dismiss === 'Escape') {
+            await page.keyboard.press('Escape')
+        } else {
+            await gallery.getByRole('button', {name: 'Close'}).click()
+        }
+
+        await gallery.waitFor({state: 'detached'})
+        assert.equal(page.url(), 'https://editor.test/?demo=release')
+        assert.equal(await layers.count(), 7)
+        await page.getByRole('button', {name: 'Undo'}).click()
+        assert.equal(await layers.count(), 8)
+    })
+}
 
 test('gallery previews fit on a phone, survive filtering and disconnect on close', async t => {
     const page = await editor(t, () => {

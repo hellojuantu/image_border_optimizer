@@ -1,6 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
+const {cartesian} = require('../test-support/cartesian.cjs')
 const {editor} = require('../test-support/editor.cjs')
 
 async function frame(page) {
@@ -53,34 +54,39 @@ test('pen previews extend each quadratic once and match a full redraw through th
     await page.mouse.up()
 })
 
-test('panning skips offscreen image draws and returns to identical pixels', async t => {
-    const page = await editor(t)
-    await page.locator('#layer-upload').setInputFiles('test/fixtures/tile.png')
-    await page.locator('.canvas-objects button').waitFor()
-    await page.keyboard.press('Escape')
-    await frame(page)
-    const canvas = page.locator('#id-canvas')
-    const original = await canvas.evaluate(canvas => {
-        const context = canvas.getContext('2d')
-        const drawImage = context.drawImage.bind(context)
-        window.draws = 0
-        context.drawImage = (...args) => {
-            ++window.draws
-            drawImage(...args)
-        }
+for (const {axis, distance} of cartesian({
+    axis: ['deltaX', 'deltaY'],
+    distance: [5000, -5000],
+})) {
+    test(`panning ${axis} by ${distance} skips offscreen image draws and returns to identical pixels`, async t => {
+        const page = await editor(t)
+        await page.locator('#layer-upload').setInputFiles('test/fixtures/tile.png')
+        await page.locator('.canvas-objects button').waitFor()
+        await page.keyboard.press('Escape')
+        await frame(page)
+        const canvas = page.locator('#id-canvas')
+        const original = await canvas.evaluate(canvas => {
+            const context = canvas.getContext('2d')
+            const drawImage = context.drawImage.bind(context)
+            window.draws = 0
+            context.drawImage = (...args) => {
+                ++window.draws
+                drawImage(...args)
+            }
 
-        return canvas.toDataURL()
+            return canvas.toDataURL()
+        })
+
+        await canvas.dispatchEvent('wheel', {[axis]: distance})
+        await frame(page)
+        assert.equal(await page.evaluate(() => window.draws), 0)
+        assert.notEqual(await canvas.evaluate(canvas => canvas.toDataURL()), original)
+        await canvas.dispatchEvent('wheel', {[axis]: -distance})
+        await frame(page)
+        assert.ok(await page.evaluate(() => window.draws) > 0)
+        assert.equal(await canvas.evaluate(canvas => canvas.toDataURL()), original)
     })
-
-    await canvas.dispatchEvent('wheel', {deltaX: 5000})
-    await frame(page)
-    assert.equal(await page.evaluate(() => window.draws), 0)
-    assert.notEqual(await canvas.evaluate(canvas => canvas.toDataURL()), original)
-    await canvas.dispatchEvent('wheel', {deltaX: -5000})
-    await frame(page)
-    assert.ok(await page.evaluate(() => window.draws) > 0)
-    assert.equal(await canvas.evaluate(canvas => canvas.toDataURL()), original)
-})
+}
 
 test('pen ink from imported vertices outside nominal frame stays visible and selectable', async t => {
     const page = await editor(t)

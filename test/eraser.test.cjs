@@ -1,5 +1,6 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
+const {cartesian} = require('../test-support/cartesian.cjs')
 const {setWidth, editor, drag, mouseInput} = require('../test-support/editor.cjs')
 
 async function board(t) {
@@ -105,14 +106,24 @@ test('hollow shapes survive interior passes and preserve opacity after a cancell
     assert.equal(await alpha(page, 340, 200), normal)
 })
 
-test('eraser includes the sweep between the last move and release', async t => {
-    const page = await board(t)
-    const send = await mouseInput(page)
-    await send('mousePressed', 320, 240)
-    await send('mouseMoved', 440, 240)
-    await send('mouseReleased', 590, 240)
-    const rows = page.locator('.canvas-objects button')
-    await rows.first().waitFor({state: 'detached'})
-    await page.keyboard.press('Control+z')
-    assert.equal(await rows.count(), 2)
-})
+for (const {direction, move} of cartesian({
+    direction: ['right', 'left'],
+    move: ['partial', 'none'],
+})) {
+    test(`eraser sweeps ${direction} through release with move=${move}`, async t => {
+        const page = await board(t)
+        const send = await mouseInput(page)
+        const right = direction === 'right'
+        const [start, end] = right ? [320, 590] : [590, 320]
+        await send('mousePressed', start, 240)
+        if (move === 'partial') {
+            await send('mouseMoved', 440, 240)
+        }
+
+        await send('mouseReleased', end, 240)
+        const rows = page.locator('.canvas-objects button')
+        await rows.first().waitFor({state: 'detached'})
+        await page.keyboard.press('Control+z')
+        assert.equal(await rows.count(), 2)
+    })
+}

@@ -1,6 +1,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
+const {cartesian} = require('../test-support/cartesian.cjs')
 const {editor, drag} = require('../test-support/editor.cjs')
 
 async function imageBoard(t, opacity, {sizePx = 160, ...frame} = {}) {
@@ -111,15 +112,19 @@ async function savedPixels(page, format, points, scale = 1) {
     }, {src: 'data:' + mime + ';base64,' + bytes.toString('base64'), points})
 }
 
-for (const rounded of [false, true]) {
-    test(`transparent borders clip all four edges of mirrored crops in PNG and SVG (rounded=${rounded})`, async t => {
-        const page = await imageBoard(t, 100, {color: 'transparent', border: 4, rounded})
+for (const {rounded, flipX} of cartesian({rounded: [false, true], flipX: [true, false]})) {
+    test(`transparent borders clip all four crop edges in PNG and SVG (rounded=${rounded}, flipX=${flipX})`, async t => {
+        const page = await imageBoard(t, 100, {color: 'transparent', border: 4, rounded, flipX})
         const points = [[23, 40], [136, 40], [40, 23], [40, 96], [24, 40], [135, 40], [40, 24], [40, 95], [25, 25]]
         const white = [255, 255, 255, 255]
+        const blue = [0, 0, 255, 255]
+        const left = flipX ? white : blue
+        const right = flipX ? blue : white
+        const bottom = flipX ? [0, 255, 0, 255] : [255, 0, 0, 255]
         const clear = [0, 0, 0, 0]
         const png = await savedPixels(page, 'PNG', points)
         assert.deepEqual(png, [
-            clear, clear, clear, clear, white, [0, 0, 255, 255], white, [0, 255, 0, 255], rounded ? clear : white,
+            clear, clear, clear, clear, left, right, left, bottom, rounded ? clear : left,
         ])
 
         assert.deepEqual(await savedPixels(page, 'SVG', points), png)

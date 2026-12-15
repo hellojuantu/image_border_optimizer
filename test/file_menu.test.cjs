@@ -1,5 +1,6 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
+const {cartesian} = require('../test-support/cartesian.cjs')
 const {editor, command} = require('../test-support/editor.cjs')
 
 test('the file popup supports arrows, Tab and Escape without changing the tool', async t => {
@@ -139,8 +140,11 @@ for (const mac of [false, true]) {
     })
 }
 
-for (const focus of ['command', 'theme radio']) {
-    test('Find from a menu ' + focus + ' includes the pending canvas text', async t => {
+for (const {focus, shortcut} of cartesian({
+    focus: ['command', 'theme radio'],
+    shortcut: ['Control+f', 'Meta+f'],
+})) {
+    test(`${shortcut} from a menu ${focus} finds the pending canvas text`, async t => {
         const page = await editor(t)
         await page.keyboard.press('t')
         await page.mouse.click(400, 300)
@@ -151,7 +155,7 @@ for (const focus of ['command', 'theme radio']) {
             await page.getByRole('radio', {name: 'Dark', exact: true}).focus()
         }
 
-        await page.keyboard.press(focus === 'command' ? 'Control+f' : 'Meta+f')
+        await page.keyboard.press(shortcut)
         assert.equal(await menu.getAttribute('aria-expanded'), 'false')
         const input = page.getByRole('searchbox')
         await input.waitFor({timeout: 1500})

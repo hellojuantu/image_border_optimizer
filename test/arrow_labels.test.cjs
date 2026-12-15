@@ -1,6 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
+const {cartesian} = require('../test-support/cartesian.cjs')
 const {saveCanvasPng, editor, drag} = require('../test-support/editor.cjs')
 
 async function arrow(page, from, to) {
@@ -61,9 +62,21 @@ test('short vertical arrows keep their labels beside the shaft', async t => {
     assert.equal(await page.locator('.canvas-objects button').getAttribute('aria-pressed'), 'true')
 })
 
-test('a longer arrow keeps the label centered on its shaft', async t => {
-    const page = await editor(t)
-    await arrow(page, [400, 300], [700, 300])
-    const {x, y} = await label(page)
-    assert.ok(Math.abs(x - 550) < 1 && Math.abs(y - 300) < 1)
-})
+for (const {axis, direction} of cartesian({
+    axis: [
+        {name: 'horizontal', end: [700, 300], center: [550, 300]},
+        {name: 'vertical', end: [400, 600], center: [400, 450]},
+    ],
+    direction: ['forward', 'reverse'],
+})) {
+    test(`a long ${axis.name} arrow drawn in the ${direction} direction keeps the label centered on its shaft`, async t => {
+        const page = await editor(t)
+        const start = [400, 300]
+        const {end, center: [cx, cy]} = axis
+        const forward = direction === 'forward'
+        const [from, to] = forward ? [start, end] : [end, start]
+        await arrow(page, from, to)
+        const {x, y} = await label(page)
+        assert.ok(Math.abs(x - cx) < 1 && Math.abs(y - cy) < 1)
+    })
+}

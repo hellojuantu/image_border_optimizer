@@ -1,6 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const path = require('node:path')
+const {cartesian} = require('../test-support/cartesian.cjs')
 const {boardPanel, zoomPercent, getBrowser} = require('../test-support/editor.cjs')
 
 async function touchscreen(t, mobile = false) {
@@ -150,20 +151,25 @@ test('rotating a phone after pinching preserves the center of the drawing', asyn
     assert.equal(await zoomPercent(page), '200')
 })
 
-test('touch contacts do not interrupt a stylus drawing or change its viewport', async t => {
-    const {pen, page, touch, rows} = await touchscreen(t)
-    await page.keyboard.press('p')
-    await pen('mousePressed', 440, 180)
-    await pen('mouseMoved', 440, 215)
-    await touch('Start', [500, 240], [700, 240])
-    await touch('Move', [450, 290], [850, 290])
-    await touch('End')
-    await pen('mouseMoved', 440, 300)
-    await pen('mouseReleased', 440, 300)
-    assert.equal(await zoomPercent(page), '100')
-    assert.deepEqual(await rows.allInnerTexts(), ['Pen stroke'])
-    await waitForInk(page, 440, 280)
-})
+for (const {contacts, finish} of cartesian({
+    contacts: [2, 1],
+    finish: ['End', 'Cancel'],
+})) {
+    test(`${contacts}-finger touch${finish} does not interrupt a stylus drawing or change its viewport`, async t => {
+        const {pen, page, touch, rows} = await touchscreen(t)
+        await page.keyboard.press('p')
+        await pen('mousePressed', 440, 180)
+        await pen('mouseMoved', 440, 215)
+        await touch('Start', ...[[500, 240], [700, 240]].slice(0, contacts))
+        await touch('Move', ...[[450, 290], [850, 290]].slice(0, contacts))
+        await touch(finish)
+        await pen('mouseMoved', 440, 300)
+        await pen('mouseReleased', 440, 300)
+        assert.equal(await zoomPercent(page), '100')
+        assert.deepEqual(await rows.allInnerTexts(), ['Pen stroke'])
+        await waitForInk(page, 440, 280)
+    })
+}
 
 test('a fitted drawing stays in view when rotating a phone to portrait', async t => {
     const {page} = await touchscreen(t, true)

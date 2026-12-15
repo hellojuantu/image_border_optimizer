@@ -1,27 +1,33 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
+const {cartesian} = require('../test-support/cartesian.cjs')
 const {editor, setZoom, drag} = require('../test-support/editor.cjs')
 const {inkBounds} = require('../test-support/ink_bounds.cjs')
 
-test('new text centers its first line on the pointer and keeps its position on re-entry', async t => {
-    const page = await editor(t)
-    const text = page.getByRole('textbox', {name: 'Text', exact: true})
-    await setZoom(page, 150)
-    await page.mouse.dblclick(430, 250)
-    const centered = async lines => {
-        const box = await text.boundingBox()
-        assert.ok(Math.abs(box.y + box.height / (2 * lines) - 250) <= 1, JSON.stringify(box))
-    }
+for (const {zoom, size} of cartesian({
+    zoom: [150, 75],
+    size: ['L', 'S'],
+})) {
+    test(`new ${size} text at ${zoom}% centers its first line on the pointer and keeps its position on re-entry`, async t => {
+        const page = await editor(t)
+        const text = page.getByRole('textbox', {name: 'Text', exact: true})
+        await setZoom(page, zoom)
+        await page.mouse.dblclick(430, 250)
+        const centered = async lines => {
+            const box = await text.boundingBox()
+            assert.ok(Math.abs(box.y + box.height / (2 * lines) - 250) <= 1, JSON.stringify(box))
+        }
 
-    await centered(1)
-    await page.getByRole('button', {name: 'L', exact: true}).click()
-    await text.fill('First\nSecond')
-    await centered(2)
-    await text.press('Escape')
-    await page.keyboard.press('Enter')
-    assert.equal(await text.innerText(), 'First\nSecond')
-    await centered(2)
-})
+        await centered(1)
+        await page.getByRole('button', {name: size, exact: true}).click()
+        await text.fill('First\nSecond')
+        await centered(2)
+        await text.press('Escape')
+        await page.keyboard.press('Enter')
+        assert.equal(await text.innerText(), 'First\nSecond')
+        await centered(2)
+    })
+}
 
 test('the editing hint describes the active text field and leaves with it', async t => {
     const page = await editor(t)

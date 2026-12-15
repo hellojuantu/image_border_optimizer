@@ -1,6 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
+const {cartesian} = require('../test-support/cartesian.cjs')
 const {saveCanvasPng, boardPanel, editor, drag} = require('../test-support/editor.cjs')
 
 async function draw(page, key = 'r') {
@@ -13,13 +14,22 @@ async function exported(page) {
     return readFile(await download.path())
 }
 
-test('double-click and Enter edit a single label on each container type', async t => {
-    const page = await editor(t)
-    const input = page.locator('#id-text')
-    const row = page.locator('.canvas-objects button')
-    for (const [key, name] of Object.entries({r: 'Rectangle', d: 'Diamond', o: 'Ellipse', a: 'Arrow'})) {
+for (const {shape, entry} of cartesian({
+    shape: Object.entries({r: 'Rectangle', d: 'Diamond', o: 'Ellipse', a: 'Arrow'}),
+    entry: ['double-click', 'Enter'],
+})) {
+    const [key, name] = shape
+    test(`${entry} creates a single editable label on ${name}`, async t => {
+        const page = await editor(t)
+        const input = page.locator('#id-text')
+        const row = page.locator('.canvas-objects button')
         await draw(page, key)
-        await page.mouse.dblclick(450, 270)
+        if (entry === 'Enter') {
+            await page.keyboard.press('Enter')
+        } else {
+            await page.mouse.dblclick(450, 270)
+        }
+
         await input.fill('Plan')
         await input.press('Escape')
         assert.deepEqual(await row.allInnerTexts(), ['Plan'])
@@ -36,8 +46,8 @@ test('double-click and Enter edit a single label on each container type', async 
         assert.deepEqual(await row.allInnerTexts(), [name])
         await page.keyboard.press('Delete')
         await row.waitFor({state: 'detached'})
-    }
-})
+    })
+}
 
 test('a label survives reload while editing, moves with its shape and renders in PNG', async t => {
     const page = await editor(t)

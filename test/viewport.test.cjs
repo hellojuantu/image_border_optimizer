@@ -1,6 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
+const {cartesian} = require('../test-support/cartesian.cjs')
 const {boardPanel, saveCanvasPng, zoomPercent, editor, zoomAction, drag, setZoom} = require('../test-support/editor.cjs')
 
 async function exportPng(page) {
@@ -17,22 +18,27 @@ async function hasInk(page) {
     })
 }
 
-test('return to content recovers a visible shape when the whole drawing cannot fit at minimum zoom', async t => {
-    const page = await editor(t)
-    const pan = deltaX => page.locator('#id-canvas').dispatchEvent('wheel', {deltaX})
-    for (const offset of [0, 200000]) {
-        await pan(offset)
-        await page.keyboard.press('r')
-        await drag(page, [400, 220], [520, 320])
-        await page.keyboard.press('Escape')
-    }
+for (const {axis, separation} of cartesian({
+    axis: ['deltaX', 'deltaY'],
+    separation: [200000, -200000],
+})) {
+    test(`return to content recovers a shape beyond minimum zoom with ${axis}=${separation}`, async t => {
+        const page = await editor(t)
+        const pan = offset => page.locator('#id-canvas').dispatchEvent('wheel', {[axis]: offset})
+        for (const offset of [0, separation]) {
+            await pan(offset)
+            await page.keyboard.press('r')
+            await drag(page, [400, 220], [520, 320])
+            await page.keyboard.press('Escape')
+        }
 
-    await pan(-100000)
-    const back = page.getByRole('button', {name: 'Return to content'})
-    await back.click()
-    assert.ok(await hasInk(page))
-    assert.ok(await back.isHidden())
-})
+        await pan(-separation / 2)
+        const back = page.getByRole('button', {name: 'Return to content'})
+        await back.click()
+        assert.ok(await hasInk(page))
+        assert.ok(await back.isHidden())
+    })
+}
 
 test('an empty interior or a boundary touch does not count as visible ink', async t => {
     const page = await editor(t)

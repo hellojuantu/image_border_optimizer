@@ -1,6 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
+const {cartesian} = require('../test-support/cartesian.cjs')
 const {inkBounds} = require('../test-support/ink_bounds.cjs')
 const {boardPanel, setWidth, setZoom, saveCanvasPng, editor, drag} = require('../test-support/editor.cjs')
 
@@ -60,10 +61,14 @@ async function exportBounds(page) {
     return bounds
 }
 
-for (const [tool, name, size] of [['r', 'rectangle', 238], ['o', 'ellipse', 193], ['d', 'diamond', 183]]) {
-    test('marquee and exported bounds follow a rotated ' + name, async t => {
+for (const {shape, degrees} of cartesian({
+    shape: [['r', 'rectangle', 238], ['o', 'ellipse', 193], ['d', 'diamond', 183]],
+    degrees: [45, -45],
+})) {
+    const [tool, name, size] = shape
+    test(`marquee and exported bounds follow a ${name} rotated ${degrees} degrees`, async t => {
         const page = await editor(t)
-        await turn(page, tool, [550, 230])
+        await turn(page, tool, [500 + Math.sign(degrees) * 50, 230])
         const selected = page.locator('.canvas-objects button[aria-pressed=true]')
         await drag(page, [585, 200], [545, 235])
         assert.equal(await selected.count(), 0)
@@ -72,10 +77,12 @@ for (const [tool, name, size] of [['r', 'rectangle', 238], ['o', 'ellipse', 193]
         await drag(page, [415, 195], [444, 226])
         assert.equal(await selected.count(), 0)
         const [left, top, right, bottom] = await inkBounds(page, {x: 380, y: 160, width: 240, height: 240})
-        const start = [380 + right + 2, 160 + top - 2]
-        await drag(page, start, [380 + left + 2, 160 + bottom + 2])
+        const clockwise = degrees > 0
+        const start = [380 + right + 2, 160 + (clockwise ? top - 2 : bottom + 2)]
+        const endY = 160 + (clockwise ? bottom + 2 : top - 2)
+        await drag(page, start, [380 + left + 2, endY])
         assert.equal(await selected.count(), 0)
-        await drag(page, start, [380 + left - 2, 160 + bottom + 2])
+        await drag(page, start, [380 + left - 2, endY])
         assert.equal(await selected.count(), 1)
         const {width, height, margins} = await exportBounds(page)
         assert.equal(width, size)

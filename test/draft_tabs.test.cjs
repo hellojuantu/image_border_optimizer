@@ -1,6 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const path = require('node:path')
+const {cartesian} = require('../test-support/cartesian.cjs')
 const {boardPanel, getBrowser, drag, zoomAction, editor} = require('../test-support/editor.cjs')
 
 async function tabs(t) {
@@ -43,19 +44,32 @@ async function reload(page) {
     return page.locator('.canvas-objects button').allInnerTexts()
 }
 
-test('zooming in another tab neither blocks an edit nor replaces a newer draft', async t => {
-    const [active, other] = await tabs(t)
-    await zoomAction(other, 'Zoom in')
-    await draw(active, 'r')
-    await zoomAction(other, 'Zoom out')
-    assert.deepEqual(await reload(active), ['Rectangle'])
-    assert.equal(await other.getByRole('alert').count(), 0)
-    assert.deepEqual(await reload(other), ['Rectangle'])
-    await draw(other, 'o')
-    await other.keyboard.press('Control+z')
-    await other.keyboard.press('Control+y')
-    assert.deepEqual(await reload(other), ['Ellipse', 'Rectangle'])
-})
+for (const {draft, zoom} of cartesian({
+    draft: ['empty', 'saved'],
+    zoom: [{before: 'Zoom in', after: 'Zoom out'}, {before: 'Zoom out', after: 'Zoom in'}],
+})) {
+    test(`${draft} draft retains edits when another tab uses ${zoom.before} then ${zoom.after}`, async t => {
+        const [active, other] = await tabs(t)
+        const initial = []
+        if (draft === 'saved') {
+            await draw(active, 'd')
+            initial.push('Diamond')
+            assert.deepEqual(await reload(active), initial)
+            assert.deepEqual(await reload(other), initial)
+        }
+
+        await zoomAction(other, zoom.before)
+        await draw(active, 'r')
+        await zoomAction(other, zoom.after)
+        assert.deepEqual(await reload(active), ['Rectangle', ...initial])
+        assert.equal(await other.getByRole('alert').count(), 0)
+        assert.deepEqual(await reload(other), ['Rectangle', ...initial])
+        await draw(other, 'o')
+        await other.keyboard.press('Control+z')
+        await other.keyboard.press('Control+y')
+        assert.deepEqual(await reload(other), ['Ellipse', 'Rectangle', ...initial])
+    })
+}
 
 test('conflicting edits warn once, keep local undo and Save board, and leave the stored draft intact', async t => {
     const [active, other] = await tabs(t)

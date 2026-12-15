@@ -1,5 +1,6 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
+const {cartesian} = require('../test-support/cartesian.cjs')
 const {setWidth, boardPanel, editor, confirmOpenBoard, openEmptyBoard, drag} = require('../test-support/editor.cjs')
 
 async function draw(page, tool, from, to) {
@@ -388,16 +389,19 @@ test('a keyboard menu fits the visual viewport and style shortcuts return focus 
     }
 })
 
-test('the export shortcut works with a focused theme radio', async t => {
-    const page = await editor(t)
-    for (const key of ['Control', 'Meta']) {
+for (const {key, focus} of cartesian({
+    key: ['Control', 'Meta'],
+    focus: [{role: 'radio', name: 'Dark'}, {role: 'switch', name: 'Grid'}],
+})) {
+    test(`${key}+Shift+e exports with focus on the ${focus.name} ${focus.role}`, async t => {
+        const page = await editor(t)
         await page.getByRole('button', {name: 'Main menu'}).click()
-        await page.getByRole('radio', {name: 'Dark', exact: true}).press(key + '+Shift+e')
+        await page.getByRole(focus.role, {name: focus.name, exact: true}).press(key + '+Shift+e')
         await page.getByRole('dialog', {name: 'Export image'}).waitFor()
         assert.equal(await page.locator('.menu-trigger').getAttribute('aria-expanded'), 'false')
         await page.keyboard.press('Escape')
-    }
-})
+    })
+}
 
 test('history shortcuts from a theme radio undo and redo canvas edits', async t => {
     const page = await editor(t)

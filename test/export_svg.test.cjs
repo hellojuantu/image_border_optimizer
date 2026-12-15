@@ -1,6 +1,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
+const {cartesian} = require('../test-support/cartesian.cjs')
 const {saveCanvasPng, editor, drag} = require('../test-support/editor.cjs')
 
 async function saveSVG(page, dialog, filename) {
@@ -110,32 +111,44 @@ test('paper SVG renders the complete Release flow, including pen, connectors and
     assert.ok(result.meanError < 0.1, 'Mean channel difference ' + result.meanError)
 })
 
-test('multiline SVG text preserves Unicode and alignment even when pasted text contains an invalid XML character', async t => {
-    const page = await editor(t)
-    await page.mouse.dblclick(380, 200)
-    const input = page.locator('#id-text')
-    await input.fill('说明  <A> & 📌\n第\u000b行\u0001')
-    await page.getByRole('button', {name: 'Align text right'}).click()
-    await input.press('Escape')
-    await page.keyboard.press('Control+Shift+e')
-    const dialog = page.getByRole('dialog', {name: 'Export image'})
-    await dialog.getByRole('button', {name: 'SVG', exact: true}).click()
-    const svg = await saveSVG(page, dialog, 'Whiteboard.svg')
-    const result = await page.evaluate(source => {
-        const doc = new DOMParser().parseFromString(source, 'image/svg+xml')
-        const text = doc.querySelector('text')
-        const lines = [...text.children]
-        return {
-            anchor: text.getAttribute('text-anchor'),
-            lines: lines.map(line => line.textContent),
-            baselines: lines.map(line => Number(line.getAttribute('y'))),
-        }
-    }, svg)
+for (const {alignment, line} of cartesian({
+    alignment: [
+        {position: 'left', anchor: 'start'},
+        {position: 'center', anchor: 'middle'},
+        {position: 'right', anchor: 'end'},
+    ],
+    line: [
+        {kind: 'invalid XML controls', input: '第\u000b行\u0001', expected: '第 行\ufffd'},
+        {kind: 'literal XML entities', input: '第&lt;行&gt;', expected: '第&lt;行&gt;'},
+    ],
+})) {
+    test(`multiline SVG preserves ${alignment.position} alignment and Unicode with ${line.kind}`, async t => {
+        const page = await editor(t)
+        await page.mouse.dblclick(380, 200)
+        const input = page.locator('#id-text')
+        await input.fill('说明  <A> & 📌\n' + line.input)
+        await page.getByRole('button', {name: 'Align text ' + alignment.position}).click()
+        await input.press('Escape')
+        await page.keyboard.press('Control+Shift+e')
+        const dialog = page.getByRole('dialog', {name: 'Export image'})
+        await dialog.getByRole('button', {name: 'SVG', exact: true}).click()
+        const svg = await saveSVG(page, dialog, 'Whiteboard.svg')
+        const result = await page.evaluate(source => {
+            const doc = new DOMParser().parseFromString(source, 'image/svg+xml')
+            const text = doc.querySelector('text')
+            const lines = [...text.children]
+            return {
+                anchor: text.getAttribute('text-anchor'),
+                lines: lines.map(line => line.textContent),
+                baselines: lines.map(line => Number(line.getAttribute('y'))),
+            }
+        }, svg)
 
-    assert.equal(result.anchor, 'end')
-    assert.deepEqual(result.lines, ['说明  <A> & 📌', '第 行\ufffd'])
-    assert.ok(result.baselines[1] > result.baselines[0])
-})
+        assert.equal(result.anchor, alignment.anchor)
+        assert.deepEqual(result.lines, ['说明  <A> & 📌', line.expected])
+        assert.ok(result.baselines[1] > result.baselines[0])
+    })
+}
 
 test('SVG keeps the trailing glyph at its canvas position after control characters', async t => {
     const page = await editor(t)

@@ -1,5 +1,6 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
+const {cartesian} = require('../test-support/cartesian.cjs')
 const {anchors, snapMove} = require('../src/controls/smart_guides.js')
 
 const box = (x, y, w, h) => anchors({x, y, w, h})
@@ -29,11 +30,21 @@ test('each axis picks the nearest edge or center and guides use the final positi
     })
 })
 
-test('snap distance stays at eight screen pixels and moving away releases the snap', () => {
-    for (const zoom of [0.5, 1, 2, 4]) {
-        const dx = 390
-        assert.equal(snapMove(moving, line, dx, 130 + 8 / zoom, zoom).dy, 130)
-        const dy = 130 + 9 / zoom
-        assert.deepEqual(snapMove(moving, line, dx, dy, zoom), {dx, dy, guides: []})
-    }
-})
+for (const {zoom, axis} of cartesian({
+    zoom: [0.5, 1, 2, 4],
+    axis: ['y', 'x'],
+})) {
+    test(`${axis} snapping at zoom ${zoom} holds at eight screen pixels and releases at nine`, () => {
+        const alongX = axis === 'x'
+        const [dx, dy] = alongX ? [240, 390] : [390, 130]
+        const guide = alongX ? [250, 150, 250, 470] : [250, 150, 500, 150]
+        const delta = pixels => {
+            const distance = pixels / zoom
+            return alongX ? [dx + distance, dy] : [dx, dy + distance]
+        }
+
+        assert.deepEqual(snapMove(moving, line, ...delta(8), zoom), {dx, dy, guides: [guide]})
+        const [freeX, freeY] = delta(9)
+        assert.deepEqual(snapMove(moving, line, freeX, freeY, zoom), {dx: freeX, dy: freeY, guides: []})
+    })
+}

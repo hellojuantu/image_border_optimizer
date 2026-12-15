@@ -1,5 +1,6 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
+const {cartesian} = require('../test-support/cartesian.cjs')
 const {boardPanel, editor, drag, choose} = require('../test-support/editor.cjs')
 
 async function layers(page) {
@@ -13,17 +14,26 @@ async function rectangle(t) {
     return page
 }
 
-test('rotated corners resize along local axes and leave the opposite corner fixed', async t => {
-    const page = await rectangle(t)
-    await drag(page, [500, 216], [564, 280])
-    assert.equal((await layers(page))[0].angle, Math.PI / 2)
-    await drag(page, [460, 380], [440, 420])
-    const [{x, y, w, h, angle}] = await layers(page)
-    assert.deepEqual([x, y, w, h, angle], [370, 250, 240, 100, Math.PI / 2])
-    await page.keyboard.press('Control+z')
-    const [original] = await layers(page)
-    assert.deepEqual([original.x, original.y, original.w, original.h], [400, 240, 200, 80])
-})
+for (const {degrees, corner} of cartesian({
+    degrees: [90, -90],
+    corner: [
+        {name: 'bottom left', from: [460, 380], to: [440, 420], origin: [370, 250]},
+        {name: 'top right', from: [540, 180], to: [560, 140], origin: [390, 210]},
+    ],
+})) {
+    test(`resizing the ${corner.name} corner after a ${degrees} degree turn fixes the opposite corner`, async t => {
+        const page = await rectangle(t)
+        const expectedAngle = Math.sign(degrees) * Math.PI / 2
+        await drag(page, [500, 216], [500 + Math.sign(degrees) * 64, 280])
+        assert.equal((await layers(page))[0].angle, expectedAngle)
+        await drag(page, corner.from, corner.to)
+        const [{x, y, w, h, angle}] = await layers(page)
+        assert.deepEqual([x, y, w, h, angle], [...corner.origin, 240, 100, expectedAngle])
+        await page.keyboard.press('Control+z')
+        const [original] = await layers(page)
+        assert.deepEqual([original.x, original.y, original.w, original.h], [400, 240, 200, 80])
+    })
+}
 
 test('zoom keeps the rotation handle 24px above the shape and Shift snaps to 15 degrees', async t => {
     const page = await rectangle(t)

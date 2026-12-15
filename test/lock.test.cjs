@@ -2,6 +2,7 @@ const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
 const path = require('node:path')
+const {cartesian} = require('../test-support/cartesian.cjs')
 const {boardPanel, saveCanvasPng, editor, drag, getBrowser} = require('../test-support/editor.cjs')
 
 async function draw(page, key, from, to) {
@@ -214,24 +215,36 @@ test('Shift-click through a lock adds only editable layers even with pointer jit
     assert.deepEqual(await page.locator('.canvas-objects button').allInnerTexts(), ['Ellipse'])
 })
 
-test('Shift-drag from a locked layer adds only enclosed shapes even above another shape', async t => {
-    const page = await editor(t)
-    const selected = page.locator('.canvas-objects button[aria-pressed=true]')
-    await draw(page, 'r', [320, 180], [460, 300])
-    await page.getByRole('button', {name: 'Fill Sky'}).click()
-    await draw(page, 'o', [390, 210], [530, 330])
-    await page.keyboard.press('Control+Shift+l')
-    await draw(page, 'd', [600, 180], [700, 280])
-    await draw(page, 'o', [590, 310], [710, 370])
-    for (const x of [480, 430]) {
-        await page.mouse.click(650, 230)
-        assert.deepEqual(await selected.allInnerTexts(), ['Diamond'])
-        await page.keyboard.down('Shift')
-        await drag(page, [x, 250], [800, 400])
-        await page.keyboard.up('Shift')
+for (const {startX, marquee} of cartesian({
+    startX: [480, 430],
+    marquee: [
+        {endY: 400, selected: ['Ellipse', 'Diamond']},
+        {endY: 340, selected: ['Diamond']},
+    ],
+})) {
+    test(`Shift-drag from a locked layer at x=${startX} to y=${marquee.endY} adds only enclosed shapes`, async t => {
+        const page = await editor(t)
+        const selected = page.locator('.canvas-objects button[aria-pressed=true]')
+        await draw(page, 'r', [320, 180], [460, 300])
+        await page.getByRole('button', {name: 'Fill Sky'}).click()
+        await draw(page, 'o', [390, 210], [530, 330])
+        await page.keyboard.press('Control+Shift+l')
+        await draw(page, 'd', [600, 180], [700, 280])
+        await draw(page, 'o', [590, 310], [710, 370])
+        async function extendSelection(x, y) {
+            await page.mouse.click(650, 230)
+            assert.deepEqual(await selected.allInnerTexts(), ['Diamond'])
+            await page.keyboard.down('Shift')
+            await drag(page, [x, 250], [800, y])
+            await page.keyboard.up('Shift')
+        }
+
+        await extendSelection(480, 400)
         assert.deepEqual(await selected.allInnerTexts(), ['Ellipse', 'Diamond'])
-    }
-})
+        await extendSelection(startX, marquee.endY)
+        assert.deepEqual(await selected.allInnerTexts(), marquee.selected)
+    })
+}
 
 test('Unlock still targets the locked row when a pending paste inserts a layer above it', async t => {
     const page = await editor(t, () => {

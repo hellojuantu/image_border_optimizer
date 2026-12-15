@@ -1,5 +1,6 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
+const {cartesian} = require('../test-support/cartesian.cjs')
 const {setWidth, setZoom, boardPanel, editor, drag, mouseInput} = require('../test-support/editor.cjs')
 
 function tool(page, name) {
@@ -152,16 +153,21 @@ for (const name of ['Rectangle', 'Ellipse', 'Diamond']) {
     })
 }
 
-test('an arrow behind a hollow ellipse can be picked through its empty interior', async t => {
-    const page = await editor(t)
-    await tool(page, 'Arrow')
-    await drag(page, [310, 300], [650, 300])
-    await tool(page, 'Ellipse')
-    await drag(page, [430, 200], [710, 400])
-    await page.keyboard.press('Escape')
-    await page.locator('#id-canvas').click({position: {x: 550, y: 300}})
-    assert.deepEqual(await page.locator('.canvas-objects button[aria-pressed=true]').allInnerTexts(), ['Arrow'])
-})
+for (const {stroke, shape} of cartesian({
+    stroke: ['Arrow', 'Line'],
+    shape: ['Ellipse', 'Rectangle', 'Diamond'],
+})) {
+    test(`${stroke} can be picked through the empty interior of a hollow ${shape}`, async t => {
+        const page = await editor(t)
+        await tool(page, stroke)
+        await drag(page, [310, 300], [650, 300])
+        await tool(page, shape)
+        await drag(page, [430, 200], [710, 400])
+        await page.keyboard.press('Escape')
+        await page.locator('#id-canvas').click({position: {x: 550, y: 300}})
+        assert.deepEqual(await page.locator('.canvas-objects button[aria-pressed=true]').allInnerTexts(), [stroke])
+    })
+}
 
 test('the stroke hit area stays in screen pixels across zoom and fill changes', async t => {
     const page = await editor(t)

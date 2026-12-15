@@ -1,5 +1,6 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
+const {cartesian} = require('../test-support/cartesian.cjs')
 const {routeArrow} = require('../src/gen_optimizer/arrow_route.js')
 
 const box = {x: 0, y: 0, w: 100, h: 80}
@@ -50,20 +51,26 @@ function check(route, start, end, obstacles) {
     }
 }
 
-for (const route of ['Elbow', 'Loopback']) {
-    test(route + ' exits each side without crossing either connected box', () => {
-        for (const other of [box, {...box, x: -122, y: 15}, {...box, x: 110, y: -110, h: 140}]) {
-            for (const start of sides(box)) {
-                for (const end of [...sides(other), {x: 50, y: 170}]) {
-                    if (start.x !== end.x || start.y !== end.y) {
-                        check(route, start, end, [box, end.target].filter(Boolean))
-                        check(route, end, start, [box, end.target].filter(Boolean))
-                    }
-                }
-            }
+const routes = ['Elbow', 'Loopback']
+const destinations = [box, {...box, x: -122, y: 15}, {...box, x: 110, y: -110, h: 140}]
+for (const {route, start, end} of cartesian({
+    route: routes,
+    start: sides(box),
+    end: [...destinations.flatMap(sides), {x: 50, y: 170}],
+})) {
+    test(`${route} connects (${start.x}, ${start.y}) and (${end.x}, ${end.y}) without crossing either box`, () => {
+        if (start.x === end.x && start.y === end.y) {
+            assert.deepEqual(routeArrow(route, start, end), [[start.x, start.y, end.x, end.y]])
+            return
         }
-    })
 
+        const obstacles = [box, end.target].filter(Boolean)
+        check(route, start, end, obstacles)
+        check(route, end, start, obstacles)
+    })
+}
+
+for (const route of routes) {
     test(route + ' follows a rotated edge and detours around overlapping boxes', () => {
         const target = {...box, angle: Math.PI / 6}
         const direction = {x: Math.cos(target.angle), y: Math.sin(target.angle)}

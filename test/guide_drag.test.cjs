@@ -1,5 +1,6 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
+const {cartesian} = require('../test-support/cartesian.cjs')
 const {boardPanel, editor, drag} = require('../test-support/editor.cjs')
 
 async function dragNearArrow(t) {
@@ -43,22 +44,30 @@ test('Meta toggles the arrow endpoint guide without moving the pointer and relea
     assert.deepEqual(await position(page), [350, 254])
 })
 
-test('Control snaps the top edge to an arrow tip and pointerup clears the guide before undo', async t => {
-    const page = await dragNearArrow(t)
-    await page.emulateMedia({colorScheme: 'dark'})
-    await page.locator('html[data-theme=dark]').waitFor({state: 'attached'})
-    await page.keyboard.down('Control')
-    await page.mouse.move(415, 304)
-    assert.equal(await guide(page), null)
-    await page.mouse.move(415, 303)
-    await checkGuideColor(page, [255, 128, 165])
-    await page.mouse.up()
-    assert.equal(await guide(page), null)
-    await page.keyboard.up('Control')
-    assert.deepEqual(await position(page), [350, 250])
-    await page.keyboard.press('Control+z')
-    assert.deepEqual(await position(page), [350, 370])
-})
+for (const {key, theme} of cartesian({
+    key: ['Control', 'Meta'],
+    theme: [
+        {colorScheme: 'dark', rgb: [255, 128, 165]},
+        {colorScheme: 'light', rgb: [244, 63, 117]},
+    ],
+})) {
+    test(`${key} snaps the top edge to an arrow tip in ${theme.colorScheme} mode and pointerup clears the guide before undo`, async t => {
+        const page = await dragNearArrow(t)
+        await page.emulateMedia({colorScheme: theme.colorScheme})
+        await page.locator(`html[data-theme=${theme.colorScheme}]`).waitFor({state: 'attached'})
+        await page.keyboard.down(key)
+        await page.mouse.move(415, 304)
+        assert.equal(await guide(page), null)
+        await page.mouse.move(415, 303)
+        await checkGuideColor(page, theme.rgb)
+        await page.mouse.up()
+        assert.equal(await guide(page), null)
+        await page.keyboard.up(key)
+        assert.deepEqual(await position(page), [350, 250])
+        await page.keyboard.press('Control+z')
+        assert.deepEqual(await position(page), [350, 370])
+    })
+}
 
 test('Escape clears the active guide and restores the original position without recording a move', async t => {
     const page = await dragNearArrow(t)

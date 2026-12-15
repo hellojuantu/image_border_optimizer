@@ -1,6 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
+const {cartesian} = require('../test-support/cartesian.cjs')
 const {saveCanvasPng, zoomPercent, boardPanel, editor, zoomAction, drag, setGrid} = require('../test-support/editor.cjs')
 
 async function png(page) {
@@ -201,21 +202,29 @@ test('the editable example saves separately from the primary board', async t => 
     assert.equal(await rows.count(), 7)
 })
 
-test('clicking the board commits a valid color before the menu closes', async t => {
-    const page = await editor(t)
-    await page.getByRole('button', {name: 'Main menu'}).click()
-    const trigger = page.getByRole('button', {name: 'Background', exact: true})
-    await trigger.click()
-    await page.getByLabel('Hex color').fill('#2a3b4c')
-    await page.mouse.click(600, 280)
-    assert.ok(await page.locator('#file-menu').isHidden())
-    await page.getByRole('button', {name: 'Main menu'}).click()
-    assert.equal(await trigger.getAttribute('value'), '#2a3b4c')
-    await page.reload()
-    await page.getByRole('button', {name: 'Main menu'}).click()
-    await trigger.waitFor()
-    assert.equal(await trigger.getAttribute('value'), '#2a3b4c')
-})
+for (const {prefix, hex} of cartesian({
+    prefix: ['#', ''],
+    hex: [
+        {digits: '2a3b4c', expected: '#2a3b4c'},
+        {digits: '2a3b4', expected: '#ffffff'},
+    ],
+})) {
+    test(`clicking the board closes the menu and persists background ${hex.expected} for input ${prefix}${hex.digits}`, async t => {
+        const page = await editor(t)
+        await page.getByRole('button', {name: 'Main menu'}).click()
+        const trigger = page.getByRole('button', {name: 'Background', exact: true})
+        await trigger.click()
+        await page.getByLabel('Hex color').fill(prefix + hex.digits)
+        await page.mouse.click(600, 280)
+        assert.ok(await page.locator('#file-menu').isHidden())
+        await page.getByRole('button', {name: 'Main menu'}).click()
+        assert.equal(await trigger.getAttribute('value'), hex.expected)
+        await page.reload()
+        await page.getByRole('button', {name: 'Main menu'}).click()
+        await trigger.waitFor()
+        assert.equal(await trigger.getAttribute('value'), hex.expected)
+    })
+}
 
 test('board settings preserve selection, and support keyboard undo', async t => {
     const page = await editor(t)

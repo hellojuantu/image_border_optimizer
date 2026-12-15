@@ -1,23 +1,25 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
+const {cartesian} = require('../test-support/cartesian.cjs')
 const {editor} = require('../test-support/editor.cjs')
 
-test('welcome actions stay clear of zoom and drawing tools in short windows', async t => {
-    const page = await editor(t)
-    const actions = page.locator('.welcome-actions')
-    for (const width of [320, 390, 549, 550, 700, 701]) {
-        for (const height of [460, 461, 480, 540, 541]) {
-            await page.setViewportSize({width, height})
-            const box = await actions.boundingBox()
-            const zoom = await page.locator('.view-controls').boundingBox()
-            const tools = await page.locator('.tools').boundingBox()
-            for (const control of [zoom, tools]) {
-                assert.ok(box.y >= control.y + control.height || box.y + box.height <= control.y,
-                    `welcome actions overlap controls at ${width}×${height}`)
-            }
+for (const {width, height} of cartesian({
+    width: [320, 390, 549, 550, 700, 701],
+    height: [460, 461, 480, 540, 541],
+})) {
+    test(`welcome actions stay clear of zoom and drawing tools at ${width}×${height}`, async t => {
+        const page = await editor(t)
+        const actions = page.locator('.welcome-actions')
+        await page.setViewportSize({width, height})
+        const box = await actions.boundingBox()
+        const zoom = await page.locator('.view-controls').boundingBox()
+        const tools = await page.locator('.tools').boundingBox()
+        for (const control of [zoom, tools]) {
+            assert.ok(box.y >= control.y + control.height || box.y + box.height <= control.y,
+                `welcome actions overlap controls at ${width}×${height}`)
         }
-    }
-})
+    })
+}
 
 test('empty board guidance stays centered and clear of the toolbar', async t => {
     const page = await editor(t)

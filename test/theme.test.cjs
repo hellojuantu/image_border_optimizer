@@ -1,6 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
+const {cartesian} = require('../test-support/cartesian.cjs')
 const {saveCanvasPng, editor, drag} = require('../test-support/editor.cjs')
 
 const menu = page => page.getByRole('button', {name: 'Main menu'})
@@ -121,25 +122,25 @@ test('an image layer keeps its pixels when the surrounding workspace goes dark',
     assert.notEqual(await surface(), light)
 })
 
-test('theme and background share the same column and control size across menu layouts', async t => {
-    const page = await editor(t)
-    for (const [width, height] of [[1280, 800], [701, 600], [390, 844], [320, 568]]) {
+for (const {viewport: [width, height], colorScheme} of cartesian({
+    viewport: [[1280, 800], [701, 600], [390, 844], [320, 568]],
+    colorScheme: ['dark', 'light'],
+})) {
+    test(`theme and background share the same column and control size at ${width}×${height} after switching to ${colorScheme}`, async t => {
+        const page = await editor(t, null, {colorScheme: colorScheme === 'dark' ? 'light' : 'dark'})
         await page.setViewportSize({width, height})
         await menu(page).click()
-        for (const colorScheme of ['dark', 'light']) {
-            await page.emulateMedia({colorScheme})
-            await appearance(page, colorScheme)
-            const theme = await page.locator('.theme-options').boundingBox()
-            const background = await page.locator('#board-color').boundingBox()
-            assert.equal(theme.x, background.x)
-            assert.equal(theme.width, background.width)
-            assert.equal(theme.height, background.height)
-            assert.equal(theme.y + theme.height + 8, background.y)
-            const label = await page.getByText('Background', {exact: true}).boundingBox()
-            assert.equal((await page.locator('.theme-picker > span').boundingBox()).x, label.x)
-            assert.ok(label.x + label.width <= background.x)
-        }
-
+        await page.emulateMedia({colorScheme})
+        await appearance(page, colorScheme)
+        const theme = await page.locator('.theme-options').boundingBox()
+        const background = await page.locator('#board-color').boundingBox()
+        assert.equal(theme.x, background.x)
+        assert.equal(theme.width, background.width)
+        assert.equal(theme.height, background.height)
+        assert.equal(theme.y + theme.height + 8, background.y)
+        const label = await page.getByText('Background', {exact: true}).boundingBox()
+        assert.equal((await page.locator('.theme-picker > span').boundingBox()).x, label.x)
+        assert.ok(label.x + label.width <= background.x)
         await page.keyboard.press('Escape')
-    }
-})
+    })
+}

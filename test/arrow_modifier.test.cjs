@@ -1,5 +1,6 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
+const {cartesian} = require('../test-support/cartesian.cjs')
 const {editor, drag, boardPanel} = require('../test-support/editor.cjs')
 
 async function diagram(t) {
@@ -21,17 +22,23 @@ async function ink(page, ...xs) {
     }, xs)
 }
 
-for (const key of ['Control', 'Meta']) {
-    test(key + ' hides the hover outline and draws an unbound arrow through both boxes', async t => {
+for (const {key, direction} of cartesian({
+    key: ['Control', 'Meta'],
+    direction: ['right', 'left'],
+})) {
+    test(`${key} hides the hover outline and draws an unbound arrow pointing ${direction} through both boxes`, async t => {
         const page = await diagram(t)
-        await page.mouse.move(350, 200)
-        assert.deepEqual(await ink(page, 299), [true])
+        const rightward = direction === 'right'
+        const [from, to] = rightward ? [350, 750] : [750, 350]
+        const outline = from - 51
+        await page.mouse.move(from, 200)
+        assert.deepEqual(await ink(page, outline), [true])
         await page.keyboard.down(key)
-        assert.deepEqual(await ink(page, 299), [false])
+        assert.deepEqual(await ink(page, outline), [false])
         await page.keyboard.up(key)
-        assert.deepEqual(await ink(page, 299), [true])
+        assert.deepEqual(await ink(page, outline), [true])
         await page.keyboard.down(key)
-        await drag(page, [350, 200], [750, 200])
+        await drag(page, [from, 200], [to, 200])
         await page.keyboard.up(key)
         await drag(page, [350, 240], [350, 360])
         await drag(page, [750, 240], [750, 360])
