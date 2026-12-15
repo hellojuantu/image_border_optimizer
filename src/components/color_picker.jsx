@@ -198,7 +198,8 @@ class ColorPicker extends GenComponent {
             const grid = event.target.closest('.color-grid') ?? this.field
             const buttons = [...grid.querySelectorAll('button')]
             const selected = buttons.findIndex(button => button.getAttribute('aria-pressed') === 'true')
-            this.activate(buttons[(selected + buttons.length + direction) % buttons.length])
+            const edge = direction < 0 ? -1 : 0
+            this.activate(buttons.at(selected < 0 ? edge : (selected + direction) % buttons.length))
             return
         }
 
@@ -346,7 +347,7 @@ export class ColorControl extends GenComponent {
                     ref={node => this.trigger = node} style={{'--chosen': swatch(field)}} onClick={this.state.open ? null : this.open}
                     aria-label={field.label} aria-description={text} title={palette ? 'Custom color · ' + text : null}
                     aria-haspopup="dialog" aria-expanded={this.state.open}>{!palette && text}</button>
-                {this.state.open && <ColorPicker key="picker" page={this.props.page} trigger={this.trigger} initial={field.value} fill={fill} paper={!palette}
+                {this.state.open && <ColorPicker key="picker" page={this.props.page} trigger={this.trigger} initial={value} fill={fill} paper={!palette}
                     onPick={color => this.set(color)} onClose={this.close}/>}
             </div>
         )
