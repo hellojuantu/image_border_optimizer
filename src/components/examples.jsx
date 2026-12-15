@@ -1,6 +1,7 @@
 import {GenComponent, useLayoutEffect, useMemo, useRef, useState} from '@inktack/gen-optimizer'
 
-import {createDialog} from './dialog.jsx'
+import {createDialog, openDialog} from './dialog.jsx'
+import {icon} from './icons'
 import {restoreLayers} from '../scene/draft'
 import {renderPanel} from '../scene/render'
 
@@ -16,7 +17,27 @@ async function loadExamples(scene) {
 
 export async function bindExamples(scene) {
     scene.listen(document, 'click', async event => {
-        if (!event.target.closest('a[href="?examples"]') || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+        if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+            return
+        }
+
+        const link = event.target.closest('a[href^="?demo="], a[data-workspace]')
+        if (link && scene.autosavePaused && scene.hasUnsavedChanges()) {
+            event.preventDefault()
+            openDialog('Leave board?', 'Leave board', () => location.assign(link.href), {
+                signal: scene.lifetime.signal,
+                compact: true,
+                destructive: true,
+                children: <>
+                    <p>Autosave is paused. Leaving will discard your unsaved changes.</p>
+                    <button className="save-copy" type="button" onClick={scene.page.boardFiles.saveCopy}>{icon('save')}Save a copy</button>
+                </>,
+            }).show()
+
+            return
+        }
+
+        if (!event.target.closest('a[href="?examples"]')) {
             return
         }
 

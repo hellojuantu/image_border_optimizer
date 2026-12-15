@@ -87,6 +87,7 @@ export function bindTouch(viewport) {
             viewport.pan = {pinch: true, restoreWelcome: viewport.pan?.restoreWelcome}
             viewport.updateCursor()
             page.cancelGesture('pinch')
+            scene.saveDraft?.()
         }
 
         if (touches.size === 2) {

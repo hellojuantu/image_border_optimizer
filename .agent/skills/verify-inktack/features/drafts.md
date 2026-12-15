@@ -22,6 +22,8 @@ node --test .agent/skills/verify-inktack/draft-recovery.test.cjs
 3. Draw a rectangle from (340, 160) to (460, 270). Drag its top left corner to (280, 110) and leave before releasing. On reload expect the original 120 × 110 rectangle at (340, 160). The teardown check also verifies pointer capture ends.
 4. Draw a rectangle in A and a diamond in B. B should warn once that another tab changed the draft. Undo and redo in B. The alert stays available after 15 seconds. Use its **Save board** action **before reloading B**. [Open the download](board-files.md) in a fresh profile and nudge the diamond. Reload B to recover A’s rectangle.
 5. With two new tabs, zoom in on B, draw a rectangle in A and zoom out on B. Neither tab should warn. Reload both and check that the rectangle survives.
+6. Import a PNG from disk, move the file away, then draw a rectangle. Save a board and reload. Both the rectangle and the image survive. Open the saved board, move that file away too and repeat the check.
+7. In the draft fixture, fail one image decode during reload. Verify that other layers remain editable and autosave pauses. Save a copy. Reload with decoding restored and check that the original image returns.
 
 ## Gotchas
 

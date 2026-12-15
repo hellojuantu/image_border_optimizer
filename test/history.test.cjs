@@ -155,3 +155,66 @@ for (const {dx, dy} of cartesian({
         }, {dx, dy})
     })
 }
+
+for (const {shape, edit} of cartesian({
+    shape: ['Rectangle', 'Diamond'],
+    edit: ['opacity', 'text'],
+})) {
+    test(`returning to the original ${edit} preserves redo without adding an undo step [${shape}]`, async t => {
+        const page = await editor(t)
+        await drawShape(page, shape)
+        await drawShape(page, 'Ellipse')
+        await page.keyboard.press('Control+z')
+        const rows = page.locator('.canvas-objects button')
+        if (edit === 'opacity') {
+            await rows.press('Space')
+            const opacity = page.getByLabel('Opacity')
+            const {x, y, width, height} = await opacity.boundingBox()
+            await page.mouse.move(x + width - 7, y + height / 2)
+            await page.mouse.down()
+            await page.mouse.move(x + width / 2, y + height / 2, {steps: 5})
+            assert.notEqual(await opacity.inputValue(), '100')
+            await page.mouse.move(x + width - 1, y + height / 2, {steps: 5})
+            await page.mouse.up()
+            assert.equal(await opacity.inputValue(), '100')
+        } else {
+            await page.keyboard.press('t')
+            await page.mouse.click(640, 330)
+            await page.locator('#id-text').press('a')
+            await page.keyboard.press('Backspace')
+            await page.keyboard.press('Escape')
+        }
+
+        assert.ok(await page.getByTitle('Redo').isEnabled())
+        await page.getByTitle('Redo').click()
+        assert.deepEqual(await rows.allInnerTexts(), ['Ellipse', shape])
+        await page.keyboard.press('Control+z')
+        await page.keyboard.press('Control+z')
+        assert.equal(await rows.count(), 0)
+    })
+}
+
+for (const {modifier, shape} of cartesian({
+    modifier: ['Meta', 'Control'],
+    shape: ['Rectangle', 'Ellipse'],
+})) {
+    test(`focused opacity slider supports ${modifier}+Z after separate gestures [${shape}]`, async t => {
+        const page = await editor(t)
+        await drawShape(page, shape)
+        const opacity = page.getByLabel('Opacity')
+        await opacity.click()
+        const first = await opacity.inputValue()
+        const {width, height} = await opacity.boundingBox()
+        await opacity.click({position: {x: width / 4, y: height / 2}})
+        const second = await opacity.inputValue()
+        assert.notEqual(first, second)
+        assert.ok(await opacity.evaluate(input => document.activeElement === input))
+        await page.keyboard.press(modifier + '+z')
+        const rows = page.locator('.canvas-objects button')
+        await rows.press('Space')
+        assert.equal(await opacity.inputValue(), first)
+        await opacity.press(modifier + '+Shift+z')
+        await rows.press('Space')
+        assert.equal(await opacity.inputValue(), second)
+    })
+}

@@ -53,6 +53,40 @@ for (const {label, target} of cartesian({
     })
 }
 
+for (const {pan, shape} of cartesian({
+    pan: [false, true],
+    shape: [{key: 'r', name: 'Rectangle'}, {key: 'o', name: 'Ellipse'}],
+})) {
+    test(`cut and repeated paste in one frame undo separately [${shape.name}, pan=${pan}]`, async t => {
+        const page = await editor(t)
+        await page.keyboard.press(shape.key)
+        await drag(page, [300, 180], [460, 240])
+        if (pan) {
+            await page.mouse.move(550, 460)
+            await page.mouse.down({button: 'middle'})
+            await page.mouse.move(560, 460)
+        }
+
+        await page.evaluate(() => {
+            const clipboardData = new DataTransfer()
+            for (const type of ['cut', 'paste', 'paste']) {
+                document.activeElement.dispatchEvent(new ClipboardEvent(type, {bubbles: true, cancelable: true, clipboardData}))
+            }
+        })
+
+        if (pan) {
+            await page.mouse.up({button: 'middle'})
+        }
+
+        const rows = page.locator('.canvas-objects button')
+        assert.deepEqual(await rows.allInnerTexts(), [shape.name, shape.name])
+        for (const expected of [[shape.name], [], [shape.name]]) {
+            await page.keyboard.press('Control+z')
+            assert.deepEqual(await rows.allInnerTexts(), expected)
+        }
+    })
+}
+
 const plainTexts = ['Roadmap', '<Q1> & Q2']
 
 for (const {text, field} of cartesian({

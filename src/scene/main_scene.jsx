@@ -12,6 +12,8 @@ import ShapeControls from '../controls/shape_controls'
 import PageConfigControls from '../controls/page_config_controls'
 
 export default class MainScene extends GenScene {
+    autosavePaused = false
+
     constructor(optimizer, run) {
         super(optimizer)
         this.run = run
@@ -45,7 +47,12 @@ export default class MainScene extends GenScene {
         return !!this.page.viewport.pan
     }
 
-    autosavePaused(reason) {
+    pauseAutosave(reason) {
+        if (this.autosavePaused) {
+            return
+        }
+
+        this.autosavePaused = true
         this.message.show('error', <>{reason}<button type="button" onClick={this.page.boardFiles.save}>Save board</button></>, 0)
     }
 
@@ -64,8 +71,11 @@ export default class MainScene extends GenScene {
         this.getComponent('footer').refresh()
     }
 
-    afterFrame() {
-        this.saveDraft()
+    afterFrame(frame) {
+        // During a pan, edits save at their own boundaries without snapshotting every pointer move.
+        if (!this.page.viewport.pan || this.page.textControl.inputOpen) {
+            this.saveDraft(frame)
+        }
     }
 
     unmount() {

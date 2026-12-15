@@ -47,28 +47,51 @@ export function setupHistory(scene, capture, restore, persist) {
     const redo = () => move(future, past)
     let current = capture()
     let key = documentKey(current)
+    let savedKey = key
     let editing
     let navigation
     let pendingView
-    const busy = () => scene.optimizer.drawing || scene.page.viewport.pan
+    scene.hasUnsavedChanges = () => key !== savedKey
 
     function update() {
-        root.render(<HistoryButtons canUndo={past.length > 0} canRedo={future.length > 0} onUndo={undo} onRedo={redo}/>)
+        const canUndo = !!editing || past.length > 0
+        const canRedo = !editing && future.length > 0
+        root.render(<HistoryButtons canUndo={canUndo} canRedo={canRedo} onUndo={undo} onRedo={redo}/>)
+    }
+
+    function record(before) {
+        past.push(before)
+        if (past.length > historyLimit) {
+            past.shift()
+        }
+
+        future.length = 0
+    }
+
+    function finishEditing() {
+        if (editing) {
+            record(editing.before)
+            editing = null
+        }
     }
 
     function write(edited) {
         clearTimeout(pendingView)
         pendingView = null
-        persist?.(current, edited)
+        const writing = key
+        persist?.(current, edited, () => {
+            savedKey = writing
+        })
     }
 
-    function save({separate = false} = {}) {
-        if (busy() && !scene.page.textControl.inputOpen) {
+    function save({separate = false, viewOnly = false} = {}) {
+        if (scene.optimizer.drawing && !scene.page.textControl.inputOpen) {
             return
         }
 
-        const data = capture()
-        const next = documentKey(data)
+        const reuseLayers = viewOnly && current.id === scene.panel.id && !scene.page.textControl.inputOpen
+        const data = reuseLayers ? {...current, view: {...scene.panel.view}} : capture()
+        const next = reuseLayers ? key : documentKey(data)
         const view = navigationKey(data)
         const edited = next !== key
         if (!edited && navigation === view) {
@@ -77,23 +100,26 @@ export function setupHistory(scene, capture, restore, persist) {
 
         if (edited) {
             const field = separate ? null : document.activeElement.closest('#id-text, .gen-attribute input')
-            if (!field || field !== editing) {
-                past.push(current)
-                if (past.length > historyLimit) {
-                    past.shift()
-                }
+            if (field !== editing?.field) {
+                finishEditing()
             }
 
-            editing = field
-            future.length = 0
+            if (!field) {
+                record(current)
+            } else if (next === editing?.key) {
+                editing = null
+            } else {
+                editing ??= {field, before: current, key}
+            }
+
             update()
         }
 
-        const viewOnly = !edited && navigation !== undefined
+        const navigated = !edited && navigation !== undefined
         current = data
         key = next
         navigation = view
-        if (viewOnly && persist && scene.optimizer.scene) {
+        if (navigated && persist && scene.optimizer.scene) {
             // Each IndexedDB write clones every layer. Sample continuous panning and zooming.
             pendingView ??= setTimeout(() => write(false), 120)
         } else {
@@ -102,17 +128,17 @@ export function setupHistory(scene, capture, restore, persist) {
     }
 
     function move(from, to) {
-        if (busy()) {
+        if (scene.optimizer.drawing || scene.page.viewport.pan) {
             return
         }
 
         save()
+        finishEditing()
         if (!from.length) {
             return
         }
 
         to.push(current)
-        editing = null
         restore(from.pop())
         current = capture()
         key = documentKey(current)
@@ -124,7 +150,7 @@ export function setupHistory(scene, capture, restore, persist) {
     update()
     scene.listen(window, 'keydown', event => {
         if (event.defaultPrevented || event.isComposing || event.altKey || !(event.ctrlKey || event.metaKey)
-            || event.target.closest('input:not([type=radio]), textarea, select, dialog, [contenteditable]')) {
+            || event.target.closest('input:not([type=radio], [type=range]), textarea, select, dialog, [contenteditable]')) {
             return
         }
 
@@ -156,8 +182,14 @@ export function setupHistory(scene, capture, restore, persist) {
 
     scene.listen(document, 'focusout', () => {
         // Canvas pointerdown briefly blurs the same live text editor.
-        if (editing?.id !== 'id-text' || !scene.page.textControl.inputOpen) {
-            editing = null
+        if (editing?.field.id !== 'id-text' || !scene.page.textControl.inputOpen) {
+            finishEditing()
+        }
+    })
+
+    scene.listen(document, 'change', event => {
+        if (event.target.type === 'range' && editing?.field === event.target) {
+            finishEditing()
         }
     })
 

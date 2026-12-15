@@ -220,9 +220,9 @@ function restoreHistory(scene, data) {
     }
 }
 
-export async function decodeBoard(scene, data) {
+export async function decodeBoard(scene, data, {recoverImages = false} = {}) {
     data.paper.color = data.paper.color.toLowerCase()
-    const sources = []
+    const imageLayers = []
     for (const layer of data.layers) {
         layer.color = layer.color.toLowerCase()
         if (layer.fill) {
@@ -234,13 +234,29 @@ export async function decodeBoard(scene, data) {
         }
 
         if (layer.type === 'image') {
-            sources.push(layer.source)
+            imageLayers.push(layer)
         }
     }
 
-    await Promise.all(sources.map(async source => {
-        images.set(source, await decodeImage(source.file, source.name))
+    const missing = new Set()
+    await Promise.all(imageLayers.map(async layer => {
+        const {source} = layer
+        try {
+            images.set(source, await decodeImage(source.file, source.name))
+        } catch (error) {
+            if (!recoverImages) {
+                throw error
+            }
+
+            missing.add(layer)
+        }
     }))
+
+    if (missing.size) {
+        data.layers = data.layers.filter(layer => !missing.has(layer))
+        pruneGroups(data.layers, [...missing])
+        scene.pauseAutosave('Autosave paused. Some images could not load. Save a copy to keep the remaining layers.')
+    }
 
     return restoreBoard(scene, data)
 }
@@ -269,32 +285,25 @@ async function openDraft(scene, example) {
     const draft = emptyExample ? undefined : saved
     if (draft) {
         checkBindings(draft.layers)
-        scene.panel = await decodeBoard(scene, draft)
-    }
-
-    let failed = false
-    const fail = message => {
-        if (!failed) {
-            failed = true
-            scene.autosavePaused(message)
-        }
+        scene.panel = await decodeBoard(scene, draft, {recoverImages: true})
     }
 
     const unavailable = 'Autosave paused. Browser storage is unavailable.'
-    const persist = (data, edited) => {
-        if (failed) {
+    const persist = (data, edited, onSaved) => {
+        if (scene.autosavePaused) {
             return
         }
 
         try {
             const transaction = db.transaction('workspace', 'readwrite')
+            transaction.oncomplete = onSaved
             transaction.onabort = () => {
                 if (transaction.error?.name === 'ConstraintError') {
                     if (edited) {
-                        fail('Autosave paused. Another tab changed this draft.')
+                        scene.pauseAutosave('Autosave paused. Another tab changed this draft.')
                     }
                 } else {
-                    fail(unavailable)
+                    scene.pauseAutosave(unavailable)
                 }
             }
 
@@ -310,7 +319,7 @@ async function openDraft(scene, example) {
             store.put(data, key)
             transaction.commit?.()
         } catch {
-            fail(unavailable)
+            scene.pauseAutosave(unavailable)
         }
     }
 
@@ -322,7 +331,7 @@ export async function restoreDraft(scene, example) {
     try {
         storage = await openDraft(scene, example)
     } catch {
-        scene.autosavePaused('Autosave paused. Browser storage is unavailable.')
+        scene.pauseAutosave('Autosave paused. Browser storage is unavailable.')
     }
 
     if (scene.lifetime.signal.aborted) {

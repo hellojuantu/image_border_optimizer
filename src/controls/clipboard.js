@@ -75,6 +75,7 @@ export function bindClipboard(page) {
         event.preventDefault()
         if (event.type === 'cut' && !shapeControl.selection.hasLocked) {
             shapeControl.deleteSelection()
+            scene.saveDraft({separate: true})
         }
     }
 
@@ -83,6 +84,9 @@ export function bindClipboard(page) {
         const bounds = shapeBounds(shapes)
         const {x, y} = position ?? page.viewport.centerItem(bounds.w, bounds.h)
         shapeControl.insertLayers(shapes, x - bounds.x, y - bounds.y, select)
+        if (select) {
+            scene.saveDraft({separate: true})
+        }
     }
 
     function pasteLayers(position) {

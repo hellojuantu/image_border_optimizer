@@ -51,6 +51,27 @@ for (const {step, pinch} of cartesian({
     })
 }
 
+for (const {count, spread} of cartesian({
+    count: [9, 10],
+    spread: [50, 100],
+})) {
+    test(`reloading during a pinch retains only committed ink [${count} points, spread ${spread}]`, async t => {
+        const {page, touch} = await touchEditor(t)
+        await page.keyboard.press('p')
+        const x = await startStroke(touch, count, 20)
+        await touch('Start', [x, 240], [x + 200, 240])
+        await touch('Move', [x - spread, 240], [x + 200 + spread, 240])
+        await page.waitForFunction(zoom => document.querySelector('[data-zoom-menu]').textContent === zoom + '%', 100 + spread)
+        assert.equal(await page.locator('.panning').count(), 1)
+        assert.equal(await page.getByTitle('Undo').isEnabled(), count === 10)
+        await page.reload()
+        await page.locator('#app[aria-busy=false]').waitFor({state: 'attached'})
+        assert.equal(await zoomPercent(page), String(100 + spread))
+        const {layers} = await boardPanel(page)
+        assert.deepEqual(layers.map(layer => layer.vertices.length), count === 10 ? [10] : [])
+    })
+}
+
 for (const {count, step} of cartesian({
     count: [10, 14],
     step: [20, 24],

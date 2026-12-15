@@ -52,6 +52,37 @@ async function finishPaste(page) {
     await page.getByRole('button', {name: 'Late paste', exact: true}).waitFor()
 }
 
+for (const {shape, order} of cartesian({
+    shape: shapes,
+    order: [[0, 1], [1, 0]],
+})) {
+    test(`two pending pastes settling in one frame undo separately [${shape.name}, ${order}]`, async t => {
+        const page = await editor(t, () => {
+            window.reads = []
+            navigator.clipboard.read = () => new Promise(resolve => {
+                const text = 'Paste ' + window.reads.length
+                window.reads.push(() => resolve([{
+                    types: ['text/plain'],
+                    getType: () => ({text: async () => text}),
+                }]))
+            })
+        })
+
+        await drawShape(page, shape.key)
+        await paste(page)
+        await paste(page)
+        await page.evaluate(indices => indices.forEach(index => window.reads[index]()), order)
+        const rows = page.locator('.canvas-objects button')
+        const first = 'Paste ' + order[0]
+        const last = 'Paste ' + order[1]
+        assert.deepEqual(await rows.allInnerTexts(), [last, first, shape.name])
+        await page.keyboard.press('Control+z')
+        assert.deepEqual(await rows.allInnerTexts(), [first, shape.name])
+        await page.keyboard.press('Control+y')
+        assert.deepEqual(await rows.allInnerTexts(), [last, first, shape.name])
+    })
+}
+
 for (const {shape, trigger} of cartesian({
     shape: shapes,
     trigger: ['right-click', 'Shift+F10'],
