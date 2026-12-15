@@ -1,5 +1,6 @@
 import {config} from '../config/config'
 import {anchorRadius} from './anchor'
+import {diamondMidpoints, insideDiamondGap, rectangleIntersection, sharpDiamondExit} from './binding_contour'
 import GenCircle from './gen_circle'
 import GenDiamond from './gen_diamond'
 import {rectOuterRadius} from './round_rect'
@@ -146,7 +147,11 @@ function outlineSize(target) {
     return {width: target.w, height: target.h}
 }
 
-function midpoints(target) {
+function midpoints(target, straight) {
+    if (straight && target instanceof GenDiamond && !target.rounded) {
+        return diamondMidpoints(target)
+    }
+
     const {width, height} = outlineSize(target)
     return [{x: width / 2, y: 0}, {x: 0, y: height / 2}, {x: -width / 2, y: 0}, {x: 0, y: -height / 2}]
 }
@@ -159,7 +164,7 @@ function snapMidpoint({target, dx, dy, radius, edge}, straight) {
             return null
         }
 
-        return midpoints(target).find(point => Math.hypot(point.x - dx, point.y - dy) <= near)
+        return midpoints(target, straight).find(point => Math.hypot(point.x - dx, point.y - dy) <= near)
     }
 
     const toleranceX = Math.min(near, Math.max(5, w / 20))
@@ -312,22 +317,8 @@ function circleExit(x, y, dx, dy, radius) {
     return (Math.sqrt(discriminant) - b) / a
 }
 
-function axisExit(position, velocity, extent = 1) {
-    return velocity ? (Math.sign(velocity) * extent - position) / velocity : Infinity
-}
-
-function sharpDiamondExit(shape, px, py, direction, gap) {
-    const rx = shape.w / 2, ry = shape.h / 2
-    const x = px / rx, y = py / ry
-    const dx = direction.x / rx, dy = direction.y / ry
-    const extent = 1 + gap * Math.hypot(1 / rx, 1 / ry)
-    const distance = Math.min(axisExit(x + y, dx + dy, extent), axisExit(x - y, dx - dy, extent))
-    const edge = projectDiamondEdge(px + distance * direction.x, py + distance * direction.y, rx, ry)
-    if (edge.x && edge.y) {
-        return Math.max(0, distance)
-    }
-
-    return circleExit(px - edge.x, py - edge.y, direction.x, direction.y, gap)
+function axisExit(position, velocity) {
+    return velocity ? (Math.sign(velocity) - position) / velocity : Infinity
 }
 
 function exitDistance(shape, px, py, direction, gap) {
@@ -384,7 +375,9 @@ function outlineEndpoint(binding, point, other, {route, loopbackOnRight, sameTar
         return point
     }
 
-    const x = (binding.x - 0.5) * target.w, y = (binding.y - 0.5) * target.h
+    const focus = localPoint(target, point.x, point.y)
+    const x = focus.x - target.x - target.w / 2
+    const y = focus.y - target.y - target.h / 2
     if (route !== 'Straight' && mode === 'orbit') {
         return nearestEdge(target, x, y)
     }
@@ -401,6 +394,13 @@ function outlineEndpoint(binding, point, other, {route, loopbackOnRight, sameTar
         }
     }
 
+    if (route === 'Straight' && !(target instanceof GenCircle || target instanceof GenDiamond)) {
+        const intersection = rectangleIntersection(target, point, other, bindingGap(target))
+        if (intersection) {
+            return intersection
+        }
+    }
+
     const length = Math.hypot(dx, dy)
     const direction = length ? {x: dx / length, y: dy / length} : {x: 1, y: 0}
     const local = rotatePoint(direction.x, direction.y, 0, 0, -target.angle)
@@ -409,7 +409,7 @@ function outlineEndpoint(binding, point, other, {route, loopbackOnRight, sameTar
         return nearestEdge(target, x, y)
     }
 
-    if (route === 'Straight' && distance > length) {
+    if (route === 'Straight' && distance > length + 1e-10) {
         return point
     }
 
@@ -429,31 +429,63 @@ function tipOverlapsSource(source, target, tip) {
         return false
     }
 
+    if (source instanceof GenDiamond && !source.rounded) {
+        return insideDiamondGap(source, x, y, gap)
+    }
+
     const edge = outlinePoint(source, x, y)
     return radiusAt(source, 2 * x / source.w, 2 * y / source.h, edge) <= 1 || Math.hypot(x - edge.x, y - edge.y) <= gap
 }
 
+function stableRatio(ratio) {
+    if (Math.abs(ratio - 0.5) < 0.0001) {
+        return 0.5001
+    }
+
+    return ratio
+}
+
+function straightFocus(binding, point) {
+    if (!binding) {
+        return point
+    }
+
+    const {target, x, y} = binding
+    return focusPoint({target, x: stableRatio(x), y: stableRatio(y)})
+}
+
+function straightEndpoint(point, other, intersection) {
+    const x = point.x === other.x ? point.x : intersection.x
+    const y = point.y === other.y ? point.y : intersection.y
+    return {x, y}
+}
+
 export function resolveEndpoints({fromBinding, toBinding, route}, from, to) {
-    const dx = to.x - from.x, dy = to.y - from.y
-    const loopbackOnRight = Math.abs(dy) > Math.abs(dx)
     const sameTarget = fromBinding && fromBinding.target === toBinding?.target
-    if (route === 'Straight' && (sameTarget || (!dx && !dy) || (!fromBinding && !toBinding))) {
+    if (route !== 'Straight') {
+        const loopbackOnRight = Math.abs(to.y - from.y) > Math.abs(to.x - from.x)
+        const options = {route, loopbackOnRight, sameTarget}
+        const start = outlineEndpoint(fromBinding, from, to, options)
+        const end = outlineEndpoint(toBinding, to, from, options)
+        return {start, end, loopbackOnRight}
+    }
+
+    if (sameTarget || (from.x === to.x && from.y === to.y) || (!fromBinding && !toBinding)) {
         return {start: from, end: to}
     }
 
-    const options = {route, loopbackOnRight, sameTarget}
-    const tail = outlineEndpoint(fromBinding, from, to, options)
-    const tip = outlineEndpoint(toBinding, to, from, options)
-    if (route !== 'Straight') {
-        return {start: tail, end: tip, loopbackOnRight}
-    }
-
-    const short = Math.hypot(tip.x - tail.x, tip.y - tail.y) < shortArrowLength
+    const first = straightFocus(fromBinding, from)
+    const last = straightFocus(toBinding, to)
+    const tail = outlineEndpoint(fromBinding, first, last, {route})
+    const tip = outlineEndpoint(toBinding, last, first, {route})
+    const short = Math.hypot(tip.x - tail.x, tip.y - tail.y) <= shortArrowLength
     const pinTail = fromBinding?.mode === 'inside' || (!toBinding && short)
     const pinTip = toBinding?.mode === 'inside' || short
         || (fromBinding && toBinding && tipOverlapsSource(fromBinding.target, toBinding.target, tip))
 
-    return {start: pinTail ? from : tail, end: pinTip ? to : tip}
+    const start = pinTail ? from : straightEndpoint(from, to, tail)
+    const end = pinTip ? to : straightEndpoint(to, from, tip)
+    return {start, end}
 }
 
 export function drawTarget(context, candidate) {
@@ -479,7 +511,7 @@ export function drawTarget(context, candidate) {
     const showMidpoints = straight ? radiusAt(target, 2 * dx / w, 2 * dy / h) > 1 : binding.mode !== 'inside'
     if (!constrained && showMidpoints) {
         const distance = p => Math.hypot(p.x - dx, p.y - dy)
-        const points = midpoints(target)
+        const points = midpoints(target, straight)
         if (straight) {
             points.sort((a, b) => distance(a) - distance(b))
             const previewRange = 2 * (bindingRange() + target.border / 2)

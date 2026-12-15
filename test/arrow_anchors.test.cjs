@@ -446,12 +446,19 @@ for (const {startY, release} of cartesian({startY: [290, 270], release: [[750, 3
     })
 }
 
+function assertCoordinates(actual, expected) {
+    assert.equal(actual.length, expected.length)
+    for (const [index, value] of actual.entries()) {
+        assert.ok(Math.abs(value - expected[index]) < 0.05, `Expected [${expected}], received [${actual}]`)
+    }
+}
+
 for (const {end, source, offset} of cartesian({
     end: ['from', 'to'],
     source: [
-        {name: 'outline', press: 405, focus: 400, start: 406, close: 412, forward: [406, 412], reverse: [400, 406]},
-        {name: 'inside', press: 395, focus: 395, start: 395, close: 412, forward: [395, 412], reverse: [395, 406]},
-        {name: 'free', press: 416, focus: 416, start: 416, close: 428, forward: [416, 428], reverse: [416, 428]},
+        {name: 'outline', press: 405, focus: 400, start: 406, close: 412, forward: [406, 250.5, 412.26, 251], reverse: [400, 250.01, 406.28, 250.52]},
+        {name: 'inside', press: 395, focus: 395, start: 395, close: 412, forward: [395, 250.01, 412.26, 251], reverse: [395, 250.01, 406.27, 250.66]},
+        {name: 'free', press: 416, focus: 416, start: 416, close: 428, forward: [416, 250, 428.26, 251], reverse: [416, 250, 428.26, 251]},
     ],
     offset: [0, 15],
 })) {
@@ -465,19 +472,18 @@ for (const {end, source, offset} of cartesian({
         const [original] = (await boardPanel(page)).layers
         const positions = arrow => {
             const {fromX, fromY, toX, toY} = arrow
-            const points = [[fromX, fromY], [toX, toY]]
-            return end === 'to' ? points : points.reverse()
+            return end === 'to' ? [fromX, fromY, toX, toY] : [toX, toY, fromX, fromY]
         }
 
-        assert.deepEqual(positions(original), [[source.start, 250], [594, 250]])
+        assertCoordinates(positions(original), [source.start, 250, 594.27, 250.97])
         const {close} = source
         await drag(page, [757, 295], [close + 157, 295])
         const [near] = (await boardPanel(page)).layers
         const expected = end === 'to' ? source.forward : source.reverse
-        assert.deepEqual(positions(near), expected.map(x => [x, 250]))
+        assertCoordinates(positions(near), expected)
         await drag(page, [close + 157, 295], [467, 295 + offset])
         const [overlap] = (await boardPanel(page)).layers
-        assert.deepEqual(positions(overlap), [[source.focus, 250], [310, 250 + offset]])
+        assertCoordinates(positions(overlap), [source.focus, 250, 310.26, 251 + offset])
         assert.deepEqual(overlap.fromBinding, original.fromBinding)
         assert.deepEqual(overlap.toBinding, original.toBinding)
         await page.reload()
@@ -512,7 +518,11 @@ for (const {left, right, end} of cartesian({
         await connectAt(page, end, [595, 250], [405, 250])
         await drag(page, [650, 200], [450, 200])
         const [contact] = (await boardPanel(page)).layers
-        assert.deepEqual(endpoints(contact), [400, 250, 400, 250])
+        const leftY = left === 'd' ? 251 : 250
+        const rightY = right === 'd' ? 251 : 250
+        const startY = end === 'to' ? leftY : rightY
+        const tipY = end === 'to' ? rightY : leftY
+        assert.deepEqual(endpoints(contact), [400, startY, 400, tipY])
         await page.mouse.move(450, 200)
         await page.mouse.down()
         await page.mouse.move(390, 200)
@@ -520,11 +530,11 @@ for (const {left, right, end} of cartesian({
         await page.mouse.move(265, 200)
         await page.mouse.up()
         const [partial] = (await boardPanel(page)).layers
-        const overlap = end === 'to' ? [294, 250, 215, 250] : [321, 250, 400, 250]
+        const overlap = end === 'to' ? [294, tipY, 215, tipY] : [321, tipY, 400, tipY]
         assert.deepEqual(endpoints(partial), overlap)
         await drag(page, [265, 200], [160, 200])
         const [crossed] = (await boardPanel(page)).layers
-        const expected = end === 'to' ? [294, 250, 216, 250] : [216, 250, 294, 250]
+        const expected = end === 'to' ? [294, startY, 216, tipY] : [216, startY, 294, tipY]
         assert.deepEqual(endpoints(crossed), expected)
         assert.deepEqual(crossed.fromBinding, contact.fromBinding)
         assert.deepEqual(crossed.toBinding, contact.toBinding)
@@ -533,7 +543,7 @@ for (const {left, right, end} of cartesian({
         await page.keyboard.press('Control+z')
         assert.deepEqual((await boardPanel(page)).layers[0], contact)
         await drag(page, [450, 200], [650, 200])
-        const initial = end === 'to' ? [406, 250, 594, 250] : [594, 250, 406, 250]
+        const initial = end === 'to' ? [406, startY, 594, tipY] : [594, startY, 406, tipY]
         assert.deepEqual(endpoints((await boardPanel(page)).layers[0]), initial)
     })
 }
@@ -549,18 +559,18 @@ for (const {end, dy} of cartesian({end: ['from', 'to'], dy: [-15, 15]})) {
         await connectAt(page, end, [595, 250], [405, 250])
         await drag(page, [650, 200], [462, 200 + dy])
         const [close] = (await boardPanel(page)).layers
-        const tip = end === 'to' ? [412, 250 + dy] : [400, 250]
-        assert.deepEqual([close.toX, close.toY], tip)
+        const tip = end === 'to' ? [412.13, 251 + dy] : [399.87, 251]
+        assertCoordinates([close.toX, close.toY], tip)
         await page.mouse.move(462, 200 + dy)
         await page.mouse.down()
         await page.mouse.move(240, 200 + dy)
         const x = end === 'to' ? 245 : 345
-        const alpha = await shaftAlpha(page, x, Math.floor(250 + dy * (400 - x) / 210))
+        const alpha = await shaftAlpha(page, x, Math.floor(251 + dy * (400 - x) / 210))
         assert.ok(alpha, 'The shaft should cross the inside of the diamond with the tip')
         await page.mouse.up()
         const [crossed] = (await boardPanel(page)).layers
-        const crossedTip = end === 'to' ? [190, 250 + dy] : [400, 250]
-        assert.deepEqual([crossed.toX, crossed.toY], crossedTip)
+        const crossedTip = end === 'to' ? [190.13, 251 + dy] : [399.87, 251]
+        assertCoordinates([crossed.toX, crossed.toY], crossedTip)
     })
 }
 
@@ -580,7 +590,9 @@ for (const {source, target, press} of cartesian({
         const fixed = press === 558 || (source === 'r' && press === 560)
         const start = fixed ? press : 566
         assert.equal(original.fromBinding.mode, fixed ? 'inside' : 'orbit')
-        assert.deepEqual(endpoints(original), [start, 310, 701, 310])
+        const snappedDiamond = source === 'd' && press === 565
+        const startY = snappedDiamond ? 311 : 310
+        assert.deepEqual(endpoints(original), [start, startY, 701, 310])
         await page.mouse.move(783, 227)
         await page.mouse.down()
         await page.mouse.move(403, 227)
@@ -707,5 +719,62 @@ for (const {end, target} of cartesian({
         const [x, y, u, v] = endpoints(arrow)
         const actual = end === 'to' ? [x, y, u, v] : [u, v, x, y]
         assert.deepEqual(actual, target.expected)
+    })
+}
+
+for (const {end, source} of cartesian({
+    end: ['from', 'to'],
+    source: [
+        {
+            tool: 'r',
+            contact: {from: [397.13, 252.7, 400, 250.01], to: [340.13, 306, 340.13, 306]},
+            crossed: {from: [284.46, 282.21, 400, 250.01], to: [294, 279.56, 199.13, 306]},
+        },
+        {
+            tool: 'o',
+            contact: {from: [397.13, 252.7, 400, 250.01], to: [340.92, 305.26, 340.13, 306]},
+            crossed: {from: [284.46, 282.21, 301.24, 277.54], to: [301.24, 277.54, 284.46, 282.21]},
+        },
+    ],
+})) {
+    test(`a diamond passes the opposite outline without losing either binding [${end}, ${source.tool}]`, async t => {
+        const page = await editor(t)
+        await page.keyboard.press(source.tool)
+        await drag(page, [300, 200], [400, 300])
+        await page.keyboard.press('d')
+        await drag(page, [600, 200], [700, 300])
+        await connectAt(page, end, [595, 250], [405, 250])
+        const [original] = (await boardPanel(page)).layers
+        const verify = async expected => {
+            const [arrow] = (await boardPanel(page)).layers
+            assertCoordinates([arrow.fromX, arrow.fromY, arrow.toX, arrow.toY], expected)
+            assert.deepEqual(arrow.fromBinding, original.fromBinding)
+            assert.deepEqual(arrow.toBinding, original.toBinding)
+        }
+
+        await drag(page, [650, 200], [390, 255])
+        await verify(source.contact[end])
+        await drag(page, [390, 255], [249, 255])
+        await verify(source.crossed[end])
+        await page.keyboard.press('Control+z')
+        await verify(source.contact[end])
+    })
+}
+
+for (const {source, target} of cartesian({
+    source: [{key: 'r', point: [431.67, 273.33]}, {key: 'o', point: [455.01, 275.79]}],
+    target: [{key: 'r', point: [400, 250.01]}, {key: 'd', point: [399.87, 251]}],
+})) {
+    test(`the starting focus follows the pointer before the tip snaps [${source.key}, ${target.key}]`, async t => {
+        const page = await editor(t)
+        await page.keyboard.press(target.key)
+        await drag(page, [300, 200], [400, 300])
+        await page.keyboard.press(source.key)
+        await drag(page, [600, 200], [700, 300])
+        await connect(page, [595, 270], [405, 250])
+        await drag(page, [650, 200], [455, 200])
+        const [arrow] = (await boardPanel(page)).layers
+        assertCoordinates([arrow.fromX, arrow.fromY], source.point)
+        assertCoordinates([arrow.toX, arrow.toY], target.point)
     })
 }

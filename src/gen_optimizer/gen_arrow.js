@@ -52,10 +52,11 @@ export default class GenArrow extends GenLine {
         if (origin && !origin.project && picked?.target !== binding.target) {
             this.fromBinding = binding
         } else if (origin) {
+            const useTargetFocus = picked && route !== 'Straight'
             this.fromBinding = pickBinding([origin.binding.target], origin.x, origin.y, route, {
                 ...origin.modifiers,
                 otherBinding: picked,
-                other: picked ? focusPoint(picked) : {x, y},
+                other: useTargetFocus ? focusPoint(picked) : {x, y},
             })
         }
 
