@@ -20,6 +20,14 @@ async function save(page, shortcut = false) {
     return {...file, mimeType: 'application/octet-stream'}
 }
 
+function withHeader(file, data) {
+    const header = Buffer.from(JSON.stringify(data))
+    const size = Buffer.alloc(4)
+    size.writeUInt32BE(header.length)
+    const assets = file.buffer.subarray(4 + file.buffer.readUInt32BE())
+    return {...file, buffer: Buffer.concat([size, header, assets])}
+}
+
 async function open(page, file, {replace = false, shortcut = false} = {}) {
     const choose = () => shortcut ? page.keyboard.press('Control+o') : command(page, 'Open board')
     let chooser
@@ -391,6 +399,13 @@ for (const {shape, damage} of cartesian({
     damage: [
         {name: 'truncated header', corrupt: bytes => bytes.subarray(0, -1)},
         {name: 'trailing byte', corrupt: bytes => Buffer.concat([bytes, Buffer.alloc(1)])},
+        {name: 'invalid UTF-8 in label', corrupt: bytes => {
+            const damaged = Buffer.from(bytes)
+            const offset = damaged.indexOf('Keep')
+            assert.ok(offset >= 4)
+            damaged[offset] = 0xff
+            return damaged
+        }},
     ],
 })) {
     test(`malformed board files cannot replace a drawing or add an undo step [${shape.name}, ${damage.name}]`, async t => {
@@ -483,6 +498,7 @@ for (const {invalid: [name, change], shortcut} of cartesian({
         ['an anchor outside the ellipse', ({arrow}) => Object.assign(arrow.toBinding, {mode: 'inside', x: 0, y: 0})],
         ['an off-center auto anchor', ({arrow}) => Object.assign(arrow.fromBinding, {mode: 'auto', x: 0.25})],
         ['an anchor on a rectangle', ({arrow, start}) => start.toBinding = arrow.toBinding],
+        ['a resolved anchor outside board limits', ({start}) => start.x = 1e9],
     ],
     shortcut: [false, true],
 })) {
@@ -498,13 +514,38 @@ for (const {invalid: [name, change], shortcut} of cartesian({
         assert.equal(data.layers[0].groupIds.length, 1)
         const [arrow, end, start] = data.layers
         change({board: data, arrow, end, start})
-        const header = Buffer.from(JSON.stringify(data))
-        const buffer = Buffer.alloc(header.length + 4)
-        buffer.writeUInt32BE(header.length)
-        header.copy(buffer, 4)
-        await open(page, {...before, buffer}, {replace: true, shortcut})
+        await open(page, withHeader(before, data), {replace: true, shortcut})
         await page.getByText('Could not open this board.', {exact: false}).waitFor()
         assert.deepEqual(await save(page), before)
+    })
+}
+
+for (const {axis, shiftKey} of cartesian({
+    axis: ['x', 'y'],
+    shiftKey: [false, true],
+})) {
+    test(`a board at the coordinate limits is valid until the drop moves it beyond them [${axis}, shift=${shiftKey}]`, async t => {
+        const page = await editor(t)
+        await draw(page, 'r', [320, 180], [420, 260], 'café')
+        await draw(page, 'o', [520, 180], [620, 260])
+        const before = await save(page)
+        const data = JSON.parse(before.buffer.subarray(4))
+        data.layers[0][axis] = -1e9
+        data.layers[1][axis] = 1e9
+        await drop(page.locator('#id-canvas'), withHeader(before, data), {shiftKey})
+        if (shiftKey) {
+            await page.getByText('Could not open this board.', {exact: false}).waitFor()
+            assert.deepEqual(await save(page), before)
+        } else {
+            await page.getByText('Board replaced.', {exact: false}).waitFor()
+            assert.deepEqual(await boardPanel(page), data)
+            await page.keyboard.press('Control+a')
+            const keys = axis === 'x' ? ['ArrowRight', 'ArrowLeft'] : ['ArrowDown', 'ArrowUp']
+            for (const key of keys) {
+                await page.keyboard.press(key)
+                assert.deepEqual(await boardPanel(page), data)
+            }
+        }
     })
 }
 

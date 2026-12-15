@@ -5,25 +5,13 @@ import {confirmOpenBoard} from '../components/open_board'
 import {shapeBounds} from './selection'
 import {shortcutLabel} from './shortcuts'
 import {cloneLayers, snapshot, decodeBoard} from '../scene/draft'
-import {readBoard, writeBoard} from '../scene/board_file'
+import {checkBoardPositions, readBoard, writeBoard} from '../scene/board_file'
 
 export function bindBoardFiles(page) {
     const {scene} = page
     let opening = false
     const busy = () => !scene.saveDraft || page.optimizer.drawing
         || page.viewport.pan || document.querySelector('dialog[open]')
-
-    function insertBoard(board, position) {
-        const bounds = shapeBounds(board.shapes)
-        if (!bounds) {
-            return
-        }
-
-        const copies = cloneLayers(scene, board.shapes)
-        const dx = position.x - bounds.x - bounds.w / 2
-        const dy = position.y - bounds.y - bounds.h / 2
-        page.shapeControl.insertLayers(copies, dx, dy, page.prepareInsertion())
-    }
 
     async function open(file, {dropped = false, insertAt} = {}) {
         if (!file || opening || busy()) {
@@ -44,11 +32,17 @@ export function bindBoardFiles(page) {
                 return
             }
 
+            const bounds = insertAt && shapeBounds(board.shapes)
+            const dx = bounds ? insertAt.x - bounds.x - bounds.w / 2 : 0
+            const dy = bounds ? insertAt.y - bounds.y - bounds.h / 2 : 0
+            checkBoardPositions(board.shapes, dx, dy)
+
             page.finishEditing()
             scene.saveDraft()
-            if (insertAt) {
-                insertBoard(board, insertAt)
-            } else {
+            if (bounds) {
+                const copies = cloneLayers(scene, board.shapes)
+                page.shapeControl.insertLayers(copies, dx, dy, page.prepareInsertion())
+            } else if (!insertAt) {
                 page.showBoard(board)
                 if (dropped) {
                     scene.message.success(`Board replaced. Press ${shortcutLabel('undo')} to undo.`, 8000)

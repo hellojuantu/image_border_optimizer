@@ -198,3 +198,145 @@ for (const {source, exit} of cartesian({
         await other.waitForURL(source ? 'https://editor.test/?' : 'https://editor.test/?demo=release')
     })
 }
+
+async function holdDraftWrites(page) {
+    await page.evaluate(() => new Promise((resolve, reject) => {
+        const request = indexedDB.open('inktack')
+        request.onerror = () => reject(request.error)
+        request.onsuccess = () => {
+            const db = request.result
+            const transaction = db.transaction('workspace', 'readwrite')
+            const store = transaction.objectStore('workspace')
+            transaction.oncomplete = () => db.close()
+            window.holdWrites = true
+            function read() {
+                if (window.holdWrites) {
+                    store.get('unused').onsuccess = read
+                }
+
+                resolve()
+            }
+
+            store.get('unused').onsuccess = read
+        }
+    }))
+}
+
+for (const {conflict, exit} of cartesian({
+    conflict: [true, false],
+    exit: ['reload', 'example'],
+})) {
+    test(`queued draft edits survive a cancelled reload or wait for the write before navigation [conflict=${conflict}, ${exit}]`, async t => {
+        const [active, other] = await tabs(t)
+        if (conflict) {
+            await draw(active, 'r')
+        }
+
+        await holdDraftWrites(active)
+        await draw(other, 'd')
+        const warnings = []
+        other.on('dialog', async dialog => {
+            warnings.push(dialog.type())
+            await dialog.dismiss()
+        })
+
+        if (exit === 'reload') {
+            const warning = other.waitForEvent('dialog')
+            await other.evaluate(() => location.reload())
+            await warning
+            assert.deepEqual(warnings, ['beforeunload'])
+            assert.deepEqual(await other.locator('.canvas-objects button').allInnerTexts(), ['Diamond'])
+        } else {
+            await other.getByRole('button', {name: 'Main menu'}).click()
+            await other.getByRole('link', {name: 'Examples', exact: true}).click()
+            await other.getByRole('link', {name: 'Release flow', exact: true}).click()
+            assert.equal(other.url(), 'https://editor.test/')
+            assert.equal(await other.getByRole('dialog', {name: 'Leave board?'}).count(), 0)
+        }
+
+        await active.evaluate(() => {
+            window.holdWrites = false
+        })
+
+        if (conflict) {
+            await other.getByRole('alert').filter({hasText: 'Another tab'}).waitFor()
+            if (exit === 'example') {
+                const confirm = other.getByRole('dialog', {name: 'Leave board?'})
+                await confirm.getByRole('button', {name: 'Save a copy'}).waitFor()
+                await confirm.getByRole('button', {name: 'Leave board'}).click()
+            } else {
+                await other.keyboard.press('Control+z')
+            }
+        }
+
+        if (exit === 'example') {
+            await other.waitForURL('https://editor.test/?demo=release')
+            assert.deepEqual(warnings, [])
+        } else {
+            await other.waitForFunction(() => window.dispatchEvent(new Event('beforeunload', {cancelable: true})))
+            assert.deepEqual(await reload(other), [conflict ? 'Rectangle' : 'Diamond'])
+            assert.deepEqual(warnings, ['beforeunload'])
+        }
+
+        assert.deepEqual(await reload(active), [conflict ? 'Rectangle' : 'Diamond'])
+    })
+}
+
+for (const {source, key} of cartesian({
+    source: ['', '?demo=release'],
+    key: ['d', 'o'],
+})) {
+    test(`slow storage lets the user cancel leaving and finish the pending draft [${source || 'primary'}, ${key}]`, async t => {
+        const [active, other] = await tabs(t, source)
+        await holdDraftWrites(active)
+        await draw(other, key)
+        const objects = other.locator('.canvas-objects button')
+        const expected = await objects.allInnerTexts()
+        await other.getByRole('button', {name: 'Main menu'}).click()
+        if (!source) {
+            await other.getByRole('link', {name: 'Examples', exact: true}).click()
+        }
+
+        const target = source ? 'My board' : 'Release flow'
+        await other.getByRole('link', {name: target, exact: true}).click()
+        const dialog = other.getByRole('dialog', {name: 'Leave board?'})
+        await dialog.getByText(/Saving is taking longer/).waitFor()
+        await dialog.getByRole('button', {name: 'Save a copy'}).waitFor()
+        await other.keyboard.press('Escape')
+        await dialog.waitFor({state: 'detached'})
+        await active.evaluate(() => {
+            window.holdWrites = false
+        })
+
+        await other.waitForFunction(() => window.dispatchEvent(new Event('beforeunload', {cancelable: true})))
+        assert.equal(other.url(), 'https://editor.test/' + source)
+        assert.deepEqual(await reload(other), expected)
+    })
+}
+
+for (const {source, text} of cartesian({
+    source: ['', '?demo=release'],
+    text: ['Draft', '待确认'],
+})) {
+    test(`an immediate reload protects text while storage is blocked [${source || 'primary'}, ${text}]`, async t => {
+        const [active, other] = await tabs(t, source)
+        await holdDraftWrites(active)
+        await other.keyboard.press('t')
+        await other.locator('#id-canvas').click({position: {x: 455, y: 385}})
+        const input = other.locator('#id-text')
+        await input.fill(text)
+        const warning = other.waitForEvent('dialog')
+        const reloadAttempt = other.evaluate(() => location.reload())
+        const dialog = await warning
+        await dialog.dismiss()
+        await reloadAttempt
+        assert.equal(dialog.type(), 'beforeunload')
+        assert.equal(await input.textContent(), text)
+        await active.evaluate(() => {
+            window.holdWrites = false
+        })
+
+        await other.waitForFunction(() => window.dispatchEvent(new Event('beforeunload', {cancelable: true})))
+        assert.ok((await reload(other)).includes(text))
+    })
+}

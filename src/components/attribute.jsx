@@ -81,7 +81,7 @@ function Edges({field, onChange}) {
     )
 }
 
-function FieldInput({field, id, fieldKey, name, onChange}) {
+function FieldInput({field, id, fieldKey, name, onChange, onCommit}) {
     if (field.options) {
         return (
             <Choice id={id} dataValue={fieldKey} name={name} label={field.label} value={field.value}
@@ -111,14 +111,14 @@ function FieldInput({field, id, fieldKey, name, onChange}) {
     }
 
     const percent = field.mixed ? 'Mixed' : field.value + '%'
-    const apply = ({target}) => onChange(target.valueAsNumber)
     return (
         <div className="opacity-slider" style={{'--progress': field.mixed ? '0%' : percent}}>
-            <input {...input} aria-valuetext={percent} onInput={apply} onClick={field.mixed ? apply : null}
+            <input {...input} aria-valuetext={percent} onInput={event => onChange(event.target.valueAsNumber)}
+                onClick={field.mixed ? event => onCommit(event.target.valueAsNumber) : null}
                 onKeyDown={event => {
                     if (field.mixed && (event.key === 'Home' || event.key === 'End')) {
                         event.preventDefault()
-                        onChange(event.key === 'Home' ? field.min : field.max)
+                        onCommit(event.key === 'Home' ? field.min : field.max)
                     }
                 }}/>
             <span aria-hidden="true">{percent}</span>
@@ -134,10 +134,15 @@ function Property({fieldKey, field, change, page}) {
         return <ColorControl page={page} id={id} fieldKey={fieldKey} field={field} onChange={onChange}/>
     }
 
+    const onCommit = value => {
+        onChange(value)
+        page.scene.saveDraft({separate: true})
+    }
+
     return (
         <div className="property-row">
             <span>{field.label}</span>
-            <FieldInput id={id} fieldKey={fieldKey} field={field} name={name} onChange={onChange}/>
+            <FieldInput id={id} fieldKey={fieldKey} field={field} name={name} onChange={onChange} onCommit={onCommit}/>
             {field.mixed && field.type !== 'range' && <span className="property-value">Mixed</span>}
         </div>
     )

@@ -190,6 +190,63 @@ for (const {input, copies} of cartesian({
     })
 }
 
+for (const {input, secondName} of cartesian({
+    input: ['image', 'board'],
+    secondName: ['tile.png', 'copy.png'],
+})) {
+    test(`restoring a draft detaches shared images from the local ${input} file [${secondName}]`, async t => {
+        const dir = await mkdtemp(join(tmpdir(), 'inktack-draft-'))
+        t.after(() => rm(dir, {recursive: true, force: true}))
+        const page = await editor(t)
+        const tile = await readFile('test/fixtures/tile.png')
+        await page.locator('#layer-upload').setInputFiles('test/fixtures/tile.png')
+        const rows = page.locator('.canvas-objects button')
+        await rows.first().waitFor()
+        const board = await download(page, () => page.keyboard.press('Control+s'))
+        const start = 4 + board.readUInt32BE(0)
+        const path = join(dir, input === 'image' ? 'tile.png' : 'tiles.board')
+        await writeFile(path, input === 'image' ? tile : board)
+
+        await page.route('https://editor.test/', route => route.fulfill({contentType: 'text/html', body: '<input type="file">'}), {times: 1})
+        await page.reload()
+        await page.locator('input').setInputFiles(path)
+        await page.evaluate(({input, start, secondName}) => new Promise((resolve, reject) => {
+            const file = document.querySelector('input').files[0]
+            const asset = input === 'image' ? file : file.slice(start, file.size, 'image/png')
+            const request = indexedDB.open('inktack')
+            request.onerror = () => reject(request.error)
+            request.onsuccess = () => {
+                const transaction = request.result.transaction('workspace', 'readwrite')
+                transaction.oncomplete = () => resolve()
+                transaction.onabort = () => reject(transaction.error)
+                const store = transaction.objectStore('workspace')
+                const draft = store.get('current')
+                draft.onsuccess = () => {
+                    const {layers} = draft.result
+                    const [layer] = layers
+                    layer.source.file = asset
+                    layers.push({...layer, x: layer.x + 30, source: {name: secondName, file: asset}})
+                    store.put(draft.result, 'current')
+                }
+
+                request.result.close()
+            }
+        }), {input, start, secondName})
+
+        await page.reload()
+        await rows.nth(1).waitFor()
+        await unlink(path)
+        await page.keyboard.press('r')
+        await drag(page, [330, 150], [470, 230])
+        const restored = await save(page)
+        assert.deepEqual(restored.assets, tile)
+        assert.deepEqual(restored.data.layers.slice(1).map(layer => layer.source.name), ['tile.png', secondName])
+        await page.reload()
+        await rows.nth(2).waitFor()
+        assert.deepEqual(await save(page), restored)
+    })
+}
+
 for (const {type, parameters} of cartesian({
     type: ['image/svg+xml', 'image/png'],
     parameters: [';charset=utf-8', '; charset=utf-8'],

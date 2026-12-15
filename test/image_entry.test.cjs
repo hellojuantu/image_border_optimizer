@@ -121,3 +121,46 @@ for (const {size, mixed} of cartesian({
         await layers.first().waitFor({state: 'detached'})
     })
 }
+
+for (const {entry, shape} of cartesian({
+    entry: ['paste', 'drop'],
+    shape: [{key: 'r', name: 'Rectangle'}, {key: 'o', name: 'Ellipse'}],
+})) {
+    test(`image decode completing on Delete preserves the deletion as a separate edit [${entry}, ${shape.name}]`, async t => {
+        const page = await editor(t, () => {
+            const decode = HTMLImageElement.prototype.decode
+            HTMLImageElement.prototype.decode = async function () {
+                await decode.call(this)
+                await new Promise(resolve => {
+                    window.finishDecode = resolve
+                })
+            }
+        })
+
+        await page.keyboard.press(shape.key)
+        await drag(page, [300, 180], [460, 240])
+        await page.locator('#id-canvas').evaluate(async (canvas, entry) => {
+            const data = new DataTransfer()
+            const tile = new OffscreenCanvas(40, 30)
+            tile.getContext('2d').fillRect(0, 0, 40, 30)
+            data.items.add(new File([await tile.convertToBlob()], 'late.png', {type: 'image/png'}))
+            if (entry === 'drop') {
+                canvas.dispatchEvent(new DragEvent('drop', {dataTransfer: data, clientX: 520, clientY: 380}))
+            } else {
+                canvas.dispatchEvent(new ClipboardEvent('paste', {clipboardData: data, bubbles: true, cancelable: true}))
+            }
+        }, entry)
+
+        await page.waitForFunction(() => !!window.finishDecode)
+        await page.keyboard.press('Control+a')
+        await page.evaluate(() => window.addEventListener('keydown', () => window.finishDecode(), {once: true}))
+        await page.keyboard.press('Delete')
+        await page.getByText('Image imported', {exact: true}).waitFor()
+        const rows = page.locator('.canvas-objects button')
+        assert.deepEqual(await rows.allInnerTexts(), ['late.png'])
+        await page.keyboard.press('Control+z')
+        assert.deepEqual(await rows.allInnerTexts(), [])
+        await page.keyboard.press('Control+z')
+        assert.deepEqual(await rows.allInnerTexts(), [shape.name])
+    })
+}

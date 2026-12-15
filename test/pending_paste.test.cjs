@@ -52,11 +52,12 @@ async function finishPaste(page) {
     await page.getByRole('button', {name: 'Late paste', exact: true}).waitFor()
 }
 
-for (const {shape, order} of cartesian({
+for (const {shape, order, deleted} of cartesian({
     shape: shapes,
     order: [[0, 1], [1, 0]],
+    deleted: [false, true],
 })) {
-    test(`two pending pastes settling in one frame undo separately [${shape.name}, ${order}]`, async t => {
+    test(`two pending pastes settling in one frame undo separately [${shape.name}, ${order}, deleted=${deleted}]`, async t => {
         const page = await editor(t, () => {
             window.reads = []
             navigator.clipboard.read = () => new Promise(resolve => {
@@ -71,15 +72,33 @@ for (const {shape, order} of cartesian({
         await drawShape(page, shape.key)
         await paste(page)
         await paste(page)
-        await page.evaluate(indices => indices.forEach(index => window.reads[index]()), order)
+        if (deleted) {
+            await page.keyboard.press('Control+a')
+            await page.evaluate(indices => {
+                window.addEventListener('keydown', () => indices.forEach(index => window.reads[index]()), {once: true})
+            }, order)
+
+            await page.keyboard.press('Delete')
+        } else {
+            await page.evaluate(indices => indices.forEach(index => window.reads[index]()), order)
+        }
+
+        const initial = deleted ? [] : [shape.name]
         const rows = page.locator('.canvas-objects button')
         const first = 'Paste ' + order[0]
         const last = 'Paste ' + order[1]
-        assert.deepEqual(await rows.allInnerTexts(), [last, first, shape.name])
+        assert.deepEqual(await rows.allInnerTexts(), [last, first, ...initial])
         await page.keyboard.press('Control+z')
-        assert.deepEqual(await rows.allInnerTexts(), [first, shape.name])
+        assert.deepEqual(await rows.allInnerTexts(), [first, ...initial])
         await page.keyboard.press('Control+y')
-        assert.deepEqual(await rows.allInnerTexts(), [last, first, shape.name])
+        assert.deepEqual(await rows.allInnerTexts(), [last, first, ...initial])
+        await page.keyboard.press('Control+z')
+        await page.keyboard.press('Control+z')
+        assert.deepEqual(await rows.allInnerTexts(), initial)
+        if (deleted) {
+            await page.keyboard.press('Control+z')
+            assert.deepEqual(await rows.allInnerTexts(), [shape.name])
+        }
     })
 }
 
@@ -292,5 +311,72 @@ for (const {shape, opacity} of cartesian({
         const layers = (await boardPanel(page)).layers
         assert.deepEqual(layers.map(layer => layer.type), ['image', shape.type])
         assert.equal(layers[0].opacity, opacity)
+    })
+}
+
+for (const {shape, pan} of cartesian({
+    shape: shapes,
+    pan: [true, false],
+})) {
+    test(`cut before duplicate keyup preserves both edits [${shape.name}, pan=${pan}]`, async t => {
+        const page = await editor(t)
+        await drawShape(page, shape.key)
+        if (pan) {
+            await page.mouse.move(550, 460)
+            await page.mouse.down({button: 'middle'})
+            await page.mouse.move(560, 460)
+        }
+
+        await page.keyboard.down('Control')
+        await page.keyboard.down('d')
+        const rows = page.locator('.canvas-objects button')
+        assert.deepEqual(await rows.allInnerTexts(), [shape.name, shape.name])
+        await page.evaluate(() => {
+            const clipboardData = new DataTransfer()
+            document.activeElement.dispatchEvent(new ClipboardEvent('cut', {bubbles: true, cancelable: true, clipboardData}))
+        })
+
+        await page.keyboard.up('d')
+        await page.keyboard.up('Control')
+        if (pan) {
+            await page.mouse.up({button: 'middle'})
+        }
+
+        assert.deepEqual(await rows.allInnerTexts(), [shape.name])
+        await page.keyboard.press('Control+z')
+        assert.deepEqual(await rows.allInnerTexts(), [shape.name, shape.name])
+        await page.keyboard.press('Control+z')
+        assert.deepEqual(await rows.allInnerTexts(), [shape.name])
+    })
+}
+
+for (const {size, plainFirst} of cartesian({
+    size: [[0, 30], [40, 0], [40, 30]],
+    plainFirst: [true, false],
+})) {
+    test(`clipboard tries PNG only when SVG has no drawable area [${size}, text first=${plainFirst}]`, async t => {
+        const page = await editor(t)
+        await page.evaluate(async ({size: [w, h], plainFirst}) => {
+            const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%"/></svg>`
+            const tile = new OffscreenCanvas(30, 30)
+            tile.getContext('2d').fillRect(0, 0, 30, 30)
+            const png = await tile.convertToBlob()
+            window.requested = []
+            const images = ['image/svg+xml', 'image/png']
+            navigator.clipboard.read = async () => [{
+                types: plainFirst ? ['text/plain', ...images] : [...images, 'text/plain'],
+                async getType(type) {
+                    window.requested.push(type)
+                    return type === 'image/png' ? png : new Blob([svg], {type})
+                },
+            }]
+        }, {size, plainFirst})
+
+        await paste(page)
+        await page.getByText('Image imported', {exact: true}).waitFor()
+        const expected = size.every(Boolean) ? ['image/svg+xml'] : ['image/svg+xml', 'image/png']
+        assert.deepEqual(await page.evaluate(() => window.requested), expected)
+        assert.equal(await page.getByText(/Could not open clipboard_/).count(), 0)
+        assert.equal(await page.locator('.canvas-objects button').count(), 1)
     })
 }

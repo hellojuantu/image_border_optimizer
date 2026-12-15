@@ -3,7 +3,7 @@ import {config} from '../config/config'
 import {checkBindings, isNodeType} from './board_file'
 import {pruneGroups} from './groups'
 import {setupHistory} from './history'
-import {decodeImage} from './images'
+import {copyImageAsset, decodeImage} from './images'
 import {layerId, layers} from './layers'
 
 function read(request) {
@@ -238,11 +238,27 @@ export async function decodeBoard(scene, data, {recoverImages = false} = {}) {
         }
     }
 
+    const assets = new Map()
+    async function restoreImage({file, name}) {
+        if (!assets.has(file)) {
+            const copy = recoverImages ? copyImageAsset(file) : file
+            assets.set(file, {copy, byName: new Map()})
+        }
+
+        const {copy, byName} = assets.get(file)
+        const blob = await copy
+        if (!byName.has(name)) {
+            byName.set(name, decodeImage(blob, name))
+        }
+
+        return byName.get(name)
+    }
+
     const missing = new Set()
     await Promise.all(imageLayers.map(async layer => {
         const {source} = layer
         try {
-            images.set(source, await decodeImage(source.file, source.name))
+            images.set(source, await restoreImage(source))
         } catch (error) {
             if (!recoverImages) {
                 throw error
@@ -289,23 +305,17 @@ async function openDraft(scene, example) {
     }
 
     const unavailable = 'Autosave paused. Browser storage is unavailable.'
-    const persist = (data, edited, onSaved) => {
+    const persist = async (data, edited) => {
         if (scene.autosavePaused) {
             return
         }
 
         try {
             const transaction = db.transaction('workspace', 'readwrite')
-            transaction.oncomplete = onSaved
-            transaction.onabort = () => {
-                if (transaction.error?.name === 'ConstraintError') {
-                    if (edited) {
-                        scene.pauseAutosave('Autosave paused. Another tab changed this draft.')
-                    }
-                } else {
-                    scene.pauseAutosave(unavailable)
-                }
-            }
+            const result = new Promise(resolve => {
+                transaction.oncomplete = () => resolve(true)
+                transaction.onabort = () => resolve(false)
+            })
 
             const store = transaction.objectStore('workspace')
             // Delete only our known revision. A newer one makes the unique index reject the entire write.
@@ -318,6 +328,17 @@ async function openDraft(scene, example) {
             store.add({revisionOf: key}, revision)
             store.put(data, key)
             transaction.commit?.()
+            if (await result) {
+                return true
+            }
+
+            if (transaction.error?.name === 'ConstraintError') {
+                if (edited) {
+                    scene.pauseAutosave('Autosave paused. Another tab changed this draft.')
+                }
+            } else {
+                scene.pauseAutosave(unavailable)
+            }
         } catch {
             scene.pauseAutosave(unavailable)
         }

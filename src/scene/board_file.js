@@ -1,6 +1,6 @@
 import {config, uploadConfig} from '../config/config'
 import {anchorRadius} from '../gen_optimizer/anchor'
-import {maxCoordinate} from '../gen_optimizer/geometry_limits'
+import {maxCoordinate, translationGuard} from '../gen_optimizer/geometry_limits'
 import {parseImageLink} from './image_link'
 import {copyImageAsset} from './images'
 
@@ -49,6 +49,10 @@ export function writeBoard(panel) {
 function number(value, min = -maxCoordinate, max = maxCoordinate) {
     check(Number.isFinite(value) && value >= min && value <= max)
     return value
+}
+
+export function checkBoardPositions(shapes, dx, dy) {
+    check(!shapes.length || translationGuard(shapes)(dx, dy))
 }
 
 function string(value) {
@@ -234,7 +238,8 @@ export async function readBoard(file) {
     const size = new DataView(await file.slice(0, 4).arrayBuffer()).getUint32(0)
     let offset = 4 + size
     check(size <= headerLimit && offset <= file.size)
-    const data = JSON.parse(await file.slice(4, offset).text())
+    const header = await file.slice(4, offset).arrayBuffer()
+    const data = JSON.parse(new TextDecoder('utf-8', {fatal: true}).decode(header))
     check(data.format === format && data.version === version && Array.isArray(data.layers))
 
     const assets = []

@@ -16,20 +16,53 @@ async function loadExamples(scene) {
 }
 
 export async function bindExamples(scene) {
+    let leaving = false
     scene.listen(document, 'click', async event => {
         if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
             return
         }
 
         const link = event.target.closest('a[href^="?demo="], a[data-workspace]')
-        if (link && scene.autosavePaused && scene.hasUnsavedChanges()) {
+        if (link && scene.hasUnsavedChanges?.()) {
             event.preventDefault()
-            openDialog('Leave board?', 'Leave board', () => location.assign(link.href), {
+            if (leaving) {
+                return
+            }
+
+            if (scene.pendingDraft) {
+                leaving = true
+                let timer
+                const timeout = new Promise(resolve => {
+                    timer = setTimeout(resolve, 1500)
+                })
+
+                await Promise.race([scene.pendingDraft, timeout])
+                clearTimeout(timer)
+                leaving = false
+                if (scene.lifetime.signal.aborted || !link.isConnected) {
+                    return
+                }
+
+                if (!scene.hasUnsavedChanges()) {
+                    location.assign(link.href)
+                    return
+                }
+            }
+
+            let warning = 'Autosave is paused. Leaving will discard your unsaved changes.'
+            if (scene.pendingDraft) {
+                warning = 'Saving is taking longer than usual. Leaving now may discard your changes.'
+            }
+
+            openDialog('Leave board?', 'Leave board', () => {
+                scene.allowUnload()
+                location.assign(link.href)
+            }, {
                 signal: scene.lifetime.signal,
                 compact: true,
                 destructive: true,
                 children: <>
-                    <p>Autosave is paused. Leaving will discard your unsaved changes.</p>
+                    <p>{warning}</p>
                     <button className="save-copy" type="button" onClick={scene.page.boardFiles.saveCopy}>{icon('save')}Save a copy</button>
                 </>,
             }).show()

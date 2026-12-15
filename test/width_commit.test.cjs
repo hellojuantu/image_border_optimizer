@@ -117,8 +117,18 @@ for (const {preset, matchingLayer} of cartesian({
         assert.equal(await opacity.getAttribute('aria-valuetext'), value + '%')
         const values = async () => (await boardPanel(page)).layers.map(layer => layer.opacity)
         assert.deepEqual(await values(), [value, value])
+        const {width, height} = await opacity.boundingBox()
+        await opacity.click({position: {x: width / 4, y: height / 2}})
+        const next = Number(await opacity.inputValue())
+        assert.notEqual(next, value)
+        await page.keyboard.press('Control+z')
+        assert.deepEqual(await values(), [value, value])
         await page.getByTitle('Undo').click()
         assert.deepEqual(await values(), original)
+        await page.keyboard.press('Control+Shift+z')
+        assert.deepEqual(await values(), [value, value])
+        await page.keyboard.press('Control+Shift+z')
+        assert.deepEqual(await values(), [next, next])
     })
 }
 

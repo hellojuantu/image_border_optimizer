@@ -18,6 +18,15 @@ async function readType(item, type) {
     }
 }
 
+async function* imageFiles(item) {
+    for (const type of item.types.filter(type => type.startsWith('image/'))) {
+        const blob = await readType(item, type)
+        if (blob) {
+            yield new File([blob], `clipboard_${genRandomString(5)}.png`, {type})
+        }
+    }
+}
+
 export function bindClipboard(page) {
     const {shapeControl, scene} = page
     let copied
@@ -74,6 +83,7 @@ export function bindClipboard(page) {
         event.clipboardData.setData('text/plain', text.join('\n'))
         event.preventDefault()
         if (event.type === 'cut' && !shapeControl.selection.hasLocked) {
+            scene.saveDraft()
             shapeControl.deleteSelection()
             scene.saveDraft({separate: true})
         }
@@ -83,6 +93,10 @@ export function bindClipboard(page) {
         const select = page.prepareInsertion()
         const bounds = shapeBounds(shapes)
         const {x, y} = position ?? page.viewport.centerItem(bounds.w, bounds.h)
+        if (select) {
+            scene.saveDraft()
+        }
+
         shapeControl.insertLayers(shapes, x - bounds.x, y - bounds.y, select)
         if (select) {
             scene.saveDraft({separate: true})
@@ -97,10 +111,8 @@ export function bindClipboard(page) {
         return copied && id === copied.id
     }
 
-    function paste({images, id, text}, position) {
-        if (images.length) {
-            page.importImages(images, position)
-        } else if (hasCopiedLayers(id)) {
+    function paste({id, text}, position) {
+        if (hasCopiedLayers(id)) {
             pasteLayers(position)
         } else if (text?.trim()) {
             const label = new GenText(scene, text.replace(/\r\n?/g, '\n'), 0, 0)
@@ -118,22 +130,18 @@ export function bindClipboard(page) {
 
     async function readClipboard({position, imagesOnly}) {
         const visit = page.canvasVisit
-        const images = []
         let text
         let id
         try {
             const items = await navigator.clipboard.read()
-            for (const item of items) {
-                for (const type of item.types.filter(type => type.startsWith('image/'))) {
-                    const blob = await readType(item, type)
-                    if (blob) {
-                        images.push(new File([blob], `clipboard_${genRandomString(5)}.png`, {type}))
-                        break
-                    }
+            const images = items.filter(item => item.types.some(type => type.startsWith('image/')))
+            if (images.length) {
+                if (!page.canInsert(visit) || await page.importImageItems(images.map(imageFiles), position)) {
+                    return
                 }
             }
 
-            if (!images.length && !imagesOnly) {
+            if (!imagesOnly) {
                 const layers = items.find(item => item.types.includes(layerFormat))
                 const plain = items.find(item => item.types.includes('text/plain'))
                 if (layers) {
@@ -153,7 +161,7 @@ export function bindClipboard(page) {
             return
         }
 
-        if (!paste({images, id, text}, position)) {
+        if (!paste({id, text}, position)) {
             scene.message.warning(imagesOnly ? 'The clipboard contains no images.' : 'Nothing to paste.')
         }
     }
@@ -167,8 +175,10 @@ export function bindClipboard(page) {
 
         const data = event.clipboardData
         const images = Array.from(data.files).filter(file => file.type.startsWith('image/'))
-        const text = data.getData('text/plain')
-        if (paste({images, id: data.getData(layerFormat), text})) {
+        if (images.length) {
+            page.importImages(images)
+            event.preventDefault()
+        } else if (paste({id: data.getData(layerFormat), text: data.getData('text/plain')})) {
             event.preventDefault()
         }
     })

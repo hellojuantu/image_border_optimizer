@@ -51,7 +51,23 @@ export function setupHistory(scene, capture, restore, persist) {
     let editing
     let navigation
     let pendingView
-    scene.hasUnsavedChanges = () => key !== savedKey
+    scene.hasUnsavedChanges = () => !!scene.pendingDraft || key !== savedKey
+    scene.allowUnload = () => window.removeEventListener('beforeunload', warnBeforeUnload)
+
+    function warnBeforeUnload(event) {
+        event.preventDefault()
+        event.returnValue = true
+    }
+
+    function syncUnloadWarning() {
+        if (scene.hasUnsavedChanges()) {
+            scene.listen(window, 'beforeunload', warnBeforeUnload)
+        } else {
+            scene.allowUnload()
+        }
+    }
+
+    scene.listen(window, 'pageshow', syncUnloadWarning)
 
     function update() {
         const canUndo = !!editing || past.length > 0
@@ -78,9 +94,23 @@ export function setupHistory(scene, capture, restore, persist) {
     function write(edited) {
         clearTimeout(pendingView)
         pendingView = null
+        const result = persist?.(current, edited)
+        if (!edited) {
+            return
+        }
+
         const writing = key
-        persist?.(current, edited, () => {
-            savedKey = writing
+        scene.pendingDraft = result
+        syncUnloadWarning()
+        result?.then(saved => {
+            if (saved) {
+                savedKey = writing
+            }
+
+            if (scene.pendingDraft === result) {
+                scene.pendingDraft = null
+                syncUnloadWarning()
+            }
         })
     }
 
