@@ -25,6 +25,8 @@ node --test test/board.test.cjs test/canvas_frames.test.cjs test/edges.test.cjs
 
 ## Gotchas
 
+- Click **4 px** on a selected arrow. With the preset still focused, press Ctrl+D (Cmd+D on Mac). Undo once. The original arrow keeps the 4 px stroke. Click the preset again, hold Space and drag the arrow tip. The view moves and the arrow stays unchanged. Tab to **Minimap** and press Space. The button toggles the map.
+
 - At phone width enter `1` in **Zoom percentage**. Zoom out stays at 1%. Zoom in reaches 2%. On desktop start at 1% and send Ctrl+wheel (Cmd on macOS) with `deltaY = -100` for 2%.
 - Open the **Release flow** example at 1440 × 900. Shrink to 701 × 610 and expect a fit below 100%. Enlarge the window again for 100%. Zoom in manually and resize to 800 × 610. The view stays at 125%.
 - Ctrl+= and Ctrl+- work from the board and the open zoom menu. With the shortcuts dialog open, Ctrl+= leaves editor zoom unchanged. Use [Find](find.md) for browser magnification checks.

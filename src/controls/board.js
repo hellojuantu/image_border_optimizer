@@ -132,14 +132,6 @@ export default class Viewport {
         this.page = page
         this.area = page.canvasArea
         this.area.classList.add('board')
-        scene.listen(e('.home'), 'click', event => {
-            const button = event.target.closest('button')
-            if (event.detail && button === document.activeElement && !button.closest('.file-menu, [popover]')
-                && button.matches('.toolbar button, .attr-container [aria-pressed], [data-minimap], .history button')) {
-                button.blur()
-            }
-        })
-
         this.bindKeys()
         this.cancelSingleTouch = bindTouch(this)
         this.bindPan()
@@ -347,8 +339,29 @@ export default class Viewport {
             }
         })
 
+        let pointerButton
+        const home = e('.home')
+        scene.listen(home, 'click', event => {
+            const button = event.target.closest('button')
+            if (!event.detail || button !== document.activeElement || button.closest('.file-menu, [popover]')) {
+                return
+            }
+
+            if (button.closest('.toolbar')) {
+                button.blur()
+            } else if (button.matches('.attr-container [aria-pressed], [data-minimap], .history button')) {
+                pointerButton = button
+            }
+        })
+
+        scene.listen(home, 'focusout', () => {
+            pointerButton = null
+        })
+
         optimizer.registerAction(' ', (status, event) => {
-            if (event.target.matches('button:focus-visible') && !this.space) {
+            if (event.target === pointerButton) {
+                pointerButton.blur()
+            } else if (event.target.matches('button:focus-visible') && !this.space) {
                 return
             }
 
