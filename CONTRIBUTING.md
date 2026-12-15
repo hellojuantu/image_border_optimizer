@@ -13,6 +13,10 @@
 
 ## Check your change
 
+`npm test` builds the editor and runs the suites in `test`, `test-support`, `lint` and `.agent/skills`. Node's default test discovery skips hidden directories.
+
+Use [cartesian](test-support/cartesian.cjs) to register one named case per combination of independent inputs. Give each dimension at least two distinct values. Keep expected results with the inputs they describe. Keep consecutive steps such as drag, cancel and undo in one scenario. See [selection_click.test.cjs](test/selection_click.test.cjs) for zoom, modifiers, pointer distance and release sampling.
+
 | Area | Where to start | Check after building |
 | --- | --- | --- |
 | Drawing, imports and exports | [Editor verification](.agent/skills/verify-inktack/SKILL.md) | `.agent/skills/verify-inktack/check.cjs proof` |

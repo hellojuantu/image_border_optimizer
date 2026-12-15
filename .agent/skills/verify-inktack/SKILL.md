@@ -47,7 +47,7 @@ Use [the three-object drag](features/selection.md#check-selection-at-mouse-relea
 "$check" proof
 ```
 
-Framework and lint tests run separately with the [GenOptimizer proof](../verify-gen-optimizer/SKILL.md).
+Run `npm test` for [all project suites](../../../CONTRIBUTING.md#check-your-change), including the hidden skill directories. The [GenOptimizer proof](../verify-gen-optimizer/SKILL.md) checks framework behavior and editor integration separately.
 
 ## Evidence
 

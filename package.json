@@ -4,7 +4,7 @@
   "description": "An infinite whiteboard for sketches, diagrams and flowcharts.",
   "main": "index.js",
   "scripts": {
-    "test": "npm run build && node --test --test-concurrency=3",
+    "test": "npm run build && node --test --test-concurrency=3 \"{test,test-support,lint,.agent/skills}/**/*.test.cjs\"",
     "dev": "webpack-dev-server --config ./webpack.dev.js --static src",
     "build": "webpack --config ./webpack.prod.js",
     "lint": "eslint . --max-warnings 0 && node lint/contracts.mjs",
