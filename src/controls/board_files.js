@@ -1,7 +1,10 @@
 import FileSaver from 'file-saver'
 
 import {showExportImage} from '../components/export_image'
-import {snapshot, decodeBoard} from '../scene/draft'
+import {confirmOpenBoard} from '../components/open_board'
+import {shapeBounds} from './selection'
+import {shortcutLabel} from './shortcuts'
+import {cloneLayers, snapshot, decodeBoard} from '../scene/draft'
 import {readBoard, writeBoard} from '../scene/board_file'
 
 export function bindBoardFiles(page) {
@@ -10,7 +13,19 @@ export function bindBoardFiles(page) {
     const busy = () => !scene.saveDraft || page.optimizer.drawing
         || page.viewport.pan || document.querySelector('dialog[open]')
 
-    async function open(file) {
+    function insertBoard(board, position) {
+        const bounds = shapeBounds(board.shapes)
+        if (!bounds) {
+            return
+        }
+
+        const copies = cloneLayers(scene, board.shapes)
+        const dx = position.x - bounds.x - bounds.w / 2
+        const dy = position.y - bounds.y - bounds.h / 2
+        page.shapeControl.insertLayers(copies, dx, dy, page.prepareInsertion())
+    }
+
+    async function open(file, {dropped = false, insertAt} = {}) {
         if (!file || opening || busy()) {
             return
         }
@@ -30,7 +45,15 @@ export function bindBoardFiles(page) {
 
             page.finishEditing()
             scene.saveDraft()
-            page.showBoard(board)
+            if (insertAt) {
+                insertBoard(board, insertAt)
+            } else {
+                page.showBoard(board)
+                if (dropped) {
+                    scene.message.success(`Board replaced. Press ${shortcutLabel('undo')} to undo.`, 8000)
+                }
+            }
+
             scene.saveDraft()
         } catch {
             scene.message.error('Could not open this board. Check the file and try again.')
@@ -40,10 +63,12 @@ export function bindBoardFiles(page) {
     }
 
     function save() {
-        if (opening || busy()) {
-            return
+        if (!opening && !busy()) {
+            downloadBoard()
         }
+    }
 
+    function downloadBoard() {
         try {
             const name = page.panel.name.replace(/\.png$/i, '')
             FileSaver.saveAs(writeBoard(snapshot(scene)), name + '.board')
@@ -65,7 +90,18 @@ export function bindBoardFiles(page) {
         showExportImage(page)
     }
 
-    const chooseBoard = () => page.pickers.board.current.click()
+    function chooseBoard() {
+        if (opening || busy()) {
+            return
+        }
+
+        const chooseFile = () => page.pickers.board.current.click()
+        if (page.panel.shapes.some(shape => !shape.isDeleted()) || page.textControl.inputOpen) {
+            confirmOpenBoard(scene.lifetime.signal, chooseFile, downloadBoard)
+        } else {
+            chooseFile()
+        }
+    }
 
     function shortcut(event) {
         if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || !(event.ctrlKey || event.metaKey) || event.altKey) {
@@ -96,5 +132,5 @@ export function bindBoardFiles(page) {
         }
     })
 
-    return {open, save, exportImage, shortcut}
+    return {chooseBoard, open, save, exportImage, shortcut}
 }

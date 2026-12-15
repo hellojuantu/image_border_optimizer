@@ -71,6 +71,17 @@ async function command(page, name) {
     await page.locator('#file-menu').getByRole('button', {name, exact: true}).click()
 }
 
+async function confirmOpenBoard(page) {
+    const dialog = page.getByRole('dialog', {name: 'Open board'})
+    const [picker] = await Promise.all([
+        page.waitForEvent('filechooser'),
+        dialog.getByRole('button', {name: 'Open board'}).click(),
+    ])
+
+    await dialog.waitFor({state: 'hidden'})
+    return picker
+}
+
 async function openEmptyBoard(t, page) {
     const blank = await editor(t)
     const [file] = await Promise.all([blank.waitForEvent('download'), blank.keyboard.press('Control+s')])
@@ -144,4 +155,4 @@ async function setGrid(page, value) {
     await page.keyboard.press('Escape')
 }
 
-module.exports = {editor, openEmptyBoard, setWidth, saveCanvasPng, boardPanel, command, choose, setGrid, zoomAction, zoomPercent, setZoom, drag: dragOnCanvas, mouseInput, getBrowser: () => browser}
+module.exports = {editor, confirmOpenBoard, openEmptyBoard, setWidth, saveCanvasPng, boardPanel, command, choose, setGrid, zoomAction, zoomPercent, setZoom, drag: dragOnCanvas, mouseInput, getBrowser: () => browser}

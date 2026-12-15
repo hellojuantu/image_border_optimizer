@@ -42,7 +42,7 @@ class FileMenu extends CommandMenu {
                         <i data-icon="paste">{icon('paste')}</i><span>Paste image</span>
                     </button>
                     <hr/>
-                    <button type="button" className="command" data-open-board onClick={() => board.current.click()} aria-keyshortcuts="Control+O Meta+O">
+                    <button type="button" className="command" data-open-board onClick={page.boardFiles.chooseBoard} aria-keyshortcuts="Control+O Meta+O">
                         <i data-icon="open">{icon('open')}</i><span>Open board</span>
                     </button>
                     <button type="button" className="command" data-save-board onClick={() => page.boardFiles.save()} aria-keyshortcuts="Control+S Meta+S">
@@ -129,6 +129,10 @@ export function App({surface}) {
                     <div className="content" id="id-canvas-area" ref={surface.area}>
                         <div id="id-canvas-wrapper" ref={surface.wrapper}>
                             <canvas ref={surface.canvas} tabIndex={0} aria-label="Drawing canvas" aria-haspopup="menu" className="editor edit canvas-area" id="id-canvas" width="1000" height="800"></canvas>
+                            <div className="board-drop" role="status">
+                                <span>Drop a .board file to replace this drawing. Hold Shift to keep it.</span>
+                                <span>Drop to add to this drawing</span>
+                            </div>
                             <div id="text-overlay"/>
                             <div id="selection-overlay"/>
                             <div className="canvas-objects" role="group" aria-label="Canvas objects"/>

@@ -1,7 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
-const {saveCanvasPng, boardPanel, editor, command, setGrid, drag} = require('../test-support/editor.cjs')
+const {saveCanvasPng, boardPanel, editor, confirmOpenBoard, command, setGrid, drag} = require('../test-support/editor.cjs')
 
 async function download(page, action) {
     const [file] = await Promise.all([page.waitForEvent('download'), action()])
@@ -19,28 +19,34 @@ async function save(page, shortcut = false) {
     return {...file, mimeType: 'application/octet-stream'}
 }
 
-async function open(page, file, shortcut = false) {
-    const [chooser] = await Promise.all([
-        page.waitForEvent('filechooser'),
-        shortcut ? page.keyboard.press('Control+o') : command(page, 'Open board'),
-    ])
+async function open(page, file, {replace = false, shortcut = false} = {}) {
+    const choose = () => shortcut ? page.keyboard.press('Control+o') : command(page, 'Open board')
+    let chooser
+    if (replace) {
+        await choose()
+        chooser = await confirmOpenBoard(page)
+    } else {
+        const [picker] = await Promise.all([page.waitForEvent('filechooser'), choose()])
+        chooser = picker
+    }
 
     assert.equal(await chooser.element().getAttribute('accept'), '.board')
     await chooser.setFiles(file)
 }
 
-async function drop(target, {name, buffer, mimeType}) {
-    await target.evaluate((element, {name, bytes, type}) => {
+async function drop(target, {name, buffer, mimeType}, shift = false) {
+    await target.evaluate((element, {name, bytes, type, shiftKey}) => {
         const dataTransfer = new DataTransfer()
         dataTransfer.items.add(new File([Uint8Array.from(bytes)], name, {type}))
         const box = element.getBoundingClientRect()
         element.dispatchEvent(new DragEvent('drop', {
             dataTransfer,
             bubbles: true,
+            shiftKey,
             clientX: box.x + box.width / 2,
             clientY: box.y + box.height / 2,
         }))
-    }, {name, bytes: [...buffer], type: mimeType})
+    }, {name, bytes: [...buffer], type: mimeType, shiftKey: shift})
 }
 
 async function draw(page, key, from, to, label) {
@@ -185,7 +191,7 @@ test('Ctrl+S captures live text and image layers, Ctrl+O replaces the drawing an
     const page = await editor(t)
     await draw(page, 'o', [300, 160], [480, 240], 'Keep')
     const original = await png(page)
-    await open(page, board, true)
+    await open(page, board, {replace: true, shortcut: true})
     const objects = page.locator('.canvas-objects button')
     await objects.nth(3).waitFor()
     assert.deepEqual(await page.locator('.canvas-objects button').allInnerTexts(), ['Draft', 'Pen stroke', 'tile.png', 'tile.png'])
@@ -238,7 +244,7 @@ test('an unreadable image in a board rejects all layers before touching the curr
     const page = await editor(t)
     await draw(page, 'o', [340, 220], [550, 350], 'Keep')
     const before = await save(page)
-    await open(page, board)
+    await open(page, board, {replace: true})
     await page.getByText('Could not open this board.', {exact: false}).waitFor()
     assert.deepEqual(await save(page), before)
 })
@@ -301,7 +307,7 @@ for (const [name, change] of [
         const buffer = Buffer.alloc(header.length + 4)
         buffer.writeUInt32BE(header.length)
         header.copy(buffer, 4)
-        await open(page, {...before, buffer})
+        await open(page, {...before, buffer}, {replace: true})
         await page.getByText('Could not open this board.', {exact: false}).waitFor()
         assert.deepEqual(await save(page), before)
     })
@@ -334,4 +340,87 @@ test('round edges persist on rectangles and diamonds through undo, board files a
     const {layers} = await boardPanel(other)
     assert.deepEqual(layers.map(layer => [layer.type, layer.rounded]), [['circle', undefined], ['diamond', true], ['rect', true]])
     assert.deepEqual((await png(other)).buffer, rounded.buffer)
+})
+
+test('Open board offers a backup before picking a replacement and Cancel leaves history intact', async t => {
+    const page = await editor(t)
+    await draw(page, 'r', [320, 200], [480, 320])
+    const original = await save(page, true)
+    const dialog = page.getByRole('dialog', {name: 'Open board'})
+    let prompts = 0
+    page.on('filechooser', () => prompts++)
+    await command(page, 'Open board')
+    await dialog.waitFor()
+    assert.equal(await dialog.locator(':focus').innerText(), 'Cancel')
+    const backup = await download(page, () => dialog.getByRole('button', {name: 'Save a copy'}).click())
+    assert.deepEqual(backup.buffer, original.buffer)
+    assert.ok(await dialog.isVisible())
+    await page.keyboard.press('Escape')
+    await dialog.waitFor({state: 'hidden'})
+    await page.keyboard.press('Meta+o')
+    await dialog.getByRole('button', {name: 'Cancel'}).click()
+    assert.equal(prompts, 0)
+    assert.deepEqual(await save(page, true), original)
+    await page.keyboard.press('Control+z')
+    assert.equal(await page.locator('.canvas-objects button').count(), 0)
+})
+
+function boardTransfer(page) {
+    return page.evaluateHandle(() => {
+        const data = new DataTransfer()
+        data.items.add(new File([''], 'drawing.board'))
+        return data
+    })
+}
+
+test('a board drag hides the welcome actions until the file leaves the canvas', async t => {
+    const page = await editor(t)
+    const canvas = page.locator('#id-canvas')
+    const welcome = page.getByRole('button', {name: 'Open images'})
+    const transfer = await boardTransfer(page)
+    await welcome.waitFor()
+    await canvas.dispatchEvent('dragover', {dataTransfer: transfer})
+    assert.ok(await welcome.isHidden())
+    assert.ok(await page.getByText('Drop a .board file', {exact: false}).isVisible())
+    await canvas.dispatchEvent('dragleave', {dataTransfer: transfer})
+    assert.ok(await welcome.isVisible())
+})
+
+test('Shift-drop inserts a separate copy with local bindings, plain drop replaces and one undo recovers both', async t => {
+    const page = await editor(t)
+    await draw(page, 'r', [320, 180], [420, 260])
+    await draw(page, 'o', [520, 180], [620, 260])
+    await draw(page, 'a', [370, 220], [570, 220])
+    await page.keyboard.press('Control+a')
+    await page.keyboard.press('Control+g')
+    const file = await save(page, true)
+    const canvas = page.locator('#id-canvas')
+    const objects = page.locator('.canvas-objects button')
+    const hint = page.getByRole('status').filter({hasText: 'Drop a .board file'})
+    const transfer = await boardTransfer(page)
+
+    await canvas.dispatchEvent('dragover', {dataTransfer: transfer})
+    assert.match(await hint.innerText(), /replace this drawing/)
+    await canvas.dispatchEvent('dragover', {dataTransfer: transfer, shiftKey: true})
+    assert.equal(await hint.innerText(), 'Drop to add to this drawing')
+    await drop(canvas, file, true)
+    assert.ok(await hint.getByText('Drop to add to this drawing').isHidden())
+    await objects.nth(5).waitFor()
+    const merged = await boardPanel(page)
+    const [arrow, ellipse, rect, original] = merged.layers
+    assert.equal(await page.locator('.canvas-objects [aria-pressed=true]').count(), 3)
+    assert.deepEqual([rect.x, rect.y, ellipse.x, ellipse.y], [490, 320, 690, 320])
+    assert.notEqual(arrow.groupIds[0], original.groupIds[0])
+    assert.notEqual(arrow.fromBinding.nodeId, original.fromBinding.nodeId)
+    assert.equal(arrow.fromBinding.nodeId, rect.nodeId)
+    assert.equal(arrow.toBinding.nodeId, ellipse.nodeId)
+    await page.keyboard.press('Control+z')
+    assert.equal(await objects.count(), 3)
+    await page.keyboard.press('Control+Shift+z')
+    assert.deepEqual(await boardPanel(page), merged)
+    await drop(canvas, file)
+    await page.getByText('Board replaced.', {exact: false}).waitFor()
+    assert.equal(await objects.count(), 3)
+    await page.keyboard.press('Control+z')
+    assert.deepEqual(await boardPanel(page), merged)
 })

@@ -1,6 +1,6 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
-const {editor, drag, setWidth, boardPanel} = require('../test-support/editor.cjs')
+const {editor, confirmOpenBoard, drag, setWidth, boardPanel} = require('../test-support/editor.cjs')
 
 async function rectangle(t) {
     const page = await editor(t)
@@ -45,7 +45,8 @@ test('undoing open board retains the width entered before the file picker', asyn
     const page = await rectangle(t)
     const [file] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Control+s')])
     await setWidth(page, 4)
-    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.keyboard.press('Control+o')])
+    await page.keyboard.press('Control+o')
+    const chooser = await confirmOpenBoard(page)
     await chooser.setFiles(await file.path())
     await page.locator('.canvas-objects button[aria-pressed=false]').waitFor()
     assert.equal((await boardPanel(page)).layers[0].border, 2)

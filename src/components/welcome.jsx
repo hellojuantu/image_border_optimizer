@@ -18,7 +18,7 @@ function contrast(color) {
 
 export default class Welcome extends GenComponent {
     render() {
-        const {images, board} = this.scene.page.pickers
+        const {pickers, boardFiles} = this.scene.page
         return (
             <aside className={contrast(this.scene.panel.paper.color)} aria-label="Getting started">
                 <div className="welcome-content">
@@ -26,10 +26,10 @@ export default class Welcome extends GenComponent {
                     <p className="welcome-desktop">Start drawing or open a board.</p>
                     <p className="welcome-touch">Tap a tool to start drawing.</p>
                     <div className="welcome-actions">
-                        <button type="button" onClick={() => images.current.click()}>
+                        <button type="button" onClick={() => pickers.images.current.click()}>
                             {icon('image')}Open images
                         </button>
-                        <button type="button" onClick={() => board.current.click()}>
+                        <button type="button" onClick={boardFiles.chooseBoard}>
                             {icon('open')}Open board<kbd aria-hidden="true">{shortcutLabel('open')}</kbd>
                         </button>
                         <a href="?examples">{icon('examples')}Browse examples</a>

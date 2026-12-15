@@ -1,7 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
-const {drag, editor} = require('../test-support/editor.cjs')
+const {drag, editor, boardPanel, setZoom} = require('../test-support/editor.cjs')
 
 test('image shortcuts reuse the same picker and one undo removes each batch', async t => {
     const page = await editor(t)
@@ -20,10 +20,47 @@ test('image shortcuts reuse the same picker and one undo removes each batch', as
         await picker.setFiles(files)
         await rows.nth(2).waitFor()
         assert.deepEqual(await rows.allInnerTexts(), ['second.png', 'first.png', 'Rectangle'])
-        assert.equal(await page.locator('.canvas-objects button[aria-pressed=true]').innerText(), 'second.png')
+        assert.deepEqual(await page.locator('.canvas-objects button[aria-pressed=true]').allInnerTexts(), ['second.png', 'first.png'])
+        const {layers: [right, left]} = await boardPanel(page)
+        assert.equal(right.x - left.x - left.w, 50)
+        assert.equal(right.y, left.y)
         await page.keyboard.press('Control+z')
         await rows.nth(1).waitFor({state: 'detached'})
         assert.deepEqual(await rows.allInnerTexts(), ['Rectangle'])
         assert.equal(await input.evaluate(node => node.files.length), 0)
     }
+})
+
+test('a mixed drop skips broken images, centers uneven rows at the pointer and scales gaps with zoom', async t => {
+    const page = await editor(t)
+    await setZoom(page, 200)
+    await page.locator('#id-canvas').evaluate(async canvas => {
+        const dataTransfer = new DataTransfer()
+        dataTransfer.items.add(new File(['bad'], 'broken.png', {type: 'image/png'}))
+        for (const [w, h] of [[40, 60], [80, 20], [50, 40]]) {
+            const tile = new OffscreenCanvas(w, h)
+            tile.getContext('2d').fillRect(0, 0, w, h)
+            const blob = await tile.convertToBlob()
+            dataTransfer.items.add(new File([blob], w + '.png', {type: 'image/png'}))
+        }
+
+        const bounds = canvas.getBoundingClientRect()
+        canvas.dispatchEvent(new DragEvent('drop', {dataTransfer, clientX: bounds.x + 640, clientY: bounds.y + 364}))
+    })
+
+    await page.getByText('Could not open broken.png.').waitFor()
+    await page.locator('.canvas-objects [aria-pressed=true]').nth(2).waitFor()
+    const {layers} = await boardPanel(page)
+    assert.deepEqual(layers.map(layer => layer.source.name), ['50.png', '80.png', '40.png'])
+    const [bottom, right, left] = layers
+    assert.equal(right.y, left.y)
+    assert.equal(right.x - left.x - left.w, 25)
+    assert.equal(bottom.y - left.y - left.h, 25)
+    assert.equal(bottom.x + bottom.w / 2, 640)
+    assert.equal((left.x + right.x + right.w) / 2, 640)
+    assert.equal((left.y + bottom.y + bottom.h) / 2, 364)
+    await page.keyboard.press('Control+z')
+    assert.equal(await page.locator('.canvas-objects button').count(), 0)
+    await page.keyboard.press('Control+Shift+z')
+    assert.deepEqual((await boardPanel(page)).layers, layers)
 })

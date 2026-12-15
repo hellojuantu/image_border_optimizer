@@ -1,6 +1,6 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
-const {setWidth, boardPanel, editor, openEmptyBoard, drag} = require('../test-support/editor.cjs')
+const {setWidth, boardPanel, editor, confirmOpenBoard, openEmptyBoard, drag} = require('../test-support/editor.cjs')
 
 async function draw(page, tool, from, to) {
     await page.locator('.tools').getByTitle(tool, {exact: true}).click()
@@ -354,7 +354,8 @@ test('file shortcuts dismiss context menus and use the board commands', async t 
     assert.ok(await menu.isHidden())
 
     await openMenu(620)
-    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.keyboard.press('Control+o')])
+    await page.keyboard.press('Control+o')
+    const chooser = await confirmOpenBoard(page)
     assert.equal(await chooser.element().getAttribute('accept'), '.board')
     assert.ok(await menu.isHidden())
     await chooser.setFiles([])

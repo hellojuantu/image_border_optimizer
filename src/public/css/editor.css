@@ -599,6 +599,35 @@ footer button:disabled {
     outline-offset: -2px;
 }
 
+#id-canvas-area:has([data-board-drop]) + #onboarding {
+    visibility: hidden;
+}
+
+.board-drop {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    pointer-events: none;
+}
+
+.board-drop span {
+    display: none;
+    max-width: min(340px, 90vw);
+    padding: 12px 16px;
+    border-radius: 8px;
+    background: #26292e;
+    color: white;
+    font-size: 14px;
+    line-height: 1.5;
+    text-align: center;
+}
+
+[data-board-drop=replace] + .board-drop span:first-child,
+[data-board-drop=insert] + .board-drop span:last-child {
+    display: block;
+}
+
 #id-canvas {
     touch-action: none;
 }

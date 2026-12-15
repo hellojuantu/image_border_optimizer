@@ -23,7 +23,7 @@ node --test .agent/skills/verify-inktack/menu-target.test.cjs
 3. Give a rectangle a 4 px stroke. Focus its object button and press Shift+F10. Up wraps from **Duplicate** to **Delete**. End then Up skips disabled **Paste style** and reaches **Copy style**. Enter returns focus to the object. Select a 2 px ellipse and press Ctrl+Alt+V. Expect 4 px, then 2 px after one undo.
 4. On an empty canvas press Shift+F10. **Select all** is disabled. Choose **Show grid** and check **Main menu → Grid** is on. Undo and reopen the context menu. Expect **Show grid** again. Escape returns focus to the canvas.
 5. Lock an ellipse and draw a rectangle. Right-click blank paper and choose **Select all**. Only the rectangle is selected. Copy it, then copy `System text` in another app. Right-click blank paper at (420, 420) at default zoom. **Paste copied layers** puts an editable rectangle there. Undo and try **Paste from clipboard** at the same point for a text layer.
-6. Right-click a shape and press Ctrl+Shift+E. The menu closes and **Export image** opens on **Selection**. Escape returns to the canvas. On separate blank menu visits, Ctrl+S downloads a board and Ctrl+O opens the board picker.
+6. Right-click a shape and press Ctrl+Shift+E. The menu closes and **Export image** opens on **Selection**. Escape returns to the canvas. On separate blank menu visits, Ctrl+S downloads a board and Ctrl+O offers a backup before opening the board picker.
 
 ## Gotchas
 

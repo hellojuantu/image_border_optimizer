@@ -41,13 +41,13 @@ Open the [release flow](https://inktack.com/?demo=release). Double-click **Proto
 | Sketch freely | Choose the pen. Hold **Space** and drag to pan. Press **Q** to keep a shape tool active. |
 | Connect ideas | Press **A** and drag between shape edges. Drop a straight arrow inside a shape to pin it there. When a dashed guide appears, drag its inner circle to steer the arrow along the outline. |
 | Arrange a diagram | Drag a selection around several objects to group, align or resize them. Click a locked object and use the padlock beside it to unlock it. |
-| Add a reference image | Drag, paste or choose **Insert image**. Each file becomes an editable layer on the current canvas. Double-click to crop, then press **Enter** to apply or **Esc** to cancel. |
+| Add a reference image | Drag, paste or choose **Insert image**. Multiple images form a grid. Move them together or edit them separately. Double-click to crop, then press **Enter** to apply or **Esc** to cancel. |
 | Find text or labels | Press **Ctrl+F** (**⌘F** on Mac). Use **Enter** and **Shift+Enter** to move between matches on this canvas. |
 | Change the stacking order | Select an object and use **Layers** in the left panel. To reach an object under another, focus the canvas, press Tab, then use ↑ or ↓ and Space. |
 
 ## Save and share
 
-InkTack saves one whiteboard in this browser. **Save board** downloads an editable `.board` file, including the original pixels of cropped images. **Open board** replaces the drawing. Undo once to bring it back. This release opens version 5 files and starts a fresh draft without importing earlier drafts.
+InkTack saves one whiteboard in this browser. **Save board** downloads an editable `.board` file, including the original pixels of cropped images. **Open board** lets you save a copy before replacing a drawing. Dropping a `.board` file replaces the drawing immediately. Hold **Shift** while dropping to add the contents instead. Undo once to reverse either action. This release opens version 5 files and starts a fresh draft without importing earlier drafts.
 
 Click **Export** or press **Ctrl+Shift+E** (**⌘⇧E** on Mac) to preview a selection or the whole canvas. Choose a paper or transparent background.
 

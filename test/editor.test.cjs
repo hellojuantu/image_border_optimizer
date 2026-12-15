@@ -52,10 +52,12 @@ async function overlapImages(page) {
         }
 
         const box = canvas.getBoundingClientRect()
-        canvas.dispatchEvent(new DragEvent('drop', {dataTransfer, clientX: box.left + 320, clientY: box.top + 170}))
+        canvas.dispatchEvent(new DragEvent('drop', {dataTransfer, clientX: box.left + 445, clientY: box.top + 220}))
     })
 
     await page.getByText('2 images imported').waitFor()
+    await page.keyboard.press('Escape')
+    await dragOnCanvas(page, [520, 220], [390, 240])
 }
 
 async function overlapPixel(page) {

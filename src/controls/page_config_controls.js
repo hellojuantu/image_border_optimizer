@@ -1,7 +1,7 @@
 import {createRef} from '@inktack/gen-optimizer'
 
 import {mountControls} from '../components/app'
-import {decodeImage} from '../scene/images'
+import {decodeImage, imageGrid} from '../scene/images'
 import GenControls from '../gen_optimizer/gen_controls'
 import GenImage from '../gen_optimizer/gen_image'
 import Attribute from '../components/attribute'
@@ -11,7 +11,6 @@ import {e} from '../gen_optimizer/gen_utils'
 import Viewport from './board'
 import {bindBoardFiles} from './board_files'
 import {bindClipboard} from './clipboard'
-import {shapeBounds} from './selection'
 import {renderPanel} from '../scene/render'
 import {layers} from '../scene/layers'
 
@@ -175,31 +174,30 @@ export default class PageConfigControls extends GenControls {
             }
 
             const select = this.prepareInsertion()
-            const shapes = images.map((image, index) => {
-                const offset = index * 20
-                const shape = new GenImage(this.scene, offset, offset, image)
+            const zoom = config.zoom.value / 100
+            const grid = imageGrid(images, 50 / zoom)
+            const shapes = grid.cells.map(({image, x, y}) => {
+                const shape = new GenImage(this.scene, x, y, image)
                 shape.idle()
                 return shape
             }).reverse()
 
-            const {w, h} = shapeBounds(shapes)
-            const target = position ?? this.viewport.centerItem(w, h)
+            let target = position ?? this.viewport.centerItem(grid.width, grid.height)
+            if (position && files.length > 1) {
+                target = {x: position.x - grid.width / 2, y: position.y - grid.height / 2}
+            }
+
             this.shapeControl.insertLayers(shapes, target.x, target.y, select)
             if (select && !position) {
-                const center = this.viewport.centerItem(w, h)
+                const center = this.viewport.centerItem(grid.width, grid.height)
                 for (const shape of shapes) {
                     shape.moveTo(shape.x + center.x - target.x, shape.y + center.y - target.y)
                 }
 
                 const {width, height} = this.viewport.visibleArea()
-                const zoom = config.zoom.value / 100
-                if (w * zoom > width || h * zoom > height) {
+                if (grid.width * zoom > width || grid.height * zoom > height) {
                     this.viewport.fit(true)
                 }
-            }
-
-            if (select && shapes.length > 1) {
-                this.shapeControl.select(shapes[0])
             }
 
             this.scene.saveDraft()
@@ -210,17 +208,28 @@ export default class PageConfigControls extends GenControls {
     bindFileInput() {
         this.clipboard = bindClipboard(this)
         const {canvas, scene} = this
+        const clearDrop = () => {
+            canvas.classList.remove('file-drop')
+            delete canvas.dataset.boardDrop
+        }
+
         scene.listen(canvas, 'dragover', event => {
             if (event.dataTransfer.types.includes('Files')) {
                 event.preventDefault()
                 event.dataTransfer.dropEffect = 'copy'
                 canvas.classList.add('file-drop')
+                const files = Array.from(event.dataTransfer.items).filter(item => item.kind === 'file')
+                if (files.length === 1 && !files[0].type.startsWith('image/')) {
+                    canvas.dataset.boardDrop = event.shiftKey ? 'insert' : 'replace'
+                } else {
+                    delete canvas.dataset.boardDrop
+                }
             }
         })
 
-        scene.listen(canvas, 'dragleave', () => canvas.classList.remove('file-drop'))
+        scene.listen(canvas, 'dragleave', clearDrop)
         scene.listen(canvas, 'drop', event => {
-            canvas.classList.remove('file-drop')
+            clearDrop()
             if (!event.dataTransfer.types.includes('Files')) {
                 return
             }
@@ -228,7 +237,7 @@ export default class PageConfigControls extends GenControls {
             event.preventDefault()
             const dropped = Array.from(event.dataTransfer.files)
             if (dropped.length === 1 && /\.board$/i.test(dropped[0].name)) {
-                this.boardFiles.open(dropped[0])
+                this.boardFiles.open(dropped[0], {dropped: true, insertAt: event.shiftKey ? scene.coordinates(event) : null})
                 return
             }
 

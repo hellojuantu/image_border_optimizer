@@ -70,6 +70,17 @@ dialog .fields {
     overscroll-behavior: contain;
 }
 
+dialog .save-copy {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: var(--control-height);
+    background: var(--control-bg);
+    font-size: 13px;
+    font-weight: 550;
+}
+
 dialog .setting-row {
     display: grid;
     grid-template-columns: 124px minmax(0, 1fr);
