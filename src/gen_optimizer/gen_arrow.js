@@ -1,5 +1,5 @@
 import {config} from '../config/config'
-import {pickBinding, focusPoint, resolveEndpoint, drawTarget, radiusAt} from './connector'
+import {pickBinding, focusPoint, resolveEndpoints, drawTarget, radiusAt} from './connector'
 import {drawLabel, labelBackdrop, labelLayout} from './shape_label'
 import {routeArrow} from './arrow_route'
 import ArrowHandle from './arrow_handle'
@@ -91,13 +91,10 @@ export default class GenArrow extends GenLine {
             this.toBinding = null
         }
 
-        const {fromBinding, toBinding, route} = this
+        const {route} = this
         const from = this.anchorPoint('from')
         const to = this.anchorPoint('to')
-        const same = fromBinding && fromBinding.target === toBinding?.target
-        const loopbackOnRight = Math.abs(to.y - from.y) > Math.abs(to.x - from.x)
-        const start = resolveEndpoint(fromBinding, from, to, route, loopbackOnRight, same)
-        const end = resolveEndpoint(toBinding, to, from, route, loopbackOnRight, same)
+        const {start, end, loopbackOnRight} = resolveEndpoints(this, from, to)
         const orthogonal = route === 'Elbow' || route === 'Loopback'
         this.routeSegments = orthogonal ? routeArrow(route, start, end, loopbackOnRight) : null
         super.setEndpoint('from', start.x, start.y)

@@ -445,3 +445,86 @@ for (const {startY, release} of cartesian({startY: [290, 270], release: [[750, 3
         assert.deepEqual(endpoints((await boardPanel(page)).layers[0]), [546, 280, release[0], 280])
     })
 }
+
+for (const {end, source, offset} of cartesian({
+    end: ['from', 'to'],
+    source: [
+        {name: 'outline', press: 405, focus: 400, start: 406, gap: 12},
+        {name: 'inside', press: 395, focus: 395, start: 395, gap: 6},
+        {name: 'free', press: 416, focus: 416, start: 416, gap: 6},
+    ],
+    offset: [0, 15],
+})) {
+    test(`a moving diamond cannot invert a straight arrow at its ${end} end [${source.name}, dy=${offset}]`, async t => {
+        const page = await editor(t)
+        await page.keyboard.press('r')
+        await drag(page, [240, 185], [400, 315])
+        await page.keyboard.press('d')
+        await drag(page, [600, 160], [810, 340])
+        await connectAt(page, end, [595, 250], [source.press, 250])
+        const [original] = (await boardPanel(page)).layers
+        const positions = arrow => {
+            const {fromX, fromY, toX, toY} = arrow
+            const points = [[fromX, fromY], [toX, toY]]
+            return end === 'to' ? points : points.reverse()
+        }
+
+        assert.deepEqual(positions(original), [[source.start, 250], [594, 250]])
+        const close = source.focus + source.gap
+        await drag(page, [757, 295], [close + 157, 295])
+        const [near] = (await boardPanel(page)).layers
+        const spacing = source.name === 'outline' ? 1 : 0
+        assert.deepEqual(positions(near), [[source.focus + spacing, 250], [close - spacing, 250]])
+        await drag(page, [close + 157, 295], [467, 295 + offset])
+        const [overlap] = (await boardPanel(page)).layers
+        assert.deepEqual(positions(overlap), [[source.focus, 250], [310, 250 + offset]])
+        assert.deepEqual(overlap.fromBinding, original.fromBinding)
+        assert.deepEqual(overlap.toBinding, original.toBinding)
+        await page.reload()
+        await page.locator('.canvas-objects button').nth(2).waitFor()
+        const [restored] = (await boardPanel(page)).layers
+        assert.deepEqual(restored, overlap)
+        await drag(page, [467, 295 + offset], [757, 295])
+        const [separated] = (await boardPanel(page)).layers
+        assert.deepEqual(separated, original)
+    })
+}
+
+for (const {left, right, end} of cartesian({
+    left: ['r', 'o', 'd'],
+    right: ['r', 'o', 'd'],
+    end: ['from', 'to'],
+})) {
+    test(`straight arrow stays visible at contact and follows both outlines after crossing [${left}, ${right}, ${end}]`, async t => {
+        const page = await editor(t)
+        await page.keyboard.press(left)
+        await drag(page, [300, 200], [400, 300])
+        await page.keyboard.press(right)
+        await drag(page, [600, 200], [700, 300])
+        await connectAt(page, end, [595, 250], [405, 250])
+        await drag(page, [650, 200], [450, 200])
+        const [contact] = (await boardPanel(page)).layers
+        const moving = end === 'to' ? contact.toX : contact.fromX
+        const fixed = end === 'to' ? contact.fromX : contact.toX
+        assert.ok(fixed < 400 && moving > 400, `contact at ${fixed} → ${moving}`)
+        await page.mouse.move(450, 200)
+        await page.mouse.down()
+        await page.mouse.move(390, 200)
+        const visible = await page.locator('#id-canvas').evaluate(async canvas => {
+            await new Promise(requestAnimationFrame)
+            await new Promise(requestAnimationFrame)
+            return canvas.getContext('2d').getImageData(370, 250, 1, 1).data[3]
+        })
+
+        assert.ok(visible, 'The shaft should remain visible during overlap')
+        await page.mouse.move(160, 200)
+        await page.mouse.up()
+        const [crossed] = (await boardPanel(page)).layers
+        const expected = end === 'to' ? [294, 250, 216, 250] : [216, 250, 294, 250]
+        assert.deepEqual(endpoints(crossed), expected)
+        assert.deepEqual(crossed.fromBinding, contact.fromBinding)
+        assert.deepEqual(crossed.toBinding, contact.toBinding)
+        await page.keyboard.press('Control+z')
+        assert.deepEqual((await boardPanel(page)).layers[0], contact)
+    })
+}

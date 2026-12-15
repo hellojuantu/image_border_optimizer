@@ -27,6 +27,7 @@ node --test .agent/skills/verify-inktack/geometry.test.cjs .agent/skills/verify-
 
 ## Gotchas
 
+- At 100% zoom draw a rectangle from (300, 200) to (400, 300) and a diamond from (600, 200) to (700, 300). Connect (405, 250) to (595, 250) with a **Straight** arrow. Drag the diamond by its top vertex to (462, 200), then (450, 200). The gaps shrink and the arrow still points right at contact. Continue to (390, 200). The arrow now runs from the rectangle’s right edge to the diamond’s left tip inside the overlap. Drag to (160, 200) and release. Both ends should sit six units outside the facing edges. Undo and reload to check the original connection.
 - Draw a **Round** diamond from (400, 200) to (600, 400) with a 4 px stroke. Drag a straight arrow from (445, 355) to (555, 245). Save, reload and switch the diamond to **Sharp**. Both ends should remain attached. Repeat with Alt held from (760, 200) to (555, 245) and check the tip.
 - Draw an arrow first and a filled rectangle beside it. Drag the tip inside. The shaft should stay visible over the fill during the drag and after release. Escape before release cancels the change. Undo after release restores both position and layer order.
 - Rotate a filled **Round** square 45°. End a **Straight** or **Elbow** arrow just above its rounded top. Expect the usual gap from the curve. A straight tip dropped well inside stays at the drop point.

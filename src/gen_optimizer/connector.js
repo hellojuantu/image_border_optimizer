@@ -6,6 +6,7 @@ import {rectOuterRadius} from './round_rect'
 import {diamondEdge, diamondExit, diamondExtent} from './round_diamond'
 import {localPoint, rotatePoint, withRotation, worldPoint} from './rotation'
 
+const minShaftLength = 10
 const bindingRange = () => Math.min(30, Math.max(15, 1000 / config.zoom.value))
 const clamp = x => Math.max(0, Math.min(1, x))
 
@@ -347,18 +348,22 @@ function offsetFromCenter(target, offset) {
     return worldPoint(target, centerX + offset.x, centerY + offset.y)
 }
 
-export function resolveEndpoint(binding, point, other, route, loopbackOnRight, sameTarget) {
+function resolveEndpoint(binding, point, other, {route, loopbackOnRight, sameTarget, flush}) {
     if (!binding || binding.mode === 'inside' || (sameTarget && (route === 'Straight' || binding.mode === 'auto'))) {
         return point
     }
 
     const {target, mode} = binding
-    const gap = 5 + target.border / 2
+    const gap = flush ? 0 : 5 + target.border / 2
     const x = binding.x * 2 - 1, y = binding.y * 2 - 1
     let dx = other.x - point.x, dy = other.y - point.y
     function nearestEdge() {
         const edge = outlinePoint(target, x * target.w / 2, y * target.h / 2)
         const direction = normal(target, edge)
+        if (route === 'Straight' && !dx && !dy) {
+            return {x: point.x - direction.x * gap, y: point.y - direction.y * gap}
+        }
+
         const anchor = offsetFromCenter(target, edge)
         return {x: anchor.x + direction.x * gap, y: anchor.y + direction.y * gap, direction, target}
     }
@@ -387,6 +392,48 @@ export function resolveEndpoint(binding, point, other, route, loopbackOnRight, s
     }
 
     return {x: point.x + direction.x * distance, y: point.y + direction.y * distance, direction, target}
+}
+
+export function resolveEndpoints({fromBinding, toBinding, route}, from, to) {
+    const dx = to.x - from.x, dy = to.y - from.y
+    const loopbackOnRight = Math.abs(dy) > Math.abs(dx)
+    const sameTarget = fromBinding && fromBinding.target === toBinding?.target
+    const options = {route, loopbackOnRight, sameTarget}
+    const resolve = settings => ({
+        start: resolveEndpoint(fromBinding, from, to, settings),
+        end: resolveEndpoint(toBinding, to, from, settings),
+        loopbackOnRight,
+    })
+
+    const spaced = resolve(options)
+    if (route !== 'Straight' || sameTarget || (!dx && !dy) || (!fromBinding && !toBinding)) {
+        return spaced
+    }
+
+    const length = Math.hypot(dx, dy)
+    const signedLength = ({start, end}) => ((end.x - start.x) * dx + (end.y - start.y) * dy) / length
+    const available = signedLength(spaced)
+    if (available >= minShaftLength) {
+        return spaced
+    }
+
+    const flush = resolve({...options, flush: true})
+    const span = signedLength(flush)
+    if (span <= 0) {
+        return {start: from, end: to, loopbackOnRight}
+    }
+
+    if (span <= minShaftLength) {
+        return flush
+    }
+
+    const ratio = (span - minShaftLength) / (span - available)
+    const adjust = (edge, padded) => ({
+        x: edge.x + (padded.x - edge.x) * ratio,
+        y: edge.y + (padded.y - edge.y) * ratio,
+    })
+
+    return {start: adjust(flush.start, spaced.start), end: adjust(flush.end, spaced.end), loopbackOnRight}
 }
 
 export function drawTarget(context, candidate) {
