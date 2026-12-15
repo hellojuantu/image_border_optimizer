@@ -1,5 +1,6 @@
 import {config} from '../config/config'
 import {anchorRadius} from './anchor'
+import {fitRouteEndpoint} from './arrow_route'
 import {diamondMidpoints, insideDiamondGap, rectangleIntersection, sharpDiamondExit} from './binding_contour'
 import GenCircle from './gen_circle'
 import GenDiamond from './gen_diamond'
@@ -9,7 +10,8 @@ import {localPoint, rotatePoint, withRotation, worldPoint} from './rotation'
 
 const shortArrowLength = 10
 const bindingGap = target => 5 + target.border / 2
-const bindingRange = () => Math.min(30, Math.max(15, 1000 / config.zoom.value))
+const maxBindingRange = 30
+const bindingRange = () => Math.min(maxBindingRange, Math.max(15, 1000 / config.zoom.value))
 const clamp = x => Math.max(0, Math.min(1, x))
 
 function cornerAt(shape, x, y, gap = 0) {
@@ -156,6 +158,12 @@ function midpoints(target, straight) {
     return [{x: width / 2, y: 0}, {x: 0, y: height / 2}, {x: -width / 2, y: 0}, {x: 0, y: -height / 2}]
 }
 
+function closestMidpoint(points, x, y, range) {
+    const distance = point => Math.hypot(point.x - x, point.y - y)
+    const [closest] = points.sort((a, b) => distance(a) - distance(b))
+    return distance(closest) <= range ? closest : null
+}
+
 function snapMidpoint({target, dx, dy, radius, edge}, straight) {
     const {w, h, border} = target
     const near = bindingRange() + border / 2
@@ -164,7 +172,7 @@ function snapMidpoint({target, dx, dy, radius, edge}, straight) {
             return null
         }
 
-        return midpoints(target, straight).find(point => Math.hypot(point.x - dx, point.y - dy) <= near)
+        return closestMidpoint(midpoints(target, straight), dx, dy, near)
     }
 
     const toleranceX = Math.min(near, Math.max(5, w / 20))
@@ -275,6 +283,15 @@ export function pickBinding(shapes, x, y, route, {skip, fixed, constrained, othe
 }
 
 export function focusPoint({target, x, y}) {
+    // A resize can carry an exterior focus outside every zoom's binding range.
+    if (target instanceof GenCircle && Math.hypot(2 * x - 1, 2 * y - 1) > 1 + 2 * maxBindingRange / Math.max(target.w, target.h)) {
+        const dx = (x - 0.5) * target.w, dy = (y - 0.5) * target.h
+        const edge = outlinePoint(target, dx, dy)
+        if (Math.hypot(dx - edge.x, dy - edge.y) > maxBindingRange) {
+            return offsetFromCenter(target, edge)
+        }
+    }
+
     return worldPoint(target, target.x + target.w * x, target.y + target.h * y)
 }
 
@@ -321,18 +338,20 @@ function axisExit(position, velocity) {
     return velocity ? (Math.sign(velocity) - position) / velocity : Infinity
 }
 
-function exitDistance(shape, px, py, direction, gap) {
+function exitDistance(shape, px, py, direction, gap, length) {
     if (shape instanceof GenDiamond) {
-        const exit = shape.rounded ? diamondExit : sharpDiamondExit
-        return exit(shape, px, py, direction, gap)
+        if (shape.rounded) {
+            return diamondExit(shape, px, py, direction, gap)
+        }
+
+        return sharpDiamondExit(shape, px, py, direction, gap, length)
     }
 
     const rx = shape.w / 2 + gap, ry = shape.h / 2 + gap
     const x = px / rx, y = py / ry
     const dx = direction.x / rx, dy = direction.y / ry
     if (shape instanceof GenCircle) {
-        const distance = circleExit(x, y, dx, dy, 1) ?? -(x * dx + y * dy) / (dx * dx + dy * dy)
-        return Math.max(0, distance)
+        return Math.max(0, circleExit(x, y, dx, dy, 1) ?? 0)
     }
 
     const distance = Math.max(0, Math.min(axisExit(x, dx), axisExit(y, dy)))
@@ -404,7 +423,8 @@ function outlineEndpoint(binding, point, other, {route, loopbackOnRight, sameTar
     const length = Math.hypot(dx, dy)
     const direction = length ? {x: dx / length, y: dy / length} : {x: 1, y: 0}
     const local = rotatePoint(direction.x, direction.y, 0, 0, -target.angle)
-    const distance = exitDistance(target, x, y, local, bindingGap(target))
+    const limit = route === 'Straight' ? length : Infinity
+    const distance = exitDistance(target, x, y, local, bindingGap(target), limit)
     if (distance === null) {
         return nearestEdge(target, x, y)
     }
@@ -467,6 +487,14 @@ export function resolveEndpoints({fromBinding, toBinding, route}, from, to) {
         const options = {route, loopbackOnRight, sameTarget}
         const start = outlineEndpoint(fromBinding, from, to, options)
         const end = outlineEndpoint(toBinding, to, from, options)
+        if (start.target && end.target && !sameTarget) {
+            return {
+                start: fitRouteEndpoint(start, end.target, bindingGap(start.target)),
+                end: fitRouteEndpoint(end, start.target, bindingGap(end.target)),
+                loopbackOnRight,
+            }
+        }
+
         return {start, end, loopbackOnRight}
     }
 
@@ -510,12 +538,11 @@ export function drawTarget(context, candidate) {
     const straight = route === 'Straight'
     const showMidpoints = straight ? radiusAt(target, 2 * dx / w, 2 * dy / h) > 1 : binding.mode !== 'inside'
     if (!constrained && showMidpoints) {
-        const distance = p => Math.hypot(p.x - dx, p.y - dy)
-        const points = midpoints(target, straight)
+        let points = midpoints(target, straight)
         if (straight) {
-            points.sort((a, b) => distance(a) - distance(b))
             const previewRange = 2 * (bindingRange() + target.border / 2)
-            points.length = distance(points[0]) <= previewRange ? 1 : 0
+            const closest = closestMidpoint(points, dx, dy, previewRange)
+            points = closest ? [closest] : []
         }
 
         for (const p of points) {

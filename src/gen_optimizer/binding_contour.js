@@ -54,35 +54,52 @@ function diamondContour(shape, gap) {
 
 export function insideDiamondGap(shape, x, y, gap) {
     const points = diamondContour(shape, gap)
+    let inside = false
     let a = points.at(-1)
     for (const b of points) {
-        if ((b.y - a.y) * (x - a.x) > (b.x - a.x) * (y - a.y)) {
-            return false
+        const dx = b.x - a.x, dy = b.y - a.y
+        const cross = dx * (y - a.y) - dy * (x - a.x)
+        if (Math.abs(cross) <= 1e-10 * Math.max(Math.abs(dx), Math.abs(dy))
+            && between(x, a.x, b.x) && between(y, a.y, b.y)) {
+            return true
+        }
+
+        if ((a.y > y) !== (b.y > y) && (cross > 0) === (dy > 0)) {
+            inside = !inside
         }
 
         a = b
     }
 
-    return true
+    return inside
 }
 
-export function sharpDiamondExit(shape, x, y, direction, gap) {
+export function sharpDiamondExit(shape, x, y, direction, gap, length = Infinity) {
     const points = diamondContour(shape, gap)
+    const {x: dx, y: dy} = direction
+    let closest = null
+    let beyond = null
     let a = points.at(-1)
+    let side = dx * (a.y - y) - dy * (a.x - x)
     for (const b of points) {
-        const nx = b.y - a.y, ny = a.x - b.x
-        const dot = direction.x * nx + direction.y * ny
-        if (dot > 0) {
-            const along = (x - a.x) * direction.y - (y - a.y) * direction.x
-            if (along <= 0 && along >= -dot) {
-                return ((a.x - x) * nx + (a.y - y) * ny) / dot
+        const next = dx * (b.y - y) - dy * (b.x - x)
+        if (side * next < 0 || Math.abs(next) <= 1e-10) {
+            const t = Math.abs(next) <= 1e-10 ? 1 : side / (side - next)
+            const u = a.x - x + t * (b.x - a.x)
+            const v = a.y - y + t * (b.y - a.y)
+            const distance = u * dx + v * dy
+            if (distance > length + 1e-10) {
+                beyond = distance
+            } else if (distance >= -1e-10) {
+                closest = Math.max(closest ?? 0, distance)
             }
         }
 
         a = b
+        side = next
     }
 
-    return null
+    return closest ?? beyond
 }
 
 function between(value, start, end) {
@@ -98,23 +115,40 @@ export function rectangleIntersection(target, point, other, gap) {
     const a = end.y - start.y
     const b = start.x - end.x
     const c = a * start.x + b * start.y
+    let nearest = null
+    let distance = Infinity
+    function consider(x, y) {
+        const dx = end.x - x, dy = end.y - y
+        const squared = dx * dx + dy * dy
+        if (squared < distance) {
+            distance = squared
+            nearest = worldPoint(target, x, y)
+        }
+    }
+
     if (b) {
-        const x = end.x > start.x ? right + gap : left - gap
         const height = bottom - radius - (top + radius)
-        const y = (height * c - a * (height * x)) / (height * b)
-        if (y >= top + radius && y <= bottom - radius && between(x, start.x, end.x)) {
-            return worldPoint(target, x, y)
+        for (const x of [left - gap, right + gap]) {
+            if (between(x, start.x, end.x)) {
+                const y = (height * c - a * (height * x)) / (height * b)
+                if (y >= top + radius && y <= bottom - radius) {
+                    consider(x, y)
+                }
+            }
         }
     }
 
     if (a) {
-        const y = end.y > start.y ? bottom + gap : top - gap
         const width = right - radius - (left + radius)
-        const x = (width * c - b * (width * y)) / (width * a)
-        if (x >= left + radius && x <= right - radius && between(y, start.y, end.y)) {
-            return worldPoint(target, x, y)
+        for (const y of [top - gap, bottom + gap]) {
+            if (between(y, start.y, end.y)) {
+                const x = (width * c - b * (width * y)) / (width * a)
+                if (x >= left + radius && x <= right - radius) {
+                    consider(x, y)
+                }
+            }
         }
     }
 
-    return null
+    return nearest
 }

@@ -21,7 +21,7 @@ At 100% zoom draw two rectangles from (300, 160) to (400, 240) and (700, 160) to
 
 ```sh
 node --test test/same_target_route.test.cjs test/group_arrow_order.test.cjs test/round_outline.test.cjs
-node --test test/arrow_anchors.test.cjs test/arrow_route.test.cjs test/connectors.test.cjs test/arrow_modifier.test.cjs test/arrow_gestures.test.cjs test/rotated_bindings.test.cjs test/alt_drag.test.cjs test/arrow_labels.test.cjs test/arrow_label_gap.test.cjs
+node --test test/arrow_anchors.test.cjs test/diamond_contact.test.cjs test/arrow_route.test.cjs test/connectors.test.cjs test/arrow_modifier.test.cjs test/arrow_gestures.test.cjs test/rotated_bindings.test.cjs test/alt_drag.test.cjs test/arrow_labels.test.cjs test/arrow_label_gap.test.cjs
 node --test .agent/skills/verify-inktack/geometry.test.cjs .agent/skills/verify-inktack/label-position.test.cjs
 ```
 
@@ -38,3 +38,5 @@ node --test .agent/skills/verify-inktack/geometry.test.cjs .agent/skills/verify-
 - Check the middle of a rectangle edge. At 100% zoom the highlight appears 14 pixels outside it and disappears at 15. A straight arrow snapped to the midpoint leaves 5 canvas units plus half the target stroke width, 6 with the default stroke. [Move guides](snapping.md) have a separate threshold.
 - Group the original side-by-side boxes and their Loopback arrow. Rotate the group 90° and reload. The return path should run to the right of the stacked boxes without crossing either one.
 - For **Elbow** and **Loopback**, drag between two distinct points inside one box. Reload and move the box. Both points should follow. A click or a drag back to its start adds no arrow. Hold Ctrl only at release to free just the tip. Dragging a bound arrow by its shaft alone detaches it from both boxes.
+- Draw a 400 × 20 sharp diamond from (300, 240) to (700, 260). Draw a rectangle from (800, 190) to (920, 310). Connect (705, 250) to (795, 250). Drag the top of the rectangle from (860, 190) to (269, 198), then one pixel down. The tip should stay on the left at x=209. Move the rectangle back to check that both ends still follow.
+- On a fresh board draw an ellipse from (300, 190) to (391, 311) and a rectangle from (600, 217) to (801, 284). Connect (590, 280) to (396, 250). Drag the rectangle by (700, 217) to (484, 255), then one pixel left. The tip stays near (391, 251) and the tail moves from (378, 302) to (377, 303).

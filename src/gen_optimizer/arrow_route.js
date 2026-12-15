@@ -11,38 +11,64 @@ function bounds({x, y, w, h, angle = 0}) {
     return {left: cx - rx, right: cx + rx, top: cy - ry, bottom: cy + ry}
 }
 
-function exit(point, box, opposite, other) {
-    const {x, y, direction} = point
-    if (!direction) {
+function heading({direction}) {
+    const horizontal = Math.abs(direction.x) >= Math.abs(direction.y)
+    const axis = horizontal ? 'x' : 'y'
+    const cross = horizontal ? 'y' : 'x'
+    const low = horizontal ? 'left' : 'top'
+    const high = horizontal ? 'right' : 'bottom'
+    const positive = direction[axis] > 0
+    return {axis, cross, sign: positive ? 1 : -1, near: positive ? low : high, far: positive ? high : low}
+}
+
+function distanceToBox(point, box, {axis, cross, sign, near}) {
+    const horizontal = axis === 'x'
+    const low = horizontal ? box.top : box.left
+    const high = horizontal ? box.bottom : box.right
+    if (point[cross] < low || point[cross] > high) {
+        return Infinity
+    }
+
+    return (box[near] - point[axis]) * sign
+}
+
+export function fitRouteEndpoint(point, other, gap) {
+    const ray = heading(point)
+    const space = distanceToBox(point, bounds(other), ray) + gap
+    const fittedGap = space / 4
+    if (fittedGap <= 0 || fittedGap >= gap) {
         return point
     }
 
-    function turn(axis, low, high) {
-        const value = point[axis]
-        const positive = direction[axis] > 0
-        const sign = positive ? 1 : -1
-        const edge = positive ? box[high] : box[low]
-        let length = Math.max(0, (edge - value) * sign) + clearance
-        const limits = [opposite[axis]]
-        if (other) {
-            limits.push(positive ? other[low] : other[high])
-        }
+    const {axis, sign} = ray
+    return {...point, [axis]: point[axis] + sign * (fittedGap - gap)}
+}
 
-        for (const limit of limits) {
-            const space = (limit - value) * sign
-            if (space > 0) {
-                length = Math.min(length, space / 3)
-            }
-        }
-
-        return value + sign * length
+function exit(point, box, opposite, other) {
+    if (!point.direction) {
+        return point
     }
 
-    if (Math.abs(direction.x) >= Math.abs(direction.y)) {
-        return {x: turn('x', 'left', 'right'), y}
+    const ray = heading(point)
+    const {axis, cross, sign, far} = ray
+    const value = point[axis]
+    let length = Math.max(0, (box[far] - value) * sign) + clearance
+    const limits = []
+    if (point[cross] === opposite[cross]) {
+        limits.push((opposite[axis] - value) * sign)
     }
 
-    return {x, y: turn('y', 'top', 'bottom')}
+    if (other) {
+        limits.push(distanceToBox(point, other, ray))
+    }
+
+    for (const space of limits) {
+        if (space > 0) {
+            length = Math.min(length, space / 3)
+        }
+    }
+
+    return {[axis]: value + sign * length, [cross]: point[cross]}
 }
 
 function segments(points) {
@@ -89,8 +115,9 @@ function candidatePaths(start, end, {from, to, boxes}, loop, loopbackOnRight) {
     const left = Math.min(start.x, end.x, ...boxes.map(box => box.left)) - gap
     const top = Math.min(start.y, end.y, ...boxes.map(box => box.top)) - gap
 
-    const outside = loopbackOnRight ? [viaX(right), viaY(bottom)] : [viaY(bottom), viaX(right)]
-    outside.push(viaX(left), viaY(top))
+    const horizontal = [viaX(right), viaX(left)]
+    const vertical = [viaY(bottom), viaY(top)]
+    const outside = loopbackOnRight ? [...horizontal, ...vertical] : [...vertical, ...horizontal]
     const inside = Math.abs(dx) >= Math.abs(dy) ? [midX, midY] : [midY, midX]
     inside.push([{x: a.x, y: b.y}], [{x: b.x, y: a.y}])
     if (from && to) {

@@ -98,3 +98,23 @@ for (const {route, degrees, overlapY} of cartesian({
         assert.deepEqual(routeArrow(route, start, start), [[start.x, start.y, start.x, start.y]])
     })
 }
+
+for (const {route, offset} of cartesian({route: routes, offset: [-1, 1]})) {
+    test(`${route} keeps the head leg clear when opposite edges nearly align [${offset}]`, () => {
+        const other = {...box, x: 112 + offset, y: 200}
+        const start = sides(box)[1], end = sides(other)[0]
+        check(route, start, end, [box, other])
+        const shaft = routeArrow(route, start, end, true)
+        const [x, y, u, v] = shaft.at(-1)
+        assert.ok(Math.hypot(u - x, v - y) >= 24)
+    })
+
+    test(`${route} turns on the open side of two left edges [${offset}]`, () => {
+        const other = {...box, x: offset, y: 300}
+        const start = sides(box)[0], end = sides(other)[0]
+        const shaft = routeArrow(route, start, end, true)
+        assert.equal(shaft.length, 3)
+        const turn = Math.min(start.x, end.x) - (route === 'Loopback' ? 90 : 24)
+        assert.deepEqual(shaft.at(-1), [turn, end.y, end.x, end.y])
+    })
+}

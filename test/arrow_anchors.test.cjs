@@ -778,3 +778,90 @@ for (const {source, target} of cartesian({
         assertCoordinates([arrow.toX, arrow.toY], target.point)
     })
 }
+
+for (const {end, rotated} of cartesian({end: ['from', 'to'], rotated: [false, true]})) {
+    test(`a tangent drag binds at the pointer instead of the ellipse axis [${end}, rotated=${rotated}]`, async t => {
+        const page = await editor(t)
+        await page.keyboard.press('o')
+        await drag(page, [480, 340], [960, 380])
+        if (rotated) {
+            await page.keyboard.down('Shift')
+            await drag(page, [720, 316], [820, 360])
+            await page.keyboard.up('Shift')
+        }
+
+        const opposite = rotated ? [690, 135] : [495, 330]
+        const near = rotated ? [690, 515] : [875, 330]
+        const far = rotated ? [689, 515] : [875, 329]
+        await connectAt(page, end, far, opposite)
+        await connectAt(page, end, near, opposite)
+        const [bound, free, ellipse] = (await boardPanel(page)).layers
+        assert.equal(free[end + 'Binding'], undefined)
+        assert.equal(bound[end + 'Binding'].nodeId, ellipse.nodeId)
+        assert.equal(bound[end + 'Binding'].mode, 'orbit')
+        assertCoordinates([bound[end + 'X'], bound[end + 'Y']], near)
+    })
+}
+
+for (const {end, height} of cartesian({end: ['from', 'to'], height: [160, 300]})) {
+    test(`an exterior focus stays attached after stretching a flat ellipse [${end}, ${height}]`, async t => {
+        const page = await editor(t)
+        await page.keyboard.press('o')
+        await drag(page, [500, 300], [660, 320])
+        await connectAt(page, end, [540, 290], [300, 290])
+        const [initial] = (await boardPanel(page)).layers
+        assert.equal(initial[end + 'Binding'].mode, 'orbit')
+        const row = page.locator('.canvas-objects button').nth(1)
+        await row.press('Space')
+        await drag(page, [660, 320], [660, 300 + height])
+        await page.reload()
+        await row.waitFor()
+        const [arrow, ellipse] = (await boardPanel(page)).layers
+        assert.equal(ellipse.h, height)
+        assert.deepEqual(arrow[end + 'Binding'], initial[end + 'Binding'])
+        const x = arrow[end + 'X'] - 580
+        const y = arrow[end + 'Y'] - 300 - height / 2
+        assert.ok(Math.abs(Math.hypot(x / 86, y / (height / 2 + 6)) - 1) < 0.01)
+    })
+}
+
+for (const {end, width} of cartesian({end: ['from', 'to'], width: [10, 12]})) {
+    test(`overlapping midpoint ranges snap to the nearer side of a narrow box [${end}, ${width}]`, async t => {
+        const page = await editor(t)
+        await page.keyboard.press('r')
+        await page.getByRole('button', {name: 'Round', exact: true}).click()
+        await drag(page, [500, 160], [500 + width, 440])
+        const opposite = [470, 100]
+        await connectAt(page, end, [500 + width - 17, 300], opposite)
+        await connectAt(page, end, [500 + width - 16, 300], opposite)
+        const [near, far, box] = (await boardPanel(page)).layers
+        assert.deepEqual(near[end + 'Binding'], {nodeId: box.nodeId, mode: 'orbit', x: 0, y: 0.5})
+        assert.deepEqual(endpoints(near), endpoints(far))
+    })
+}
+
+for (const {axis, position} of cartesian({
+    axis: ['x', 'y'],
+    position: [
+        {x: 384, tailY: 302.12},
+        {x: 383, tailY: 303},
+        {x: 380, tailY: 305.15},
+    ],
+})) {
+    test(`a straight arrow enters a rectangle from an outside focus [${axis}, ${position.x}]`, async t => {
+        const page = await editor(t)
+        const point = (x, y) => axis === 'x' ? [x, y] : [y, x - 100]
+        await page.keyboard.press('o')
+        await drag(page, point(300, 190), point(391, 311))
+        await page.keyboard.press('r')
+        await drag(page, point(600, 217), point(801, 284))
+        await connect(page, point(590, 280), point(396, 250))
+        const [original] = (await boardPanel(page)).layers
+        await drag(page, point(700, 217), point(position.x + 100, 255))
+        const [arrow] = (await boardPanel(page)).layers
+        assertCoordinates([arrow.fromX, arrow.fromY], point(position.x - 6, position.tailY))
+        assertCoordinates([arrow.toX, arrow.toY], point(391, 250.51))
+        assert.deepEqual(arrow.fromBinding, original.fromBinding)
+        assert.deepEqual(arrow.toBinding, original.toBinding)
+    })
+}

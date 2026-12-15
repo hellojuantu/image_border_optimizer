@@ -8,7 +8,7 @@ const groups = {
     navigation: ['viewport', 'minimap', 'zoom_menu', 'edges', 'find', 'focus', 'file_menu', 'pending_paste'],
     drawing: ['drawing', 'tool_lifecycle', 'canvas_frames', 'eraser', 'alt_drag', 'transform',
         'selection_click', 'shift_marquee', 'shift_recompute', 'visible_ink', 'round_outline', 'mirror_resize'],
-    guides: ['smart_guides', 'guide_drag', 'arrow_gestures', 'arrow_modifier', 'arrow_anchors', 'arrow_route', 'connectors',
+    guides: ['smart_guides', 'guide_drag', 'arrow_gestures', 'arrow_modifier', 'arrow_anchors', 'diamond_contact', 'arrow_route', 'connectors',
         'same_target_route', 'group_arrow_order', 'round_outline'],
     text: ['text_editing', 'text_next_drag', 'typography', 'text_alignment', 'shape_label', 'arrow_labels', 'arrow_label_gap'],
     properties: ['selection_style', 'style_clipboard', 'color_focus', 'width_commit', 'board'],
