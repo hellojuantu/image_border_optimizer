@@ -5,43 +5,71 @@ const {cartesian} = require('../../../test-support/cartesian.cjs')
 
 const help = page => page.getByRole('dialog', {name: 'Keyboard shortcuts'})
 
-test('the ContextMenu key opens canvas and layer actions and Escape returns focus to each trigger', async t => {
-    const page = await editor(t)
-    const canvas = page.locator('#id-canvas')
-    await canvas.press('ContextMenu')
-    const blank = page.getByRole('menu', {name: 'Canvas actions'})
-    assert.ok(await blank.getByRole('menuitem', {name: 'Select all'}).isDisabled())
-    await page.keyboard.press('Escape')
-    await blank.waitFor({state: 'hidden'})
-    await canvas.and(page.locator(':focus')).waitFor()
+for (const {layer, focus} of cartesian({
+    layer: [
+        {key: 'r', name: 'Rectangle'},
+        {key: 'd', name: 'Diamond'},
+    ],
+    focus: ['initial', 'End'],
+})) {
+    test(`the ContextMenu key opens canvas and layer actions and Escape returns focus to each trigger [${layer.name}, ${focus}]`, async t => {
+        const page = await editor(t)
+        const canvas = page.locator('#id-canvas')
+        await canvas.press('ContextMenu')
+        const blank = page.getByRole('menu', {name: 'Canvas actions'})
+        assert.ok(await blank.getByRole('menuitem', {name: 'Select all'}).isDisabled())
+        if (focus === 'End') {
+            await page.keyboard.press('End')
+            await blank.getByRole('menuitem', {name: 'Show grid'}).and(page.locator(':focus')).waitFor()
+        }
 
-    await page.keyboard.press('r')
-    await drag(page, [340, 180], [480, 260])
-    await page.keyboard.press('Escape')
-    const row = page.getByRole('group', {name: 'Canvas objects'}).getByRole('button', {name: 'Rectangle', exact: true})
-    await row.press('ContextMenu')
-    const menu = page.getByRole('menu', {name: 'Layer actions'})
-    await menu.getByRole('menuitem', {name: 'Duplicate'}).and(page.locator(':focus')).waitFor()
-    await page.keyboard.press('Escape')
-    await menu.waitFor({state: 'hidden'})
-    await row.and(page.locator(':focus')).waitFor()
-    assert.equal(await row.getAttribute('aria-pressed'), 'true')
-})
+        await page.keyboard.press('Escape')
+        await blank.waitFor({state: 'hidden'})
+        await canvas.and(page.locator(':focus')).waitFor()
 
-test('a question mark typed into a rectangle label is saved without opening help', async t => {
-    const page = await editor(t)
-    await page.keyboard.press('r')
-    await drag(page, [340, 180], [480, 260])
-    await page.keyboard.press('Enter')
-    await page.keyboard.type('Ready')
-    await page.keyboard.press('Shift+Slash')
-    assert.ok(await help(page).isHidden())
-    assert.equal(await page.locator('#id-text').innerText(), 'Ready?')
-    await page.keyboard.press('Escape')
-    const {layers} = await boardPanel(page)
-    assert.equal(layers.length, 1)
-    assert.equal(layers[0].label.text, 'Ready?')
-})
+        await page.keyboard.press(layer.key)
+        await drag(page, [340, 180], [480, 260])
+        await page.keyboard.press('Escape')
+        const row = page.getByRole('group', {name: 'Canvas objects'}).getByRole('button', {name: layer.name, exact: true})
+        await row.press('ContextMenu')
+        const menu = page.getByRole('menu', {name: 'Layer actions'})
+        await menu.getByRole('menuitem', {name: 'Duplicate'}).and(page.locator(':focus')).waitFor()
+        if (focus === 'End') {
+            await page.keyboard.press('End')
+            await menu.getByRole('menuitem', {name: 'Delete'}).and(page.locator(':focus')).waitFor()
+        }
+
+        await page.keyboard.press('Escape')
+        await menu.waitFor({state: 'hidden'})
+        await row.and(page.locator(':focus')).waitFor()
+        assert.equal(await row.getAttribute('aria-pressed'), 'true')
+    })
+}
+
+for (const {entry, prefix} of cartesian({
+    entry: ['Enter', 'double-click'],
+    prefix: ['Ready', ''],
+})) {
+    test(`a question mark typed into a rectangle label is saved without opening help [${entry}, "${prefix}"]`, async t => {
+        const page = await editor(t)
+        await page.keyboard.press('r')
+        await drag(page, [340, 180], [480, 260])
+        if (entry === 'Enter') {
+            await page.keyboard.press('Enter')
+        } else {
+            await page.mouse.dblclick(410, 220)
+        }
+
+        await page.keyboard.type(prefix)
+        await page.keyboard.press('Shift+Slash')
+        assert.ok(await help(page).isHidden())
+        assert.equal(await page.locator('#id-text').innerText(), prefix + '?')
+        await page.keyboard.press('Escape')
+        const {layers} = await boardPanel(page)
+        assert.equal(layers.length, 1)
+        assert.equal(layers[0].label.text, prefix + '?')
+    })
+}
 
 for (const {gesture, shortcut} of cartesian({
     gesture: ['pen stroke', 'Space drag'],

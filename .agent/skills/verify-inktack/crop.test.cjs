@@ -74,50 +74,59 @@ for (const {mirror, edge} of cartesian({
     })
 }
 
-test('a touch crop survives pan, Return to content, pinch and rotation before Apply', async t => {
-    const page = await editor(t, null, {isMobile: true, hasTouch: true, viewport: {width: 320, height: 568}})
-    const session = await page.context().newCDPSession(page)
-    const touch = (type, ...points) => session.send('Input.dispatchTouchEvent', {
-        type: 'touch' + type,
-        touchPoints: points.map(([x, y], id) => ({x, y, id})),
-    })
+for (const {edge, pinch} of cartesian({
+    edge: [
+        {name: 'left', start: 100, cropX: .5, color: [0, 0, 255, 255]},
+        {name: 'right', start: 220, cropX: 0, color: [255, 0, 0, 255]},
+    ],
+    pinch: [2, 1.5],
+})) {
+    test(`a touch crop survives pan, Return to content, pinch and rotation before Apply [${edge.name}, ${pinch}×]`, async t => {
+        const page = await editor(t, null, {isMobile: true, hasTouch: true, viewport: {width: 320, height: 568}})
+        const session = await page.context().newCDPSession(page)
+        const touch = (type, ...points) => session.send('Input.dispatchTouchEvent', {
+            type: 'touch' + type,
+            touchPoints: points.map(([x, y], id) => ({x, y, id})),
+        })
 
-    const tap = name => page.getByRole('button', {name, exact: true}).tap()
-    await dropImage(page, 100, 180)
-    const [initial] = (await boardPanel(page)).layers
-    for (const action of ['Cancel crop', 'Apply crop']) {
-        await tap('Fit')
-        const center = await page.locator('.center').boundingBox()
-        const y = Math.round(center.y + center.height / 2)
-        await tap('Properties')
-        await tap('Crop image')
-        await touch('Start', [100, y])
-        await touch('Move', [160, y])
-        await touch('End')
-        await touch('Start', [70, 100], [220, 100])
-        await touch('Move', [70, 480], [220, 480])
-        await touch('End')
-        await tap('Return to content')
-        if (action === 'Apply crop') {
-            const zoom = Number(await zoomPercent(page))
-            await touch('Start', [110, 280], [210, 280])
-            await touch('Move', [60, 280], [260, 280])
+        const tap = name => page.getByRole('button', {name, exact: true}).tap()
+        await dropImage(page, 100, 180)
+        const [initial] = (await boardPanel(page)).layers
+        for (const action of ['Cancel crop', 'Apply crop']) {
+            await tap('Fit')
+            const center = await page.locator('.center').boundingBox()
+            const y = Math.round(center.y + center.height / 2)
+            await tap('Properties')
+            await tap('Crop image')
+            await touch('Start', [edge.start, y])
+            await touch('Move', [160, y])
             await touch('End')
-            assert.equal(Number(await zoomPercent(page)), zoom * 2)
-            await page.setViewportSize({width: 568, height: 320})
-            await page.waitForFunction(() => document.getElementById('id-canvas').width === 568)
-            assert.equal(Number(await zoomPercent(page)), zoom * 2)
+            await touch('Start', [70, 100], [220, 100])
+            await touch('Move', [70, 480], [220, 480])
+            await touch('End')
+            await tap('Return to content')
+            if (action === 'Apply crop') {
+                const zoom = Number(await zoomPercent(page))
+                await touch('Start', [110, 280], [210, 280])
+                const radius = 50 * pinch
+                await touch('Move', [160 - radius, 280], [160 + radius, 280])
+                await touch('End')
+                assert.equal(Number(await zoomPercent(page)), zoom * pinch)
+                await page.setViewportSize({width: 568, height: 320})
+                await page.waitForFunction(() => document.getElementById('id-canvas').width === 568)
+                assert.equal(Number(await zoomPercent(page)), zoom * pinch)
+            }
+
+            await tap(action)
+            const [saved] = (await boardPanel(page)).layers
+            if (action === 'Cancel crop') {
+                assert.deepEqual(saved, initial)
+            } else {
+                assert.equal(saved.w, 60)
+                assert.deepEqual(saved.crop, {x: edge.cropX, y: 0, w: .5, h: 1})
+            }
         }
 
-        await tap(action)
-        const [saved] = (await boardPanel(page)).layers
-        if (action === 'Cancel crop') {
-            assert.deepEqual(saved, initial)
-        } else {
-            assert.equal(saved.w, 60)
-            assert.deepEqual(saved.crop, {x: .5, y: 0, w: .5, h: 1})
-        }
-    }
-
-    assert.deepEqual(await exportedColor(page, 50, 60), [0, 0, 255, 255])
-})
+        assert.deepEqual(await exportedColor(page, 50, 60), edge.color)
+    })
+}

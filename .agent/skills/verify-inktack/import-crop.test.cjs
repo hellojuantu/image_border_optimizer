@@ -3,31 +3,41 @@ const assert = require('node:assert/strict')
 const {cartesian} = require('../../../test-support/cartesian.cjs')
 const {editor, drag, boardPanel} = require('../../../test-support/editor.cjs')
 
-async function dropTile(page, includeGeneric = false) {
-    await page.locator('#id-canvas').evaluate(async (canvas, includeGeneric) => {
+async function dropTile(page, generic) {
+    await page.locator('#id-canvas').evaluate(async (canvas, generic) => {
         const tile = new OffscreenCanvas(120, 80)
         tile.getContext('2d').fillRect(0, 0, 120, 80)
         const png = await tile.convertToBlob()
         const dataTransfer = new DataTransfer()
-        if (includeGeneric) {
-            dataTransfer.items.add(new File([png], 'ignored.png', {type: 'application/octet-stream'}))
+        const files = [new File([png], 'tile.bin', {type: 'image/png'})]
+        if (generic) {
+            const index = generic.order === 'generic first' ? 0 : 1
+            files.splice(index, 0, new File([png], 'ignored.png', {type: generic.type}))
         }
 
-        dataTransfer.items.add(new File([png], 'tile.bin', {type: 'image/png'}))
+        for (const file of files) {
+            dataTransfer.items.add(file)
+        }
+
         canvas.dispatchEvent(new DragEvent('drop', {dataTransfer, clientX: 440, clientY: 220}))
-    }, includeGeneric)
+    }, generic)
 
     await page.getByRole('button', {name: 'tile.png', exact: true}).waitFor()
 }
 
-test('a mixed drop skips decodable PNG bytes with a generic MIME type', async t => {
-    const page = await editor(t)
-    await dropTile(page, true)
-    const {layers} = await boardPanel(page)
-    assert.deepEqual(layers.map(layer => layer.source.name), ['tile.png'])
-    const [{x, y, w, h}] = layers
-    assert.deepEqual([x, y, w, h], [440, 220, 120, 80])
-})
+for (const {type, order} of cartesian({
+    type: ['application/octet-stream', ''],
+    order: ['generic first', 'generic last'],
+})) {
+    test(`a mixed drop skips decodable PNG bytes with a generic MIME type [${type || 'empty MIME'}, ${order}]`, async t => {
+        const page = await editor(t)
+        await dropTile(page, {type, order})
+        const {layers} = await boardPanel(page)
+        assert.deepEqual(layers.map(layer => layer.source.name), ['tile.png'])
+        const [{x, y, w, h}] = layers
+        assert.deepEqual([x, y, w, h], [440, 220, 120, 80])
+    })
+}
 
 for (const {action, handle} of cartesian({
     action: ['Cancel crop', 'Apply crop'],

@@ -3,7 +3,7 @@ const assert = require('node:assert/strict')
 const {waitForPreviews} = require('./gallery.cjs')
 const {readFile} = require('node:fs/promises')
 const {cartesian} = require('../../../test-support/cartesian.cjs')
-const {editor, boardPanel} = require('../../../test-support/editor.cjs')
+const {editor, boardPanel, command} = require('../../../test-support/editor.cjs')
 
 function bindingRadius(type, binding) {
     const x = Math.abs(2 * binding.x - 1)
@@ -19,51 +19,63 @@ function bindingRadius(type, binding) {
     return Math.max(x, y)
 }
 
-test('every gallery link opens a drawing that survives Save board and Open board', async t => {
-    const page = await editor(t)
-    const gallery = page.getByRole('dialog', {name: 'Examples'})
-    const links = gallery.getByRole('link')
-    await page.getByRole('link', {name: 'Browse examples'}).click()
-    await gallery.waitFor()
-    const titles = await links.allTextContents()
-    assert.ok(titles.length)
-    for (const title of titles) {
-        await t.test(title, async child => {
-            if (!await gallery.isVisible()) {
-                await page.goto('https://editor.test/?examples')
-            }
-
-            await gallery.getByRole('link', {name: title, exact: true}).click()
-            const name = title + '.png'
-            await page.locator('.canvas-objects button').first().waitFor()
-            assert.equal(await page.title(), title + ' · InkTack')
-            const [file] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Control+s')])
-            const bytes = await readFile(await file.path())
-            const board = JSON.parse(bytes.subarray(4, 4 + bytes.readUInt32BE(0)))
-            assert.equal(board.name, name)
-            const {layers} = board
-            assert.ok(layers.length)
-            for (const {fromBinding, toBinding} of layers) {
-                for (const binding of [fromBinding, toBinding].filter(Boolean)) {
-                    const node = layers.find(layer => layer.nodeId === binding.nodeId)
-                    assert.equal(binding.mode, 'orbit')
-                    const radius = bindingRadius(node.type, binding)
-                    assert.ok(Math.abs(radius - 1) < 1e-8, 'Expected a connection on the outline of ' + node.nodeId)
+for (const {save, open} of cartesian({
+    save: ['Control+s', 'menu'],
+    open: ['welcome', 'Control+o'],
+})) {
+    test(`every gallery link opens a drawing that survives Save board and Open board [save=${save}, open=${open}]`, async t => {
+        const page = await editor(t)
+        const gallery = page.getByRole('dialog', {name: 'Examples'})
+        const links = gallery.getByRole('link')
+        await page.getByRole('link', {name: 'Browse examples'}).click()
+        await gallery.waitFor()
+        const titles = await links.allTextContents()
+        assert.ok(titles.length)
+        for (const title of titles) {
+            await t.test(title, async child => {
+                if (!await gallery.isVisible()) {
+                    await page.goto('https://editor.test/?examples')
                 }
-            }
 
-            const target = await editor(child)
-            const [chooser] = await Promise.all([
-                target.waitForEvent('filechooser'),
-                target.getByRole('button', {name: 'Open board'}).click(),
-            ])
+                await gallery.getByRole('link', {name: title, exact: true}).click()
+                const name = title + '.png'
+                await page.locator('.canvas-objects button').first().waitFor()
+                assert.equal(await page.title(), title + ' · InkTack')
+                const fromMenu = save === 'menu'
+                const [file] = await Promise.all([
+                    page.waitForEvent('download'),
+                    fromMenu ? command(page, 'Save board') : page.keyboard.press(save),
+                ])
 
-            await chooser.setFiles({name: file.suggestedFilename(), mimeType: 'application/octet-stream', buffer: bytes})
-            await target.locator('.canvas-objects button').first().waitFor()
-            assert.deepEqual(await boardPanel(target), board)
-        })
-    }
-})
+                const bytes = await readFile(await file.path())
+                const board = JSON.parse(bytes.subarray(4, 4 + bytes.readUInt32BE(0)))
+                assert.equal(board.name, name)
+                const {layers} = board
+                assert.ok(layers.length)
+                for (const {fromBinding, toBinding} of layers) {
+                    for (const binding of [fromBinding, toBinding].filter(Boolean)) {
+                        const node = layers.find(layer => layer.nodeId === binding.nodeId)
+                        assert.equal(binding.mode, 'orbit')
+                        const radius = bindingRadius(node.type, binding)
+                        assert.ok(Math.abs(radius - 1) < 1e-8, 'Expected a connection on the outline of ' + node.nodeId)
+                    }
+                }
+
+                const target = await editor(child)
+                const fromWelcome = open === 'welcome'
+                const button = target.getByRole('button', {name: 'Open board'})
+                const [chooser] = await Promise.all([
+                    target.waitForEvent('filechooser'),
+                    fromWelcome ? button.click() : target.locator('#id-canvas').press(open),
+                ])
+
+                await chooser.setFiles({name: file.suggestedFilename(), mimeType: 'application/octet-stream', buffer: bytes})
+                await target.locator('.canvas-objects button').first().waitFor()
+                assert.deepEqual(await boardPanel(target), board)
+            })
+        }
+    })
+}
 
 for (const {observer, dismiss} of cartesian({
     observer: ['missing', 'observe throws'],

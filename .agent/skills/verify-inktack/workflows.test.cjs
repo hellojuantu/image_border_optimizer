@@ -58,44 +58,74 @@ for (const {match, focus} of cartesian({
     })
 }
 
-test('grid changes leave exported paper untouched', async t => {
-    const page = await editor(t)
-    await draw(page, 'r')
-    await button(page, 'Main menu').click()
-    await button(page, 'Background').click()
-    await page.getByLabel('Hex color').fill('#123456')
-    await page.keyboard.press('Enter')
-    await page.keyboard.press('Escape')
-    const png = async () => readFile(await (await saveCanvasPng(page)).path())
-    const before = await png()
-    await setGrid(page, 'Dots')
-    assert.deepEqual(await png(), before)
-    const paper = async () => (await boardPanel(page)).paper
-    const blank = {grid: false, color: '#ffffff'}
-    assert.deepEqual(await paper(), {grid: true, color: '#123456'})
-    await page.keyboard.press('Control+z')
-    assert.deepEqual(await paper(), {grid: false, color: '#123456'})
-    await page.keyboard.press('Control+z')
-    assert.deepEqual(await paper(), blank)
-})
-
-test('a clipboard read finishing after pointer release inserts once and undoes independently', async t => {
-    const page = await editor(t, () => {
-        navigator.clipboard.read = () => new Promise(resolve => {
-            window.finishPaste = () => resolve([{types: ['text/plain'], getType: () => new Blob(['Late'])}])
-        })
+for (const {color, tool} of cartesian({
+    color: ['#123456', '#ffeecc'],
+    tool: ['r', 'o'],
+})) {
+    test(`grid changes leave exported paper untouched [${color}, ${tool}]`, async t => {
+        const page = await editor(t)
+        await draw(page, tool)
+        await button(page, 'Main menu').click()
+        await button(page, 'Background').click()
+        await page.getByLabel('Hex color').fill(color)
+        await page.keyboard.press('Enter')
+        await page.keyboard.press('Escape')
+        const png = async () => readFile(await (await saveCanvasPng(page)).path())
+        const before = await png()
+        await setGrid(page, 'Dots')
+        assert.deepEqual(await png(), before)
+        const paper = async () => (await boardPanel(page)).paper
+        const blank = {grid: false, color: '#ffffff'}
+        assert.deepEqual(await paper(), {grid: true, color})
+        await page.keyboard.press('Control+z')
+        assert.deepEqual(await paper(), {grid: false, color})
+        await page.keyboard.press('Control+z')
+        assert.deepEqual(await paper(), blank)
     })
+}
 
-    await draw(page, 'r')
-    await page.mouse.click(350, 430, {button: 'right'})
-    await page.getByRole('menuitem', {name: 'Paste', exact: true}).click()
-    await draw(page, 'd', 550)
-    await page.evaluate(() => window.finishPaste())
-    await button(page, 'Late').waitFor()
-    const labels = page.locator('.canvas-objects button')
-    assert.deepEqual(await labels.allInnerTexts(), ['Late', 'Diamond', 'Rectangle'])
-    await page.keyboard.press('Control+z')
-    assert.deepEqual(await labels.allInnerTexts(), ['Diamond', 'Rectangle'])
-    await page.keyboard.press('Control+z')
-    assert.deepEqual(await labels.allInnerTexts(), ['Rectangle'])
-})
+for (const {delay, layer} of cartesian({
+    delay: ['read', 'getType'],
+    layer: [
+        {key: 'd', name: 'Diamond'},
+        {key: 'o', name: 'Ellipse'},
+    ],
+})) {
+    test(`a clipboard read finishing after pointer release inserts once and undoes independently [${delay}, ${layer.name}]`, async t => {
+        const page = await editor(t)
+        await page.evaluate(stage => {
+            const pending = new Promise(resolve => {
+                window.finishPaste = resolve
+            })
+
+            const getType = async () => {
+                if (stage === 'getType') {
+                    await pending
+                }
+
+                return new Blob(['Late'])
+            }
+
+            navigator.clipboard.read = async () => {
+                if (stage === 'read') {
+                    await pending
+                }
+
+                return [{types: ['text/plain'], getType}]
+            }
+        }, delay)
+
+        await draw(page, 'r')
+        await page.mouse.click(350, 430, {button: 'right'})
+        await page.getByRole('menuitem', {name: 'Paste', exact: true}).click()
+        await draw(page, layer.key, 550)
+        await page.evaluate(() => window.finishPaste())
+        await button(page, 'Late').waitFor()
+        const labels = page.locator('.canvas-objects button')
+        assert.deepEqual(await labels.allInnerTexts(), ['Late', layer.name, 'Rectangle'])
+        await page.keyboard.press('Control+z')
+        assert.deepEqual(await labels.allInnerTexts(), [layer.name, 'Rectangle'])
+        await page.keyboard.press('Control+z')
+        assert.deepEqual(await labels.allInnerTexts(), ['Rectangle'])
+    })
+}

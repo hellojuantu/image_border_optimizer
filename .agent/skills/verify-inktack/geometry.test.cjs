@@ -42,15 +42,20 @@ for (const {gap: [distance, bound], end} of cartesian({
     })
 }
 
-test('returning to the starting vertical axis keeps the last nonempty rectangle', async t => {
-    const page = await editor(t)
-    await page.keyboard.press('r')
-    await page.mouse.move(340, 200)
-    await page.mouse.down()
-    await page.mouse.move(450, 295)
-    await page.mouse.move(340, 355)
-    await page.mouse.up()
-    assert.equal(await page.locator('.canvas-objects button[aria-pressed=true]').textContent(), 'Rectangle')
-    const [box] = (await boardPanel(page)).layers
-    assert.deepEqual([box.x, box.y, box.w, box.h], [340, 200, 110, 95])
-})
+for (const {horizontal: [x, left, width], vertical: [y, top, height]} of cartesian({
+    horizontal: [[450, 340, 110], [250, 250, 90]],
+    vertical: [[295, 200, 95], [120, 120, 80]],
+})) {
+    test(`returning to the starting vertical axis keeps the last nonempty rectangle [${x}, ${y}]`, async t => {
+        const page = await editor(t)
+        await page.keyboard.press('r')
+        await page.mouse.move(340, 200)
+        await page.mouse.down()
+        await page.mouse.move(x, y)
+        await page.mouse.move(340, 355)
+        await page.mouse.up()
+        assert.equal(await page.locator('.canvas-objects button[aria-pressed=true]').textContent(), 'Rectangle')
+        const [box] = (await boardPanel(page)).layers
+        assert.deepEqual([box.x, box.y, box.w, box.h], [left, top, width, height])
+    })
+}
