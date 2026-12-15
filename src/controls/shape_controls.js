@@ -167,7 +167,7 @@ export default class ShapeControls extends GenControls {
             return single.hasPreview ? new RotationHandle(this.selection.bounds(), single.draggers) : null
         }
 
-        return new RotationHandle(single ?? this.selection.bounds())
+        return new RotationHandle(single ?? this.selection.rotationBounds())
     }
 
     hitTest(x, y, additive = false) {

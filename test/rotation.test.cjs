@@ -1,7 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {cartesian} = require('../test-support/cartesian.cjs')
-const {boardPanel, editor, drag, choose} = require('../test-support/editor.cjs')
+const {boardPanel, editor, drag, choose, setWidth} = require('../test-support/editor.cjs')
 
 async function layers(page) {
     return (await boardPanel(page)).layers
@@ -55,14 +55,18 @@ for (const {zoom, direction} of cartesian({
     })
 }
 
-for (const {endX, direction} of cartesian({
+for (const {endX, direction, width, pattern} of cartesian({
+    width: [1, 2, 4],
+    pattern: ['Solid', 'Dashed', 'Dotted'],
     endX: [800, 840],
     direction: [1, -1],
 })) {
     const pivot = (400 + endX) / 2
-    test(`a group rotates about one pivot and Escape rolls back every member [end x=${endX}, ${direction * 90}°]`, async t => {
+    test(`a group rotates about one pivot and Escape rolls back every member [${pattern}, ${width}px, end x=${endX}, ${direction * 90}°]`, async t => {
         const page = await rectangle(t)
         await page.keyboard.press('l')
+        await setWidth(page, width)
+        await page.getByRole('button', {name: pattern, exact: true}).click()
         await drag(page, [700, 280], [endX, 280])
         await page.keyboard.press('Control+a')
         await page.keyboard.press('Control+g')
@@ -85,7 +89,13 @@ for (const {endX, direction} of cartesian({
         await page.keyboard.press('Control+z')
         assert.deepEqual(await layers(page), original)
     })
+}
 
+for (const {endX, direction} of cartesian({
+    endX: [800, 840],
+    direction: [1, -1],
+})) {
+    const pivot = (400 + endX) / 2
     test(`multi-rotation hides the stale bounding box until routed arrows settle [end x=${endX}, ${direction * 45}°]`, async t => {
         const page = await rectangle(t)
         await page.keyboard.press('a')

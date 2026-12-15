@@ -467,6 +467,18 @@ export default class Selection {
         return shapeBounds(this.items)
     }
 
+    rotationBounds() {
+        const geometry = Array.from(this.items, shape => {
+            if (shape.segments && !(shape instanceof GenArrow)) {
+                return rect(shape.fromX, shape.fromY, shape.toX, shape.toY)
+            }
+
+            return shape
+        })
+
+        return shapeBounds(geometry)
+    }
+
     startMove(x, y) {
         const canMove = translationGuard(this.items)
         const moves = Array.from(this.items, shape => shape.startDrag(x, y, this.items))
