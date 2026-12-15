@@ -468,13 +468,23 @@ export default class Selection {
     }
 
     rotationBounds() {
-        const geometry = Array.from(this.items, shape => {
-            if (shape.segments && !(shape instanceof GenArrow)) {
-                return rect(shape.fromX, shape.fromY, shape.toX, shape.toY)
+        const geometry = []
+        for (const shape of this.items) {
+            if (!shape.segments) {
+                geometry.push(shape)
+                continue
             }
 
-            return shape
-        })
+            const segments = shape instanceof GenArrow ? shape.shaft() : shape.segments()
+            for (const segment of segments) {
+                geometry.push(rect(...segment))
+            }
+
+            const label = shape.labelBounds?.()
+            if (label) {
+                geometry.push(label)
+            }
+        }
 
         return shapeBounds(geometry)
     }

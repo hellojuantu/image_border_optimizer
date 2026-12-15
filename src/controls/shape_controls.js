@@ -164,7 +164,11 @@ export default class ShapeControls extends GenControls {
 
         const single = this.single
         if (single?.segments) {
-            return single.hasPreview ? new RotationHandle(this.selection.bounds(), single.draggers) : null
+            if (!single.hasPreview) {
+                return null
+            }
+
+            return new RotationHandle(this.selection.rotationBounds(), single.draggers)
         }
 
         return new RotationHandle(single ?? this.selection.rotationBounds())
