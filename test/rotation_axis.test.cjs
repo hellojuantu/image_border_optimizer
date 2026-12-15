@@ -29,7 +29,18 @@ for (const {tool, grouped, turn, reverse, width} of cartesian({
         const before = (await boardPanel(page)).layers
         const cx = grouped ? 540 : 620
         const cy = grouped ? 280 : 284
-        const handleY = grouped ? 176 : 252
+        const handleY = await page.locator('#id-canvas').evaluate(async (canvas, cx) => {
+            await new Promise(requestAnimationFrame)
+            const {data} = canvas.getContext('2d').getImageData(cx, 0, 1, 280)
+            for (let offset = 0; offset < data.length; offset += 4) {
+                if (data[offset + 2] - data[offset] > 100 && data[offset + 3] > 64) {
+                    return offset / 4 + 5
+                }
+            }
+
+            throw new Error('Missing rotation handle')
+        }, cx)
+
         await page.keyboard.down('Shift')
         await drag(page, [cx, handleY], [cx + turn * 95, cy])
         await page.keyboard.up('Shift')

@@ -168,7 +168,10 @@ export default class ShapeControls extends GenControls {
                 return null
             }
 
-            return new RotationHandle(this.selection.rotationBounds(), single.draggers)
+            return new RotationHandle(this.selection.rotationBounds(), {
+                handles: single.draggers,
+                topEdge: this.selection.bounds().y,
+            })
         }
 
         return new RotationHandle(single ?? this.selection.rotationBounds())

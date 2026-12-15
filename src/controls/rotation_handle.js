@@ -56,11 +56,11 @@ function rotate(before, cx, cy, delta) {
 }
 
 export default class RotationHandle extends GenDragger {
-    constructor({x, y, w, h, angle = 0}, handles = []) {
+    constructor({x, y, w, h, angle = 0}, {handles = [], topEdge = y} = {}) {
         const frame = {x, y, w, h, angle}
         const cx = x + w / 2, cy = y + h / 2
         let offset = 24
-        const top = () => y - offset * 100 / config.zoom.value
+        const top = () => topEdge - offset * 100 / config.zoom.value
         const position = () => worldPoint(frame, cx, top())
         const start = (px, py, before) => {
             const initial = Math.atan2(py - cy, px - cx)
