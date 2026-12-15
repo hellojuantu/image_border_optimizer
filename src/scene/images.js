@@ -1,9 +1,23 @@
-export async function decodeImage(file, name = file.name.replace(/\.[^.]+$/, '') + '.png') {
+// A File and its slices can still depend on the original path after decoding.
+export async function copyImageAsset(file) {
+    return new Blob([await file.arrayBuffer()], {type: file.type})
+}
+
+export async function importImage(file) {
+    const name = file.name.replace(/\.[^.]+$/, '') + '.png'
+    return decodeImage(await copyImageAsset(file), name)
+}
+
+export async function decodeImage(file, name) {
     const image = new Image()
     const url = URL.createObjectURL(file)
     try {
         image.src = url
         await image.decode()
+        if (!image.width || !image.height) {
+            throw new Error('Image has no drawable area')
+        }
+
         image.file = file
         image.dataset.name = name
         return image

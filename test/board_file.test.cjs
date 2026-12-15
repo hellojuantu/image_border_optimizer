@@ -302,6 +302,61 @@ for (const {text, existing} of cartesian({
     })
 }
 
+for (const {action, undo} of cartesian({
+    action: ['insert', 'replace'],
+    undo: ['edit', 'board change'],
+})) {
+    test(`a pending board import belongs to the canvas that started it [${action}, undo ${undo}]`, async t => {
+        const source = await editor(t)
+        await draw(source, 'o', [580, 220], [720, 340])
+        const ellipse = await save(source)
+        await source.keyboard.press('Delete')
+        await source.locator('#layer-upload').setInputFiles('test/fixtures/tile.png')
+        await source.getByRole('button', {name: 'tile.png'}).waitFor()
+        const image = await save(source)
+
+        const page = await editor(t)
+        const objects = page.locator('.canvas-objects button')
+        await draw(page, 'r', [320, 180], [460, 300])
+        if (undo === 'board change') {
+            await open(page, ellipse, {replace: true})
+            await objects.filter({hasText: 'Ellipse'}).waitFor()
+        } else {
+            await draw(page, 'o', [580, 220], [720, 340])
+        }
+
+        await page.evaluate(() => {
+            const decode = HTMLImageElement.prototype.decode
+            HTMLImageElement.prototype.decode = async function () {
+                await decode.call(this)
+                await new Promise(resolve => window.finishDecode = resolve)
+            }
+        })
+
+        if (action === 'insert') {
+            await drop(page.locator('#id-canvas'), image, {shiftKey: true})
+        } else {
+            await open(page, image, {replace: true})
+        }
+
+        await page.waitForFunction(() => !!window.finishDecode)
+        await page.keyboard.press('Control+z')
+        assert.deepEqual(await objects.allInnerTexts(), ['Rectangle'])
+        await page.evaluate(() => window.finishDecode())
+        if (undo === 'board change') {
+            await page.getByText('Canvas changed. Try importing again.').waitFor()
+            assert.deepEqual(await objects.allInnerTexts(), ['Rectangle'])
+            await page.keyboard.press('Control+y')
+            assert.deepEqual(await objects.allInnerTexts(), ['Ellipse'])
+        } else {
+            await objects.filter({hasText: 'tile.png'}).waitFor()
+            assert.deepEqual(await objects.allInnerTexts(), action === 'insert' ? ['tile.png', 'Rectangle'] : ['tile.png'])
+            await page.keyboard.press('Control+z')
+            assert.deepEqual(await objects.allInnerTexts(), ['Rectangle'])
+        }
+    })
+}
+
 for (const {order, offset} of cartesian({
     order: [
         {first: 'r', second: 'o', layers: ['circle', 'rect']},

@@ -90,3 +90,34 @@ for (const {zoom, brokenIndex} of cartesian({
         assert.deepEqual((await boardPanel(page)).layers, layers)
     })
 }
+
+for (const {size, mixed} of cartesian({
+    size: [[0, 6000], [6000, 0.1]],
+    mixed: [true, false],
+})) {
+    test(`SVG with no drawable area skips layout and history [${size.join('×')}, mixed=${mixed}]`, async t => {
+        const page = await editor(t)
+        await page.keyboard.press('r')
+        await drag(page, [300, 180], [460, 240])
+        const [w, h] = size
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%"/></svg>`
+        const files = [{name: 'empty.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(svg)}]
+        if (mixed) {
+            files.push({name: 'tile.png', mimeType: 'image/png', buffer: await readFile('test/fixtures/tile.png')})
+        }
+
+        await page.locator('#layer-upload').setInputFiles(files)
+        await page.getByText('Could not open empty.svg.').waitFor()
+        const layers = page.locator('.canvas-objects button')
+        if (mixed) {
+            await layers.nth(1).waitFor()
+            assert.deepEqual(await layers.allInnerTexts(), ['tile.png', 'Rectangle'])
+            await page.keyboard.press('Control+z')
+            await layers.nth(1).waitFor({state: 'detached'})
+        }
+
+        assert.deepEqual(await layers.allInnerTexts(), ['Rectangle'])
+        await page.keyboard.press('Control+z')
+        await layers.first().waitFor({state: 'detached'})
+    })
+}

@@ -24,6 +24,8 @@ node --test test/width_commit.test.cjs
 4. Label a rectangle `Keep` and save. Try a truncated file and one with unreadable embedded PNG bytes. Both should report **Could not open this board**. Saving again must produce identical bytes. Undo once to remove only the label.
 5. Pause the image decode when opening a board containing a tile. Start drawing a rectangle, finish decoding before pointer release and expect **Finish the current action and open the board again.** Finish the rectangle, retry the same file and undo once. Only the rectangle remains.
 6. Make download URL creation throw once on Ctrl+S. Expect **Could not save this board.** and no download. Repeat Ctrl+S and compare all layers with a save made before the failure.
+7. Delay decoding a board, change the active board and resume decoding. The late result must leave the active board and its redo history intact.
+8. Rotate a 200 × 100 rectangle by 90°. Drag a corner onto its opposite axis, then hold Shift for another resize. Check that the rectangle keeps its last valid proportions. Save and reopen the board in a fresh tab.
 
 ## Gotchas
 

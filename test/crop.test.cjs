@@ -63,6 +63,39 @@ for (const {width, pan} of cartesian({
     })
 }
 
+for (const {action, left} of cartesian({
+    action: ['Control+Shift+l', 'Meta+Shift+l', 'save from zoom input'],
+    left: [30, 60],
+})) {
+    test(`a pending crop is committed before locking or saving [${action}, left ${left}]`, async t => {
+        const page = await fixture(t)
+        const initial = await layer(page)
+        await page.keyboard.press('Enter')
+        await drag(page, [440, 260], [440 + left, 260])
+        const lock = action !== 'save from zoom input'
+        if (lock) {
+            await page.keyboard.press(action)
+        } else {
+            await page.setViewportSize({width: 390, height: 568})
+            await page.getByRole('button', {name: 'Fit', exact: true}).click()
+            await page.locator('.canvas-zoom input').click()
+            assert.ok(await page.locator('.image-crop').isVisible())
+        }
+
+        const cropped = {...initial, x: 440 + left, w: 120 - left, crop: {x: left / 120, y: 0, w: 1 - left / 120, h: 1}}
+        assert.deepEqual(await layer(page), lock ? {...cropped, locked: true} : cropped)
+        assert.ok(await page.locator('.image-crop').isHidden())
+        await page.locator('#id-canvas').focus()
+        if (lock) {
+            await page.keyboard.press('Control+z')
+            assert.deepEqual(await layer(page), cropped)
+        }
+
+        await page.keyboard.press('Control+z')
+        assert.deepEqual(await layer(page), initial)
+    })
+}
+
 for (const {left, top} of cartesian({
     left: [60, 30],
     top: [20, 40],

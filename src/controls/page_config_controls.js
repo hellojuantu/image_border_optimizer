@@ -1,7 +1,7 @@
 import {createRef} from '@inktack/gen-optimizer'
 
 import {mountControls} from '../components/app'
-import {decodeImage, imageGrid} from '../scene/images'
+import {importImage, imageGrid} from '../scene/images'
 import GenControls from '../gen_optimizer/gen_controls'
 import GenImage from '../gen_optimizer/gen_image'
 import Attribute from '../components/attribute'
@@ -157,20 +157,28 @@ export default class PageConfigControls extends GenControls {
         }
 
         try {
-            return await decodeImage(file)
+            return await importImage(file)
         } catch {
             this.scene.message.warning(`Could not open ${file.name}.`)
             return null
         }
     }
 
-    canInsert(visit) {
+    isCurrentVisit(visit) {
         if (this.scene.lifetime.signal.aborted) {
             return false
         }
 
         if (visit !== this.canvasVisit) {
             this.scene.message.warning('Canvas changed. Try importing again.')
+            return false
+        }
+
+        return true
+    }
+
+    canInsert(visit) {
+        if (!this.isCurrentVisit(visit)) {
             return false
         }
 

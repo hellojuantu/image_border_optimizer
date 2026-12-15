@@ -98,6 +98,10 @@ export default class ShapeControls extends GenControls {
     }
 
     toggleLock() {
+        if (this.crop) {
+            this.finishCrop(true)
+        }
+
         this.selection.toggleLock()
         this.refreshLayers()
         this.showProperties()

@@ -1,6 +1,8 @@
 import {config, uploadConfig} from '../config/config'
 import {anchorRadius} from '../gen_optimizer/anchor'
+import {maxCoordinate} from '../gen_optimizer/geometry_limits'
 import {parseImageLink} from './image_link'
+import {copyImageAsset} from './images'
 
 const format = 'inktack'
 const version = 5
@@ -17,13 +19,18 @@ function check(valid) {
     }
 }
 
-export function writeBoard({name, paper, layers}) {
-    checkBindings(layers)
+function assetType(type) {
+    const mime = type.split(';', 1)[0].trim()
+    return /^image\/[\w.+-]+$/.test(mime) ? mime : 'application/octet-stream'
+}
+
+export function writeBoard(panel) {
+    const {name, paper, layers} = readPanel(panel, source => source)
     const assets = new Map()
     const data = JSON.stringify({format, version, name, paper, layers}, (key, value) => {
         if (key === 'file' && value) {
             if (!assets.has(value)) {
-                assets.set(value, {id: assets.size, size: value.size, type: value.type.startsWith('image/') ? value.type : 'application/octet-stream'})
+                assets.set(value, {id: assets.size, size: value.size, type: assetType(value.type)})
             }
 
             return assets.get(value)
@@ -39,7 +46,7 @@ export function writeBoard({name, paper, layers}) {
     return new Blob([size, header, ...assets.keys()], {type: 'application/octet-stream'})
 }
 
-function number(value, min = -1e9, max = 1e9) {
+function number(value, min = -maxCoordinate, max = maxCoordinate) {
     check(Number.isFinite(value) && value >= min && value <= max)
     return value
 }
@@ -235,7 +242,7 @@ export async function readBoard(file) {
         string(name)
         const {id, size, type} = asset
         check(Number.isInteger(id) && id >= 0 && id <= assets.length)
-        check(Number.isInteger(size) && size > 0 && size <= uploadConfig.max_size && (type === 'application/octet-stream' || /^image\/[\w.+-]+$/.test(string(type))))
+        check(Number.isInteger(size) && size > 0 && size <= uploadConfig.max_size && assetType(string(type)) === type)
         if (id === assets.length) {
             check(offset + size <= file.size)
             assets.push(file.slice(offset, offset + size, type))
@@ -243,10 +250,17 @@ export async function readBoard(file) {
         }
 
         check(assets[id].size === size && assets[id].type === type)
-        return {name, file: assets[id]}
+        return {name, file: id}
     }
 
     const board = readPanel(data, source)
     check(offset === file.size)
+    const copies = await Promise.all(assets.map(copyImageAsset))
+    for (const layer of board.layers) {
+        if (layer.type === 'image') {
+            layer.source.file = copies[layer.source.file]
+        }
+    }
+
     return board
 }

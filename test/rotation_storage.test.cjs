@@ -30,6 +30,38 @@ function withAngles(board, angles) {
     return Buffer.concat([size, data, board.subarray(offset)])
 }
 
+for (const {shape, edge} of cartesian({
+    shape: ['r', 'o'],
+    edge: [
+        {flat: [750, 150], shift: [350, 150], expected: {x: 325, y: 175, w: 250, h: 200}},
+        {flat: [550, 550], shift: [550, 90], expected: {x: 496, y: 96, w: 60, h: 48}},
+    ],
+})) {
+    test(`a rotated flat corner keeps the last visible size for the next proportional resize [${shape}, ${edge.flat}]`, async t => {
+        const page = await editor(t)
+        await page.keyboard.press(shape)
+        await drag(page, [400, 200], [600, 300])
+        await drag(page, [500, 176], [574, 250])
+        await page.mouse.move(450, 350)
+        await page.mouse.down()
+        await page.mouse.move(470, 250)
+        await page.mouse.move(...edge.flat)
+        await page.mouse.up()
+        const [preview] = layers(await save(page))
+        assert.deepEqual([preview.x, preview.y, preview.w, preview.h, preview.angle], [460, 160, 100, 80, Math.PI / 2])
+        await page.keyboard.down('Shift')
+        await drag(page, [470, 250], edge.shift)
+        await page.keyboard.up('Shift')
+        const board = await save(page)
+        const expected = [{...preview, ...edge.expected}]
+        assert.deepEqual(layers(board), expected)
+        const reopened = await editor(t)
+        await open(reopened, board)
+        await reopened.locator('.canvas-objects button').waitFor()
+        assert.deepEqual(layers(await save(reopened)), expected)
+    })
+}
+
 for (const {shape, turn} of cartesian({
     shape: ['r', 'd'],
     turn: [{x: 376, angle: -Math.PI / 2}, {x: 504, angle: Math.PI / 2}],

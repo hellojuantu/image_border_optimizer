@@ -1,6 +1,8 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
-const {readFile} = require('node:fs/promises')
+const {mkdtemp, readFile, rm, unlink, writeFile} = require('node:fs/promises')
+const {tmpdir} = require('node:os')
+const {join} = require('node:path')
 const {cartesian} = require('../test-support/cartesian.cjs')
 const {saveCanvasPng, editor, drag} = require('../test-support/editor.cjs')
 
@@ -141,5 +143,71 @@ for (const {shape, opacity} of cartesian({
         const [, pasted, roundedTarget] = (await save(page)).data.layers
         assert.deepEqual(pasted, {...image, rounded: true, opacity: 0})
         assert.deepEqual(roundedTarget, {...target, rounded: true})
+    })
+}
+
+for (const {input, copies} of cartesian({
+    input: ['image', 'board'],
+    copies: [1, 2],
+})) {
+    test(`removing the local ${input} file preserves images through undo, save and reload [copies=${copies}]`, async t => {
+        const dir = await mkdtemp(join(tmpdir(), 'inktack-images-'))
+        t.after(() => rm(dir, {recursive: true, force: true}))
+        const tile = await readFile('test/fixtures/tile.png')
+        const image = join(dir, 'tile.png')
+        await writeFile(image, tile)
+        let page = await editor(t)
+        const layers = () => page.locator('.canvas-objects button')
+        await page.locator('#layer-upload').setInputFiles(image)
+        await layers().first().waitFor()
+        if (copies === 2) {
+            await page.keyboard.press('Control+d')
+            await layers().nth(1).waitFor()
+        }
+
+        if (input === 'board') {
+            const file = join(dir, 'tiles.board')
+            await writeFile(file, await download(page, () => page.keyboard.press('Control+s')))
+            page = await editor(t)
+            await page.locator('#board-upload').setInputFiles(file)
+            await layers().nth(copies - 1).waitFor()
+            await unlink(file)
+        } else {
+            await unlink(image)
+        }
+
+        await page.keyboard.press('Control+a')
+        await page.keyboard.press('Delete')
+        await layers().first().waitFor({state: 'detached'})
+        await page.keyboard.press('Control+z')
+        await layers().nth(copies - 1).waitFor()
+        const restored = await save(page)
+        assert.deepEqual(restored.assets, tile)
+        assert.deepEqual(restored.data.layers.map(layer => layer.source.file.id), Array(copies).fill(0))
+        await page.reload()
+        await layers().nth(copies - 1).waitFor()
+        assert.deepEqual(await save(page), restored)
+    })
+}
+
+for (const {type, parameters} of cartesian({
+    type: ['image/svg+xml', 'image/png'],
+    parameters: [';charset=utf-8', '; charset=utf-8'],
+})) {
+    test(`image MIME parameters are removed when saving ${type}${parameters}`, async t => {
+        const page = await editor(t)
+        const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="90" height="60"><rect width="90" height="60"/></svg>'
+        const buffer = type === 'image/png' ? await readFile('test/fixtures/tile.png') : Buffer.from(svg)
+        await page.locator('#layer-upload').setInputFiles({name: 'tile', mimeType: type + parameters, buffer})
+        await page.locator('.canvas-objects button').waitFor()
+        const board = await download(page, () => page.keyboard.press('Control+s'))
+        const header = JSON.parse(board.subarray(4, 4 + board.readUInt32BE(0)))
+        assert.equal(header.layers[0].source.file.type, type)
+        const target = await editor(t)
+        await target.locator('#board-upload').setInputFiles({name: 'tile.board', mimeType: 'application/octet-stream', buffer: board})
+        await target.locator('.canvas-objects button').waitFor()
+        const {data, assets} = await save(target)
+        assert.equal(data.layers[0].source.file.type, type)
+        assert.deepEqual(assets, buffer)
     })
 }

@@ -1,9 +1,15 @@
 import {rotatePoint} from './rotation'
+import {canResizeBox} from './geometry_limits'
 import GenShape from './gen_shape'
 import GenDragger from './gen_dragger'
 import {config} from '../config/config'
 
 const cursors = ['ew-resize', 'nwse-resize', 'ns-resize', 'nesw-resize']
+
+function snapToZero(value, tolerance) {
+    const flat = Math.abs(value) <= tolerance
+    return flat ? 0 : value
+}
 
 export default class GenBox extends GenShape {
     constructor(scene, x, y) {
@@ -60,16 +66,14 @@ export default class GenBox extends GenShape {
                     const dx = right ? 1 : -1
                     const dy = bottom ? 1 : -1
                     const scale = alt ? 2 : 1
-                    let width = w + delta.x * dx * scale
-                    let height = h + delta.y * dy * scale
+                    const magnitude = Math.max(w, h, Math.abs(px), Math.abs(py), Math.abs(nx), Math.abs(ny))
+                    const tolerance = 4 * Number.EPSILON * magnitude
+                    let width = snapToZero(w + delta.x * dx * scale, tolerance)
+                    let height = snapToZero(h + delta.y * dy * scale, tolerance)
                     if (shift) {
                         const ratio = Math.max(Math.abs(width / w), Math.abs(height / h))
                         width = (width < 0 ? -w : w) * ratio
                         height = (height < 0 ? -h : h) * ratio
-                    }
-
-                    if (width === 0 || height === 0) {
-                        return false
                     }
 
                     let center = {x: cx, y: cy}
@@ -79,9 +83,15 @@ export default class GenBox extends GenShape {
                         center = rotatePoint(nextX, nextY, cx, cy, angle)
                     }
 
+                    const left = center.x - Math.abs(width) / 2
+                    const top = center.y - Math.abs(height) / 2
+                    if (!canResizeBox(left, top, width, height)) {
+                        return false
+                    }
+
                     this.resizeTo(width, height, original)
-                    this.x = center.x - this.w / 2
-                    this.y = center.y - this.h / 2
+                    this.x = left
+                    this.y = top
                 }
             }
 

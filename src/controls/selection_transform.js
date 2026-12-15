@@ -1,5 +1,6 @@
 import GenDragger from '../gen_optimizer/gen_dragger'
 import {fontMetrics} from '../gen_optimizer/gen_text'
+import {canResizeBox, withinBoardLimits} from '../gen_optimizer/geometry_limits'
 
 function geometry(shape) {
     const {x, y, w, h, fromX, fromY, toX, toY, fromBinding, toBinding} = shape
@@ -69,6 +70,23 @@ function resize(before, {anchorX, anchorY, sx, sy, proportional, capRadii}) {
     const flipX = sx < 0
     const flipY = sy < 0
     const reflected = flipX !== flipY
+    const left = box => mapX(box.x + (flipX ? box.w : 0))
+    const top = box => mapY(box.y + (flipY ? box.h : 0))
+    for (const [shape, original] of before) {
+        if (shape.segments) {
+            if (!withinBoardLimits(mapX(original.fromX), mapY(original.fromY))
+                || !withinBoardLimits(mapX(original.toX), mapY(original.toY))) {
+                return false
+            }
+        } else if (shape.isText) {
+            if (!withinBoardLimits(left(original), top(original))) {
+                return false
+            }
+        } else if (!canResizeBox(left(original), top(original), original.w * sx, original.h * sy)) {
+            return false
+        }
+    }
+
     for (const [shape, original] of before) {
         if (original.label) {
             shape.label = {...original.label, font: scaleFont(shape.context, original.label.font, fontScale)}
@@ -101,8 +119,8 @@ function resize(before, {anchorX, anchorY, sx, sy, proportional, capRadii}) {
         }
 
         shape.angle = reflected ? -original.angle : original.angle
-        shape.x = mapX(original.x + (flipX ? original.w : 0))
-        shape.y = mapY(original.y + (flipY ? original.h : 0))
+        shape.x = left(original)
+        shape.y = top(original)
         if (shape.isText) {
             shape.font = scaleFont(shape.context, original.font, fontScale)
         } else {
@@ -146,7 +164,7 @@ export function resizeHandles({x, y, w, h}) {
                     return false
                 }
 
-                resize(before, {anchorX, anchorY, sx, sy, proportional, capRadii: alt ? null : capRadii})
+                return resize(before, {anchorX, anchorY, sx, sy, proportional, capRadii: alt ? null : capRadii})
             }
         }
 

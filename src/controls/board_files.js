@@ -30,11 +30,12 @@ export function bindBoardFiles(page) {
             return
         }
 
+        const visit = page.canvasVisit
         opening = true
         try {
             const data = await readBoard(file)
             const board = await decodeBoard(scene, data)
-            if (scene.lifetime.signal.aborted) {
+            if (!page.isCurrentVisit(visit)) {
                 return
             }
 
@@ -70,6 +71,10 @@ export function bindBoardFiles(page) {
 
     function downloadBoard() {
         try {
+            if (page.shapeControl.crop) {
+                page.shapeControl.finishCrop(true)
+            }
+
             const name = page.panel.name.replace(/\.png$/i, '')
             FileSaver.saveAs(writeBoard(snapshot(scene)), name + '.board')
         } catch {
@@ -132,5 +137,5 @@ export function bindBoardFiles(page) {
         }
     })
 
-    return {chooseBoard, open, save, exportImage, shortcut}
+    return {chooseBoard, open, save, saveCopy: downloadBoard, exportImage, shortcut}
 }

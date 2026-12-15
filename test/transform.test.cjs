@@ -6,6 +6,45 @@ const {editor, drag, boardPanel, mouseInput} = require('../test-support/editor.c
 
 const shapes = [{key: 'r', name: 'Rectangle'}, {key: 'o', name: 'Ellipse'}]
 
+for (const {count, alt} of cartesian({
+    count: [1, 2],
+    alt: [false, true],
+})) {
+    test(`an out-of-range proportional resize preserves the entire last preview [count=${count}, Alt=${alt}]`, async t => {
+        const page = await editor(t)
+        const width = 1 / 32768
+        for (let i = 0; i < count; i++) {
+            await page.keyboard.press('r')
+            await drag(page, [400, 200 + i * 100], [400 + width, 500])
+        }
+
+        await page.keyboard.press('Control+a')
+        const before = (await boardPanel(page)).layers
+        assert.equal(before.length, count)
+        assert.ok(before.every(layer => layer.w === width))
+        await page.keyboard.down('Shift')
+        if (alt) {
+            await page.keyboard.down('Alt')
+        }
+
+        await page.mouse.move(400, 200)
+        await page.mouse.down()
+        await page.mouse.move(400, 170)
+        await page.mouse.move(250, 170)
+        await page.mouse.up()
+        if (alt) {
+            await page.keyboard.up('Alt')
+        }
+
+        await page.keyboard.up('Shift')
+        const after = (await boardPanel(page)).layers
+        const scale = alt ? 1.2 : 1.1
+        assert.deepEqual(after.map(layer => layer.h), before.map(layer => layer.h * scale))
+        await page.keyboard.press('Control+z')
+        assert.deepEqual((await boardPanel(page)).layers, before)
+    })
+}
+
 for (const {shape, turn} of cartesian({
     shape: shapes,
     turn: [{x: 584, angle: Math.PI / 2}, {x: 416, angle: -Math.PI / 2}],
