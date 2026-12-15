@@ -78,3 +78,26 @@ for (const {vertical, outside} of cartesian({
         assert.deepEqual(await selected.allInnerTexts(), [outside.name, 'Diamond', 'Rectangle'])
     })
 }
+
+for (const {shape, reverse} of cartesian({
+    shape: [{key: 'r', name: 'Rectangle'}, {key: 'o', name: 'Ellipse'}],
+    reverse: [false, true],
+})) {
+    test(`half-turn keeps exact marquee edges on a wide ${shape.name} [reverse=${reverse}]`, async t => {
+        const page = await editor(t)
+        await page.keyboard.press(shape.key)
+        await drag(page, [310, 160], [1030, 260])
+        await drag(page, [670, 136], [670, 310])
+        await page.keyboard.press('Escape')
+        const selected = page.locator('.canvas-objects button[aria-pressed=true]')
+        const marquee = top => {
+            const start = [290, top], end = [1050, 285]
+            return reverse ? drag(page, end, start) : drag(page, start, end)
+        }
+
+        await marquee(161)
+        assert.deepEqual(await selected.allInnerTexts(), [])
+        await marquee(160)
+        assert.deepEqual(await selected.allInnerTexts(), [shape.name])
+    })
+}

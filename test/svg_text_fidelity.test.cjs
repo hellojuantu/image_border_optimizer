@@ -1,7 +1,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const {cartesian} = require('../test-support/cartesian.cjs')
-const {editor, choose} = require('../test-support/editor.cjs')
+const {editor, choose, drag, setZoom} = require('../test-support/editor.cjs')
 
 async function comparePreviews(t, layers) {
     const page = await editor(t)
@@ -102,13 +102,23 @@ for (const {border, repeats} of cartesian({
     })
 }
 
-for (const {family, size} of cartesian({
+for (const {family, size, bound} of cartesian({
     family: ['Georgia', 'Arial'],
     size: [320, 512],
+    bound: [false, true],
 })) {
-    test(`export bounds include overhanging glyphs at large sizes [${family}, ${size}px]`, async t => {
+    test(`export bounds include overhanging glyphs at large sizes [${family}, ${size}px, bound=${bound}]`, async t => {
         const page = await editor(t)
-        await page.mouse.dblclick(400, 300)
+        if (bound) {
+            await setZoom(page, 50)
+            await page.keyboard.press('r')
+            await drag(page, [520, 160], [650, 500])
+            await page.keyboard.press('Enter')
+            await page.getByRole('button', {name: 'Align text left', exact: true}).click()
+        } else {
+            await page.mouse.dblclick(400, 300)
+        }
+
         await page.locator('#id-text').fill('j')
         await page.keyboard.press('Escape')
         await page.locator('#font-size').fill(String(size))

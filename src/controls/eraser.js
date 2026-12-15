@@ -1,6 +1,6 @@
 import {config} from '../config/config'
-import {shapeBounds} from './selection'
-import {localPoint} from '../gen_optimizer/rotation'
+import {intersects, shapeBounds} from './selection'
+import {localPoint, rotatePoint} from '../gen_optimizer/rotation'
 
 import '../public/css/eraser.css'
 
@@ -9,12 +9,39 @@ function target(shape) {
     return {shape, outline, bounds: shapeBounds([shape])}
 }
 
-function touches(context, target, x, y) {
-    if (target.outline) {
-        return context.isPointInStroke(target.outline, x, y)
+function crossesFrame(candidate, {x, y, nx, ny, length, angle}) {
+    const {shape} = candidate
+    if (!angle) {
+        return intersects(shape, {x: Math.min(x, nx), y: Math.min(y, ny), w: Math.abs(nx - x), h: Math.abs(ny - y)})
     }
 
-    return target.shape.pointInShapeFrame(x, y, {includeInterior: true})
+    // Rotate both around the shape center so the sweep is a zero-height selection.
+    const start = rotatePoint(x, y, shape.x + shape.w / 2, shape.y + shape.h / 2, -angle)
+    const frame = candidate.frame ??= Object.assign(Object.create(Object.getPrototypeOf(shape)), shape)
+    frame.angle = shape.angle - angle
+    return intersects(frame, {x: start.x, y: start.y, w: length, h: 0})
+}
+
+function touches(context, candidate, sweep) {
+    const {shape, outline} = candidate
+    if (outline) {
+        context.lineWidth = Math.max(shape.border, 2 * sweep.margin)
+    } else if (!shape.segments && !shape.vertices) {
+        return crossesFrame(candidate, sweep)
+    }
+
+    const {x, y, nx, ny, steps} = sweep
+    const start = localPoint(shape, x, y)
+    const end = localPoint(shape, nx, ny)
+    for (let i = 0; i <= steps; i++) {
+        const px = start.x + (end.x - start.x) * i / steps
+        const py = start.y + (end.y - start.y) * i / steps
+        if (outline ? context.isPointInStroke(outline, px, py) : shape.pointInShapeFrame(px, py)) {
+            return true
+        }
+    }
+
+    return false
 }
 
 export function startErasing(control, x, y, altKey) {
@@ -26,9 +53,12 @@ export function startErasing(control, x, y, altKey) {
     const key = shape => shape.groupId || shape
 
     function sample(nx, ny, restore = false) {
-        const distance = Math.hypot(nx - x, ny - y) * zoom
-        const steps = Math.max(1, Math.ceil(distance / 2))
+        const length = Math.hypot(nx - x, ny - y)
+        const steps = Math.max(1, Math.ceil(length * zoom / 2))
+        const diagonal = x !== nx && y !== ny
+        const angle = diagonal ? Math.atan2(ny - y, nx - x) : 0
         const margin = 4 / zoom
+        const sweep = {x, y, nx, ny, length, angle, steps, margin}
         const left = Math.min(x, nx) - margin
         const right = Math.max(x, nx) + margin
         const top = Math.min(y, ny) - margin
@@ -36,30 +66,20 @@ export function startErasing(control, x, y, altKey) {
         context.save()
         context.resetTransform()
         for (const candidate of targets) {
-            const {shape, outline, bounds} = candidate
+            const {shape, bounds} = candidate
             if (pending.has(key(shape)) !== restore || bounds.x > right || bounds.x + bounds.w < left
                 || bounds.y > bottom || bounds.y + bounds.h < top) {
                 continue
             }
 
-            if (outline) {
-                context.lineWidth = Math.max(shape.border, 2 * margin)
+            if (!touches(context, candidate, sweep)) {
+                continue
             }
 
-            const start = localPoint(shape, x, y)
-            const end = localPoint(shape, nx, ny)
-            for (let i = 0; i <= steps; i++) {
-                const px = start.x + (end.x - start.x) * i / steps
-                const py = start.y + (end.y - start.y) * i / steps
-                if (touches(context, candidate, px, py)) {
-                    if (restore) {
-                        pending.delete(key(shape))
-                    } else {
-                        pending.add(key(shape))
-                    }
-
-                    break
-                }
+            if (restore) {
+                pending.delete(key(shape))
+            } else {
+                pending.add(key(shape))
             }
         }
 

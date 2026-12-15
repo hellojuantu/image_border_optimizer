@@ -1,8 +1,18 @@
 import GenBox from './gen_box'
+import {worldPoint} from './rotation'
 import {config} from '../config/config'
 
 function curve(path, x, y, nx, ny) {
     path.quadraticCurveTo(x, y, (x + nx) / 2, (y + ny) / 2)
+}
+
+function extremum(start, control, end) {
+    const t = (start - control) / (start - 2 * control + end)
+    if (t > 0 && t < 1) {
+        return start + t * (control - start)
+    }
+
+    return end
 }
 
 export default class GenStroke extends GenBox {
@@ -110,6 +120,56 @@ export default class GenStroke extends GenBox {
 
         path.lineTo(...points.at(-1))
         return path
+    }
+
+    inkGeometry() {
+        const {vertices, x, y, w, h, angle, border, ink} = this
+        if (ink && ink.vertices === vertices && ink.x === x && ink.y === y && ink.w === w && ink.h === h
+            && ink.angle === angle && ink.border === border) {
+            return ink
+        }
+
+        const points = this.points()
+        if (angle) {
+            for (const point of points) {
+                const rotated = worldPoint(this, ...point)
+                point[0] = rotated.x
+                point[1] = rotated.y
+            }
+        }
+
+        let left = Infinity
+        let top = Infinity
+        let right = -Infinity
+        let bottom = -Infinity
+        let px
+        let py
+        const curves = []
+        function include(nx, ny) {
+            left = Math.min(left, nx)
+            right = Math.max(right, nx)
+            top = Math.min(top, ny)
+            bottom = Math.max(bottom, ny)
+            px = nx
+            py = ny
+        }
+
+        this.trace({
+            moveTo: include,
+            quadraticCurveTo(cx, cy, nx, ny) {
+                curves.push([px, py, cx, cy, nx, ny])
+                include(extremum(px, cx, nx), extremum(py, cy, ny))
+                include(nx, ny)
+            },
+            lineTo(nx, ny) {
+                curves.push([px, py, (px + nx) / 2, (py + ny) / 2, nx, ny])
+                include(nx, ny)
+            },
+        }, points)
+
+        const bounds = {x: left - border / 2, y: top - border / 2, w: right - left + border, h: bottom - top + border}
+        this.ink = {vertices, x, y, w, h, angle, border, bounds, curves}
+        return this.ink
     }
 
     path() {

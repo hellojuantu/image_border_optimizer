@@ -485,11 +485,12 @@ for (const {ratio, width} of cartesian({
     })
 }
 
-for (const {axis, distance} of cartesian({
+for (const {axis, distance, method} of cartesian({
     axis: ['deltaX', 'deltaY'],
     distance: [200000, -200000],
+    method: ['opacity', 'clear stroke'],
 })) {
-    test(`transparent distant objects cannot enlarge the visible canvas or block PNG export [${axis}, ${distance}]`, async t => {
+    test(`transparent distant objects cannot enlarge the visible canvas or block PNG export [${axis}, ${distance}, ${method}]`, async t => {
         const page = await editor(t)
         for (const delta of [0, distance]) {
             await page.locator('#id-canvas').dispatchEvent('wheel', {[axis]: delta})
@@ -497,7 +498,14 @@ for (const {axis, distance} of cartesian({
             await drag(page, [400, 200], [520, 300])
         }
 
-        await page.getByLabel('Opacity').fill('0')
+        if (method === 'opacity') {
+            await page.getByLabel('Opacity').fill('0')
+        } else {
+            await page.getByLabel('Stroke color').click()
+            await page.keyboard.press('q')
+            await page.keyboard.press('Escape')
+        }
+
         await page.keyboard.press('Escape')
         await page.keyboard.press('Control+Shift+e')
         const dialog = page.getByRole('dialog')
@@ -506,5 +514,71 @@ for (const {axis, distance} of cartesian({
         assert.ok(await dialog.getByText('Save PNG').isEnabled())
         await dialog.getByText('SVG', {exact: true}).click()
         assert.equal(await dialog.locator('output').innerText(), '160 × 140 px')
+    })
+}
+
+for (const {origin, scale} of cartesian({
+    origin: [999999800, -1000000000],
+    scale: [1, 3],
+})) {
+    test(`PNG retains the same pixels near the board coordinate limits [${origin}, ${scale}×]`, async t => {
+        async function exportAt(x) {
+            const page = await editor(t)
+            const style = {color: '#1e1e1e', border: 2, opacity: 100, pattern: 'Solid', groupIds: []}
+            const layers = [
+                {...style, type: 'rect', nodeId: 'box', x, y: x, w: 120, h: 100, fill: 'none'},
+                {...style, type: 'arrow', route: 'Elbow', fromX: x + 10, fromY: x + 10, toX: x + 98, toY: x + 85},
+            ]
+
+            const paper = {color: '#ffffff', grid: false}
+            const header = Buffer.from(JSON.stringify({format: 'inktack', version: 5, name: 'Box', layers, paper}))
+            const size = Buffer.alloc(4)
+            size.writeUInt32BE(header.length)
+            await page.locator('#board-upload').setInputFiles({
+                name: 'box.board',
+                mimeType: 'application/octet-stream',
+                buffer: Buffer.concat([size, header]),
+            })
+
+            await page.locator('.canvas-objects button').nth(1).waitFor()
+            await page.keyboard.press('Control+Shift+e')
+            const dialog = page.getByRole('dialog', {name: 'Export image'})
+            await dialog.getByRole('button', {name: 'Transparent'}).click()
+            await dialog.getByRole('button', {name: scale + '×', exact: true}).click()
+            const download = await savePngPreview(page, dialog)
+            return readFile(await download.path())
+        }
+
+        const reference = await exportAt(0)
+        assert.equal(reference.readUInt32BE(16), 160 * scale)
+        assert.ok(reference.equals(await exportAt(origin)))
+    })
+}
+
+for (const {tool, content} of cartesian({
+    tool: ['r', 'o'],
+    content: ['label', 'fill'],
+})) {
+    test(`clearing a stroke keeps visible ${content} in the exported bounds [${tool}]`, async t => {
+        const page = await editor(t)
+        await page.keyboard.press(tool)
+        await drag(page, [400, 200], [520, 300])
+        if (content === 'label') {
+            await page.keyboard.press('Enter')
+            await page.locator('#id-text').fill('Keep')
+            await page.keyboard.press('Escape')
+        } else {
+            await page.getByRole('button', {name: 'Fill Sky'}).click()
+        }
+
+        await page.getByLabel('Stroke color').click()
+        await page.keyboard.press('q')
+        await page.keyboard.press('Escape')
+        await page.keyboard.press('Control+Shift+e')
+        const dialog = page.getByRole('dialog')
+        await dialog.getByRole('button', {name: 'Transparent'}).click()
+        assert.equal(await dialog.locator('output').innerText(), '160 × 140 px')
+        assert.ok(await dialog.locator('canvas').evaluate(canvas =>
+            canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data.some(Boolean)))
     })
 }

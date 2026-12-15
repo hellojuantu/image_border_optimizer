@@ -1,5 +1,4 @@
-import {labelLayout} from '../gen_optimizer/shape_label'
-import {textOffset} from '../gen_optimizer/gen_text'
+import {labelInkBounds} from '../gen_optimizer/shape_label'
 import {newId} from '../gen_optimizer/gen_utils'
 import GenArrow from '../gen_optimizer/gen_arrow'
 import GenCircle from '../gen_optimizer/gen_circle'
@@ -31,9 +30,10 @@ function strokeBounds([x1, y1, x2, y2], radius, round) {
 }
 
 function encloses(area, bounds) {
-    return area.x <= bounds.x && area.y <= bounds.y
-        && area.x + area.w >= bounds.x + bounds.w
-        && area.y + area.h >= bounds.y + bounds.h
+    const epsilon = 8 * Number.EPSILON * Math.max(1, Math.abs(bounds.x), Math.abs(bounds.y), bounds.w, bounds.h)
+    return area.x <= bounds.x + epsilon && area.y <= bounds.y + epsilon
+        && area.x + area.w >= bounds.x + bounds.w - epsilon
+        && area.y + area.h >= bounds.y + bounds.h - epsilon
 }
 
 function overlaps(a, b) {
@@ -66,39 +66,33 @@ function crosses(segment, radius, area, round) {
         && Math.abs(x * dy - y * dx) <= radius * length + extent(dy, dx)
 }
 
-function penPoints(shape) {
-    const points = shape.points()
-    if (!shape.angle) {
-        return points
+function crossesCurve([x, y, cx, cy, nx, ny], radius, area, depth = 0) {
+    if (Math.max(x, cx, nx) + radius < area.x || Math.min(x, cx, nx) - radius > area.x + area.w
+        || Math.max(y, cy, ny) + radius < area.y || Math.min(y, cy, ny) - radius > area.y + area.h) {
+        return false
     }
 
-    return points.map(([x, y]) => {
-        const point = worldPoint(shape, x, y)
-        return [point.x, point.y]
-    })
+    if (touchesDisk(area, x, y, radius) || touchesDisk(area, nx, ny, radius)) {
+        return true
+    }
+
+    const mx = (x + nx) / 2, my = (y + ny) / 2
+    const hx = (mx + cx) / 2, hy = (my + cy) / 2
+    // The midpoint is where the quadratic deviates most from its chord.
+    if (depth >= 32 || Math.max(Math.abs(hx - mx), Math.abs(hy - my)) <= 0.01) {
+        const round = true
+        return (x !== nx || y !== ny) && crosses([x, y, nx, ny], radius, area, round)
+    }
+
+    return crossesCurve([x, y, (x + cx) / 2, (y + cy) / 2, hx, hy], radius, area, depth + 1)
+        || crossesCurve([hx, hy, (cx + nx) / 2, (cy + ny) / 2, nx, ny], radius, area, depth + 1)
 }
 
 function worldBounds(shape) {
     const {x, y, w, h, border, angle} = shape
-    if (shape.vertices) {
-        let left = Infinity
-        let top = Infinity
-        let right = -Infinity
-        let bottom = -Infinity
-        for (const [px, py] of penPoints(shape)) {
-            left = Math.min(left, px)
-            top = Math.min(top, py)
-            right = Math.max(right, px)
-            bottom = Math.max(bottom, py)
-        }
-
-        return {x: left - border / 2, y: top - border / 2, w: right - left + border, h: bottom - top + border}
-    }
-
     const cos = Math.abs(Math.cos(angle))
     const sin = Math.abs(Math.sin(angle))
-    const hasInterior = Math.min(w, h) > 2 * border
-    const stroke = hasInterior ? border : 0
+    const stroke = shape.tiny ? 0 : border
     const diameter = 2 * rectOuterRadius(shape)
     function extent(u, v) {
         if (shape instanceof GenCircle) {
@@ -206,13 +200,8 @@ export function intersects(shape, area) {
     }
 
     if (shape.vertices) {
-        if (!shape.angle && !shape.verticesOutsideFrame && !overlaps(layerBounds(shape)[0], area)) {
-            return false
-        }
-
-        const radius = shape.border / 2
-        const hit = {x: area.x - radius, y: area.y - radius, w: area.w + shape.border, h: area.h + shape.border}
-        return penPoints(shape).some((point, i, points) => crosses([...(points[i - 1] || point), ...point], 0, hit))
+        const {bounds, curves} = shape.inkGeometry()
+        return overlaps(bounds, area) && curves.some(curve => crossesCurve(curve, shape.border / 2, area))
     }
 
     if (shape instanceof GenDiamond && shape.rounded) {
@@ -249,13 +238,12 @@ function layerBounds(shape) {
         return bounds
     }
 
-    if (shape.angle || shape.verticesOutsideFrame || (shape instanceof GenDiamond && shape.rounded)) {
-        return [worldBounds(shape)]
+    if (shape.vertices) {
+        return [shape.inkGeometry().bounds]
     }
 
-    if (shape.vertices) {
-        const {x, y, w, h, border} = shape
-        return [{x: x - border / 2, y: y - border / 2, w: w + border, h: h + border}]
+    if (shape.angle || (shape instanceof GenDiamond && shape.rounded)) {
+        return [worldBounds(shape)]
     }
 
     return [shape]
@@ -278,8 +266,39 @@ export function shapeBounds(shapes) {
     return left === Infinity ? null : rect(left, top, right, bottom)
 }
 
+function hasVisibleLabel(shape) {
+    return !!shape.label && !!shape.labelBox && shape.label.color !== 'transparent'
+}
+
+function hasVisibleBody(shape) {
+    return shape.color !== 'transparent' || !!shape.image || (!!shape.fill && shape.fill !== 'none')
+}
+
+export function hasVisibleInk(shape) {
+    if (shape.isDeleted() || shape.opacity === 0) {
+        return false
+    }
+
+    return hasVisibleBody(shape) || hasVisibleLabel(shape)
+}
+
 export function visibleBounds(shapes) {
-    return shapeBounds(shapes.filter(shape => shape.opacity !== 0))
+    const visible = []
+    for (const shape of shapes) {
+        if (!hasVisibleInk(shape)) {
+            continue
+        }
+
+        visible.push(shape)
+        if (hasVisibleLabel(shape)) {
+            const ink = labelInkBounds(shape)
+            if (ink) {
+                visible.push(ink)
+            }
+        }
+    }
+
+    return shapeBounds(visible)
 }
 
 function insideOutline(shape, view) {
@@ -300,7 +319,16 @@ function insideOutline(shape, view) {
     return empty
 }
 
+function visibleLabel(shape, view) {
+    const ink = hasVisibleLabel(shape) ? labelInkBounds(shape) : null
+    return ink && (overlaps(ink, view) ? ink : null)
+}
+
 export function visibleIntersection(shape, view) {
+    if (!hasVisibleBody(shape)) {
+        return visibleLabel(shape, view)
+    }
+
     if (!intersects(shape, view)) {
         return null
     }
@@ -316,17 +344,7 @@ export function visibleIntersection(shape, view) {
 
     if (shape.outline && shape.fill === 'none' && !shape.tiny && bounds.w >= view.w && bounds.h >= view.h) {
         if (insideOutline(shape, view)) {
-            if (!shape.label) {
-                return null
-            }
-
-            const label = labelLayout(shape, shape.label)
-            const cx = label.x + textOffset(label.textAlign, label.w - label.width) + label.width / 2
-            const center = worldPoint(shape, cx, label.y + label.h / 2)
-            const box = {x: center.x - label.width / 2, y: center.y - label.h / 2, w: label.width, h: label.h, angle: shape.angle}
-
-            const ink = shape.angle ? worldBounds(box) : box
-            return overlaps(ink, view) ? ink : null
+            return visibleLabel(shape, view)
         }
     }
 

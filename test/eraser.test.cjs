@@ -1,7 +1,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {cartesian} = require('../test-support/cartesian.cjs')
-const {setWidth, editor, drag, mouseInput} = require('../test-support/editor.cjs')
+const {setWidth, setZoom, editor, drag, mouseInput} = require('../test-support/editor.cjs')
 
 async function board(t) {
     const page = await editor(t)
@@ -92,6 +92,45 @@ for (const {path, y} of cartesian({
         await page.keyboard.press('Control+g')
         await page.keyboard.press('e')
         await page.mouse.click(path.erased, y)
+        await rows.first().waitFor({state: 'detached'})
+    })
+}
+
+for (const {zoom, slope} of cartesian({
+    zoom: [100, 5],
+    slope: [0, 33],
+})) {
+    test(`a one-pixel group member catches fast sweeps and Alt retraces [${zoom}%, rise=${slope}]`, async t => {
+        const page = await editor(t)
+        const rows = page.locator('.canvas-objects button')
+        await page.keyboard.press('r')
+        await drag(page, [640, 220], [640 + 100 / zoom, 500], 1)
+        await page.getByRole('button', {name: 'Fill Sky'}).click()
+        await page.keyboard.press('r')
+        await drag(page, [840, 550], [920, 640])
+        await page.getByRole('button', {name: 'Fill Sky'}).click()
+        await page.keyboard.press('Control+a')
+        await page.keyboard.press('Control+g')
+        await page.keyboard.press('e')
+        await setZoom(page, zoom)
+        const {y, height} = await page.locator('.center').boundingBox()
+        const middle = y + height / 2
+        const from = [490, middle - slope]
+        const to = [791, middle + slope]
+        const sibling = () => alpha(page, 640 + 240 * zoom / 100, middle + (595 - middle) * zoom / 100)
+        assert.equal(await sibling(), 255)
+        await page.mouse.move(...from)
+        await page.mouse.down()
+        await page.mouse.move(...to)
+        const preview = await sibling()
+        assert.ok(preview > 0 && preview < 128)
+        await page.keyboard.down('Alt')
+        await page.mouse.move(...from)
+        await page.mouse.up()
+        await page.keyboard.up('Alt')
+        assert.equal(await sibling(), 255)
+        assert.equal(await rows.count(), 2)
+        await drag(page, from, to, 1)
         await rows.first().waitFor({state: 'detached'})
     })
 }

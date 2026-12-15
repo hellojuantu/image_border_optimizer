@@ -38,11 +38,12 @@ export default class GenRect extends GenBox {
     }
 
     get cornerRadius() {
-        return Math.min(32, this.w / 4, this.h / 4)
+        const side = Math.min(this.w, this.h)
+        return Math.min(32, side / 4, side / 2 - this.outlineInset)
     }
 
     get outerRadius() {
-        return this.cornerRadius + (this.tiny ? 0 : this.border / 2)
+        return this.cornerRadius + this.outlineInset
     }
 
     pointInFrame(x, y) {
@@ -66,7 +67,12 @@ export default class GenRect extends GenBox {
     }
 
     get tiny() {
-        return Math.min(this.w, this.h) <= 2 * this.border
+        const patterned = this.pattern !== 'Solid' && this.color !== 'transparent'
+        return Math.min(this.w, this.h) <= (patterned ? this.border : 2 * this.border)
+    }
+
+    get outlineInset() {
+        return this.tiny ? 0 : this.border / 2
     }
 
     get paintFill() {
@@ -80,7 +86,7 @@ export default class GenRect extends GenBox {
 
     outlinePath() {
         const path = new Path2D()
-        this.outline(path, this.tiny ? 0 : this.border / 2)
+        this.outline(path, this.outlineInset)
         return path
     }
 
@@ -89,11 +95,11 @@ export default class GenRect extends GenBox {
     }
 
     pointInShapeFrame(x, y, {includeInterior = false} = {}) {
-        if (includeInterior || this.tiny) {
+        if (includeInterior) {
             return this.pointInFrame(x, y)
         }
 
-        const radius = Math.max(this.border / 2 + 0.1, 6.8 / (config.zoom.value / 100))
+        const radius = Math.max(this.outlineInset + 0.1, 6.8 / (config.zoom.value / 100))
         if (x < this.x - radius || x > this.x + this.w + radius || y < this.y - radius || y > this.y + this.h + radius) {
             return false
         }
@@ -106,7 +112,8 @@ export default class GenRect extends GenBox {
         context.save()
         context.resetTransform()
         context.lineWidth = 2 * radius
-        context.lineJoin = 'round'
+        const squareCorner = this.constructor === GenRect && !this.rounded && this.inSelectionBox(x, y)
+        context.lineJoin = squareCorner ? 'miter' : 'round'
         const hit = context.isPointInStroke(this.outlinePath(), x, y)
         context.restore()
         return hit
@@ -121,7 +128,7 @@ export default class GenRect extends GenBox {
         context.save()
         applyStroke(context, this)
         context.beginPath()
-        this.outline(context, tiny ? 0 : this.border / 2)
+        this.outline(context, this.outlineInset)
         if (paintFill !== 'none') {
             context.fillStyle = paintFill
             context.fill()
