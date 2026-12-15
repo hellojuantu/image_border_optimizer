@@ -164,3 +164,31 @@ for (const {entry, shape} of cartesian({
         assert.deepEqual(await rows.allInnerTexts(), [shape.name])
     })
 }
+
+for (const {index, x} of cartesian({index: [0, 1], x: [8, 600]})) {
+    test(`a failed decode cannot shift the surviving image on drop [broken=${index}, x=${x}]`, async t => {
+        const page = await editor(t)
+        await page.locator('#id-canvas').evaluate(async (canvas, {x, index}) => {
+            const dataTransfer = new DataTransfer()
+            const source = new OffscreenCanvas(100, 80)
+            source.getContext('2d').fillRect(0, 0, 100, 80)
+            const tile = await source.convertToBlob()
+            const files = [new File([tile], 'tile.png', {type: 'image/png'})]
+            files.splice(index, 0, new File(['broken'], 'broken.png', {type: 'image/png'}))
+            for (const file of files) {
+                dataTransfer.items.add(file)
+            }
+
+            const bounds = canvas.getBoundingClientRect()
+            canvas.dispatchEvent(new DragEvent('drop', {dataTransfer, clientX: bounds.x + x, clientY: bounds.y + 200}))
+        }, {x, index})
+
+        await page.getByText('Could not open broken.png.').waitFor()
+        await page.locator('.canvas-objects button').waitFor()
+        const {layers} = await boardPanel(page)
+        assert.equal(layers.length, 1)
+        assert.deepEqual([layers[0].x, layers[0].y], [x, 200])
+        await page.keyboard.press('Control+z')
+        assert.equal(await page.locator('.canvas-objects button').count(), 0)
+    })
+}

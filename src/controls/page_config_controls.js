@@ -238,7 +238,7 @@ export default class PageConfigControls extends GenControls {
             }).reverse()
 
             let target = position ?? this.viewport.centerItem(grid.width, grid.height)
-            if (position && available.length > 1) {
+            if (position && images.length > 1) {
                 target = {x: position.x - grid.width / 2, y: position.y - grid.height / 2}
             }
 
