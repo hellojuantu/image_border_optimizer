@@ -130,14 +130,24 @@ export default class GenStroke extends GenBox {
         }
 
         const points = this.points()
-        if (angle) {
-            for (const point of points) {
+        let minX = Infinity
+        let minY = Infinity
+        let maxX = -Infinity
+        let maxY = -Infinity
+        for (const point of points) {
+            if (angle) {
                 const rotated = worldPoint(this, ...point)
                 point[0] = rotated.x
                 point[1] = rotated.y
             }
+
+            minX = Math.min(minX, point[0])
+            minY = Math.min(minY, point[1])
+            maxX = Math.max(maxX, point[0])
+            maxY = Math.max(maxY, point[1])
         }
 
+        const pointBounds = {x: minX, y: minY, w: maxX - minX, h: maxY - minY}
         let left = Infinity
         let top = Infinity
         let right = -Infinity
@@ -168,7 +178,7 @@ export default class GenStroke extends GenBox {
         }, points)
 
         const bounds = {x: left - border / 2, y: top - border / 2, w: right - left + border, h: bottom - top + border}
-        this.ink = {vertices, x, y, w, h, angle, border, bounds, curves}
+        this.ink = {vertices, x, y, w, h, angle, border, bounds, pointBounds, curves}
         return this.ink
     }
 

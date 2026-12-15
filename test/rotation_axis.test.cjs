@@ -55,3 +55,29 @@ for (const {tool, grouped, turn, reverse, width} of cartesian({
         assert.deepEqual((await boardPanel(page)).layers, before)
     })
 }
+
+for (const {width, turn, reverse} of cartesian({
+    width: [1, 4],
+    turn: [1, -1],
+    reverse: [true, false],
+})) {
+    test(`a pen stroke contributes its points to the group pivot [${width}px, ${turn * 90}°, reverse=${reverse}]`, async t => {
+        const page = await editor(t)
+        await page.keyboard.press('r')
+        await drag(page, [400, 240], [600, 320])
+        await page.keyboard.press('p')
+        await setWidth(page, width)
+        const left = [700, 280], right = [800, 280]
+        await drag(page, reverse ? right : left, reverse ? left : right)
+        await page.keyboard.press('Control+a')
+        await page.keyboard.press('Control+g')
+        const before = await boardPanel(page)
+        await page.keyboard.down('Shift')
+        await drag(page, [600, 216], [600 + turn * 95, 280])
+        await page.keyboard.up('Shift')
+        const rectangle = (await boardPanel(page)).layers.find(layer => layer.type === 'rect')
+        assert.deepEqual([rectangle.x, rectangle.y], [500, 240 - turn * 100])
+        await page.keyboard.press('Control+z')
+        assert.deepEqual(await boardPanel(page), before)
+    })
+}

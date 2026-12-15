@@ -470,6 +470,11 @@ export default class Selection {
     rotationBounds() {
         const geometry = []
         for (const shape of this.items) {
+            if (shape.vertices) {
+                geometry.push(shape.inkGeometry().pointBounds)
+                continue
+            }
+
             if (!shape.segments) {
                 geometry.push(shape)
                 continue
