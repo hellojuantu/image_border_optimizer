@@ -94,9 +94,13 @@ async function saveCanvasPng(page) {
     await page.getByRole('button', {name: 'Export', exact: true}).click()
     const dialog = page.getByRole('dialog', {name: 'Export image'})
     await dialog.getByRole('button', {name: 'Canvas', exact: true}).click()
+    return savePngPreview(page, dialog)
+}
+
+async function savePngPreview(page, dialog) {
     const [file] = await Promise.all([
-        page.waitForEvent('download'),
-        dialog.getByRole('button', {name: 'Save PNG'}).click(),
+        page.waitForEvent('download', {timeout: 15000}),
+        dialog.getByRole('button', {name: 'Save PNG', exact: true}).click(),
     ])
 
     await dialog.waitFor({state: 'hidden'})
@@ -156,4 +160,4 @@ async function setGrid(page, value) {
     await page.keyboard.press('Escape')
 }
 
-module.exports = {editor, confirmOpenBoard, openEmptyBoard, setWidth, saveCanvasPng, boardPanel, command, choose, setGrid, zoomAction, zoomPercent, setZoom, drag: dragOnCanvas, mouseInput, getBrowser: () => browser}
+module.exports = {editor, confirmOpenBoard, openEmptyBoard, setWidth, saveCanvasPng, savePngPreview, boardPanel, command, choose, setGrid, zoomAction, zoomPercent, setZoom, drag: dragOnCanvas, mouseInput, getBrowser: () => browser}

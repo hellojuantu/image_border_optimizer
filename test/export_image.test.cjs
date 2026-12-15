@@ -3,7 +3,7 @@ const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
 const {pathToFileURL} = require('node:url')
 const {cartesian} = require('../test-support/cartesian.cjs')
-const {editor, command, drag, getBrowser, setZoom} = require('../test-support/editor.cjs')
+const {editor, command, drag, getBrowser, savePngPreview, setZoom} = require('../test-support/editor.cjs')
 
 for (const {ratio, frame} of cartesian({
     ratio: [1.5, 1.25],
@@ -30,11 +30,10 @@ for (const {ratio, frame} of cartesian({
             const width = Math.ceil(frame.width * scale)
             const height = Math.ceil(frame.height * scale)
             const size = await dialog.getByRole('status').innerText()
-            const [file] = await Promise.all([page.waitForEvent('download'), button('Save PNG').click()])
+            const file = await savePngPreview(page, dialog)
             const png = await readFile(await file.path())
             assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [width, height])
             assert.equal(size, `${width} × ${height} px`)
-            await dialog.waitFor({state: 'hidden'})
         }
     })
 }
@@ -88,7 +87,7 @@ for (const {width, scale} of cartesian({
         const dimensions = [(width + 40) * scale, 120 * scale]
         assert.equal(await size.textContent(), dimensions.join(' × ') + ' px')
         const preview = await dialog.locator('canvas').evaluate(canvas => canvas.toDataURL())
-        const [download] = await Promise.all([page.waitForEvent('download'), button('Save PNG').click()])
+        const download = await savePngPreview(page, dialog)
         const bytes = await readFile(await download.path())
         assert.equal(download.suggestedFilename(), 'Whiteboard.png')
         assert.deepEqual([bytes.readUInt32BE(16), bytes.readUInt32BE(20)], dimensions)
@@ -107,7 +106,6 @@ for (const {width, scale} of cartesian({
 
         assert.deepEqual(samples[0], [[0, 0, 0, 0], [30, 30, 30, 255], [0, 0, 0, 0]])
         assert.deepEqual(samples[1], samples[0])
-        await dialog.waitFor({state: 'hidden'})
         await page.keyboard.press('Control+z')
         assert.equal(await page.locator('.canvas-objects button').count(), 1)
     })
@@ -167,11 +165,10 @@ for (const {area, scale} of cartesian({
         assert.equal(await button('Transparent').getAttribute('aria-pressed'), 'true')
         assert.equal(await button(area.name).getAttribute('aria-pressed'), 'true')
         assert.equal(await button(scale + '×').getAttribute('aria-pressed'), 'true')
-        const [file] = await Promise.all([page.waitForEvent('download'), button('Save PNG').click()])
+        const file = await savePngPreview(page, dialog)
         const png = await readFile(await file.path())
         assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [area.width * scale, 120 * scale])
         assert.deepEqual(png, Buffer.from(await page.evaluate(() => window.attemptedCopy)))
-        await dialog.waitFor({state: 'hidden'})
     })
 }
 
@@ -366,9 +363,20 @@ for (const {text, scale} of cartesian({
         await page.locator('.canvas-objects button').waitFor()
         const size = await dialog.getByRole('status').innerText()
         assert.equal(size, `${1000 * scale} × ${800 * scale} px`)
-        const [file] = await Promise.all([page.waitForEvent('download'), dialog.getByRole('button', {name: 'Save PNG'}).click()])
+        const file = await savePngPreview(page, dialog)
         const png = await readFile(await file.path())
         assert.equal(png.readUInt32BE(16) + ' × ' + png.readUInt32BE(20) + ' px', size)
+        const blank = await page.evaluate(async src => {
+            const image = new Image()
+            image.src = src
+            await image.decode()
+            const context = new OffscreenCanvas(image.width, image.height).getContext('2d')
+            context.drawImage(image, 0, 0)
+            const pixels = context.getImageData(0, 0, image.width, image.height)
+            return pixels.data.every(channel => channel === 255)
+        }, 'data:image/png;base64,' + png.toString('base64'))
+
+        assert.ok(blank, 'The exported preview should contain only white paper')
     })
 }
 
