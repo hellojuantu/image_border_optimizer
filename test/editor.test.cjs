@@ -543,6 +543,35 @@ for (const {marquee, move} of cartesian({
     })
 }
 
+for (const {display, fixed, pan} of cartesian({
+    display: [{from: 1, to: 2}, {from: 2, to: 1.25}],
+    fixed: [false, true],
+    pan: [false, true],
+})) {
+    test(`changing display density without resizing updates the bitmap and PNG [${display.from}→${display.to}, fixed=${fixed}, pan=${pan}]`, async t => {
+        const viewport = {width: 1280, height: 720}
+        const useFixed = () => localStorage.setItem('HIDPI_CANVAS_ENABLED', JSON.stringify({value: 'false'}))
+        const page = await editor(t, fixed ? useFixed : null, {viewport, deviceScaleFactor: display.from})
+        await drawShape(page, 'Rectangle', [360, 200], [470, 275])
+        const client = await page.context().newCDPSession(page)
+        await client.send('Emulation.setDeviceMetricsOverride', {...viewport, deviceScaleFactor: display.to, mobile: false})
+        const scale = fixed ? 1 : display.to
+        const canvas = page.locator('#id-canvas')
+        const dimensions = () => canvas.evaluate(node => [node.clientWidth, node.clientHeight, node.width, node.height])
+        const expected = [viewport.width, viewport.height, viewport.width * scale, viewport.height * scale]
+        if (pan) {
+            await canvas.dispatchEvent('wheel', {deltaX: 8})
+            await page.evaluate(() => new Promise(requestAnimationFrame))
+            assert.deepEqual(await dimensions(), expected)
+        }
+
+        const png = await exportPanel(page)
+        assert.deepEqual(await dimensions(), expected)
+        assert.equal(png.readUInt32BE(16), Math.ceil(150 * scale))
+        assert.equal(png.readUInt32BE(20), Math.ceil(115 * scale))
+    })
+}
+
 for (const {deviceScaleFactor, zoom} of cartesian({deviceScaleFactor: [2, 3], zoom: [80, 125]})) {
     test(`saving resolution updates the current canvas and the PNG preview scale without a reload [${deviceScaleFactor}×, ${zoom}%]`, async t => {
         const page = await getBrowser().newPage({deviceScaleFactor})

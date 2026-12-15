@@ -6,7 +6,7 @@ import {config} from '../config/config'
 import CommandMenu from './command_menu'
 import {compact} from './mobile'
 import {applyCanvasTheme} from './theme'
-import {visibleBounds} from '../controls/selection'
+import {hasVisibleInk, visibleBounds} from '../controls/selection'
 
 import '../public/css/minimap.css'
 
@@ -47,7 +47,7 @@ function paint(canvas, panel, {scale, dx, dy}) {
     context.scale(scale, scale)
     for (let i = panel.shapes.length - 1; i >= 0; i--) {
         const shape = panel.shapes[i]
-        if (!shape.isDeleted() && shape.opacity !== 0) {
+        if (hasVisibleInk(shape)) {
             shape.render(context)
         }
     }
@@ -158,6 +158,10 @@ export default class Footer extends GenComponent {
 
     finish = event => {
         if (this.drag?.id === event.pointerId) {
+            if (event.type === 'pointerup') {
+                this.pan(event)
+            }
+
             this.release()
             this.refresh()
         }

@@ -37,6 +37,54 @@ for (const {axis, separation} of cartesian({
         await back.click()
         assert.ok(await hasInk(page))
         assert.ok(await back.isHidden())
+        await page.keyboard.press('Control+a')
+        await page.keyboard.press('Shift+2')
+        await page.keyboard.press('Escape')
+        assert.ok(await hasInk(page))
+        assert.ok(await back.isHidden())
+    })
+}
+
+for (const {edge, height} of cartesian({
+    edge: ['Sharp', 'Round'],
+    height: [680, 706],
+})) {
+    test(`fit and return reach the outline of an oversized diamond [${edge}, ${height}px]`, async t => {
+        const page = await editor(t)
+        await setZoom(page, 1)
+        await page.keyboard.press('d')
+        await page.getByRole('button', {name: edge, exact: true}).click()
+        await drag(page, [100, 4], [850, 4 + height])
+        await page.keyboard.press('Escape')
+        await page.keyboard.press('Shift+1')
+        assert.ok(await hasInk(page))
+        await page.locator('#id-canvas').dispatchEvent('wheel', {deltaY: -5000})
+        const back = page.getByRole('button', {name: 'Return to content'})
+        await back.click()
+        assert.ok(await hasInk(page))
+        assert.ok(await back.isHidden())
+    })
+}
+
+for (const {side, width} of cartesian({
+    side: [44, 59],
+    width: [812, 844],
+})) {
+    test(`landscape fit respects the mobile safe area [${width}px, ${side}px inset]`, async t => {
+        const page = await editor(t, null, {isMobile: true, hasTouch: true, viewport: {width, height: 390}})
+        await page.locator('.home').evaluate((node, inset) => node.style.setProperty('--side', inset + 'px'), side)
+        await setZoom(page, 64)
+        await page.getByRole('button', {name: 'Rectangle', exact: true}).tap()
+        await drag(page, [80, 145], [width - 80, 234])
+        await page.keyboard.press('Escape')
+        await page.getByRole('button', {name: 'Fit', exact: true}).tap()
+        assert.ok(await hasInk(page))
+        const inkOutside = await page.locator('#id-canvas').evaluate((canvas, inset) => {
+            const context = canvas.getContext('2d')
+            return [0, canvas.width - inset].some(x => context.getImageData(x, 0, inset, canvas.height).data.some(Boolean))
+        }, side)
+
+        assert.equal(inkOutside, false)
     })
 }
 
@@ -414,11 +462,12 @@ for (const {label, offset} of cartesian({
     })
 }
 
-for (const {axis, separation} of cartesian({
+for (const {axis, separation, method} of cartesian({
     axis: ['deltaX', 'deltaY'],
     separation: [200000, -200000],
+    method: ['opacity', 'clear stroke'],
 })) {
-    test(`transparent layers do not hide the return to content action after reload [${axis}=${separation}]`, async t => {
+    test(`transparent layers do not hide the return to content action after reload [${axis}=${separation}, ${method}]`, async t => {
         const page = await editor(t)
         const back = page.getByRole('button', {name: 'Return to content'})
         const rectangle = async () => {
@@ -429,7 +478,14 @@ for (const {axis, separation} of cartesian({
         await rectangle()
         await page.locator('#id-canvas').dispatchEvent('wheel', {[axis]: separation})
         await rectangle()
-        await page.getByLabel('Opacity').fill('0')
+        if (method === 'opacity') {
+            await page.getByLabel('Opacity').fill('0')
+        } else {
+            await page.getByLabel('Stroke color').click()
+            await page.keyboard.press('q')
+            await page.keyboard.press('Escape')
+        }
+
         await page.keyboard.press('Escape')
         await page.reload()
         await page.locator('.canvas-objects button').first().waitFor()
@@ -471,5 +527,35 @@ for (const {axis, zoom} of cartesian({
         assert.equal(await hasInk(page), false)
         await back.click()
         assert.ok(await hasInk(page))
+    })
+}
+
+for (const {stroke, reverse} of cartesian({
+    stroke: [
+        {points: [[340, 480], [560, 120], [780, 480]], top: 209, pan: {deltaY: -535}, visible: false},
+        {points: [[900, 630], [900, 110], [380, 110]], top: 109, pan: {deltaX: -384, deltaY: 114}, visible: true},
+    ],
+    reverse: [false, true],
+})) {
+    test(`pen curve controls marquee edges and viewport visibility [top=${stroke.top}, reverse=${reverse}]`, async t => {
+        const page = await editor(t)
+        const [start, middle, end] = reverse ? stroke.points.toReversed() : stroke.points
+        await page.keyboard.press('p')
+        await page.mouse.move(...start)
+        await page.mouse.down()
+        await page.mouse.move(...middle)
+        await page.mouse.move(...end)
+        await page.mouse.up()
+        await page.keyboard.press('Escape')
+
+        const selected = page.locator('.canvas-objects button[aria-pressed=true]')
+        await drag(page, [300, stroke.top + 1], [950, 645])
+        assert.equal(await selected.count(), 0)
+        await drag(page, [300, stroke.top], [950, 645])
+        assert.equal(await selected.count(), 1)
+        await page.keyboard.press('Escape')
+        await page.locator('#id-canvas').dispatchEvent('wheel', stroke.pan)
+        assert.equal(await hasInk(page), stroke.visible)
+        assert.equal(await page.getByRole('button', {name: 'Return to content'}).isVisible(), !stroke.visible)
     })
 }

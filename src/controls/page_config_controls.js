@@ -17,25 +17,25 @@ import {layers} from '../scene/layers'
 
 const temporaryTools = new Set(['hand', 'eraser'])
 
-function retreatsOnRelease(start, last, end, gesture, shift) {
+function retreatsOnRelease(start, last, end, {marquee, shape}, shift) {
     const dx = last.x - start.x
     const dy = last.y - start.y
     const horizontal = dx * (end.x - last.x)
     const vertical = dy * (end.y - last.y)
-    if (gesture.marquee) {
+    if (marquee) {
         return horizontal < 0 || vertical < 0
     }
 
     const width = end.x - start.x
     const height = end.y - start.y
-    if (shift && !gesture.shape.segments) {
+    const startsDrag = belowDragThreshold(start, last) && !belowDragThreshold(start, end)
+    if (shift && !shape.segments) {
         const flipped = (dx < 0) !== (width < 0) || (dy < 0) !== (height < 0)
-        const size = Math.max(Math.abs(dx), Math.abs(dy))
-        return flipped || Math.max(Math.abs(width), Math.abs(height)) < size
+        return (flipped && !startsDrag) || Math.max(Math.abs(width), Math.abs(height)) < Math.max(shape.w, shape.h)
     }
 
-    const shrinking = !gesture.shape.segments && Math.abs(width * height) < Math.abs(dx * dy)
-    return shrinking || horizontal + vertical < 0
+    const shrinking = !shape.segments && Math.abs(width * height) < shape.w * shape.h
+    return shrinking || (!startsDrag && horizontal + vertical < 0)
 }
 
 function toolCursor(tool) {
@@ -121,7 +121,7 @@ export default class PageConfigControls extends GenControls {
 
     setTool(tool) {
         this.finishSelection()
-        this.shapeControl.previewConnection()
+        this.clearHover()
         this.scene.tool = tool
         this.scene.syncWelcome()
         this.optimizer.setCursor(toolCursor(tool))
@@ -141,13 +141,13 @@ export default class PageConfigControls extends GenControls {
         return layers[this.scene.tool]?.type.defaultConfigAttribute() ?? {}
     }
 
-    setZoom(percentage) {
+    setZoom(percentage, frame) {
         percentage = Math.min(1600, Math.max(1, percentage))
         config.zoom.value = percentage
         this.views.footer()
         this.panel.view.zoom = percentage
         this.textControl.updateFloatTextPosition(percentage / 100)
-        this.optimizer.requestDraw()
+        this.optimizer.requestDraw(frame)
     }
 
     async readImage(file) {
@@ -316,6 +316,30 @@ export default class PageConfigControls extends GenControls {
         }
     }
 
+    clearHover() {
+        this.hover = null
+        this.shapeControl.previewConnection()
+        this.shapeControl.hoverArrowHandle(null)
+    }
+
+    refreshHover(event = this.hover, point) {
+        if (!this.hover) {
+            return
+        }
+
+        const {x, y} = point ?? this.scene.coordinates(this.hover)
+        const {tool} = this.scene
+        if (tool === 'arrow') {
+            const {ctrlKey, metaKey, altKey, shiftKey} = event
+            Object.assign(this.hover, {ctrlKey, metaKey, altKey, shiftKey})
+            this.shapeControl.previewConnection(x, y, {skip: ctrlKey || metaKey, fixed: altKey, constrained: shiftKey})
+        }
+
+        const hit = this.shapeControl.hitTest(x, y)
+        this.shapeControl.hoverArrowHandle(hit)
+        this.optimizer.setCursor(hit?.target.cursor || toolCursor(tool))
+    }
+
     setupCanvasGestures() {
         let gesture
         let startPoint
@@ -325,13 +349,18 @@ export default class PageConfigControls extends GenControls {
             const {x, y} = point
             const modified = event.ctrlKey || event.metaKey
             if (gesture) {
+                const stationary = gesture.moving && modifierPoint
+                    && point.clientX === modifierPoint.clientX && point.clientY === modifierPoint.clientY
+
+                if (stationary && lastPoint === startPoint) {
+                    return
+                }
+
                 modifierPoint = point
-                if (gesture.move?.(x, y, event.shiftKey, event.altKey, modified, point) !== false) {
+                const alt = event.altKey && !stationary
+                if (gesture.move?.(x, y, event.shiftKey, alt, modified, point) !== false) {
                     lastPoint = point
                 }
-            } else if (this.scene.tool === 'arrow') {
-                modifierPoint = point
-                this.shapeControl.previewConnection(x, y, {skip: modified, fixed: event.altKey, constrained: event.shiftKey})
             }
         }
 
@@ -344,10 +373,18 @@ export default class PageConfigControls extends GenControls {
         })
 
         for (const key of ['Control', 'Meta', 'Alt']) {
-            this.optimizer.registerAction(key, (_status, event) => {
-                const connecting = !gesture || gesture.shape?.beginConnection
+            this.optimizer.registerAction(key, (status, event) => {
+                if (!gesture && !event.repeat && this.scene.tool === 'arrow') {
+                    this.refreshHover(event)
+                    return
+                }
+
+                const connecting = gesture?.shape?.beginConnection
                 const snapping = gesture?.moving && key !== 'Alt'
-                if (modifierPoint && !event.repeat && (connecting || snapping)) {
+                const centering = key === 'Alt' && status === 'down' && !this.shapeControl.rotation
+                    && (gesture?.resizing || (gesture?.shape && !gesture.shape.segments && !gesture.shape.isCreating()))
+
+                if (modifierPoint && !event.repeat && (connecting || snapping || centering)) {
                     move(modifierPoint, event)
                 }
             })
@@ -385,6 +422,7 @@ export default class PageConfigControls extends GenControls {
         }
 
         this.cancelGesture = reason => {
+            this.clearHover()
             modifierPoint = null
             if (gesture) {
                 const keepStroke = reason === 'pinch' && gesture.shape?.samples?.length >= 10
@@ -408,19 +446,12 @@ export default class PageConfigControls extends GenControls {
             const type = action === 'up' ? resolveRelease(event, point) : event.type
             if (action === 'down' || action === 'up' || (action === 'mouseleave' && !gesture)) {
                 modifierPoint = null
-                this.shapeControl.previewConnection()
-                this.shapeControl.hoverArrowHandle(null)
+                this.clearHover()
             }
 
             if (action === 'overmove') {
-                if (tool === 'arrow') {
-                    move(point, event)
-                }
-
-                const hit = this.shapeControl.hitTest(x, y)
-                this.shapeControl.hoverArrowHandle(hit)
-                const cursor = toolCursor(tool)
-                this.optimizer.setCursor(hit?.target.cursor || cursor)
+                this.hover = {clientX: event.clientX, clientY: event.clientY}
+                this.refreshHover(event, point)
             } else if (action === 'down') {
                 startPoint = point
                 lastPoint = point
@@ -450,6 +481,12 @@ export default class PageConfigControls extends GenControls {
                     }
                 }
             } else if (action === 'move') {
+                if (gesture?.shape?.samples) {
+                    for (const sample of event.getCoalescedEvents?.() ?? []) {
+                        move(this.scene.coordinates(sample), sample)
+                    }
+                }
+
                 move(point, event)
             } else if (action === 'up') {
                 if (gesture) {

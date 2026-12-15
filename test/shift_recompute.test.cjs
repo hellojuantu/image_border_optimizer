@@ -77,11 +77,41 @@ for (const {direction, snap} of cartesian({
     })
 }
 
-for (const {axis, distance} of cartesian({
+for (const {count, keys} of cartesian({
+    count: [1, 2],
+    keys: [['Shift', 'Alt'], ['Alt', 'Shift']],
+})) {
+    test(`paused corner resize uses both modifiers in either order [${count} boxes, ${keys}]`, async t => {
+        const page = await editor(t)
+        for (const x of [400, 560].slice(0, count)) {
+            await page.keyboard.press('r')
+            await drag(page, [x, 200], [x + 80, 260])
+        }
+
+        await page.keyboard.press('Control+a')
+        const width = count === 1 ? 80 : 240
+        await pauseDrag(page, [400 + width, 260], [400 + width * 1.25, 260])
+        for (const key of keys) {
+            await page.keyboard.down(key)
+        }
+
+        await page.mouse.up()
+        for (const key of keys) {
+            await page.keyboard.up(key)
+        }
+
+        const {layers} = await boardPanel(page)
+        const expected = count === 1 ? [[380, 185, 120, 90]] : [[580, 185, 120, 90], [340, 185, 120, 90]]
+        assert.deepEqual(layers.map(({x, y, w, h}) => [x, y, w, h]), expected)
+    })
+}
+
+for (const {axis, distance, key} of cartesian({
     axis: ['horizontal', 'vertical'],
     distance: [80, -80],
+    key: ['Shift', 'Control', 'Meta'],
 })) {
-    test(`Shift does not trigger an Alt duplicate while a selection drag is paused [${axis}, ${distance}px]`, async t => {
+    test(`${key} does not trigger an Alt duplicate while a selection drag is paused [${axis}, ${distance}px]`, async t => {
         const page = await editor(t)
         await page.keyboard.press('r')
         await drag(page, [350, 200], [550, 260])
@@ -89,9 +119,10 @@ for (const {axis, distance} of cartesian({
         const end = horizontal ? [450 + distance, 220] : [470, 200 + distance]
         await pauseDrag(page, [450, 200], end)
         await page.keyboard.down('Alt')
-        await page.keyboard.press('Shift')
+        await page.keyboard.press(key)
         await page.keyboard.up('Alt')
         await page.mouse.up()
-        assert.equal((await boardPanel(page)).layers.length, 1)
+        const {layers} = await boardPanel(page)
+        assert.deepEqual(layers.map(({x, y}) => [x, y]), [[end[0] - 100, end[1]]])
     })
 }

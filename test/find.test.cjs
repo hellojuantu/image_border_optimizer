@@ -2,7 +2,7 @@ const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
 const {cartesian} = require('../test-support/cartesian.cjs')
-const {editor, drag, command} = require('../test-support/editor.cjs')
+const {editor, drag, command, setZoom, zoomPercent} = require('../test-support/editor.cjs')
 
 async function label(page, tool, text) {
     await page.keyboard.press(tool)
@@ -380,5 +380,35 @@ for (const {tool, composition} of cartesian({
         }
 
         assert.equal(await search.inputValue(), 'abc')
+    })
+}
+
+for (const {tool, align} of cartesian({
+    tool: ['r', 'o', 'd'],
+    align: ['left', 'center'],
+})) {
+    test(`find keeps oversized shape labels readable [${tool}, ${align}]`, async t => {
+        const page = await editor(t)
+        await setZoom(page, 1)
+        await page.keyboard.press(tool)
+        await drag(page, [300, 110], [1210, 630])
+        await setZoom(page, 100)
+        await page.keyboard.press('Enter')
+        await page.locator('#id-text').fill('Review')
+        await page.getByRole('button', {name: 'Align text ' + align, exact: true}).click()
+        await page.locator('#id-text').press('Escape')
+        await page.keyboard.press('Control+f')
+        await page.getByRole('searchbox').fill('Review')
+        assert.equal(await zoomPercent(page), '100')
+        assert.equal(await page.locator('.canvas-objects button[aria-pressed=true]').innerText(), 'Review')
+        await page.keyboard.press('Escape')
+        await page.keyboard.press('Enter')
+        const box = await page.locator('#id-text').evaluate(input => {
+            const range = document.createRange()
+            range.selectNodeContents(input)
+            return range.getBoundingClientRect().toJSON()
+        })
+
+        assert.ok(box.left > 0 && box.right < 1280 && box.top > 0 && box.bottom < 720, JSON.stringify(box))
     })
 }

@@ -1,5 +1,6 @@
 import {GenComponent} from '@inktack/gen-optimizer'
 
+import {labelInkBounds} from '../gen_optimizer/shape_label'
 import {layerText} from '../scene/layers'
 import {shapeBounds} from '../controls/selection'
 import {isFindShortcut} from '../controls/shortcuts'
@@ -118,7 +119,7 @@ export default class Find extends GenComponent {
             target = {x: (left + right) / 2, y: (top + bottom) / 2, width: right - left, height: bottom - top}
         }
 
-        const bounds = this.match.labelBounds?.() ?? shapeBounds([this.match])
+        const bounds = labelInkBounds(this.match) ?? shapeBounds([this.match])
         page.viewport.fitBounds(bounds, Math.max(100, page.panel.view.zoom), target)
     }
 

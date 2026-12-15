@@ -2,7 +2,7 @@ const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
 const {cartesian} = require('../test-support/cartesian.cjs')
-const {saveCanvasPng, boardPanel, editor, drag, setZoom, zoomAction} = require('../test-support/editor.cjs')
+const {saveCanvasPng, boardPanel, editor, drag, mouseInput, setZoom, zoomAction} = require('../test-support/editor.cjs')
 
 const toggle = page => page.getByRole('button', {name: 'Minimap', exact: true})
 const viewport = page => page.locator('.minimap-viewport')
@@ -173,5 +173,67 @@ for (const {zoom, deviceScaleFactor} of cartesian({
         await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide', {persisted: false})))
         assert.equal(await page.locator('.minimap').count(), 0)
         assert.equal(await page.locator('[data-minimap]').count(), 0)
+    })
+}
+
+for (const {action, offset} of cartesian({
+    action: ['Fit', 'Return to content'],
+    offset: [320, 400],
+})) {
+    test(`${action} keeps the lower left shape clear of the open minimap [offset ${offset}]`, async t => {
+        const page = await editor(t)
+        const canvas = page.locator('#id-canvas')
+        for (const [x, y, deltaX] of [[80, 555, 0], [830, 140, offset]]) {
+            await canvas.dispatchEvent('wheel', {deltaX})
+            await page.keyboard.press('r')
+            await drag(page, [x, y], [x + 40, y + 40])
+            await page.keyboard.press('Escape')
+        }
+
+        await toggle(page).click()
+        if (action === 'Fit') {
+            await page.keyboard.press('Shift+1')
+        } else {
+            await canvas.dispatchEvent('wheel', {deltaX: 5000})
+            await page.getByRole('button', {name: action}).click()
+        }
+
+        const map = await page.locator('.minimap').boundingBox()
+        const ink = await canvas.evaluate(async (element, box) => {
+            await new Promise(requestAnimationFrame)
+            const context = element.getContext('2d')
+            const hasInk = (x, y, w, h) => context.getImageData(x, y, w, h).data.some(Boolean)
+            return {
+                left: hasInk(0, 0, element.width / 2, element.height),
+                right: hasInk(element.width / 2, 0, element.width / 2, element.height),
+                hidden: hasInk(box.x, box.y, box.width, box.height),
+            }
+        }, map)
+
+        assert.deepEqual(ink, {left: true, right: true, hidden: false})
+    })
+}
+
+for (const {axis, distance} of cartesian({
+    axis: ['x', 'y'],
+    distance: [-15, 15],
+})) {
+    test(`minimap drag includes the release beyond the last move [${axis}=${distance}px]`, async t => {
+        const page = await editor(t)
+        await rectangle(page)
+        await toggle(page).click()
+        const box = await viewport(page).boundingBox()
+        const x = box.x + box.width / 2, y = box.y + box.height / 2
+        const dx = axis === 'x' ? distance : 0
+        const dy = axis === 'y' ? distance : 0
+        const send = await mouseInput(page)
+        await send('mousePressed', x, y)
+        await send('mouseMoved', x + dx / 3, y + dy / 3)
+        await send('mouseReleased', x + dx, y + dy)
+        const {width, height} = page.viewportSize()
+        const targetX = 730 - Math.sign(dx) * 75 - dx * width / box.width
+        const targetY = 275 - Math.sign(dy) * 50 - dy * height / box.height
+        await page.mouse.click(targetX, targetY)
+        assert.equal(await page.locator('.canvas-objects button').getAttribute('aria-pressed'), 'true')
     })
 }

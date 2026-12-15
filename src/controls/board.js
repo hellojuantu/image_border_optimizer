@@ -1,15 +1,18 @@
 import {showShortcuts} from '../components/shortcuts.jsx'
 import {applyCanvasTheme} from '../components/theme'
-import {shapeBounds, visibleBounds, visibleIntersection} from './selection'
+import {hasVisibleInk, shapeBounds, visibleBounds, visibleIntersection} from './selection'
 import {bindTouch} from './touch'
 import {config} from '../config/config'
 import {e} from '../gen_optimizer/gen_utils'
+import GenDiamond from '../gen_optimizer/gen_diamond'
 import GenLine from '../gen_optimizer/gen_line'
 import GenStroke from '../gen_optimizer/gen_stroke'
 import {worldPoint} from '../gen_optimizer/rotation'
+import {diamondExtent} from '../gen_optimizer/round_diamond'
 
 import '../public/css/board.css'
 
+const fitPadding = 18
 const scale = () => config.zoom.value / 100
 
 function zoomStep(factor) {
@@ -40,24 +43,57 @@ function pointOnShape(shape) {
         return shape.points()[0]
     }
 
+    if (shape instanceof GenDiamond && shape.rounded) {
+        return [shape.x + shape.w / 2, shape.y + shape.h / 2 - diamondExtent(shape, 0, -1)]
+    }
+
     return [shape.x + shape.w / 2, shape.y]
 }
 
-function fitContent(shapes, area) {
-    const bounds = visibleBounds(shapes)
+function fitRegion(bounds, area, limit) {
+    const {map, x, y, width, height} = area
+    if (!map?.width) {
+        return area
+    }
+
+    const scale = Math.min(limit / 100, width / bounds.w, height / bounds.h)
+    if (x - bounds.w * scale / 2 >= map.right || y + bounds.h * scale / 2 <= map.top) {
+        return area
+    }
+
+    const above = map.top - fitPadding - (y - height / 2)
+    const beside = x + width / 2 - map.right - fitPadding
+    if (Math.min(width / bounds.w, above / bounds.h) >= Math.min(beside / bounds.w, height / bounds.h)) {
+        return {x, y: y - (height - above) / 2, width, height: above}
+    }
+
+    return {x: x + (width - beside) / 2, y, width: beside, height}
+}
+
+function fitContent(shapes, area, selectionOnly = false) {
+    const measure = selectionOnly ? shapeBounds : visibleBounds
+    const bounds = measure(shapes)
     if (!bounds) {
         return null
     }
 
-    const fits = box => box.w <= area.width * 100 && box.h <= area.height * 100
-    if (fits(bounds)) {
-        return fitView(bounds, area)
+    const limit = selectionOnly ? 1600 : 100
+    const fit = box => {
+        const region = fitRegion(box, area, limit)
+        if (box.w <= region.width * 100 && box.h <= region.height * 100) {
+            return fitView(box, region, limit)
+        }
     }
 
-    const first = shapes.find(shape => shape.opacity !== 0)
-    const frame = shapeBounds([first])
-    if (fits(frame)) {
-        return fitView(frame, area)
+    const all = fit(bounds)
+    if (all) {
+        return all
+    }
+
+    const first = shapes.find(hasVisibleInk) ?? shapes[0]
+    const single = fit(measure([first]))
+    if (single) {
+        return single
     }
 
     const [x, y] = pointOnShape(first)
@@ -96,9 +132,11 @@ export default class Viewport {
         this.page = page
         this.area = page.canvasArea
         this.area.classList.add('board')
-        scene.listen(e('.toolbar'), 'click', event => {
-            if (event.detail && !event.target.closest('.file-menu') && event.target.closest('button') === document.activeElement) {
-                document.activeElement.blur()
+        scene.listen(e('.home'), 'click', event => {
+            const button = event.target.closest('button')
+            if (event.detail && button === document.activeElement && !button.closest('.file-menu, [popover]')
+                && button.matches('.toolbar button, .attr-container [aria-pressed], [data-minimap], .history button')) {
+                button.blur()
             }
         })
 
@@ -133,12 +171,12 @@ export default class Viewport {
             }
 
             if (previous && width === previous.width && height === previous.height) {
-                previous.area = this.visibleArea()
+                previous.area = this.fitArea()
                 this.page.scene.getComponent('footer').updateVisibility()
                 return
             }
 
-            const area = this.visibleArea()
+            const area = this.fitArea()
             const {view, shapes} = this.page.panel
             if (previous && !this.pan && !this.page.optimizer.drawing && view.zoom && shapes.length) {
                 const fitted = fitContent(shapes, previous.area)
@@ -154,6 +192,7 @@ export default class Viewport {
             previous = {width, height, area}
             this.area.dispatchEvent(new Event('resize'))
             this.refresh()
+            this.page.textControl.revealCaret()
         })
 
         observer.observe(this.area)
@@ -165,7 +204,7 @@ export default class Viewport {
         const scale = this.page.panel.view.zoom / 100
         let hasContent = false
         const visible = this.page.panel.shapes.some(shape => {
-            if (shape.opacity === 0) {
+            if (!hasVisibleInk(shape)) {
                 return false
             }
 
@@ -197,26 +236,28 @@ export default class Viewport {
         const area = this.area.getBoundingClientRect()
         const center = e('.center').getBoundingClientRect()
         const height = center.height
+        const side = Math.max(fitPadding, parseFloat(getComputedStyle(e('.toolbar')).paddingLeft))
         return {
             x: center.left - area.left + center.width / 2,
             y: center.top - area.top + height / 2,
-            width: Math.max(1, center.width - 36),
-            height: Math.max(1, height - 36),
+            width: Math.max(1, center.width - 2 * side),
+            height: Math.max(1, height - 2 * fitPadding),
         }
+    }
+
+    fitArea() {
+        const map = e('.minimap:not([hidden])')?.getBoundingClientRect()
+        return {...this.visibleArea(), map}
     }
 
     fit(selectionOnly = false) {
         const {panel, shapeControl} = this.page
-        if (selectionOnly) {
-            const bounds = shapeControl.selection.bounds()
-            if (bounds) {
-                this.fitBounds(bounds, 1600)
-            }
-
+        const shapes = selectionOnly ? [...shapeControl.selection.items] : panel.shapes
+        if (selectionOnly && !shapes.length) {
             return
         }
 
-        this.applyView(fitContent(panel.shapes, this.visibleArea()) ?? {x: 0, y: 0, zoom: 100})
+        this.applyView(fitContent(shapes, this.fitArea(), selectionOnly) ?? {x: 0, y: 0, zoom: 100})
     }
 
     fitBounds(bounds, limit = 100, area = this.visibleArea()) {
@@ -230,19 +271,20 @@ export default class Viewport {
         this.refresh()
     }
 
-    refresh() {
+    refresh(frame) {
+        this.page.refreshHover()
         this.page.textControl.updateFloatTextPosition()
-        this.page.optimizer.requestDraw()
+        this.page.optimizer.requestDraw(frame)
     }
 
-    zoomAt(percentage, {x, y} = this.visibleArea()) {
+    zoomAt(percentage, {x, y} = this.visibleArea(), frame) {
         const {view} = this.page.panel
         const before = scale()
-        this.page.setZoom(percentage)
+        this.page.setZoom(percentage, frame)
         const delta = 1 / before - 1 / scale()
         view.x += x * delta
         view.y += y * delta
-        this.refresh()
+        this.refresh(frame)
     }
 
     wheel(event) {
@@ -256,7 +298,7 @@ export default class Viewport {
             this.zoomAt(zoomStep(Math.exp(-event.deltaY * 0.005)), {
                 x: event.clientX - rect.left,
                 y: event.clientY - rect.top,
-            })
+            }, {viewOnly: true})
         } else {
             const {view} = this.page.panel
             let distance = 1
@@ -268,7 +310,7 @@ export default class Viewport {
 
             view.x += (event.deltaX || (event.shiftKey ? event.deltaY : 0)) * distance / scale()
             view.y += (event.shiftKey ? 0 : event.deltaY) * distance / scale()
-            this.refresh()
+            this.refresh({viewOnly: true})
         }
     }
 
@@ -353,33 +395,36 @@ export default class Viewport {
             event.preventDefault()
             event.stopPropagation()
             this.area.setPointerCapture(event.pointerId)
+            this.page.clearHover()
             const {view} = this.page.panel
             this.pan = {id: event.pointerId, restoreWelcome: false, x: event.clientX, y: event.clientY, left: view.x, top: view.y}
 
             this.updateCursor()
         }, {capture: true})
 
-        scene.listen(this.area, 'pointermove', event => {
-            if (this.pan?.id !== event.pointerId) {
-                return
-            }
-
+        const move = event => {
             const {view} = this.page.panel
             const dx = this.pan.x - event.clientX
             const dy = this.pan.y - event.clientY
             view.x = this.pan.left + dx / scale()
             view.y = this.pan.top + dy / scale()
             this.refresh()
-        })
-
-        const finish = event => {
-            if (this.pan?.id === event.pointerId) {
-                this.endPan()
-            }
         }
 
-        for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
-            scene.listen(this.area, type, finish)
+        for (const type of ['pointermove', 'pointerup', 'pointercancel', 'lostpointercapture']) {
+            scene.listen(this.area, type, event => {
+                if (this.pan?.id !== event.pointerId) {
+                    return
+                }
+
+                if (type === 'pointermove' || type === 'pointerup') {
+                    move(event)
+                }
+
+                if (type !== 'pointermove') {
+                    this.endPan()
+                }
+            })
         }
 
         scene.lifetime.signal.addEventListener('abort', () => {

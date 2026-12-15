@@ -131,6 +131,41 @@ for (const {key, axis} of cartesian({
     })
 }
 
+for (const {tool, axis} of cartesian({
+    tool: boxTools,
+    axis: [{preview: [540, 200], release: [541, 201]}, {preview: [341, 400], release: [341, 401]}],
+})) {
+    test(`release drift after lifting Shift cannot flatten a square [${tool[1]}, preview=${axis.preview}]`, async t => {
+        const page = await editor(t)
+        const send = await mouseInput(page, 8)
+        await page.keyboard.press(tool[0])
+        await page.keyboard.down('Shift')
+        await send('mousePressed', 340, 200)
+        await send('mouseMoved', ...axis.preview)
+        await page.keyboard.up('Shift')
+        await send('mouseReleased', ...axis.release, 0)
+        const [box] = (await boardPanel(page)).layers
+        assert.deepEqual([box.x, box.y, box.w, box.h], [340, 200, 200, 200])
+    })
+}
+
+for (const {jitter, shift} of cartesian({
+    jitter: [1, -1],
+    shift: [false, true],
+})) {
+    test(`initial jitter cannot swallow a fast opposite release [jitter=${jitter}, Shift=${shift}]`, async t => {
+        const page = await editor(t)
+        const send = await mouseInput(page, shift ? 8 : 0)
+        await page.keyboard.press('r')
+        await send('mousePressed', 550, 350)
+        await send('mouseMoved', 550 + jitter, 350 + jitter)
+        await send('mouseReleased', 550 - jitter * 150, 350 - jitter * 100)
+        const [box] = (await boardPanel(page)).layers
+        const height = shift ? 150 : 100
+        assert.deepEqual([box.x, box.y, box.w, box.h], [jitter > 0 ? 400 : 550, jitter > 0 ? 350 - height : 350, 150, height])
+    })
+}
+
 for (const {height, releaseY} of cartesian({
     height: [100, 50],
     releaseY: [151, 149],
@@ -489,12 +524,17 @@ for (const {x, y} of cartesian({
     })
 }
 
-for (const {startY, releaseX} of cartesian({
+for (const {startY, releaseX, blockPointerUp} of cartesian({
     startY: [200, 300],
     releaseX: [1100, 1200],
+    blockPointerUp: [true, false],
 })) {
-    test(`release over Properties before the first captured move finishes the correct gesture [start y=${startY}, release x=${releaseX}]`, async t => {
-        const page = await editor(t)
+    test(`release over Properties before the first captured move finishes the correct gesture [start y=${startY}, release x=${releaseX}, blocked=${blockPointerUp}]`, async t => {
+        const intercept = () => {
+            window.addEventListener('pointerup', event => event.stopImmediatePropagation(), {capture: true, once: true})
+        }
+
+        const page = await editor(t, blockPointerUp ? intercept : null)
         const send = await mouseInput(page)
         await page.keyboard.press('r')
         await page.locator('#id-canvas').evaluate(canvas => {

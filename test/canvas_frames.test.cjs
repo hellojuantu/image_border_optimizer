@@ -2,10 +2,41 @@ const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
 const {cartesian} = require('../test-support/cartesian.cjs')
-const {editor, setWidth} = require('../test-support/editor.cjs')
+const {editor, setWidth, setZoom, boardPanel} = require('../test-support/editor.cjs')
 
 async function frame(page) {
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => resolve())))
+}
+
+for (const {zoom, batched} of cartesian({
+    zoom: [100, 200],
+    batched: [true, false],
+})) {
+    test(`pen turns survive coalesced pointer moves at ${zoom}% [batched=${batched}]`, async t => {
+        const page = await editor(t)
+        await setZoom(page, zoom)
+        await page.keyboard.press('p')
+        await page.mouse.move(340, 400)
+        await page.mouse.down()
+        if (batched) {
+            await page.locator('#id-canvas').evaluate(canvas => {
+                canvas.addEventListener('pointermove', event => {
+                    event.getCoalescedEvents = () => [
+                        new PointerEvent('pointermove', {clientX: 520, clientY: 160}),
+                        new PointerEvent('pointermove', {clientX: 700, clientY: 400}),
+                    ]
+                }, {capture: true, once: true})
+            })
+        } else {
+            await page.mouse.move(520, 160)
+        }
+
+        await page.mouse.move(700, 400)
+        await page.mouse.up()
+        const [stroke] = (await boardPanel(page)).layers
+        assert.deepEqual([stroke.w, stroke.h], [36000 / zoom, 24000 / zoom])
+        assert.deepEqual(stroke.vertices, [[0, 1], [0.5, 0], [1, 1]])
+    })
 }
 
 for (const {stroke, width} of cartesian({

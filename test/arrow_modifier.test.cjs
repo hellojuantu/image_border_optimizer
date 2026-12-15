@@ -46,6 +46,44 @@ for (const {key, direction} of cartesian({
     })
 }
 
+for (const {key, deltaX} of cartesian({
+    key: ['Control', 'Meta'],
+    deltaX: [400, -400],
+})) {
+    test(`wheel pan keeps arrow hover under the stationary pointer after ${key} [dx=${deltaX}]`, async t => {
+        const page = await diagram(t)
+        const x = deltaX > 0 ? 350 : 750
+        await page.mouse.move(x, 200)
+        const pan = () => page.locator('#id-canvas').dispatchEvent('wheel', {clientX: x, clientY: 200, deltaX})
+        const outlines = () => ink(page, x - deltaX - 51, x - 51)
+        await pan()
+        assert.deepEqual(await outlines(), [false, true])
+        await page.keyboard.down(key)
+        assert.deepEqual(await outlines(), [false, false])
+        await page.keyboard.up(key)
+        assert.deepEqual(await outlines(), [false, true])
+        await pan()
+        assert.deepEqual(await outlines(), [false, false])
+    })
+}
+
+async function penClick(page, {x, y, modifiers, start, change}) {
+    const client = await page.context().newCDPSession(page)
+    for (const [type, force] of [['mousePressed', start], ['mouseMoved', change], ['mouseReleased', 0]]) {
+        await client.send('Input.dispatchMouseEvent', {
+            type,
+            force,
+            pointerType: 'pen',
+            x,
+            y,
+            modifiers,
+            button: 'left',
+            buttons: type === 'mouseReleased' ? 0 : 1,
+            clickCount: 1,
+        })
+    }
+}
+
 for (const {pressure: [start, change], x} of cartesian({
     pressure: [[0.1, 0.7], [0.9, 0.2]],
     x: [550, 475],
@@ -55,21 +93,7 @@ for (const {pressure: [start, change], x} of cartesian({
         await drag(page, [405, 200], [695, 200])
         const {layers} = await boardPanel(page)
         assert.ok(layers[0].fromBinding && layers[0].toBinding)
-        const client = await page.context().newCDPSession(page)
-        for (const [type, force] of [['mousePressed', start], ['mouseMoved', change], ['mouseReleased', 0]]) {
-            await client.send('Input.dispatchMouseEvent', {
-                type,
-                force,
-                pointerType: 'pen',
-                x,
-                y: 200,
-                modifiers: 8, // Shift
-                button: 'left',
-                buttons: type === 'mouseReleased' ? 0 : 1,
-                clickCount: 1,
-            })
-        }
-
+        await penClick(page, {x, y: 200, modifiers: 8, start, change})
         assert.equal(await page.locator('.canvas-objects button[aria-pressed=true]').count(), 0)
         assert.deepEqual((await boardPanel(page)).layers, layers)
         await page.keyboard.press('Control+z')
@@ -122,5 +146,30 @@ for (const {key, moveBy} of cartesian({
         await page.keyboard.press('Control+z')
         await drag(page, [750, 240], [750 + moveBy, 240])
         assert.deepEqual(await ink(page, 670 + moveBy), [true])
+    })
+}
+
+for (const {bound, force} of cartesian({
+    bound: [true, false],
+    force: [0.1, 0.9],
+})) {
+    test(`pen pressure alone preserves endpoint binding and undo history [bound=${bound}, force=${force}]`, async t => {
+        const page = await diagram(t)
+        if (!bound) {
+            await page.keyboard.down('Control')
+        }
+
+        await drag(page, [550, 200], [750, 200])
+        if (!bound) {
+            await page.keyboard.up('Control')
+        }
+
+        const {layers} = await boardPanel(page)
+        const [arrow] = layers
+        assert.equal(!!arrow.toBinding, bound)
+        await penClick(page, {x: arrow.toX, y: arrow.toY, modifiers: bound ? 2 : 0, start: 0.5, change: force})
+        assert.deepEqual((await boardPanel(page)).layers, layers)
+        await page.keyboard.press('Control+z')
+        assert.deepEqual((await boardPanel(page)).layers, layers.slice(1))
     })
 }

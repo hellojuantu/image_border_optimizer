@@ -2,7 +2,7 @@ const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFile} = require('node:fs/promises')
 const {cartesian} = require('../test-support/cartesian.cjs')
-const {saveCanvasPng, zoomPercent, boardPanel, editor, zoomAction, drag, setGrid} = require('../test-support/editor.cjs')
+const {saveCanvasPng, zoomPercent, boardPanel, editor, zoomAction, drag, setGrid, mouseInput} = require('../test-support/editor.cjs')
 
 async function png(page) {
     const file = await saveCanvasPng(page)
@@ -57,6 +57,55 @@ for (const {pan, zoom} of cartesian({
         assert.equal((await boardPanel(page)).layers[0].x, pan.layerX)
         assert.equal(await page.locator('[data-board-mode]').count(), 0)
         assert.deepEqual(await png(page), first)
+    })
+}
+
+for (const {control, dx} of cartesian({
+    control: ['Red', '4 px', 'Minimap'],
+    dx: [90, -90],
+})) {
+    test(`Space pans after clicking ${control} without editing the arrow [dx=${dx}]`, async t => {
+        const page = await editor(t)
+        await setGrid(page, 'Dots')
+        await page.keyboard.press('a')
+        await drag(page, [340, 180], [510, 280])
+        if (control === 'Minimap') {
+            await page.keyboard.press('e')
+        }
+
+        await page.getByTitle(control, {exact: true}).click()
+        await page.keyboard.down('Space')
+        await drag(page, [510, 280], [510 + dx, 380])
+        await page.keyboard.up('Space')
+        const {layers} = await boardPanel(page)
+        assert.equal(layers.length, 1)
+        assert.deepEqual([layers[0].toX, layers[0].toY], [510, 280])
+        assert.equal(await page.locator('#id-canvas-wrapper').evaluate(node => node.style.backgroundPosition), dx + 'px 100px')
+        const map = page.getByTitle('Minimap', {exact: true})
+        const previous = await map.getAttribute('aria-pressed')
+        await map.press('Space')
+        assert.notEqual(await map.getAttribute('aria-pressed'), previous)
+    })
+}
+
+for (const {pan, end} of cartesian({
+    pan: ['h', 'Space'],
+    end: [[480, 280], [360, 200]],
+})) {
+    test(`${pan} pan uses the release position beyond the last move [${end}]`, async t => {
+        const page = await editor(t)
+        await page.keyboard.press('r')
+        await page.keyboard.down(pan)
+        const send = await mouseInput(page)
+        await send('mousePressed', 400, 220)
+        await send('mouseMoved', 420, 240)
+        await send('mouseReleased', ...end)
+        await page.keyboard.up(pan)
+        await page.keyboard.press('r')
+        await drag(page, [420, 300], [540, 390])
+        const {layers} = await boardPanel(page)
+        assert.equal(layers.length, 1)
+        assert.deepEqual([layers[0].x, layers[0].y], [420 + 400 - end[0], 300 + 220 - end[1]])
     })
 }
 
