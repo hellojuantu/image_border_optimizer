@@ -16,8 +16,9 @@ function wrap(context, text, width) {
     const lines = []
     let box
     for (const paragraph of paragraphs) {
-        if (context.measureText(paragraph).width <= width) {
-            lines.push(paragraph.trimEnd())
+        // Tab stops can force a browser line break even when Canvas fits the text.
+        if (!paragraph.includes('\t') && context.measureText(paragraph).width <= width) {
+            lines.push(paragraph)
             continue
         }
 
@@ -46,7 +47,7 @@ function wrap(context, text, width) {
             top = y
         }
 
-        lines.push(paragraph.slice(start).trimEnd())
+        lines.push(paragraph.slice(start))
     }
 
     box?.remove()
@@ -89,6 +90,10 @@ function measure(context, label, box) {
 }
 
 export function labelLayout(shape, label) {
+    if (shape.projectedLabel && label === shape.label) {
+        return shape.projectedLabel
+    }
+
     const box = shape.labelBox()
     const {x, y, w, h} = box
     let cached = measurements.get(shape)

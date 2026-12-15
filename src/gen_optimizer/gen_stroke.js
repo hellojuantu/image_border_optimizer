@@ -42,10 +42,10 @@ export default class GenStroke extends GenBox {
         if (px !== x || py !== y) {
             if (!this.preview) {
                 this.preview = new Path2D()
-                this.preview.moveTo(px, py)
+                this.preview.moveTo(0, 0)
             }
 
-            curve(this.preview, px, py, x, y)
+            curve(this.preview, px - this.x, py - this.y, x - this.x, y - this.y)
             this.samples.push([x, y])
         }
     }
@@ -172,23 +172,23 @@ export default class GenStroke extends GenBox {
         return this.ink
     }
 
-    path() {
+    pathAt(x, y) {
         if (this.preview) {
-            const path = new Path2D(this.preview)
-            path.lineTo(...this.samples.at(-1))
+            const path = new Path2D()
+            path.addPath(this.preview, {e: x, f: y})
+            const [sx, sy] = this.samples[0]
+            const [tx, ty] = this.samples.at(-1)
+            path.lineTo(x + (tx - sx), y + (ty - sy))
             return path
         }
 
-        const {x, y, w, h, vertices, cache} = this
-        if (cache && vertices === cache.vertices && x === cache.x && y === cache.y && w === cache.w && h === cache.h) {
+        const {w, h, vertices, cache} = this
+        if (cache && vertices === cache.vertices && w === cache.w && h === cache.h && x === cache.x && y === cache.y) {
             return cache.path
         }
 
-        const path = this.trace(new Path2D(), this.points())
-        if (vertices) {
-            this.cache = {x, y, w, h, vertices, path}
-        }
-
+        const path = this.trace(new Path2D(), vertices.map(([u, v]) => [x + u * w, y + v * h]))
+        this.cache = {x, y, w, h, vertices, path}
         return path
     }
 
@@ -209,7 +209,7 @@ export default class GenStroke extends GenBox {
         context.lineCap = 'round'
         context.lineJoin = 'round'
         context.lineWidth = width
-        const hit = context.isPointInStroke(this.path(), x, y)
+        const hit = context.isPointInStroke(this.pathAt(0, 0), x - this.x, y - this.y)
         context.restore()
         return hit
     }
@@ -217,17 +217,17 @@ export default class GenStroke extends GenBox {
     draw(context = this.context) {
         context.save()
         if ((this.vertices || this.samples).length === 1) {
-            const [[x, y]] = this.points()
+            const [[u, v]] = this.vertices ?? [[0, 0]]
             context.fillStyle = this.color
             context.beginPath()
-            context.arc(x, y, this.border / 2, 0, 2 * Math.PI)
+            context.arc(this.x + u * this.w, this.y + v * this.h, this.border / 2, 0, 2 * Math.PI)
             context.fill()
         } else {
             context.strokeStyle = this.color
             context.lineWidth = this.border
             context.lineCap = 'round'
             context.lineJoin = 'round'
-            context.stroke(this.path())
+            context.stroke(this.pathAt(this.x, this.y))
         }
 
         context.restore()

@@ -1,4 +1,5 @@
 import {labelInkBounds} from '../gen_optimizer/shape_label'
+import {translationGuard} from '../gen_optimizer/geometry_limits'
 import {newId} from '../gen_optimizer/gen_utils'
 import GenArrow from '../gen_optimizer/gen_arrow'
 import GenCircle from '../gen_optimizer/gen_circle'
@@ -78,7 +79,6 @@ function crossesCurve([x, y, cx, cy, nx, ny], radius, area, depth = 0) {
 
     const mx = (x + nx) / 2, my = (y + ny) / 2
     const hx = (mx + cx) / 2, hy = (my + cy) / 2
-    // The midpoint is where the quadratic deviates most from its chord.
     if (depth >= 32 || Math.max(Math.abs(hx - mx), Math.abs(hy - my)) <= 0.01) {
         const round = true
         return (x !== nx || y !== ny) && crosses([x, y, nx, ny], radius, area, round)
@@ -266,39 +266,59 @@ export function shapeBounds(shapes) {
     return left === Infinity ? null : rect(left, top, right, bottom)
 }
 
-function hasVisibleLabel(shape) {
-    return !!shape.label && !!shape.labelBox && shape.label.color !== 'transparent'
+function labelInk(shape) {
+    const painted = shape.label && shape.labelBox && shape.label.color !== 'transparent'
+    return painted ? labelInkBounds(shape) : null
 }
 
 function hasVisibleBody(shape) {
-    return shape.color !== 'transparent' || !!shape.image || (!!shape.fill && shape.fill !== 'none')
+    const {vertices, color, fill} = shape
+    if (vertices?.length > 1) {
+        const [x, y] = vertices[0]
+        return color !== 'transparent' && vertices.some(([u, v]) => u !== x || v !== y)
+    }
+
+    if (shape.image) {
+        return Math.min(shape.w, shape.h) > 2 * shape.border || (shape.border > 0 && color !== 'transparent')
+    }
+
+    return color !== 'transparent' || (!!fill && fill !== 'none')
+}
+
+function canPaint(shape) {
+    return !shape.isDeleted() && shape.opacity !== 0
 }
 
 export function hasVisibleInk(shape) {
-    if (shape.isDeleted() || shape.opacity === 0) {
-        return false
-    }
-
-    return hasVisibleBody(shape) || hasVisibleLabel(shape)
+    return canPaint(shape) && (hasVisibleBody(shape) || !!labelInk(shape))
 }
 
-export function visibleBounds(shapes) {
+function inkBounds(shapes, {includeLabelFrames}) {
     const visible = []
     for (const shape of shapes) {
-        if (!hasVisibleInk(shape)) {
+        if (!canPaint(shape)) {
             continue
         }
 
-        visible.push(shape)
-        if (hasVisibleLabel(shape)) {
-            const ink = labelInkBounds(shape)
-            if (ink) {
-                visible.push(ink)
-            }
+        const ink = labelInk(shape)
+        if (hasVisibleBody(shape) || (includeLabelFrames && ink)) {
+            visible.push(shape)
+        }
+
+        if (ink) {
+            visible.push(ink)
         }
     }
 
     return shapeBounds(visible)
+}
+
+export function visibleBounds(shapes) {
+    return inkBounds(shapes, {includeLabelFrames: true})
+}
+
+export function viewportBounds(shapes) {
+    return inkBounds(shapes, {includeLabelFrames: false})
 }
 
 function insideOutline(shape, view) {
@@ -320,8 +340,21 @@ function insideOutline(shape, view) {
 }
 
 function visibleLabel(shape, view) {
-    const ink = hasVisibleLabel(shape) ? labelInkBounds(shape) : null
+    const ink = labelInk(shape)
     return ink && (overlaps(ink, view) ? ink : null)
+}
+
+function visibleArrowBounds(shape, view) {
+    const {segments, radius, round} = segmentStroke(shape)
+    const bounds = segments.filter(segment => crosses(segment, radius, view, round))
+        .map(segment => strokeBounds(segment, radius, round))
+
+    const label = visibleLabel(shape, view)
+    if (label) {
+        bounds.push(label)
+    }
+
+    return shapeBounds(bounds)
 }
 
 export function visibleIntersection(shape, view) {
@@ -329,11 +362,17 @@ export function visibleIntersection(shape, view) {
         return visibleLabel(shape, view)
     }
 
-    if (!intersects(shape, view)) {
+    let bounds
+    if (shape instanceof GenArrow && shape.label) {
+        bounds = visibleArrowBounds(shape, view)
+    } else if (intersects(shape, view)) {
+        bounds = shapeBounds([shape])
+    }
+
+    if (!bounds) {
         return null
     }
 
-    const bounds = shapeBounds([shape])
     const x = Math.max(view.x, bounds.x)
     const y = Math.max(view.y, bounds.y)
     const right = Math.min(view.x + view.w, bounds.x + bounds.w)
@@ -462,8 +501,13 @@ export default class Selection {
     }
 
     startMove(x, y) {
+        const canMove = translationGuard(this.items)
         const moves = Array.from(this.items, shape => shape.startDrag(x, y, this.items))
         return (nx, ny) => {
+            if (!canMove(nx - x, ny - y)) {
+                return false
+            }
+
             for (const move of moves) {
                 move(nx, ny)
             }
@@ -580,6 +624,42 @@ export default class Selection {
         this.items = items
     }
 
+    shiftLayersPreservingOrder(siblings, front) {
+        const starts = new Map()
+        const moving = []
+        const rest = []
+        let target = 0
+        for (const shape of front ? siblings : siblings.toReversed()) {
+            const key = this.groupKey(shape)
+            const selected = this.items.has(shape)
+            if (!starts.has(key)) {
+                starts.set(key, selected ? target : rest.length)
+            }
+
+            if (selected) {
+                moving.push({shape, index: starts.get(key)})
+            } else {
+                target = starts.get(key)
+                rest.push(shape)
+            }
+        }
+
+        const order = []
+        for (const {shape, index} of moving.reverse()) {
+            while (rest.length > index) {
+                order.push(rest.pop())
+            }
+
+            order.push(shape)
+        }
+
+        while (rest.length) {
+            order.push(rest.pop())
+        }
+
+        return front ? order.reverse() : order
+    }
+
     layerOrder(step, toEdge) {
         const shapes = this.getShapes()
         const siblings = this.editingGroup ? shapes.filter(shape => this.contains(shape)) : shapes
@@ -590,17 +670,7 @@ export default class Selection {
             const rest = siblings.filter(shape => !this.items.has(shape))
             order = front ? moving.concat(rest) : rest.concat(moving)
         } else {
-            const groups = Array.from(Map.groupBy(siblings, shape => this.groupKey(shape)).values())
-            const first = front ? 1 : groups.length - 2
-            for (let i = first; i >= 0 && i < groups.length; i -= step) {
-                const neighbor = groups[i + step]
-                if (this.items.has(groups[i][0]) && !this.items.has(neighbor[0])) {
-                    groups[i + step] = groups[i]
-                    groups[i] = neighbor
-                }
-            }
-
-            order = groups.flat()
+            order = this.shiftLayersPreservingOrder(siblings, front)
         }
 
         if (!this.editingGroup) {

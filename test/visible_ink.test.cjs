@@ -1,7 +1,8 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
+const {readFile} = require('node:fs/promises')
 const {cartesian} = require('../test-support/cartesian.cjs')
-const {editor, drag, setWidth, setZoom} = require('../test-support/editor.cjs')
+const {editor, drag, setWidth, setZoom, zoomPercent} = require('../test-support/editor.cjs')
 
 async function sample(page, points) {
     return page.locator('#id-canvas').evaluate(async (canvas, points) => {
@@ -169,5 +170,129 @@ for (const {pattern, tool} of cartesian({
         })
 
         assert.deepEqual(style, ['#a5d8ff', pattern.dash])
+    })
+}
+
+async function hasInk(page) {
+    return page.locator('#id-canvas').evaluate(async canvas => {
+        await new Promise(requestAnimationFrame)
+        const {data} = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height)
+        return data.some(Boolean)
+    })
+}
+
+for (const {kind, visible} of cartesian({
+    kind: ['pen', 'image', 'label'],
+    visible: [false, true],
+})) {
+    test(`a distant ${kind} affects PNG bounds only when it paints [visible=${visible}]`, async t => {
+        const page = await editor(t)
+        const rect = {
+            type: 'rect',
+            nodeId: 'box',
+            x: 0,
+            y: 0,
+            w: 120,
+            h: 100,
+            color: '#1e1e1e',
+            fill: 'none',
+            border: 4,
+            opacity: 100,
+            pattern: 'Solid',
+            groupIds: [],
+        }
+
+        const distant = {x: 90000, y: 0, w: 120, h: 100, border: 4, color: 'transparent', groupIds: []}
+        const layers = [rect]
+        const files = []
+        if (kind === 'image') {
+            const image = await readFile(require.resolve('./fixtures/tile.png'))
+            const source = {name: 'tile.png', file: {id: 0, size: image.length, type: 'image/png'}}
+            files.push(image)
+            layers.push({...distant, type: 'image', source, opacity: 100, h: visible ? 9 : 8})
+        } else if (kind === 'pen') {
+            const point = [0.5, 0.5]
+            layers.push({...distant, type: 'pen', color: rect.color, vertices: visible ? [point] : [point, point, point]})
+        } else {
+            const label = {text: visible ? 'Keep' : '\u200b', font: '20px system-ui', color: rect.color}
+            layers.push({...rect, ...distant, nodeId: 'caption', label})
+        }
+
+        const paper = {color: '#ffffff', grid: false}
+        const header = Buffer.from(JSON.stringify({format: 'inktack', version: 5, name: 'Ink', layers, paper}))
+        const size = Buffer.alloc(4)
+        size.writeUInt32BE(header.length)
+        await page.locator('#board-upload').setInputFiles({
+            name: 'ink.board',
+            mimeType: 'application/octet-stream',
+            buffer: Buffer.concat([size, header, ...files]),
+        })
+
+        await page.locator('.canvas-objects button').nth(1).waitFor()
+        assert.equal(await zoomPercent(page), visible ? '1' : '100')
+        await page.keyboard.press('Control+Shift+e')
+        const dialog = page.getByRole('dialog', {name: 'Export image'})
+        assert.equal(await dialog.getByText('Save PNG').isDisabled(), visible)
+        if (!visible) {
+            assert.equal(await dialog.locator('output').innerText(), '160 × 140 px')
+        }
+    })
+}
+
+for (const {tool, height} of cartesian({
+    tool: ['r', 'o'],
+    height: [240, 706],
+})) {
+    test(`fit and return find a label in a transparent frame [${tool}, ${height}px at 1%]`, async t => {
+        const page = await editor(t)
+        await setZoom(page, 1)
+        await page.keyboard.press(tool)
+        await drag(page, [100, 4], [850, 4 + height])
+        await page.keyboard.press('Enter')
+        await page.locator('#id-text').fill('ABCDE')
+        await page.keyboard.press('Escape')
+        await page.getByLabel('Stroke color').click()
+        await page.keyboard.press('q')
+        await page.keyboard.press('Escape')
+        await page.keyboard.press('Escape')
+        await page.keyboard.press('Shift+1')
+        assert.ok(await hasInk(page))
+        await page.locator('#id-canvas').dispatchEvent('wheel', {deltaX: 5000})
+        const back = page.getByRole('button', {name: 'Return to content'})
+        await back.click()
+        assert.ok(await hasInk(page))
+        assert.ok(await back.isHidden())
+    })
+}
+
+for (const {label, reverse} of cartesian({
+    label: ['Yes', '___'],
+    reverse: [false, true],
+})) {
+    test(`return ignores empty margins of a short arrow label [${label}, reverse=${reverse}]`, async t => {
+        const page = await editor(t)
+        const start = [600, 400], end = [680, 400]
+        await page.keyboard.press('a')
+        await drag(page, reverse ? end : start, reverse ? start : end)
+        await page.keyboard.press('Enter')
+        await page.locator('#id-text').fill(label)
+        await page.keyboard.press('Escape')
+        await page.keyboard.press('Escape')
+        const canvas = page.locator('#id-canvas')
+        await canvas.dispatchEvent('wheel', {ctrlKey: true, deltaY: -200 * Math.log(8), clientX: 640, clientY: 400})
+        const deltaY = await canvas.evaluate(async canvas => {
+            await new Promise(requestAnimationFrame)
+            const {data} = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height)
+            const top = Math.floor(data.findIndex(Boolean) / (canvas.width * 4))
+            return top - canvas.height - 20
+        })
+
+        await canvas.dispatchEvent('wheel', {deltaY})
+        assert.ok(!await hasInk(page))
+        const back = page.getByRole('button', {name: 'Return to content'})
+        assert.ok(await back.isVisible())
+        await canvas.dispatchEvent('wheel', {deltaY: 40})
+        assert.ok(await hasInk(page))
+        assert.ok(await back.isHidden())
     })
 }

@@ -162,3 +162,27 @@ for (const {direction, toEdge} of cartesian({
         assert.deepEqual((await boardPanel(page)).layers, after)
     })
 }
+
+for (const {demo, action} of cartesian({
+    demo: [
+        {slug: 'carbon-12', text: 'Net charge'},
+        {slug: 'morning-trains', text: '11 am'},
+    ],
+    action: ['Bring forward', 'Send backward'],
+})) {
+    test(`${action} on ${demo.text} preserves interleaved groups in ${demo.slug}`, async t => {
+        const page = await editor(t)
+        await page.goto('https://editor.test/?demo=' + demo.slug)
+        await page.locator('.canvas-objects button').filter({hasText: demo.text}).press('Space')
+        const before = (await boardPanel(page)).layers
+        const index = before.findIndex(layer => layer.text === demo.text)
+        const target = index + (action === 'Bring forward' ? -1 : 1)
+        assert.deepEqual(before[target].groupIds, [])
+        await page.getByRole('button', {name: action, exact: true}).click()
+        const expected = before.slice()
+        expected.splice(target, 0, ...expected.splice(index, 1))
+        assert.deepEqual((await boardPanel(page)).layers, expected)
+        await page.keyboard.press('Control+z')
+        assert.deepEqual((await boardPanel(page)).layers, before)
+    })
+}
