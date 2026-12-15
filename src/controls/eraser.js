@@ -35,7 +35,7 @@ function touches(context, candidate, sweep) {
 
         candidate.outline ??= shape.outlinePath()
         context.lineWidth = shape.hollow ? Math.max(shape.border, 2 * sweep.margin) : shape.border
-        context.lineJoin = shape.hollow ? 'miter' : 'round'
+        context.lineJoin = 'round'
     }
 
     const {outline} = candidate

@@ -233,3 +233,22 @@ for (const {direction, move} of cartesian({
         assert.equal(await rows.count(), 2)
     })
 }
+
+for (const {tip, width} of cartesian({tip: [360, 680], width: [2, 4]})) {
+    test(`the eraser respects the rounded stroke join at a sharp diamond tip [x=${tip}, ${width}px]`, async t => {
+        const page = await editor(t)
+        await page.keyboard.press('d')
+        await setWidth(page, width)
+        await drag(page, [360, 200], [680, 280])
+        await page.keyboard.press('e')
+        const outside = tip === 360 ? tip - 4 : tip + 4
+        await page.mouse.click(outside, 240)
+        await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+        const rows = page.locator('.canvas-objects button')
+        assert.equal(await rows.count(), 1)
+        await page.mouse.click(tip, 240)
+        await rows.first().waitFor({state: 'detached'})
+        await page.keyboard.press('Control+z')
+        assert.equal(await rows.count(), 1)
+    })
+}
