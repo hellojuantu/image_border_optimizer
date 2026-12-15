@@ -354,6 +354,7 @@ export default class PageConfigControls extends GenControls {
         }
 
         this.cancelGesture = () => {
+            this.viewport.cancelSingleTouch()
             modifierPoint = null
             if (gesture) {
                 this.shapeControl.finishGesture(gesture, 'pointercancel')

@@ -103,7 +103,7 @@ export default class Viewport {
         })
 
         this.bindKeys()
-        bindTouch(this)
+        this.cancelSingleTouch = bindTouch(this)
         this.bindPan()
         this.area.addEventListener('wheel', event => this.wheel(event), {passive: false, signal: scene.lifetime.signal})
         this.observeSize()

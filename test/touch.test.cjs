@@ -27,7 +27,17 @@ async function touchscreen(t, mobile = false) {
         return client.send('Input.dispatchTouchEvent', {type: 'touch' + action, touchPoints})
     }
 
-    return {page, touch, client, rows: page.locator('.canvas-objects button')}
+    const pen = (type, x, y) => client.send('Input.dispatchMouseEvent', {
+        pointerType: 'pen',
+        type,
+        x,
+        y,
+        button: 'left',
+        buttons: type === 'mouseReleased' ? 0 : 1,
+        clickCount: 1,
+    })
+
+    return {page, touch, pen, rows: page.locator('.canvas-objects button')}
 }
 
 async function waitForInk(page, x, y) {
@@ -141,25 +151,15 @@ test('rotating a phone after pinching preserves the center of the drawing', asyn
 })
 
 test('touch contacts do not interrupt a stylus drawing or change its viewport', async t => {
-    const {client, page, touch, rows} = await touchscreen(t)
-    const pen = (type, y) => client.send('Input.dispatchMouseEvent', {
-        pointerType: 'pen',
-        type,
-        x: 440,
-        y,
-        button: 'left',
-        buttons: type === 'mouseReleased' ? 0 : 1,
-        clickCount: 1,
-    })
-
+    const {pen, page, touch, rows} = await touchscreen(t)
     await page.keyboard.press('p')
-    await pen('mousePressed', 180)
-    await pen('mouseMoved', 215)
+    await pen('mousePressed', 440, 180)
+    await pen('mouseMoved', 440, 215)
     await touch('Start', [500, 240], [700, 240])
     await touch('Move', [450, 290], [850, 290])
     await touch('End')
-    await pen('mouseMoved', 300)
-    await pen('mouseReleased', 300)
+    await pen('mouseMoved', 440, 300)
+    await pen('mouseReleased', 440, 300)
     assert.equal(await zoomPercent(page), '100')
     assert.deepEqual(await rows.allInnerTexts(), ['Pen stroke'])
     await waitForInk(page, 440, 280)
@@ -178,4 +178,51 @@ test('a fitted drawing stays in view when rotating a phone to portrait', async t
     assert.ok(after < before)
     await page.keyboard.press('Shift+1')
     assert.equal(Number(await zoomPercent(page)), after)
+})
+
+test('a pen takes over a provisional touch without leaving a dot or losing the next stroke', async t => {
+    const {pen, page, touch} = await touchscreen(t)
+    await page.keyboard.press('p')
+    await touch('Start', [710, 210])
+    await touch('Move', [712, 212])
+    for (const x of [400, 550]) {
+        await pen('mousePressed', x, 180)
+        await pen('mouseMoved', x, 240)
+        if (x === 550) {
+            await touch('End')
+        }
+
+        await pen('mouseReleased', x, 320)
+    }
+
+    const strokes = async () => (await boardPanel(page)).layers.map(({x, y, h}) => [x, y, h])
+    assert.deepEqual(await strokes(), [[549.5, 180, 140], [399.5, 180, 140]])
+    await page.keyboard.press('Control+z')
+    assert.deepEqual(await strokes(), [[399.5, 180, 140]])
+    await page.touchscreen.tap(710, 210)
+    await waitForInk(page, 710, 210)
+})
+
+test('a second contact after Escape and undo cannot revive the old rectangle frame', async t => {
+    const {page, touch, rows} = await touchscreen(t)
+    await page.keyboard.press('r')
+    await touch('Start', [330, 180])
+    await touch('Move', [575, 406])
+    await touch('End')
+    await touch('Start', [330, 180])
+    await touch('Move', [300, 160])
+    await touch('End')
+    await touch('Start', [450, 280])
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('Control+z')
+    await touch('Start', [450, 280], [700, 300])
+    await touch('End')
+    await waitForInk(page, 330, 240)
+    assert.equal(await rows.getAttribute('aria-pressed'), 'false')
+    const oldFrame = await page.locator('#id-canvas').evaluate(canvas => {
+        const pixels = canvas.getContext('2d').getImageData(299, 240, 2, 1).data
+        return pixels[3] + pixels[7]
+    })
+
+    assert.equal(oldFrame, 0)
 })

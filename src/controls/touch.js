@@ -33,8 +33,25 @@ export function bindTouch(viewport) {
         event.stopImmediatePropagation()
     }
 
+    function interruptTouch() {
+        const previous = selection
+        page.cancelGesture()
+        if (!page.textControl.inputOpen) {
+            Object.assign(shapeControl.selection, previous)
+            shapeControl.showProperties()
+        }
+    }
+
     scene.listen(area, 'pointerdown', event => {
-        if (event.pointerType !== 'touch' || event.target !== page.canvas) {
+        if (event.target !== page.canvas) {
+            return
+        }
+
+        if (event.pointerType === 'pen' && event.isPrimary && event.button === 0 && touches.size === 1 && !viewport.pan) {
+            interruptTouch()
+        }
+
+        if (event.pointerType !== 'touch') {
             return
         }
 
@@ -59,11 +76,7 @@ export function bindTouch(viewport) {
         if (!viewport.pan?.pinch) {
             viewport.pan = {pinch: true}
             viewport.updateCursor()
-            page.cancelGesture()
-            if (!page.textControl.inputOpen) {
-                Object.assign(shapeControl.selection, selection)
-                shapeControl.showProperties()
-            }
+            interruptTouch()
         }
 
         if (touches.size === 2) {
@@ -144,4 +157,17 @@ export function bindTouch(viewport) {
             }
         }
     }, {once: true})
+
+    return function cancelSingleTouch() {
+        if (touches.size !== 1 || viewport.pan) {
+            return
+        }
+
+        const [id] = touches.keys()
+        touches.clear()
+        selection = null
+        if (page.canvas.hasPointerCapture(id)) {
+            page.canvas.releasePointerCapture(id)
+        }
+    }
 }
