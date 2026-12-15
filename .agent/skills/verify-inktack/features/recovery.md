@@ -15,7 +15,7 @@ Use a disposable profile and a fresh board for each failure. Start imports with 
 ```sh
 node --test test/startup.test.cjs test/activity.test.cjs test/teardown.test.cjs .agent/skills/verify-gen-optimizer/restore.test.cjs
 node --test test/history.test.cjs test/draft_tabs.test.cjs .agent/skills/verify-inktack/draft-recovery.test.cjs
-node --test .agent/skills/verify-inktack/open-board.test.cjs
+node --test .agent/skills/verify-inktack/open-board.test.cjs .agent/skills/verify-inktack/drive.test.cjs
 node --test test/board.test.cjs test/board_file.test.cjs test/image_board.test.cjs
 node --test test/context_menu.test.cjs test/clipboard.test.cjs test/pending_paste.test.cjs
 node --test test/export_image.test.cjs test/export_svg_image.test.cjs

@@ -18,7 +18,7 @@ const help = `drive ACTION...   Replay actions on a fresh editor. Files stay und
   move X Y           Move the held mouse to a new point
   up X Y             Release there without sending an extra move
   resize W H         Resize the window in CSS pixels
-  reload             Reload the same disposable profile
+  reload             Interrupt any drag and reload the same profile
   snapshot           Save a screenshot and accessibility tree
   upload NAME PATH   Choose a local file through a named button
   download NAME      Click a save button and retain the downloaded file
@@ -36,8 +36,24 @@ async function drive(page, output, args) {
     let scope = page
     const named = (role = take()) => scope.getByRole(role, {name: take(), exact: true})
     const button = () => named('button')
+    const point = () => [take(), take()].map(value => {
+        const coordinate = Number(value)
+        if (!value.trim() || !Number.isFinite(coordinate)) {
+            throw new Error('Invalid coordinate ' + value)
+        }
+
+        return coordinate
+    })
+
     let mouse
+    const detach = async () => {
+        const session = mouse
+        mouse = null
+        await session?.detach()
+    }
+
     const pointer = async type => {
+        const [x, y] = point()
         const release = type === 'mouseReleased'
         if (type === 'mousePressed') {
             if (mouse) {
@@ -51,16 +67,15 @@ async function drive(page, output, args) {
 
         await mouse.send('Input.dispatchMouseEvent', {
             type,
-            x: Number(take()),
-            y: Number(take()),
+            x,
+            y,
             button: 'left',
             buttons: release ? 0 : 1,
             clickCount: 1,
         })
 
         if (release) {
-            await mouse.detach()
-            mouse = null
+            await detach()
         }
     }
 
@@ -70,8 +85,8 @@ async function drive(page, output, args) {
         type: () => page.keyboard.type(take()),
         click: () => button().click(),
         activate: () => named().click(),
-        double: () => page.mouse.dblclick(Number(take()), Number(take())),
-        context: () => page.mouse.click(Number(take()), Number(take()), {button: 'right'}),
+        double: () => page.mouse.dblclick(...point()),
+        context: () => page.mouse.click(...point(), {button: 'right'}),
         fill: () => named().fill(take()),
         expect: () => named().waitFor(),
         see: () => scope.getByText(take(), {exact: true}).waitFor(),
@@ -86,14 +101,16 @@ async function drive(page, output, args) {
         move: () => pointer('mouseMoved'),
         up: () => pointer('mouseReleased'),
         drag: async () => {
-            await page.mouse.move(Number(take()), Number(take()))
+            const start = point(), end = point()
+            await page.mouse.move(...start)
             await page.mouse.down()
-            await page.mouse.move(Number(take()), Number(take()), {steps: 8})
+            await page.mouse.move(...end, {steps: 8})
             await page.mouse.up()
         },
         resize: () => page.setViewportSize({width: Number(take()), height: Number(take())}),
         reload: async () => {
             scope = page
+            await detach()
             await page.reload()
             await page.locator('#app[aria-busy=false]').waitFor({state: 'attached'})
         },
@@ -126,9 +143,12 @@ async function drive(page, output, args) {
             console.log('Step', index, name)
             await actions[name]()
         }
-    } finally {
-        await actions.snapshot()
+    } catch (error) {
+        await Promise.allSettled([detach(), actions.snapshot()])
+        throw error
     }
+
+    await Promise.all([detach(), actions.snapshot()])
 }
 
 module.exports = {drive, help}

@@ -1,0 +1,60 @@
+const {test} = require('node:test')
+const assert = require('node:assert/strict')
+const {mkdtemp, rm} = require('node:fs/promises')
+const {tmpdir} = require('node:os')
+const {join} = require('node:path')
+const {editor, boardPanel} = require('../../../test-support/editor.cjs')
+const {drive} = require('./drive.cjs')
+
+async function fixture(t) {
+    const page = await editor(t)
+    const output = await mkdtemp(join(tmpdir(), 'inktack-drive-'))
+    t.after(() => rm(output, {recursive: true, force: true}))
+    const run = actions => drive(page, output, actions.split(' '))
+    return {page, run}
+}
+
+test('reload discards a held preview and the next drag commits on release', async t => {
+    const {page, run} = await fixture(t)
+    await run('press r down 300 200 move 380 280 reload press d down 400 300 up 500 380')
+    const {layers} = await boardPanel(page)
+    assert.equal(layers.length, 1)
+    const [{type, x, y, w, h}] = layers
+    assert.deepEqual([type, x, y, w, h], ['diamond', 400, 300, 100, 80])
+})
+
+test('drive rejects bad coordinates before opening a session and closes held drags on exit', async t => {
+    const {page, run} = await fixture(t)
+    const detach = t.mock.fn()
+    const send = t.mock.fn()
+    const open = t.mock.method(page.context(), 'newCDPSession', async () => ({detach, send}))
+    const down = t.mock.method(page.mouse, 'down')
+    await assert.rejects(run('drag 300 200 400'), /Missing argument/)
+    assert.equal(down.mock.callCount(), 0)
+    await assert.rejects(run('down 300'), /Missing argument/)
+    await assert.rejects(run('down 300 oops'), /Invalid coordinate/)
+    assert.equal(open.mock.callCount(), 0)
+    await assert.rejects(run('down 300 200 reload up 380 280'), /Start a drag/)
+    await assert.rejects(run('down 300 200 move 310'), /Missing argument/)
+    await assert.rejects(run('down 300 200 down 300 200'), /Finish the previous drag/)
+    await run('down 300 200')
+    assert.equal(open.mock.callCount(), 4)
+    assert.equal(detach.mock.callCount(), 4)
+    assert.deepEqual(send.mock.calls.map(call => call.arguments[1].type), Array(4).fill('mousePressed'))
+})
+
+test('a failed pointer dispatch releases the session and reports the original error', async t => {
+    const {page, run} = await fixture(t)
+    const detach = t.mock.fn(async () => {
+        throw new Error('session already closed')
+    })
+
+    const failure = new Error('dispatch failed')
+    const send = async () => {
+        throw failure
+    }
+
+    t.mock.method(page.context(), 'newCDPSession', async () => ({detach, send}))
+    await assert.rejects(run('down 300 200'), failure)
+    assert.equal(detach.mock.callCount(), 1)
+})

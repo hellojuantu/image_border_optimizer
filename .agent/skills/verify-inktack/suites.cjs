@@ -7,7 +7,7 @@ const groups = {
     history: ['history', 'history_navigation', 'width_commit', 'pending_paste', 'commit'],
     navigation: ['viewport', 'minimap', 'zoom_menu', 'edges', 'find', 'focus', 'file_menu', 'pending_paste'],
     drawing: ['drawing', 'tool_lifecycle', 'canvas_frames', 'eraser', 'alt_drag', 'transform',
-        'selection_click', 'shift_marquee', 'shift_recompute', 'visible_ink', 'mirror_resize'],
+        'selection_click', 'shift_marquee', 'shift_recompute', 'visible_ink', 'round_outline', 'mirror_resize'],
     guides: ['smart_guides', 'guide_drag', 'arrow_gestures', 'arrow_modifier', 'arrow_anchors', 'arrow_route', 'connectors',
         'same_target_route', 'group_arrow_order', 'round_outline'],
     text: ['text_editing', 'text_next_drag', 'typography', 'text_alignment', 'shape_label', 'arrow_labels', 'arrow_label_gap'],
@@ -18,14 +18,14 @@ const groups = {
     import: ['image_entry', 'clipboard', 'pending_paste', 'context_menu', 'editor'],
     images: ['image_board', 'image_properties', 'mirrored_image', 'mirror_resize', 'crop'],
     settings: ['choice', 'theme', 'file_menu', 'editor', 'context_menu', 'board'],
-    mobile: ['mobile', 'touch', 'touch_transition', 'crop', 'welcome_layout'],
+    mobile: ['mobile', 'touch', 'touch_transition', 'text_next_drag', 'crop', 'welcome_layout'],
     export: ['export_image', 'commit', 'editor', 'find', 'context_menu'],
     svg: ['export_svg', 'export_svg_image', 'export_svg_paths', 'svg_text_fidelity', 'visible_ink'],
 }
 
 const journeys = {
     gallery: ['gallery'],
-    workflows: ['workflows', 'crop'],
+    workflows: ['workflows', 'crop', 'drive'],
     board: ['open-board', 'draft-recovery'],
     history: ['history-limit'],
     guides: ['geometry', 'label-position'],
@@ -37,7 +37,7 @@ const journeys = {
     properties: ['style-transfer'],
     import: ['import-crop', 'menu-target'],
     images: ['import-crop'],
-    mobile: ['touch-properties'],
+    mobile: ['touch-properties', 'crop'],
 }
 
 function suites() {

@@ -25,6 +25,6 @@ node --test --test-name-pattern='grid changes' .agent/skills/verify-inktack/work
 
 ## Gotchas
 
-- On a disposable board choose **Clear**. Cancel and check the drawing remains. Repeat and confirm, then undo to restore the drawing.
+- On a disposable board choose **Clear**. The drawing disappears immediately. Undo once to restore it.
 - With **Select** active, press R on **Grid**. The tool stays on **Select**. Enter toggles the grid. Clicking the canvas with a valid hex value commits it, while Escape inside the picker cancels it.
 - At widths of 701, 700 and 320 px the menu starts 8 px below the trigger with left edges aligned. At 568 × 320 scroll to **GitHub** and open **Background**. The picker must fit onscreen. Closing the menu must also close the picker.

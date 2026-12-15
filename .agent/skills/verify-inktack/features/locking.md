@@ -22,5 +22,6 @@ node --test test/lock.test.cjs test/selection_click.test.cjs test/group_editing.
 
 ## Gotchas
 
+- Cover a filled rectangle with a locked ellipse. While the ellipse is selected, Shift-click the overlap. Only Rectangle should be selected. Select a separate diamond and repeat with 2 px of pointer movement. Delete should remove Rectangle and Diamond, leaving the locked ellipse.
 - In the simulated delayed clipboard case, lock a single rectangle. Start **Paste** on empty space and press Shift+F10 on the locked rectangle’s object button. Let `Late paste` appear above it before choosing **Unlock**. Both objects should be editable. Undo locks only Rectangle. Redo and reload to confirm both stay unlocked in the same order.
 - Q keeps a drawing tool active. Use Ctrl+Shift+L to change the lock on selected objects.

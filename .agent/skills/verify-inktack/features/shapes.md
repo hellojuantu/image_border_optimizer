@@ -10,7 +10,7 @@ Start on a blank canvas at 100% zoom with focus outside the property fields. In 
 
 ## Driving it
 
-1. Press R and click without dragging. Start a drag and press Escape before release. Layers stays empty and Undo stays disabled. Press R again and drag from (340, 170) to (480, 250). Select activates and the rectangle is selected.
+1. Press R and click without dragging. Start a drag and press Escape before release. The canvas stays empty and Undo stays disabled. Press R again and drag from (340, 170) to (480, 250). Select activates and the rectangle is selected.
 2. Drag the center 30 pixels right and 45 down. The rectangle moves intact to (370, 215). Delete it and repeat with O, D and L. For Line, grab the middle of the shaft and check that both ends move together.
 3. Select each tool before holding Shift. Shift-drag a rectangle 120 pixels right and 60 down. Expect a 120 × 120 square. Repeat with Ellipse for a circle and Diamond for equal diagonals. Shift-drag a line from (320, 310) to (490, 325). It stays horizontal at y = 310.
 4. Press Q, then R. Draw two rectangles, starting the second at the first one's lower right corner. Both shapes remain unselected and Rectangle stays active. Press Q again and select the first rectangle. Its original size should be unchanged.

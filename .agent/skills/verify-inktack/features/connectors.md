@@ -27,6 +27,7 @@ node --test .agent/skills/verify-inktack/geometry.test.cjs .agent/skills/verify-
 
 ## Gotchas
 
+- Draw a **Round** diamond from (400, 200) to (600, 400) with a 4 px stroke. Drag a straight arrow from (445, 355) to (555, 245). Save, reload and switch the diamond to **Sharp**. Both ends should remain attached. Repeat with Alt held from (760, 200) to (555, 245) and check the tip.
 - Draw an arrow first and a filled rectangle beside it. Drag the tip inside. The shaft should stay visible over the fill during the drag and after release. Escape before release cancels the change. Undo after release restores both position and layer order.
 - Rotate a filled **Round** square 45°. End a **Straight** or **Elbow** arrow just above its rounded top. Expect the usual gap from the curve. A straight tip dropped well inside stays at the drop point.
 - Check the middle of a rectangle edge. At 100% zoom the highlight appears 14 pixels outside it and disappears at 15. A straight arrow snapped to the midpoint leaves 5 canvas units plus half the target stroke width, 6 with the default stroke. [Move guides](snapping.md) have a separate threshold.

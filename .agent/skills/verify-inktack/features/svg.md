@@ -26,6 +26,7 @@ node --test test/export_svg.test.cjs test/export_svg_paths.test.cjs test/export_
 
 ## Gotchas
 
+- Give a photo a 4 px border and set the stroke to **Clear**. Export transparent PNG and SVG at 1×. Check that both leave the same transparent margin on all four sides. Repeat after cropping and mirroring the photo.
 - Check the [thin shapes](shapes.md) with a transparent stroke in the SVG preview source. Each should retain `fill="#a5d8ff"`.
 - A clip path can hide retained pixels. For the half-pixel crop of alternating stripes, check that (40, 120) stays black and (60, 120) white. Switching **Transparent → Paper** should reuse the encoded image.
 - Enlarge a 16 × 16 vector to 320 × 320 and check its fine black line. At 8001 × 8000 expect **Image too large to embed in SVG**. Switch from a valid rectangle selection to the oversized canvas. The old preview should disappear and saving should stop until **Selection** is restored.

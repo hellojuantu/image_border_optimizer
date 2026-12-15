@@ -23,6 +23,7 @@ node --test .agent/skills/verify-inktack/import-crop.test.cjs
 
 ## Gotchas
 
+- Drag the right crop edge left. Right-click the discarded strip over empty paper to apply the crop. Expect the canvas menu. Undo once to restore the full image.
 - Space-drag and Ctrl+F keep a crop pending. Escape cancels it. Opening another layer’s context menu applies the crop first. Escape then closes only the menu.
 - Outside crop mode, select a single square image with red in its upper left corner. Drag the lower left handle past the upper right on both axes. Red moves to the lower right. Undo, rotate 90° and Alt-drag a handle across the center. Escape before release restores the rotated image.
 - Group a four-color tile with a rectangle. Start with red and green above blue and yellow. Alt-drag across the vertical center to swap columns. Cross the horizontal center and cancel mid-drag with Escape. Only the column swap remains. Complete the vertical flip, undo, redo and reload. Expect yellow and blue above green and red.

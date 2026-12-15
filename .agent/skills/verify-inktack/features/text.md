@@ -27,6 +27,7 @@ node --test .agent/skills/verify-inktack/label-position.test.cjs
 
 ## Gotchas
 
+- Edit a rectangle label inside a group. Type `Label`, press and hold on a sibling, type `XYZ`, then drag the sibling and release. Undo once. The sibling should return to its original position and the label should read `LabelXYZ`. Undo again to remove the new label.
 - At 200% zoom, simulate a browser double-click on blank paper. Two clicks 35 screen pixels apart open the text editor. A 30-pixel horizontal and 20-pixel vertical offset exceeds the limit.
 - At 1280 × 400 and 150% zoom, type near the top. Grow one line to eight, then shrink to one. The editing hint hides before covering text, returns below the shorter text and disappears on finish. Wrap `Awaiting review and approval` in a rectangle and check that the letters shift by at most two pixels on commit.
 - On paper colored `#aaddcc`, cross a vertical line with a long horizontal arrow. Type two capital I characters separated by twelve spaces as its label. Only the shaft should disappear under the text. The crossing line and paper remain visible. Check the dark minimap and [export](export.md) from another active canvas.

@@ -2,7 +2,7 @@
 
 ## Sub-features
 
-- Pick objects on the canvas or in Layers, toggle individual members and extend a marquee.
+- Pick objects on the canvas or [by keyboard](layers.md), toggle individual members and extend a marquee.
 - Nudge, duplicate, delete, align and distribute the selection.
 
 ## How to get to it
@@ -19,7 +19,7 @@ Start with clear shapes. Click an empty interior or drag a marquee entirely insi
 4. On a fresh canvas draw three rectangles with left edges at 340, 360 and 430 and widths 100, 80 and 100. Stagger them vertically. Press Ctrl+A and choose **Distribute horizontally** in Properties. The middle left edge moves to 395. **Align left** then moves all three to 340. Undo twice to recover the original positions.
 
 ```sh
-node --test test/selection_click.test.cjs test/shift_marquee.test.cjs
+node --test test/selection_click.test.cjs test/shift_marquee.test.cjs test/round_outline.test.cjs
 node --test test/drawing.test.cjs test/tool_lifecycle.test.cjs test/rotated_hits.test.cjs test/alt_drag.test.cjs test/alignment.test.cjs test/context_menu.test.cjs test/selection_style.test.cjs
 ```
 
@@ -33,6 +33,8 @@ Compare the held and released frames. For the control run, insert `move 970 440`
 
 ## Gotchas
 
+- At 150% zoom, hold Alt over two overlapping fills. Press down, then hold Shift and move 9 screen pixels right and 8 down. Release to select the lower shape. Repeat with 10 right and 8 down. Expect a copy displaced only to the right.
+- Rotate a hollow rounded rectangle 45°. A marquee just outside the visible ink should select it. Repeat with the same marquee after switching to **Sharp**. The protruding corners should prevent selection.
 - Overlap two filled shapes. Select the front shape, then Alt-click the overlap twice. The first click selects the back shape and the second returns to the front. Alt-double-click there. No text editor should open. Try a short Alt-drag ending with a distant release. The release should create one copy.
 - Enclose two shapes with a marquee, then hold Shift and shrink it to one. Both stay selected. Release Shift and move slightly to keep only the enclosed shape. While editing a group, start a Shift-marquee over a sibling and an outsider. Only the sibling joins the selection. Ctrl+A selects across groups.
 - Connect two diamonds with an arrow. Drag from bottom right to top left around one diamond. Its handles should appear while the arrow crossing the marquee stays unselected. Shift-drag around the other diamond and press Escape before releasing to restore the first selection.

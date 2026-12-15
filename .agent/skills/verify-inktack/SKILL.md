@@ -28,11 +28,14 @@ Pick a journey from the [feature map](features/README.md). Run its commands from
 
 ```sh
 "$check" map
+"$check" list
 "$check" run import history
 "$check" --help
 ```
 
-Use a fresh drive to reopen a downloaded file with `upload 'Open board' PATH`. Use `reload` to keep the current draft. For touch and simulated keyboards, run the mobile group. Use synthetic data.
+Use `list` to see the suites in each group. Register new editor suites in [suites.cjs](suites.cjs) and include their `node --test` command on each relevant feature page. Run `map` to check the links and paths.
+
+Use a fresh drive to reopen a downloaded file with `upload 'Open board' PATH`. Use `reload` to keep completed edits and interrupt a held drag. Start the next drag with `down X Y`. For touch and simulated keyboards, run the mobile group. Use synthetic data.
 
 ### Fast mouse drags
 

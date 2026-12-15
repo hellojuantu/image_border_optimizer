@@ -13,7 +13,7 @@ Start each journey on a blank board at 100% zoom with touch enabled. Use 390 × 
 ## Driving it
 
 ```sh
-node --test test/mobile.test.cjs test/touch.test.cjs test/touch_transition.test.cjs test/welcome_layout.test.cjs
+node --test test/mobile.test.cjs test/touch.test.cjs test/touch_transition.test.cjs test/text_next_drag.test.cjs test/welcome_layout.test.cjs
 node --test test/crop.test.cjs .agent/skills/verify-inktack/crop.test.cjs
 node --test .agent/skills/verify-inktack/touch-properties.test.cjs
 ```
@@ -30,7 +30,7 @@ node --test .agent/skills/verify-inktack/touch-properties.test.cjs
 
 ## Gotchas
 
-- Select Diamond, start dragging Rectangle by touch and simulate browser cancellation. Rectangle returns to its start and Diamond regains selection. On a fresh board, delete the only layer while holding Space and panning with one finger, then add a second finger. The selection stays empty.
+- Select Diamond, start dragging Rectangle by touch and simulate browser cancellation. Repeat with Escape and window blur. Rectangle returns to its start and Diamond regains selection. On a fresh board, delete the only layer while holding Space and panning with one finger, then add a second finger. The selection stays empty.
 - Resize a selected rectangle and lift your finger. Touch it again, keep that finger down, press Escape, undo the resize, then add a second finger. The restored rectangle should have no selection frame at its previous size.
 - The two crop suites cover mouse and wheel input and a two-finger pan, pinch and rotation. Lift the first finger before panning so the crop edge stays in place.
 - Chrome simulates touch and pen input, rotation by resizing the viewport and keyboard occlusion by changing `visualViewport`. Some drags use a mouse. Check [browser magnification](find.md) separately.

@@ -21,4 +21,6 @@ node --test test/smart_guides.test.cjs test/guide_drag.test.cjs
 
 ## Gotchas
 
+Start on the top edge of a selected ellipse. Hold Shift and Ctrl and drag horizontally toward a rectangle 5 units lower at 100% zoom. The ellipse should snap to the vertical guide without moving down.
+
 The threshold stays at 8 screen pixels. At 50%, 100%, 200% and 400% zoom this spans 16, 8, 4 and 2 canvas units respectively. Drag a free arrow by its shaft toward a box to check the reverse direction. Guides meet real endpoints. Dragging an endpoint with Ctrl suppresses [binding](connectors.md).

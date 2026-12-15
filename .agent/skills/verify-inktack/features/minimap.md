@@ -18,7 +18,7 @@ node --test test/minimap.test.cjs test/viewport.test.cjs test/focus.test.cjs tes
 
 1. Choose Hand with H and drag left until the rectangle is about 2,200 pixels from its starting position. Its mark appears left of the shrinking viewport box. Click the mark. Press V and click the center of the drawing area to select the rectangle.
 2. Drag the viewport box 24 pixels right. While holding the pointer down, check that the box moves 24 pixels and the drawing shifts left. Release and zoom in to 125%. The box stays visible. The rectangle’s stored x coordinate stays at 630.
-3. Save another canvas PNG. Both files should have identical bytes. Undo once. The rectangle disappears from the drawing, layer list and overview.
+3. Save another canvas PNG. Both files should have identical bytes. Undo once. The rectangle disappears from the drawing, **Canvas objects** and the overview.
 4. Insert `test/fixtures/tile.png`. The image appears in the overview. Undo the import and check that the image disappears.
 
 ## Gotchas

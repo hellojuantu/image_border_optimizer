@@ -26,7 +26,7 @@ node --test test/gen_batch.test.cjs test/gen_commit.test.cjs
 3. Call `show(0, 'first')` and `show(0, 'updated')`. Check instance identity. Switch to key `1` and check that cleanup precedes the new render. Queue a functional update and call `show(null)` before the flush. The updater must never run.
 4. Queue the child first with value `1`, then change the parent label from `before` to `after`. Expect one additional child render with `['after', 1]`. In a JSX tree, let the parent skip rendering. The child update hook and callback must finish before the parent callback reads the new text.
 5. Update sibling counters in reverse order. Both update hooks should read `11`. Queue a second change from the first counter's callback. The text stays `11` through the first microtask and becomes `12` in the next.
-6. In InkTack, enable Grid and insert an image. Check the same Grid button reflects the saved state after Undo and Redo. On teardown verify that the controls unmount.
+6. In InkTack, enable Grid and insert an image. Undo and redo the insertion. After each step, find the Grid switch again and check that it stays on. Replacing the paper remounts the switch. On teardown verify that the controls unmount.
 7. In `componentDidMount`, use `this.listen` for clicks and `this.onCleanup` for a release counter. Click once, call `unmount()` twice and click again. Expect one release and one handled click. Remount immediately. The pending render stays cancelled and the next click runs once.
 
 ## Gotchas

@@ -27,6 +27,8 @@ node --test test/focus.test.cjs test/color_focus.test.cjs test/selection_style.t
 
 ## Gotchas
 
+- With the eyedropper active, press C and Shift+Tab. The picker should keep sampling without changing the drawing or moving focus to **Hex color**. Drag onto **Cancel** on a phone and release. The preview should disappear and Undo should still target the preceding edit.
+- Type `abcdef` in the paper picker, start the eyedropper and resize the window. The paper should keep its original color. Repeat with window blur.
 - At 538 × 674, open **Stroke color**. The picker sits 8 px to the left of **Properties**. Compare their corners, border and shadow in both themes. The picker should have the same thin outline as the panel. At 390 × 674 it opens below the row. Check that adding shades leaves the trigger visible.
 - The eyedropper samples the drawing and paper in the original colors. The dark theme, grid, selection handles and temporary color preview do not affect the sample.
 - Type `#abcdef` in **Background**, click the padding inside the picker and press Escape. The previous paper color and button focus must return. Repeat with a click outside on the board to commit the valid value.

@@ -252,9 +252,80 @@ test('the stroke picker fits beside compact properties or centers below the row 
     }
 
     await page.setViewportSize({width: 390, height: 674})
-    await page.evaluate(() => new Promise(requestAnimationFrame))
-    const below = await picker.boundingBox()
-    const row = await trigger.boundingBox()
-    assert.ok(below.y > row.y + row.height && below.y + below.height <= 666)
-    assert.ok(Math.abs(below.x + below.width / 2 - 195) < 1)
+    const checkBelow = async () => {
+        await page.evaluate(() => new Promise(requestAnimationFrame))
+        const below = await picker.boundingBox()
+        const row = await trigger.boundingBox()
+        assert.ok(below.y > row.y + row.height && below.y + below.height <= 666)
+        assert.ok(Math.abs(below.x + below.width / 2 - 195) < 1)
+        return below.height
+    }
+
+    const initial = await checkBelow()
+    await picker.getByRole('button', {name: 'Red color'}).click()
+    assert.ok(await checkBelow() > initial)
 })
+
+test('keyboard focus preserves the paper shade in both themes', async t => {
+    const page = await editor(t)
+    await page.getByRole('button', {name: 'Main menu'}).click()
+    const paper = page.locator('#board-color')
+    await paper.click()
+    for (const colorScheme of ['light', 'dark']) {
+        await page.emulateMedia({colorScheme})
+        await page.locator(`html[data-theme="${colorScheme}"]`).waitFor({state: 'attached'})
+        await page.keyboard.press('b')
+        await page.keyboard.press('Shift+3')
+        await page.keyboard.press('ArrowLeft')
+        assert.equal(await paper.getAttribute('value'), '#ffc9c9')
+        const shade = page.locator('.swatch:focus-visible')
+        assert.equal(await shade.evaluate(node => getComputedStyle(node).backgroundColor), 'rgb(255, 201, 201)')
+        assert.notEqual(await shade.evaluate(node => getComputedStyle(node).outlineStyle), 'none')
+    }
+})
+
+test('the eyedropper reaches paper behind the welcome actions', async t => {
+    const page = await editor(t)
+    const link = page.getByRole('link', {name: 'Browse examples'})
+    const {x, y, width, height} = await link.boundingBox()
+    await page.getByRole('button', {name: 'Main menu'}).click()
+    await page.locator('#board-color').click()
+    await page.keyboard.press('i')
+    await page.mouse.move(x + width / 2, y + height / 2)
+    assert.equal(await page.locator('.eye-dropper-preview:popover-open').textContent(), '#FFFFFF')
+    await page.mouse.click(x + width / 2, y + height / 2)
+    assert.ok(await link.isVisible())
+    assert.ok(await page.getByLabel('Hex color').isVisible())
+})
+
+test('the eyedropper samples the fill inside an active label without ending the edit', async t => {
+    const page = await editor(t)
+    await page.keyboard.press('r')
+    await page.getByRole('button', {name: 'Fill Sky'}).click()
+    await drag(page, [315, 165], [515, 315])
+    await page.mouse.dblclick(415, 240)
+    await page.keyboard.type('AB')
+    const label = page.getByRole('textbox', {name: 'Shape label'})
+    const {x, y, height} = await label.boundingBox()
+    const color = page.getByLabel('Text color')
+    await color.click()
+    await page.keyboard.press('i')
+    await page.mouse.move(x + 8, y + height / 2)
+    assert.equal(await page.locator('.eye-dropper-preview:popover-open').textContent(), '#A5D8FF')
+    await page.mouse.click(x + 8, y + height / 2)
+    assert.equal(await color.getAttribute('value'), '#a5d8ff')
+    assert.equal(await label.innerText(), 'AB')
+})
+
+for (const [width, height, hasTouch] of [[568, 320, true], [844, 390, true], [600, 720, false]]) {
+    test(`Cancel picking clears the view controls at ${width} × ${height}`, async t => {
+        const page = await editor(t, null, {viewport: {width, height}, hasTouch, isMobile: hasTouch})
+        await page.getByRole('button', {name: 'Main menu'}).click()
+        await page.locator('#board-color').click()
+        await page.keyboard.press('i')
+        const controls = page.locator('.view-controls')
+        assert.ok(await controls.isHidden())
+        await page.getByRole('button', {name: 'Cancel picking'}).click()
+        assert.ok(await controls.isVisible())
+    })
+}

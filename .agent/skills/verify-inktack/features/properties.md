@@ -16,7 +16,7 @@ Draw a rectangle at 2 px and an ellipse at 4 px on an empty canvas. Select both 
 2. With the pair selected, choose **1 px** and click the midpoint of **Opacity**. Undo restores 100% at 1 px. Undo again restores the original widths.
 3. Set the rectangle to 45% and the ellipse to 0%. Select both and press Home on **Opacity**. Repeat with 100% and End, then 50% and a midpoint click. Both layers take the requested value. Undo restores their individual values.
 4. Select a rectangle and a diamond with an ellipse. Choose **Round** under **Edges**. Only the rectangle and diamond change. Verify the curved corners in PNG and SVG, then save and reopen the board. **Sharp** restores the corners.
-5. Select an ellipse above a rectangle. Use **Send to back** and **Bring forward** under **Layers**. The list should follow each move. Select both and use **Group**, **Duplicate**, **Lock**, **Unlock**, **Ungroup** and **Delete** in **Actions**. Undo restores the two deleted copies.
+5. Select an ellipse above a rectangle. Use **Send to back** and **Bring forward** under **Layers**. Check the order in **Canvas objects** after each move. Select both and use **Group**, **Duplicate**, **Lock**, **Unlock**, **Ungroup** and **Delete** in **Actions**. Undo restores the two deleted copies.
 6. Choose **4 px** and immediately move a rectangle. Undo restores its position at 4 px. A second Undo restores its original width. Repeat the width change and reload. The new width should persist.
 
 ```sh
