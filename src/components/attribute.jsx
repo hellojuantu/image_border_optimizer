@@ -15,10 +15,12 @@ const inkFields = new Set(['shapeColor', 'penColor', 'textColor'])
 const widthPresets = [1, 2, 4]
 const strokePatterns = {Solid: null, Dashed: '3 4', Dotted: '0 4'}
 
+const selectionProperties = {...styleProperties, route: 'route'}
+
 function selectionFields(selection) {
     const shapes = [...selection.items]
     const fields = {}
-    for (const [name, property] of Object.entries(styleProperties)) {
+    for (const [name, property] of Object.entries(selectionProperties)) {
         const targets = shapes.filter(shape => shape[property] != null)
         if (!targets.length) {
             continue
@@ -84,7 +86,8 @@ function Edges({field, onChange}) {
 function FieldInput({field, id, fieldKey, name, onChange, onCommit}) {
     if (field.options) {
         return (
-            <Choice id={id} dataValue={fieldKey} name={name} label={field.label} value={field.value}
+            <Choice id={id} dataValue={fieldKey} name={name} label={field.label}
+                value={field.mixed ? null : field.value} placeholder="Mixed"
                 options={field.options.map(value => [value, value])} onChange={onChange}/>
         )
     }
@@ -143,7 +146,7 @@ function Property({fieldKey, field, change, page}) {
         <div className="property-row">
             <span>{field.label}</span>
             <FieldInput id={id} fieldKey={fieldKey} field={field} name={name} onChange={onChange} onCommit={onCommit}/>
-            {field.mixed && field.type !== 'range' && <span className="property-value">Mixed</span>}
+            {field.mixed && !field.options && field.type !== 'range' && <span className="property-value">Mixed</span>}
         </div>
     )
 }
@@ -229,9 +232,11 @@ export default class Attribute extends GenComponent {
             }
         } else if (key === 'textColor') {
             this.setTextColor(value)
-        } else if (key === 'route' && single && !textControl.container) {
-            single.route = value
-            single.update()
+        } else if (key === 'route' && !textControl.container) {
+            for (const arrow of field.targets ?? selection.items) {
+                arrow.route = value
+                arrow.update()
+            }
         }
 
         this.refresh()
