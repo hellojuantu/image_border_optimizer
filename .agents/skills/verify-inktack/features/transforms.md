@@ -18,10 +18,13 @@ Use a blank canvas at 100% zoom. Press R and drag from (400, 240) to (600, 320).
 5. Label a wide rectangle `Plan`, connect the facing edges of two boxes with default strokes and rotate it 90°. Save and reopen. Check the label and outline in the PNG. The connector stays six board units from the visible edge and follows a move. Sweep Eraser inside an unlabeled hollow rotated box and then across its visible edge. Only the edge crossing should fade it. Press Escape to cancel.
 
 ```sh
+node --test test/rotation_axis.test.cjs
 node --test test/shift_recompute.test.cjs test/mirror_resize.test.cjs test/round_outline.test.cjs
 node --test test/transform.test.cjs test/group_resize.test.cjs test/rotation.test.cjs test/rotation_storage.test.cjs test/rotated_hits.test.cjs test/rotated_bindings.test.cjs
 node --test --test-name-pattern='cross the opposite corner' test/context_menu.test.cjs
 ```
+
+Repeat a 90° rotation with a 1 px arrow and a 4 px arrow at the same coordinates. Check that the shaft rotates around the same point in both cases. Repeat with the arrow grouped with a rectangle. Neither stroke width nor arrowhead size should shift the pivot.
 
 ## Gotchas
 

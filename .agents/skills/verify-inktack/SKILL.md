@@ -33,7 +33,7 @@ Pick a journey from the [feature map](features/README.md). Run its commands from
 "$check" --help
 ```
 
-Use `list` to see the suites in each group. Register new editor suites in [suites.cjs](suites.cjs) and include their `node --test` command on each relevant feature page. Run `map` to check the links and paths.
+Use `list` to see the suites in each group. Register new editor suites in [suites.cjs](suites.cjs) and include their `node --test` command on each relevant feature page. Run `map` to check the links and paths. The [CLI tests](drive.test.cjs) run `map` and `list` during `npm test` so an unregistered suite fails the test run.
 
 Use a fresh drive to reopen a downloaded file with `upload 'Open board' PATH`. Use `reload` to keep completed edits and interrupt a held drag. Start the next drag with `down X Y`. For touch and simulated keyboards, run the mobile group. Use synthetic data.
 

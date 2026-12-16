@@ -1,11 +1,29 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
+const {execFileSync} = require('node:child_process')
 const {mkdtemp, rm} = require('node:fs/promises')
 const {tmpdir} = require('node:os')
 const {join} = require('node:path')
 const {cartesian} = require('../../../test-support/cartesian.cjs')
 const {editor, boardPanel} = require('../../../test-support/editor.cjs')
 const {drive} = require('./drive.cjs')
+
+for (const {command, suite} of cartesian({
+    command: ['map', 'list'],
+    suite: ['editor-ui/layout', 'verify-inktack/drive'],
+})) {
+    test(`${command} includes the project skill suite ${suite}`, () => {
+        const output = execFileSync(process.execPath, [join(__dirname, 'check.cjs'), command])
+        const result = JSON.parse(output)
+        const file = '.agents/skills/' + suite + '.test.cjs'
+        if (command === 'map') {
+            const commands = result.flatMap(page => page.commands)
+            assert.ok(commands.some(line => line.split(' ').includes(file)))
+        } else {
+            assert.ok(Object.values(result).flat().includes(file))
+        }
+    })
+}
 
 async function fixture(t) {
     const page = await editor(t)

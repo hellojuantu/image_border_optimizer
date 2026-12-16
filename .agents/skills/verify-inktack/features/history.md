@@ -17,6 +17,7 @@ Start with a fresh blank board. Find **Undo** and **Redo** beside the zoom contr
 4. On a new board draw a rectangle, then import `test/fixtures/tile.png`. Quickly undo twice and redo twice. Check both objects return. Undo the import and verify the rectangle remains.
 
 ```sh
+node --test test/commit.test.cjs
 node --test test/history.test.cjs test/history_navigation.test.cjs test/width_commit.test.cjs test/pending_paste.test.cjs
 node --test .agents/skills/verify-inktack/history-limit.test.cjs
 ```

@@ -12,6 +12,7 @@ Open **Examples → Release flow**, pan away and find `Publish`. Press Escape, t
 ## Driving it
 
 ```sh
+node --test test/layer_output.test.cjs
 node --test test/export_svg.test.cjs test/export_svg_paths.test.cjs test/export_svg_image.test.cjs test/svg_text_fidelity.test.cjs test/visible_ink.test.cjs test/export_image.test.cjs .agents/skills/verify-inktack/workflows.test.cjs
 ```
 
@@ -22,7 +23,7 @@ node --test test/export_svg.test.cjs test/export_svg_paths.test.cjs test/export_
 5. Open the pen fixture with vertices `[[50,0],[51,1]]` in a 100 × 100 box. Expect the whole stroke in `Stroke.svg` with `viewBox="4975 -25 150 150"`. A single point paints a dot. Repeating the same point twice paints nothing.
 6. In the image suite crop away the yellow border, flip both axes and use rounded corners, a 6 px black border and 50% opacity. Choose **Transparent** before saving the SVG. Decode the embedded PNG itself. It must be 120 × 80 with no discarded yellow area. In the rendered SVG sample (40, 40), (120, 40), (40, 80) and (120, 80) for white, blue, green and red at alpha 128. Move the image far from a visible rectangle and set its opacity to 0%. The canvas should fit the rectangle and contain no image element or embedded data.
 7. Deny **Copy SVG code** once, then retry. Both attempts must use the exact preview source. Separately delay the clipboard write, close the dialog and reject it with **Permission denied**. Expect that alert in the editor.
-8. Draw a 120 × 80 rectangle, choose **Round** and draw a 140 × 80 diamond. Select both and export transparent SVG. The rectangle has `rx="20"` and the diamond path has four cubic curves (`C`).
+8. Draw a 120 × 80 rectangle, choose **Round** and draw a 140 × 80 diamond. Select both and export transparent SVG. At the default 2 px stroke width, the rectangle path has four quadratic curves (`Q`) with a 19.5 px corner radius and the diamond path has four cubic curves (`C`).
 
 ## Gotchas
 
