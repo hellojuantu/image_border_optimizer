@@ -12,6 +12,7 @@ Choose **Browse examples** on **Getting started**, use **Main menu → Examples*
 ## Driving it
 
 ```sh
+node --test .agents/skills/editor-ui/readme.test.cjs
 node --test test/examples.test.cjs .agents/skills/verify-inktack/gallery.test.cjs
 .agents/skills/verify-inktack/check.cjs drive activate link 'Browse examples' activate link 'Release flow' expect button Prototype press Control+f fill searchbox 'Find on canvas' Publish see '1 of 1' press Control+Shift+e click SVG download 'Save SVG'
 ```
@@ -24,6 +25,7 @@ The drive command opens **Release flow** in a new profile, finds **Publish** and
 4. In a fresh profile open **Release flow** and record the selected layer and zoom, turn off **Grid**, zoom in and choose **Clear**. Undo restores the layers and Redo empties the canvas. Reload for the original layers, selection, grid and zoom with **Undo** disabled.
 5. In a fresh **Release flow**, select the **Yes** arrow. Its handles sit just outside **Ready?** and **Publish**. Check both labels for stray circles or dashed guides. Move **Publish** and confirm the arrow follows its left edge.
 6. For every gallery link check the tab title and suggested download name. Use **Save board**, then [open the download](board-files.md) in a fresh profile. Compare the paper and all layers in order, including bindings and group IDs.
+7. Compare both [README](../../../../README.md) images with **Release flow** at 1344 × 984. Open the direct link and the gallery in separate fresh profiles. Check that **Prototype** is selected and the right inspector shows **Layers** and **Actions** in full. Follow the [screenshot update steps](../../editor-ui/SKILL.md#readme-screenshots) if the UI changed.
 
 ## Gotchas
 

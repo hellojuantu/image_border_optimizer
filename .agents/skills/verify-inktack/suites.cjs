@@ -45,10 +45,13 @@ function suites() {
         [name, tests.map(test => 'test/' + test + '.test.cjs')]))
 
     const skill = '.agents/skills/verify-inktack/'
-    all.layout = ['.agents/skills/editor-ui/layout.test.cjs']
+    const readme = '.agents/skills/editor-ui/readme.test.cjs'
+    all.layout = ['.agents/skills/editor-ui/layout.test.cjs', readme]
     for (const [group, tests] of Object.entries(journeys)) {
         all[group] = [...(all[group] ?? []), ...tests.map(name => skill + name + '.test.cjs')]
     }
+
+    all.gallery.push(readme)
 
     const mapped = new Set(Object.values(all).flat())
     const missing = ['test/', skill, '.agents/skills/editor-ui/'].flatMap(dir =>

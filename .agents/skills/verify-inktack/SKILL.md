@@ -41,6 +41,10 @@ Use a fresh drive to reopen a downloaded file with `upload 'Open board' PATH`. U
 
 Use [the three-object drag](features/selection.md#check-selection-at-mouse-release) for a trace. Compare `move X Y up X Y` with `up X Y` alone to isolate a release without a final move. Use CSS pixels relative to the viewport.
 
+### README screenshots
+
+After changing the editor UI or release example, run `npm run check:screenshots`. The `layout` and `gallery` groups also compare both README images with the local build. Follow the [update steps](../editor-ui/SKILL.md#readme-screenshots) for intentional changes.
+
 ## Proof
 
 ```sh

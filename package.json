@@ -5,6 +5,8 @@
   "main": "index.js",
   "scripts": {
     "test": "npm run build && node --test --test-concurrency=3 \"{test,test-support,lint,.agents/skills}/**/*.test.cjs\"",
+    "check:screenshots": "npm run build && node --test .agents/skills/editor-ui/readme.test.cjs",
+    "screenshots:update": "npm run build && node --test --test-update-snapshots .agents/skills/editor-ui/readme.test.cjs",
     "dev": "webpack-dev-server --config ./webpack.dev.js --static src",
     "build": "webpack --config ./webpack.prod.js",
     "lint": "eslint . --max-warnings 0 && node lint/contracts.mjs",

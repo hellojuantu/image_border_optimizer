@@ -10,7 +10,7 @@ const {drive} = require('./drive.cjs')
 
 for (const {command, suite} of cartesian({
     command: ['map', 'list'],
-    suite: ['editor-ui/layout', 'verify-inktack/drive'],
+    suite: ['editor-ui/layout', 'editor-ui/readme', 'verify-inktack/drive'],
 })) {
     test(`${command} includes the project skill suite ${suite}`, () => {
         const output = execFileSync(process.execPath, [join(__dirname, 'check.cjs'), command])

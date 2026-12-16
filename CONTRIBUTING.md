@@ -23,7 +23,7 @@ Use [cartesian](test-support/cartesian.cjs) to register one named case per combi
 | Components and rendering | [GenOptimizer](doc/gen_optimizer.md) | `.agents/skills/verify-gen-optimizer/check proof` |
 | Layout and input | [Editor UI](.agents/skills/editor-ui/SKILL.md) | `node --test test/mobile.test.cjs test/welcome_layout.test.cjs` |
 
-The proof commands write screenshots and logs to `.cache/verify/`. For changes to the editor UI, check both themes and a phone-sized viewport.
+The proof commands write screenshots and logs to `.cache/verify/`. For changes to the editor UI, check both themes and a phone-sized viewport. Run `npm run check:screenshots` to compare the README images with the built editor. [Refresh both images](.agents/skills/editor-ui/SKILL.md#readme-screenshots) when the design changes.
 
 ## Readability checks
 
