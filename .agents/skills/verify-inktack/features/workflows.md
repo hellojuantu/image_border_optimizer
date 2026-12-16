@@ -17,7 +17,7 @@ node --test test/pending_paste.test.cjs .agents/skills/verify-inktack/workflows.
 node --test test/crop.test.cjs .agents/skills/verify-inktack/crop.test.cjs
 ```
 
-1. Draw a rectangle, save it, then add a diamond. Open the file. Undo once to recover both shapes. Redo to return to the rectangle.
+1. Draw a rectangle, save it, then add a diamond. Press Ctrl+O and confirm **Open board** before choosing the saved file. Undo once to recover both shapes. Redo to return to the rectangle.
 2. Group a rectangle with a diamond. Add an ellipse. Select the group and click **Bring to front**. Both members move above the ellipse. Undo restores the previous order.
 3. **Finish a paste after drawing.** Draw a rectangle. Right-click blank space at (350, 430) and choose **Paste**. Hold the clipboard read until after drawing and releasing a diamond. Resolve it with `Late`. Expect Late, Diamond, Rectangle from top to bottom. Undo twice, checking that Late disappears first and Diamond second. Compare [completion during a drag](recovery.md).
 4. **Export from Find.** Double-click to create `Review one` and then `Review two`, pressing Escape after each. Press Ctrl+F and enter `review`. Expect **Review two** first. Press Enter for **Review one**, then Tab to focus **Previous match**. Press Ctrl+Shift+E and choose **SVG → Save SVG**. The file contains a single text element reading `Review one`. Focus returns to the canvas.

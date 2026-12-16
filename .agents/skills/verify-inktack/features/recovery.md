@@ -13,6 +13,7 @@ Use a disposable profile and a fresh board for each failure. Start imports with 
 ## Driving it
 
 ```sh
+node --test test/welcome.test.cjs test/dialog_lifecycle.test.cjs
 node --test test/startup.test.cjs test/activity.test.cjs test/teardown.test.cjs .agents/skills/verify-gen-optimizer/restore.test.cjs
 node --test test/history.test.cjs test/draft_tabs.test.cjs .agents/skills/verify-inktack/draft-recovery.test.cjs
 node --test .agents/skills/verify-inktack/open-board.test.cjs .agents/skills/verify-inktack/drive.test.cjs

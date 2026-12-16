@@ -18,8 +18,11 @@ At 100% zoom draw two rectangles from (300, 160) to (400, 240) and (700, 160) to
 6. Select both boxes and their arrow. Alt-drag the selection down, then move one copied box alone. Only its copied arrow should follow. Reload and move an original box to check the reverse.
 7. With fresh boxes draw three **Straight** arrows from x=404 to x=696 at y=170, 200 and 230. Select the middle one. The two endpoint circles should sit outside the shapes with no dashed lines across the labels. Select the upper arrow and drag the inner circle on its dashed guide. The shaft changes direction while the tip stays outside. Start another adjustment, press Escape and release. Check that the previous direction survives a reload.
 8. From (375, 180) drag to (725, 220). Both ends stay inside as the boxes move, resize or rotate. Drag one end into empty space. The other end stays pinned. Hold Alt to pin a point on the outline. Compare Shift-dragging the tip with dragging the inner focus handle. Only the tip should snap to 15° steps.
+9. Select a rectangle and two bound arrows with different routes. **Route** shows **Mixed**. Choose **Elbow**. Only the arrows change, both stay connected and one Undo restores both routes.
+10. Cover a rectangle’s left edge with a photo or a locked, filled shape. Draw an arrow into the covered area. Move the rectangle by its exposed edge. The tip stays put. Repeat with an unlocked, filled shape on top. The tip follows that shape.
 
 ```sh
+node --test test/binding_occlusion.test.cjs test/arrow_stacking.test.cjs test/selection_route.test.cjs
 node --test test/same_target_route.test.cjs test/group_arrow_order.test.cjs test/round_outline.test.cjs
 node --test test/arrow_anchors.test.cjs test/diamond_contact.test.cjs test/arrow_route.test.cjs test/connectors.test.cjs test/arrow_modifier.test.cjs test/arrow_gestures.test.cjs test/rotated_bindings.test.cjs test/alt_drag.test.cjs test/arrow_labels.test.cjs test/arrow_label_gap.test.cjs
 node --test .agents/skills/verify-inktack/geometry.test.cjs .agents/skills/verify-inktack/label-position.test.cjs

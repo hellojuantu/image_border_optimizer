@@ -13,6 +13,7 @@ Start each journey on a blank board at 100% zoom with touch enabled. Use 390 × 
 ## Driving it
 
 ```sh
+node --test test/compact_controls.test.cjs
 node --test test/mobile.test.cjs test/touch.test.cjs test/touch_transition.test.cjs test/text_next_drag.test.cjs test/welcome_layout.test.cjs
 node --test test/crop.test.cjs .agents/skills/verify-inktack/crop.test.cjs
 node --test .agents/skills/verify-inktack/touch-properties.test.cjs
@@ -27,6 +28,8 @@ node --test .agents/skills/verify-inktack/touch-properties.test.cjs
 - **Draw with a stylus.** On a fresh board, pinch with two fingers while drawing with a stylus. The pen stroke continues and zoom stays at 100%. Reverse the order. Rest a finger on the canvas, draw two strokes with the pen and lift the finger. Only the two pen strokes should remain.
 - **Rotate after zooming.** Draw a centered rectangle, pinch to 200% and rotate. The same point stays centered at 200%. From a fresh board in landscape open **Browse examples → Release flow**. Rotate to portrait. The full example still fits and tapping **Fit** leaves zoom unchanged.
 - **Pan during a crop.** At 320 × 568 select a 120 × 80 [image](import.md) with a red left half and blue right half. Tap **Fit → Properties → Crop image**. Drag the left edge to the center, lift your finger, pan the image offscreen with two fingers and tap **Return to content**. **Cancel crop** restores the full image. Repeat the crop and pan. After returning, spread two fingers from 100 to 200 pixels apart. Zoom should double. Rotate to 568 × 320 and verify the zoom stays put. Tap **Apply crop**. Expect a 60-pixel-wide layer and blue at (50, 60) in the exported canvas PNG at 1×.
+
+At 844 × 390 with touch enabled, check all 12 tool buttons are 40 px wide. In both themes, the zoom controls should share the surrounding background.
 
 ## Gotchas
 

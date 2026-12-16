@@ -23,4 +23,4 @@ node --test test/welcome.test.cjs test/welcome_layout.test.cjs
 ## Gotchas
 
 - Reloading can conceal a stale guide. Inspect each cancellation before navigating away.
-- On an empty canvas set **Main menu → Background** to `#202124` at 390 × 844. Reload at desktop width. The heading should stay white and the actions readable.
+- On an empty canvas set **Main menu → Background** to `#202124` at 390 × 844. Reload at desktop width. Check the heading before and after reload. It stays white in the light theme and `#17171c` in the dark theme. The actions remain readable in both.
