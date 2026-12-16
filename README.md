@@ -69,7 +69,7 @@ Open [localhost:3000](http://localhost:3000/). Run `npm test` for lint, build an
 
 InkTack runs on [GenOptimizer](doc/gen_optimizer.md), a standalone JSX component framework and Canvas rendering engine. See the [editor components](src/components/app.jsx) or try [Connect the dots](doc/examples/gen-optimizer.html).
 
-[Brand artwork](doc/brand/) · [Verification guide](.agent/skills/verify-inktack/SKILL.md)
+[Brand artwork](doc/brand/) · [Verification guide](.agents/skills/verify-inktack/SKILL.md)
 
 ## Contributors
 

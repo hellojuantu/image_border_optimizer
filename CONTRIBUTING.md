@@ -13,15 +13,15 @@
 
 ## Check your change
 
-`npm test` builds the editor and runs the suites in `test`, `test-support`, `lint` and `.agent/skills`. Node's default test discovery skips hidden directories.
+`npm test` builds the editor and runs the suites in `test`, `test-support`, `lint` and `.agents/skills`. Node's default test discovery skips hidden directories.
 
 Use [cartesian](test-support/cartesian.cjs) to register one named case per combination of independent inputs. For CommonJS tests, `npm run lint` enforces `inktack/test-matrix`. Register `node:test` cases directly inside `for (const ... of cartesian(...))` loops. The helper checks that each matrix has at least two dimensions and each dimension has at least two distinct values. Keep expected results with the inputs they describe. Keep consecutive steps such as drag, cancel and undo in one scenario. See [selection_click.test.cjs](test/selection_click.test.cjs) for zoom, modifiers, pointer distance and release sampling.
 
 | Area | Where to start | Check after building |
 | --- | --- | --- |
-| Drawing, imports and exports | [Editor verification](.agent/skills/verify-inktack/SKILL.md) | `.agent/skills/verify-inktack/check.cjs proof` |
-| Components and rendering | [GenOptimizer](doc/gen_optimizer.md) | `.agent/skills/verify-gen-optimizer/check proof` |
-| Layout and input | [Editor UI](.agent/skills/editor-ui/SKILL.md) | `node --test test/mobile.test.cjs test/welcome_layout.test.cjs` |
+| Drawing, imports and exports | [Editor verification](.agents/skills/verify-inktack/SKILL.md) | `.agents/skills/verify-inktack/check.cjs proof` |
+| Components and rendering | [GenOptimizer](doc/gen_optimizer.md) | `.agents/skills/verify-gen-optimizer/check proof` |
+| Layout and input | [Editor UI](.agents/skills/editor-ui/SKILL.md) | `node --test test/mobile.test.cjs test/welcome_layout.test.cjs` |
 
 The proof commands write screenshots and logs to `.cache/verify/`. For changes to the editor UI, check both themes and a phone-sized viewport.
 

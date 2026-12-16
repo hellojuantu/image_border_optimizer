@@ -1,6 +1,6 @@
 # InkTack performance measurements
 
-The biggest gains came from reusing a stable JSX branch and skipping offscreen layers. Rebuilding the list, loading the editor, and rasterizing visible ink have different costs. The [verification guide](../.agent/skills/verify-gen-optimizer/SKILL.md#performance-comparison) explains how to repeat each test.
+The biggest gains came from reusing a stable JSX branch and skipping offscreen layers. Rebuilding the list, loading the editor, and rasterizing visible ink have different costs. The [verification guide](../.agents/skills/verify-gen-optimizer/SKILL.md#performance-comparison) explains how to repeat each test.
 
 ## Editor and framework
 
