@@ -45,7 +45,7 @@ for (const {kind, pair} of cartesian({
 }
 
 for (const {path, callback} of cartesian({
-    path: ['src/main.jsx', 'test/board.test.cjs', '.agent/skills/verify-inktack/check.cjs'],
+    path: ['src/main.jsx', 'test/board.test.cjs', '.agents/skills/verify-inktack/check.cjs'],
     callback: ['(value, unused) =>', 'function(value, unused)'],
 })) {
     test(`the same hygiene checks cover source, tests and hidden verification scripts [${path}, ${callback}]`, async () => {
@@ -75,7 +75,7 @@ for (const {filePath, list} of cartesian({
 }
 
 for (const {path, loop} of cartesian({
-    path: ['test/selection_click.test.cjs', '.agent/skills/verify-inktack/gallery.test.cjs'],
+    path: ['test/selection_click.test.cjs', '.agents/skills/verify-inktack/gallery.test.cjs'],
     loop: ['', 'for (const zoom of [100, 150]) '],
 })) {
     test(`test registration in ${path} rejects ${loop ? 'a single axis' : 'a standalone call'}`, async () => {

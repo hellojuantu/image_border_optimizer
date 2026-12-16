@@ -105,7 +105,7 @@ const filePaths = [
     'packages/gen-optimizer/dom.js',
     'test/board.test.cjs',
     'test-support/editor.cjs',
-    '.agent/skills/verify-inktack/check.cjs',
+    '.agents/skills/verify-inktack/check.cjs',
 ]
 
 const ternaryLint = new ESLint()

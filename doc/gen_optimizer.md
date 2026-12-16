@@ -476,18 +476,18 @@ GenOptimizer supports function components with Hooks and [class components](http
 
 ### How to measure agreement with React
 
-Run the [React comparison](../.agent/skills/verify-gen-optimizer/SKILL.md#react-comparison) against the production builds of React and React DOM 18.3.1 in Chrome. The probes compare ordered observations so matching final text alone cannot hide an early callback or a lost selection.
+Run the [React comparison](../.agents/skills/verify-gen-optimizer/SKILL.md#react-comparison) against the production builds of React and React DOM 18.3.1 in Chrome. The probes compare ordered observations so matching final text alone cannot hide an early callback or a lost selection.
 
 | Probe | Scenarios | What must match |
 | --- | ---: | --- |
-| [Classes](../.agent/skills/verify-gen-optimizer/compare.cjs) | 13 | State snapshots, fresh props, skipped renders, callbacks, sibling commits and removal |
-| [Hooks](../.agent/skills/verify-gen-optimizer/compare-hooks.cjs) | 10 | State and reducer updates, stable references, dependencies, cleanup and setup order through reorders |
-| [Composition](../.agent/skills/verify-gen-optimizer/compare-hooks.cjs) | 7 | Context through memo, pure class props and state, portal targets and context, keyed field IDs, handle replacement, store subscriptions, and boundary recovery |
-| [DOM](../.agent/skills/verify-gen-optimizer/compare-hooks.cjs) | 5 | Keyed fragment identity, type changes, controlled fields, event replacement, SVG and styles |
+| [Classes](../.agents/skills/verify-gen-optimizer/compare.cjs) | 13 | State snapshots, fresh props, skipped renders, callbacks, sibling commits and removal |
+| [Hooks](../.agents/skills/verify-gen-optimizer/compare-hooks.cjs) | 10 | State and reducer updates, stable references, dependencies, cleanup and setup order through reorders |
+| [Composition](../.agents/skills/verify-gen-optimizer/compare-hooks.cjs) | 7 | Context through memo, pure class props and state, portal targets and context, keyed field IDs, handle replacement, store subscriptions, and boundary recovery |
+| [DOM](../.agents/skills/verify-gen-optimizer/compare-hooks.cjs) | 5 | Keyed fragment identity, type changes, controlled fields, event replacement, SVG and styles |
 
-Run `.agent/skills/verify-gen-optimizer/check react .cache/react/node_modules` after installing the comparison dependencies. Each of the 35 scenarios runs in an empty container and in a container with `Loading` placeholder text. Expect 26 class `Match` lines and 44 passing top-level tests. A skipped or incomplete run has no score.
+Run `.agents/skills/verify-gen-optimizer/check react .cache/react/node_modules` after installing the comparison dependencies. Each of the 35 scenarios runs in an empty container and in a container with `Loading` placeholder text. Expect 26 class `Match` lines and 44 passing top-level tests. A skipped or incomplete run has no score.
 
-The ID probe compares label associations and identity across keyed moves and remounts. It allows different ID formats. The handle probe passes `handleRef` as an ordinary prop to both renderers. The boundary probe checks the DOM during `componentDidCatch` and resets the boundary with a new key. A 70/70 result applies only to these scenarios and initial states. Verify the [strict TSX consumer](../.agent/skills/verify-gen-optimizer/SKILL.md#strict-tsx), package exports, editor behavior, focus, and canvas output separately.
+The ID probe compares label associations and identity across keyed moves and remounts. It allows different ID formats. The handle probe passes `handleRef` as an ordinary prop to both renderers. The boundary probe checks the DOM during `componentDidCatch` and resets the boundary with a new key. A 70/70 result applies only to these scenarios and initial states. Verify the [strict TSX consumer](../.agents/skills/verify-gen-optimizer/SKILL.md#strict-tsx), package exports, editor behavior, focus, and canvas output separately.
 
 ### Where to draw the boundary
 
@@ -593,7 +593,7 @@ Every action except `overmove` requests a frame. Use `engine.setCursor(cursor)` 
 - Keep image loading and expensive setup outside `draw`. For many previews, observe visibility and release observers when the view closes, as in [the gallery](../src/components/examples.jsx).
 - Check actual DOM writes, focus, and node identity before adding a render guard. The [view tests](../test/gen_view.test.cjs) use a `MutationObserver` to detect unrelated writes.
 
-See the [performance measurements](performance.md) for editor and Canvas results. After building, run `node .agent/skills/verify-gen-optimizer/performance.cjs` to compare updates that reuse a list with updates that rebuild it. The [measurement script](../.agent/skills/verify-gen-optimizer/performance.cjs) also checks that the list retains its last row and displays the expected text.
+See the [performance measurements](performance.md) for editor and Canvas results. After building, run `node .agents/skills/verify-gen-optimizer/performance.cjs` to compare updates that reuse a list with updates that rebuild it. The [measurement script](../.agents/skills/verify-gen-optimizer/performance.cjs) also checks that the list retains its last row and displays the expected text.
 
 ## Troubleshooting
 
@@ -616,8 +616,8 @@ npm run build
 node --test --test-concurrency=3 test/gen_*.test.cjs
 ```
 
-To check the [consumer fixture](../.agent/skills/verify-gen-optimizer/consumer.tsx) with TypeScript 5.9, run the [strict TSX command](../.agent/skills/verify-gen-optimizer/SKILL.md#strict-tsx). The fixture checks provider values, required props after `memo`, ref handles, subscriptions, and portal targets. Its `@ts-expect-error` lines verify that invalid uses still fail.
+To check the [consumer fixture](../.agents/skills/verify-gen-optimizer/consumer.tsx) with TypeScript 5.9, run the [strict TSX command](../.agents/skills/verify-gen-optimizer/SKILL.md#strict-tsx). The fixture checks provider values, required props after `memo`, ref handles, subscriptions, and portal targets. Its `@ts-expect-error` lines verify that invalid uses still fail.
 
 [ESLint configuration](../eslint.config.mjs) · [Lint fixtures](../test/block_spacing.test.cjs)
 
-For a recorded focus and reorder check, run `.agent/skills/verify-gen-optimizer/check proof` after building. The [verification guide](../.agent/skills/verify-gen-optimizer/SKILL.md) explains how to inspect the trace, screenshots, and logs. For isolated examples, see the [package and JSX tests](../test/gen_package.test.cjs), [canvas runtime tests](../test/gen_runtime.test.cjs), and [startup and teardown tests](../test/gen_engine_lifecycle.test.cjs).
+For a recorded focus and reorder check, run `.agents/skills/verify-gen-optimizer/check proof` after building. The [verification guide](../.agents/skills/verify-gen-optimizer/SKILL.md) explains how to inspect the trace, screenshots, and logs. For isolated examples, see the [package and JSX tests](../test/gen_package.test.cjs), [canvas runtime tests](../test/gen_runtime.test.cjs), and [startup and teardown tests](../test/gen_engine_lifecycle.test.cjs).
